@@ -16,7 +16,7 @@ def guarded : List (String × List String) := [
 
 def clerkReviews : List (String × List String) := [
   ("mathematical-monograph", ["independent-review"]),
-  ("owner-sdd", ["audit-contribution"]),
+  ("owner-sdd", ["audit-contribution", "review-product-design"]),
   ("research-plan", ["await-design-review", "await-plan-review", "await-spec-review", "await-statement-review"]),
   ("research-task", ["await-delivery-review", "await-mathematical-delivery-review", "await-result-review"]),
   ("source-transfer", ["independent-review"]),
@@ -26,7 +26,7 @@ def clerkReviews : List (String × List String) := [
 def sessionReviews : List (String × List String) := [
   ("decompose", ["review-decomposition"]),
   ("drive-agent", ["review", "settle"]),
-  ("owner-sdd", ["analyze", "review-plan", "review-product-design", "review-specification"])]
+  ("owner-sdd", ["analyze", "review-plan", "review-specification"])]
 
 def exhaustion : List String := ["act-not-done-failure", "analysis-not-converged-not-done-failure", "attribute-not-done-failure", "await-plan-not-done-failure", "bind-not-done-failure", "brief-not-done-failure", "checklist-not-done-failure", "cleanup-not-done-failure", "commission-owner-not-done-failure", "complete-mathematical-task-not-done-failure", "complete-task-not-done-failure", "construct-not-done-failure", "correct-not-done-failure", "decomposition-not-complete-failure", "deliver-mathematical-obligations-not-done-failure", "delivery-not-complete-failure", "design-not-complete-failure", "design-not-done-failure", "develop-subject-not-done-failure", "diagnose-not-done-failure", "diagnosis-delivery-not-done-failure", "floor-not-met-failure", "formalize-statement-not-done-failure", "frame-not-done-failure", "frame-research-not-done-failure", "ground-not-done-failure", "incomplete-delivery-failure", "intake-not-done-failure", "interaction-design-not-done-failure", "launch-not-done-failure", "mathematical-monograph-not-complete-failure", "observe-not-done-failure", "plan-not-done-failure", "plan-repair-not-done-failure", "planning-not-delivered-failure", "prepare-tasks-not-done-failure", "prepare-workflow-not-done-failure", "product-ideation-not-done-failure", "proposition-not-settled-failure", "publish-mathematical-proof-not-done-failure", "publish-statement-not-done-failure", "read-skills-not-done-failure", "read-source-not-done-failure", "recover-capacity-not-done-failure", "recover-not-done-failure", "repair-artifacts-not-done-failure", "reproduce-not-done-failure", "review-not-done-failure", "revise-spec-not-done-failure", "scout-not-done-failure", "settle-not-done-failure", "source-transfer-not-complete-failure", "specify-not-done-failure", "task-not-complete-failure", "task-planning-flaw-failure", "tasks-not-done-failure", "transfer-not-done-failure", "write-not-done-failure", "write-tasks-not-done-failure", "writing-not-complete-failure"]
 

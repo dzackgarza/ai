@@ -10,19 +10,21 @@ jq .subject request-entry.json > subject.json
 jq .facts request-entry.json > facts.json
 revision=$(field '.subject.revision // empty')
 base=$(field '.facts.base // empty')
-if [ "$(field .subject.phase)" = contribution ]; then
+if [ "$(field '.subject.policies | length')" = 0 ]; then
   candidate() { git --git-dir=candidate "$@"; }
   git init -q --bare candidate
   candidate remote add origin "https://github.com/$(field .subject.repository)"
   candidate fetch -q origin "${revision:-HEAD}"
   revision=${revision:-FETCH_HEAD}
   base=${base:-$revision}
-  field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
-  field '.facts.others[]?' | while read -r commit; do
-    candidate show --stat --format='commit %H%nrun %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)%n%n%B' "$commit"
-  done > others.txt
   candidate archive "$base" | tar -x -C before
-  candidate archive "$revision" | tar -x -C after
+  if [ "$(field .subject.phase)" = contribution ]; then
+    field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
+    field '.facts.others[]?' | while read -r commit; do
+      candidate show --stat --format='commit %H%nrun %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)%n%n%B' "$commit"
+    done > others.txt
+    candidate archive "$revision" | tar -x -C after
+  fi
   find before after -type l -delete
   find before after \( -name opencode.json -o -name opencode.jsonc -o -name .opencode -o -name AGENTS.md \
     -o -name CLAUDE.md \) -prune -print | while read -r config; do mv "$config" "$config.candidate"; done

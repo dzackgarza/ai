@@ -76,6 +76,24 @@ def publish(place, address, body):
         "updated_at": "2026-01-01T00:00:00Z"}))
 
 
+def design(place, workspace, run, env, verdict="aligned", text="# Design\n\nThe fixture has one reader.\n"):
+    """Request the review of the design of a run and return what the command of the author prints."""
+    path = Path(workspace) / ".specify/workflows/runs" / run / "product-design.md"
+    if text is not None:
+        path.write_text(text)
+    status = "met" if verdict == "aligned" else "unmet"
+    requirement = {"requirement": "One reader", "source": "issue", "status": status, "path": "product-design.md"}
+    answer(place, answer={"verdict": verdict, "findings": [], "requirements": [requirement]})
+    return flow(place, workspace, env, "review", run)
+
+
+def flow(place, workspace, env, *arguments):
+    return subprocess.run(
+        [str(BINARY), "speckit", *arguments], cwd=workspace, env={**env, "CLERK_FIXTURE": str(place)},
+        capture_output=True, text=True, timeout=120,
+    )
+
+
 def assignment(token):
     """The entry that an allocation carries."""
     return json.loads(json.loads(base64.urlsafe_b64decode(token))["entry"])

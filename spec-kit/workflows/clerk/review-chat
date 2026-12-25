@@ -23,6 +23,7 @@ LIBRARY = Path("/usr/local/lib/clerk")
 PROJECT = "independent-review"
 MODELS = ("z-ai/glm-5.4", "moonshotai/kimi-k3.1-pro", "deepseek/deepseek-v4.1-flash")
 REVIEWERS = 2
+DOCUMENTS = ("design",)
 PATIENCE = 4 * 3600
 PAUSE = 30
 HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
@@ -93,9 +94,15 @@ def message(number):
         found = json.loads(text)
         if (found["form"] == "request" and found["number"] in earlier) or found.get("request") in earlier:
             parts.append(placed(f"earlier/{path.name}", text))
-    prompt = "contribution.md" if subject["phase"] == "contribution" else "policies.md"
+    if subject["policies"]:
+        prompts = ["policies.md"]
+    elif subject["phase"] in DOCUMENTS:
+        prompts = ["document.md", subject["phase"] + ".md"]
+    else:
+        prompts = ["contribution.md"]
+    prompt = "\n\n".join(written(LIBRARY / name, "root").rstrip() for name in prompts)
     script = written(LIBRARY / "material.sh", "root").replace("REQUEST", str(number)).replace("PLACES\n", "".join(parts), 1)
-    return entry, f"{written(LIBRARY / prompt, 'root').rstrip()}\n\n{FOLDER}\n\n~~~~sh\n{script.rstrip()}\n~~~~\n"
+    return entry, f"{prompt}\n\n{FOLDER}\n\n~~~~sh\n{script.rstrip()}\n~~~~\n"
 
 
 def reviewers(entry):
@@ -108,13 +115,13 @@ def reviewers(entry):
     return chosen[:REVIEWERS]
 
 
-def formed(answer, phase):
+def formed(answer, policies):
     """Whether an answer has the form that its prompt asks for. The clerk checks the same again."""
-    listed = answer.get("requirements" if phase == "contribution" else "policies") if isinstance(answer, dict) else None
+    listed = answer.get("policies" if policies else "requirements") if isinstance(answer, dict) else None
     return bool(listed) and isinstance(listed, list) and all(isinstance(item, dict) for item in listed)
 
 
-def answer(chat, text, phase, late):
+def answer(chat, text, policies, late):
     """What the service holds of a chat that rests. Nothing while it has not begun to answer, and an error when it
     is not the review that this program asked for."""
     log = service("log", f"{PROJECT}/{chat['chat']}", "--all", "--json")
@@ -131,7 +138,7 @@ def answer(chat, text, phase, late):
         found = json.loads(blocks[-1]) if blocks else None
     except ValueError:
         found = None
-    if not formed(found, phase):
+    if not formed(found, policies):
         raise ValueError("ended without an answer in the form of its prompt")
     return {"answer": found, "transcript": hashlib.sha256(log.encode()).hexdigest()}
 
@@ -141,14 +148,14 @@ def states():
     return {row["ref"]["session"]: row["state"] for row in rows if row["project_name"] == PROJECT}
 
 
-def attend(chat, kept, phase):
+def attend(chat, kept, policies):
     """Wait for the end of one chat. The chats share one machine, so the next begins only after this one ended,
     and its script first removes the folder that this one worked in."""
     while "answer" not in chat:
         late = time.time() > chat["since"] + PATIENCE
         if late or states().get(chat["chat"]) == "Idle":
             try:
-                if got := answer(chat, kept["text"], phase, late):
+                if got := answer(chat, kept["text"], policies, late):
                     chat.update(got, ended=now())
                     return
             except ValueError as problem:
@@ -190,7 +197,7 @@ def main():
                 chat["chat"] = json.loads(got)["chat"]["session"]
                 kept["chats"][model] = chat
                 keep()
-            attend(chat, kept, entry["subject"]["phase"])
+            attend(chat, kept, entry["subject"]["policies"])
             keep()
     prompt = hashlib.sha256(kept["text"].encode()).hexdigest()
     print(json.dumps({"request": number, "reviews": [{**chat, "prompt": prompt} for chat in kept["chats"].values()]}))
