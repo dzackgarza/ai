@@ -1,4 +1,5 @@
 import SpeckitMain
+import UnitLifeProof
 import Cycle
 import Orchestrator
 import Concluded
@@ -732,5 +733,109 @@ def W5_092 : Prop :=
     Orchestrator.gathered [] batches = .ok given ↔
       given = batches.flatMap Prod.snd ∧
         batches.Pairwise fun one other => ∀ key ∈ one.2.map Prod.fst, key ∉ other.2.map Prod.fst
+
+/-- The unit of the run is still planned as it was bound, or with another budget only, and no commit has checked
+its tasks. -/
+def workable (s : UnitLife.State) : Bool :=
+  s.gate != .past && !s.released &&
+    s.held.any fun held => held.landing == .absent && (held.plan == .listed || held.plan == .revised)
+
+/-- The unit that a run holds leaves it without a commit of this run: another commit checked its tasks, or the
+planner changed the list; or no unit is held and the last one landed and was reported. -/
+def releasable (s : UnitLife.State) : Bool :=
+  match s.held with
+  | some held => held.landing == .foreign || (held.landing == .absent && held.plan != .listed)
+  | none => s.landed && !s.unreported
+
+/-- The commit step finds something to finish: the run's own commit, a recorded release, prepared files of a unit
+that is still planned, a commit that was not yet reported, or a task list with nothing left. -/
+def landable (s : UnitLife.State) : Bool :=
+  match s.held with
+  | some held => held.landing == .own || (held.landing != .spoiled && s.released && s.prepared == .nothing)
+      || (workable s && s.prepared == .ready)
+  | none => s.unreported || s.released || s.rest == .done
+
+/-- A unit is bound exactly before the push step, when none is held, one is ready and the last commit was
+reported, or when a decomposition split the held one. Only the binding is written. -/
+def W1_190 : Prop :=
+  ∀ (s : UnitLife.State) (step : UnitLife.Step), UnitLife.decide .bind s = .ok step ↔
+    (s.gate ≠ .past ∧ ((s.held = none ∧ s.rest = .ready ∧ s.unreported = false) ∨
+        (s.held = some ⟨.split, .absent⟩ ∧ s.released = false))) ∧
+      step = ⟨.bind, [.binding], { s with held := some ⟨.listed, .absent⟩, released := false }⟩
+
+/-- Files are prepared for a commit exactly while the held unit is still planned and nobody landed it. No record
+of the run is written. -/
+def W1_191 : Prop :=
+  ∀ (s : UnitLife.State) (step : UnitLife.Step), UnitLife.decide .stage s = .ok step ↔
+    workable s = true ∧ step = ⟨.stage, [], { s with prepared := .ready }⟩
+
+/-- When the commit step passes, and that it makes a commit exactly for prepared files of a unit that is still
+planned and that no commit checked. After it no unit is held. -/
+def W1_192 : Prop :=
+  ∀ s : UnitLife.State,
+    ((∃ step, UnitLife.decide .land s = .ok step) ↔ s.gate ≠ .past ∧ landable s = true) ∧
+      ∀ step, UnitLife.decide .land s = .ok step →
+        (.commit ∈ step.writes ↔ workable s = true ∧ s.prepared = .ready) ∧
+          step.next.gate = .past ∧ step.next.held = none
+
+/-- The commit step and the release can stop after any of their writes. The commit step then passes, reaches the
+state of the run that was not interrupted, and makes no second commit. -/
+def W1_193 : Prop :=
+  ∀ (s : UnitLife.State) (step : UnitLife.Step) (count : Nat),
+    (UnitLife.decide .land s = .ok step →
+      ∃ again, UnitLife.decide .land (UnitLife.written (step.writes.take count) s) = .ok again ∧
+        again.next = step.next ∧ (0 < count → .commit ∉ again.writes)) ∧
+    (UnitLife.decide .release s = .ok step →
+      ∃ again, UnitLife.decide .land (UnitLife.written (step.writes.take (count + 1)) s) = .ok again ∧
+        again.next = { step.next with gate := .past } ∧ .commit ∉ again.writes)
+
+/-- Every refusal names an act that the program permits in the same state, and from every state at most five acts,
+each the one that the program names, end the commit step. -/
+def W1_194 : Prop :=
+  (∀ (act : UnitLife.Act) (s : UnitLife.State) (refusal : UnitLife.Refusal),
+    UnitLife.decide act s = .error refusal → ∃ step, UnitLife.decide refusal.next s = .ok step) ∧
+  ∀ s : UnitLife.State, (UnitLife.follow 5 s).gate = .past
+
+/-- A unit is released exactly when it left the plan, waits, or was landed by another, nothing of it is prepared,
+and no release is recorded. -/
+def W1_195 : Prop :=
+  ∀ (s : UnitLife.State) (step : UnitLife.Step), UnitLife.decide .release s = .ok step ↔
+    (s.gate ≠ .past ∧ s.prepared = .nothing ∧ s.released = false ∧ releasable s = true) ∧
+      step = ⟨.release, [.event, .unbind, .clear], { s with held := none, released := true }⟩
+
+/-- When the push step pushes, and when it holds the commits back. -/
+def W1_196 : Prop :=
+  ∀ s : Publish.State,
+    (Publish.next s = .push ↔ s.held = false ∧ s.replacing = .no ∧ s.question = .none ∧ s.correction = false ∧
+      s.remote = .contained) ∧
+    (Publish.next s = .hold ↔ s.held = true)
+
+/-- The state of the push step after a number of its moves, where `found` is what each look at the branch and the
+remote main finds. -/
+def moved (found : Nat → Publish.State) (start : Publish.State) : Nat → Publish.State
+  | 0 => start
+  | count + 1 => Publish.after (Publish.next (moved found start count)) (moved found start count) (found count)
+
+/-- Whatever other writers do between the moves of the push step, at most three moves lead to the push, to a held
+commit or to a question for the author. -/
+def W1_197 : Prop :=
+  ∀ (found : Nat → Publish.State) (start : Publish.State),
+    ∃ count ≤ 3, Publish.last (Publish.next (moved found start count)) = true
+
+/-- A staged correction of a refused push becomes a commit before the branch moves otherwise: in the unit commit
+when nobody committed above it, else in a commit of its own. A commit of another writer is never taken off. -/
+def W1_198 : Prop :=
+  ∀ s : Publish.State,
+    (s.held = false → s.replacing = .no → s.question = .none → s.correction = true →
+      Publish.next s = if s.others then .follow else .replace) ∧
+    (Publish.next s = .replace → s.others = false)
+
+/-- A push step that stopped is taken up where it stopped: a replacement of the unit commit is finished or taken
+back first, a recorded question is not asked again, and its staged answer is used. -/
+def W1_199 : Prop :=
+  ∀ s : Publish.State, s.held = false →
+    (s.replacing = .begun → Publish.next s = .restore) ∧ (s.replacing = .made → Publish.next s = .record) ∧
+    (s.replacing = .no → s.question ≠ .none →
+      Publish.next s = if s.answered then (if s.question = .present then .resolve else .settle) else .wait)
 
 end OpenMath.Goals
