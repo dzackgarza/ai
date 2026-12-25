@@ -926,30 +926,12 @@ consistent spec as evidence of a reviewed product design.
 with independent review and repair. The `plan-review-loop` allows three
 reviews; `plan-not-approved` fails the run when the last one is not `approve`.
 Follow the [loop bound procedure](#artifact-analysis-and-delivery).
-Use [Reviewer invocation](#reviewer-invocation).
-Substitute only the checkout, run ID and feature directory in the prompt.
-For a follow-up, append only the paths of earlier reports.
-
-### Plan reviewer prompt
-
-```text
-You are the independent plan reviewer for REPOSITORY, run RUN_ID, feature FEATURE.
-Read the original request in .specify/workflows/runs/RUN_ID/request.md and the
-rules, specification and source at its starting revision. Compare the current
-plan with that authority and the reviewed specification. Check that the proposed
-units deliver the requested behavior and that each can pass its acceptance
-checks when it lands. Check that each milestone has a deliverable that a person
-can inspect and that shows the purpose of the work, that the budgets are
-realistic, and that planning is complete: no task plans, specifies or decides,
-in this repository or another, each cross-repository task links to a fully
-specified milestone, and nothing from the request is dropped rather than
-assigned to a version. Apply "Execution order check", "Milestones and budgets",
-"Complete planning" and "Review findings" in
-~/ai/spec-kit/workflows/README.md. Derive the scope from the actual consumers
-and acceptance checks, including those outside FEATURE.
-Return the execution order evidence and findings table. Return repair for any
-holding finding, otherwise approve. Read only. Do not advance the run.
-```
+`speckit-flow review RUN_ID` at the gate `review-plan` hands the design, where the
+run has one, and each text of the feature directory to the clerk. A reviewer that
+the author does not brief judges them with [document.md](clerk/document.md) and
+[plan.md](clerk/plan.md). What the [design review](#product-design-review) says
+about `request.md` holds here too. `repair` needs no review. `approve` needs an
+aligned review of the present text.
 
 ### Execution order check
 
@@ -2299,10 +2281,10 @@ exit: an adverse review ends in a correction that is reviewed again, or in
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
-plan review, artifact analysis and decomposition. The review of a contribution
-goes through the [clerk](#contribution-review), and so do the reviews of a
-[product design](#product-design-review) and a
-[specification](#specification-review).
+artifact analysis and decomposition. The review of a contribution goes through
+the [clerk](#contribution-review), and so do the reviews of a
+[product design](#product-design-review), a
+[specification](#specification-review) and a [plan](#plan-review).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2383,7 +2365,7 @@ The register, its key and its users are described in
 
 ### Independent execution
 
-This procedure governs the reviews that an agent still starts itself: plan,
+This procedure governs the reviews that an agent still starts itself:
 artifact analysis and decomposition.
 
 The acceptance standard is fixed before the work starts. The author does
