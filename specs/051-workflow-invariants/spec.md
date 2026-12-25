@@ -139,3 +139,13 @@ planner who writes the goal and by the reviewer of the entry.
 
 `just check-invariants W5-031` checks one entry and builds only what it needs.
 `just record-invariants` enters accepted proofs in the list and refreshes the counts.
+
+## The search for missing entries
+
+The list names what somebody thought of. The review units ask the opposite question: each has one source
+file, and for each function that no entry about this file names, its table in `reviews/` gives the entries
+that cover it, the reason why nothing depends on it, or a new property. `just check-review NAME unnamed`
+prints these functions and checks the form of the table; a second agent reads the rows. After a table has
+landed, `just record-invariants` enters its new properties as `R-001` and so on. Their column `merged_from`
+names the row of the table, so a second run enters nothing twice. A new entry has no unit yet: the planner
+gives it one, or a goal and a proof.

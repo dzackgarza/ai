@@ -423,4 +423,368 @@ Budget: 2h
     goals = []
     description = "Outside a run a commit is accepted only below the workflow definitions, or as declared trivial. Role: proof. Agent: open-standard. Proves: W7-063. Full text: [records/units/T032.md](records/units/T032.md)."
     acceptance = "```console\n$ just check-invariants W7-063\n```"
+
+### Unit 33: T033
+Paths: specs/051-workflow-invariants/reviews/register.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T033 id = "T033"
+    order = 32
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the register of requests, reviews and assignments. Role: review. Agent: open-high. Proves: review of Register.lean. Full text: [records/units/T033.md](records/units/T033.md)."
+    acceptance = "```console\n$ just check-review register unnamed\n```"
+
+### Unit 34: T034
+Paths: specs/051-workflow-invariants/reviews/contribution.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T034 id = "T034"
+    order = 33
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the gate that accepts a contribution. Role: review. Agent: open-high. Proves: review of Contribution.lean. Full text: [records/units/T034.md](records/units/T034.md)."
+    acceptance = "```console\n$ just check-review contribution unnamed\n```"
+
+### Unit 35: T035
+Paths: specs/051-workflow-invariants/reviews/observe.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T035 id = "T035"
+    order = 34
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the steps that check an agent's claim against the repository. Role: review. Agent: open-high. Proves: review of Observe.lean. Full text: [records/units/T035.md](records/units/T035.md)."
+    acceptance = "```console\n$ just check-review observe unnamed\n```"
+
+### Unit 36: T036
+Paths: specs/051-workflow-invariants/reviews/unitlife.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T036 id = "T036"
+    order = 35
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the states of one unit in a run. Role: review. Agent: open-high. Proves: review of UnitLife.lean. Full text: [records/units/T036.md](records/units/T036.md)."
+    acceptance = "```console\n$ just check-review unitlife unnamed\n```"
+
+### Unit 37: T037
+Paths: specs/051-workflow-invariants/reviews/stage-pathOf.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T037 id = "T037"
+    order = 36
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the choice of a unit and its budget. Role: review. Agent: open-high. Proves: review of Stage.lean, from pathOf to assignBudget. Full text: [records/units/T037.md](records/units/T037.md)."
+    acceptance = "```console\n$ just check-review stage unnamed pathOf assignBudget\n```"
+
+### Unit 38: T038
+Paths: specs/051-workflow-invariants/reviews/stage-capCheck.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T038 id = "T038"
+    order = 37
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the binding, the steps and the commit of a unit. Role: review. Agent: open-high. Proves: review of Stage.lean, from capCheck to commitRecord. Full text: [records/units/T038.md](records/units/T038.md)."
+    acceptance = "```console\n$ just check-review stage unnamed capCheck commitRecord\n```"
+
+### Unit 39: T039
+Paths: specs/051-workflow-invariants/reviews/stage-landedResult.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T039 id = "T039"
+    order = 38
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the landing and the publication of a unit. Role: review. Agent: open-high. Proves: review of Stage.lean, from landedResult to publishedPlanning. Full text: [records/units/T039.md](records/units/T039.md)."
+    acceptance = "```console\n$ just check-review stage unnamed landedResult publishedPlanning\n```"
+
+### Unit 40: T040
+Paths: specs/051-workflow-invariants/reviews/owners.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T040 id = "T040"
+    order = 39
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the table of open runs on the remote. Role: review. Agent: open-high. Proves: review of Owners.lean. Full text: [records/units/T040.md](records/units/T040.md)."
+    acceptance = "```console\n$ just check-review owners unnamed\n```"
+
+### Unit 41: T041
+Paths: specs/051-workflow-invariants/reviews/speckitstart.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T041 id = "T041"
+    order = 40
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the start and the recovery of a run. Role: review. Agent: open-high. Proves: review of SpeckitStart.lean. Full text: [records/units/T041.md](records/units/T041.md)."
+    acceptance = "```console\n$ just check-review speckitstart unnamed\n```"
+
+### Unit 42: T042
+Paths: specs/051-workflow-invariants/reviews/speckitlanes.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T042 id = "T042"
+    order = 41
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the published list of lanes. Role: review. Agent: open-high. Proves: review of SpeckitLanes.lean. Full text: [records/units/T042.md](records/units/T042.md)."
+    acceptance = "```console\n$ just check-review speckitlanes unnamed\n```"
+
+### Unit 43: T043
+Paths: specs/051-workflow-invariants/reviews/speckitorder.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T043 id = "T043"
+    order = 42
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the order of the units and the reasons for a refusal. Role: review. Agent: open-high. Proves: review of SpeckitOrder.lean. Full text: [records/units/T043.md](records/units/T043.md)."
+    acceptance = "```console\n$ just check-review speckitorder unnamed\n```"
+
+### Unit 44: T044
+Paths: specs/051-workflow-invariants/reviews/speckitbase.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T044 id = "T044"
+    order = 43
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the common reads of a run. Role: review. Agent: open-high. Proves: review of SpeckitBase.lean. Full text: [records/units/T044.md](records/units/T044.md)."
+    acceptance = "```console\n$ just check-review speckitbase unnamed\n```"
+
+### Unit 45: T045
+Paths: specs/051-workflow-invariants/reviews/researchreview.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T045 id = "T045"
+    order = 44
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the reviews of research work. Role: review. Agent: open-high. Proves: review of ResearchReview.lean. Full text: [records/units/T045.md](records/units/T045.md)."
+    acceptance = "```console\n$ just check-review researchreview unnamed\n```"
+
+### Unit 46: T046
+Paths: specs/051-workflow-invariants/reviews/research.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T046 id = "T046"
+    order = 45
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the research tasks and their premises. Role: review. Agent: open-high. Proves: review of Research.lean. Full text: [records/units/T046.md](records/units/T046.md)."
+    acceptance = "```console\n$ just check-review research unnamed\n```"
+
+### Unit 47: T047
+Paths: specs/051-workflow-invariants/reviews/proof.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T047 id = "T047"
+    order = 46
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the checks of a formal proof. Role: review. Agent: open-high. Proves: review of Proof.lean. Full text: [records/units/T047.md](records/units/T047.md)."
+    acceptance = "```console\n$ just check-review proof unnamed\n```"
+
+### Unit 48: T048
+Paths: specs/051-workflow-invariants/reviews/tasks.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T048 id = "T048"
+    order = 47
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the reading of a task list. Role: review. Agent: open-high. Proves: review of Tasks.lean. Full text: [records/units/T048.md](records/units/T048.md)."
+    acceptance = "```console\n$ just check-review tasks unnamed\n```"
+
+### Unit 49: T049
+Paths: specs/051-workflow-invariants/reviews/contract.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T049 id = "T049"
+    order = 48
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the schemas of the records. Role: review. Agent: open-high. Proves: review of Contract.lean. Full text: [records/units/T049.md](records/units/T049.md)."
+    acceptance = "```console\n$ just check-review contract unnamed\n```"
+
+### Unit 50: T050
+Paths: specs/051-workflow-invariants/reviews/returns.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T050 id = "T050"
+    order = 49
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the results that a worker returns. Role: review. Agent: open-high. Proves: review of Returns.lean. Full text: [records/units/T050.md](records/units/T050.md)."
+    acceptance = "```console\n$ just check-review returns unnamed\n```"
+
+### Unit 51: T051
+Paths: specs/051-workflow-invariants/reviews/driver.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T051 id = "T051"
+    order = 50
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the cycle of the orchestrator. Role: review. Agent: open-high. Proves: review of Driver.lean. Full text: [records/units/T051.md](records/units/T051.md)."
+    acceptance = "```console\n$ just check-review driver unnamed\n```"
+
+### Unit 52: T052
+Paths: specs/051-workflow-invariants/reviews/orchestrator.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T052 id = "T052"
+    order = 51
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the choice of chats for work. Role: review. Agent: open-high. Proves: review of Orchestrator.lean. Full text: [records/units/T052.md](records/units/T052.md)."
+    acceptance = "```console\n$ just check-review orchestrator unnamed\n```"
+
+### Unit 53: T053
+Paths: specs/051-workflow-invariants/reviews/collect.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T053 id = "T053"
+    order = 52
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the observations that a cycle collects. Role: review. Agent: open-high. Proves: review of Collect.lean. Full text: [records/units/T053.md](records/units/T053.md)."
+    acceptance = "```console\n$ just check-review collect unnamed\n```"
+
+### Unit 54: T054
+Paths: specs/051-workflow-invariants/reviews/dispatch.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T054 id = "T054"
+    order = 53
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the messages to a chat and their proof of delivery. Role: review. Agent: open-high. Proves: review of Dispatch.lean. Full text: [records/units/T054.md](records/units/T054.md)."
+    acceptance = "```console\n$ just check-review dispatch unnamed\n```"
+
+### Unit 55: T055
+Paths: specs/051-workflow-invariants/reviews/reap.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T055 id = "T055"
+    order = 54
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the removal of old sessions and workspaces. Role: review. Agent: open-high. Proves: review of Reap.lean. Full text: [records/units/T055.md](records/units/T055.md)."
+    acceptance = "```console\n$ just check-review reap unnamed\n```"
+
+### Unit 56: T056
+Paths: specs/051-workflow-invariants/reviews/coordinate.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T056 id = "T056"
+    order = 55
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the workflow that coordinates several repositories. Role: review. Agent: open-high. Proves: review of Coordinate.lean. Full text: [records/units/T056.md](records/units/T056.md)."
+    acceptance = "```console\n$ just check-review coordinate unnamed\n```"
+
+### Unit 57: T057
+Paths: specs/051-workflow-invariants/reviews/hourly.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T057 id = "T057"
+    order = 56
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the hourly cycle of a repository's issues. Role: review. Agent: open-high. Proves: review of Hourly.lean. Full text: [records/units/T057.md](records/units/T057.md)."
+    acceptance = "```console\n$ just check-review hourly unnamed\n```"
+
+### Unit 58: T058
+Paths: specs/051-workflow-invariants/reviews/install.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T058 id = "T058"
+    order = 57
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the installation of the programs on a machine. Role: review. Agent: open-high. Proves: review of Install.lean. Full text: [records/units/T058.md](records/units/T058.md)."
+    acceptance = "```console\n$ just check-review install unnamed\n```"
+
+### Unit 59: T059
+Paths: specs/051-workflow-invariants/reviews/disk.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T059 id = "T059"
+    order = 58
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the limits of disk space. Role: review. Agent: open-high. Proves: review of Disk.lean. Full text: [records/units/T059.md](records/units/T059.md)."
+    acceptance = "```console\n$ just check-review disk unnamed\n```"
+
+### Unit 60: T060
+Paths: specs/051-workflow-invariants/reviews/generate.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T060 id = "T060"
+    order = 59
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Find the missing invariants of the generator of the workflow definitions and proofs. Role: review. Agent: open-high. Proves: review of Generate.lean. Full text: [records/units/T060.md](records/units/T060.md)."
+    acceptance = "```console\n$ just check-review generate unnamed\n```"
 <!-- itree-task-document:v1:end -->

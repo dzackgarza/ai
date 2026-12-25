@@ -1016,9 +1016,9 @@ check-breaches workflow gate +laws: check-workflow-definitions
 check-invariants *ids:
     @bash "{{ justfile_directory() }}/spec-kit/workflows/invariants/check.sh" {{ ids }}
 
-[doc("Check the form of a review table: `just check-review decide` reads specs/051-workflow-invariants/reviews/decide.tsv.")]
-check-review name:
-    @python3 "{{ justfile_directory() }}/spec-kit/workflows/invariants/review.py" "{{ name }}"
+[doc("Check the form of a review table: `just check-review decide`, or `just check-review stage unnamed FIRST LAST` for a part.")]
+check-review name *part:
+    @python3 "{{ justfile_directory() }}/spec-kit/workflows/invariants/review.py" "{{ name }}" {{ part }}
 
 [doc("Record the accepted invariant proofs in the list of invariants and refresh its counts.")]
 record-invariants: check-invariants

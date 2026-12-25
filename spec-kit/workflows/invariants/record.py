@@ -5,6 +5,9 @@ cases now hold is no longer false: it stays open until its statement is proved. 
 after its repair unit has landed: the unit names only entries whose counterexample it removes, and
 its own test shows it.
 
+A property that a landed review table in `reviews/` marks `new` becomes an entry. Its column
+`merged_from` names the row of the table, so that it enters only once.
+
 Run it after `just check-invariants` accepts the proofs. A proof unit does not run it, so that
 units which land at the same time do not edit one table.
 """
@@ -26,6 +29,32 @@ REASONS = {
 }
 
 
+def entered(rows: list[dict[str, str]], fields: list[str], name: str, module: str, found: list[dict[str, str]]) -> None:
+    """Append the new properties of one landed review table."""
+    present = {row["merged_from"] for row in rows}
+    last = max((int(row["id"][2:]) for row in rows if re.fullmatch(r"R-\d+", row["id"])), default=0)
+    for number, row in enumerate(found, 2):
+        origin = f"reviews/{name}.tsv line {number}"
+        if row["covered_by"] == "new" and origin not in present:
+            last += 1
+            rows.append(
+                dict.fromkeys(fields, "")
+                | {
+                    "id": f"R-{last:03d}",
+                    "law": row.get("law") or "program",
+                    "mark": "open",
+                    "reason": "not-stated",
+                    "kind": "program",
+                    "program": f"{module}.{row['function']}",
+                    "severity": row["severity"],
+                    "statement": row["property"],
+                    "evidence": f"{module}.lean: `{row['line']}`",
+                    "sources_read": f"{module}.lean",
+                    "merged_from": origin,
+                }
+            )
+
+
 def record() -> None:
     table = LIST / "invariants.tsv"
     with table.open(newline="") as source:
@@ -36,6 +65,11 @@ def record() -> None:
     repaired = {
         f"051/{task}" for task in done if "\nKind: repair." in (LIST / f"records/units/{task}.md").read_text()
     }
+    modules = {path.stem.lower(): path.stem for path in (HERE.parent / "formal").glob("*.lean")}
+    for path in sorted((LIST / "reviews").glob("*.tsv")):
+        with path.open(newline="") as source:
+            found = list(csv.DictReader(source, delimiter="\t", quoting=csv.QUOTE_NONE))
+        entered(rows, fields, path.stem, modules[path.stem.split("-")[0]], found)
     for row in rows:
         name = row["id"].replace("-", "_")
         if (HERE / "Invariants" / f"{name}.lean").is_file():
