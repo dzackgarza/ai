@@ -67,6 +67,10 @@ class CommissionRepositoryTest(unittest.TestCase):
         result = self.guard("dzackgarza/other")
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("no matching valid commission admits owner-sdd", result.stdout + result.stderr)
+        self.assertIn(
+            f"The commission of run {INVESTIGATION} does not admit it: it names the checkout",
+            result.stdout + result.stderr,
+        )
 
 
 if __name__ == "__main__":

@@ -229,6 +229,20 @@ def admits (place : Place) (resolved : String) (order : Json) (claim : Claim) (d
     && located order place resolved derived && assigned order claim && delivered order claim place.remote
     && routed order claim derived unit
 
+/-- What keeps a sealed commission from admitting a claim, one reason for each condition that does not hold. -/
+def refusals (place : Place) (resolved : String) (order : Json) (claim : Claim) (derived unit : Option String) : List String :=
+  [(get order "repair_workflow" == .str claim.workflow, s!"it commissions the workflow {text (get order "repair_workflow")}"),
+   (get order "enforcement" == .str "pending", "its enforcement is no longer pending"),
+   (located order place resolved derived, s!"it names the checkout {resolved} and the repository {text (get order "repository")}"),
+   (assigned order claim, "it assigns another feature or other tasks"),
+   (delivered order claim place.remote, "it names a delivery that this checkout does not have"),
+   (routed order claim derived unit, "its route names other work")].filterMap fun (holds, reason) =>
+     if holds then none else some reason
+
+theorem refusals_empty {place : Place} {resolved : String} {order : Json} {claim : Claim} {derived unit : Option String} :
+    refusals place resolved order claim derived unit = [] ↔ admits place resolved order claim derived unit = true := by
+  simp [refusals, admits, and_assoc]
+
 theorem admits_pending {place : Place} {resolved : String} {order : Json} {claim : Claim} {derived unit : Option String}
     (ok : admits place resolved order claim derived unit = true) :
     (get order "repair_workflow" == .str claim.workflow) = true ∧ (get order "enforcement" == .str "pending") = true := by
@@ -298,6 +312,7 @@ structure Found where
   closed : Option Json
   unsealed : List String
   occupied : List String
+  reasons : List String := []
   derived : Option String
 
 def findMatching (strict : Bool) (claim : Claim) : IO Found := do
@@ -320,6 +335,7 @@ def findMatching (strict : Bool) (claim : Claim) : IO Found := do
   let mut closed : Option Json := none
   let mut unsealed : List String := []
   let mut occupied : List String := []
+  let mut reasons : List String := []
   for state in states do
     let candidate := text (get state "run_id")
     if get state "workflow_id" != .str "systemic-investigation" || get state "status" == .str "aborted"
@@ -340,23 +356,33 @@ def findMatching (strict : Bool) (claim : Claim) : IO Found := do
     if keyed.contains unit || keyed.any (fun key => get order "issue" == .str key)
         || keyed.any (fun key => get route "work_unit" == .str key)
         || own.any (fun id => get route "run" == .str id) then
-      if found.isSome then occupied := occupied ++ [candidate] else unsealed := unsealed ++ [candidate]
+      if found.isNone then unsealed := unsealed ++ [candidate]
+      else
+        occupied := occupied ++ [candidate]
+        let stated := text (get order "checkout")
+        let resolved ← Driver.resolved (if stated.isEmpty then place.checkout else stated)
+        let missed := refusals place resolved order wanted derived (some unit)
+        if !missed.isEmpty then reasons := reasons ++ [s!"The commission of run {candidate} does not admit it: {"; ".intercalate missed}."]
     if closed.isNone then
       if let some whole := found then
         if ← matching place order wanted derived (some unit) then closed := some whole
-  return { closed, unsealed, occupied, derived }
+  return { closed, unsealed, occupied, reasons, derived }
 
 def investigate : String := "speckit-flow start " ++ "--workflow systemic-investigation "
+
+/-- The command that leads to a commission for a claim that has none. -/
+def commissionRoute (found : Found) (identity : String) : String :=
+  match found.unsealed, found.occupied with
+  | first :: _, _ => "speckit-flow next " ++ first
+  | [], _ :: _ => investigate ++ identity
+  | [], [] => investigate ++ found.derived.getD identity
 
 def requireCommission (strict : Bool) (claim : Claim) (attempted : String) : IO Json := do
   let found ← findMatching strict claim
   if let some closed := found.closed then return closed
-  let route := match found.unsealed, found.occupied with
-    | first :: _, _ => "speckit-flow next " ++ first
-    | [], _ :: _ => investigate ++ claim.identity
-    | [], [] => investigate ++ found.derived.getD claim.identity
-  throw (IO.userError
-    s!"Refused {attempted}: no matching valid commission admits {claim.workflow} for {claim.identity}. Continue with {route}.")
+  throw (IO.userError (" ".intercalate
+    (s!"Refused {attempted}: no matching valid commission admits {claim.workflow} for {claim.identity}. Continue with {commissionRoute found claim.identity}."
+      :: found.reasons)))
 
 def lines (text : String) : List String :=
   let parts := ((text.replace "\r\n" "\n").replace "\r" "\n").splitOn "\n"
@@ -968,9 +994,13 @@ def assign (repository : String) (busy : List String) : IO Json := do
   let (owner, reason) ← assignmentOwner feature issue unit ready owners
   if !reason.isEmpty then
     return idle [(issue, toJson ([s!"Unit {text (get unit "unit")} ({tasks})"] ++ reason))]
-  let command := match owner with
-    | some run => shell ["speckit-flow", "next", run]
-    | none => shell ["speckit-flow", "start", "--feature", feature, "--tasks", tasks, issue]
+  let command ← match owner with
+    | some run => pure (shell ["speckit-flow", "next", run])
+    | none => do
+      let claim : Claim := ⟨"owner-sdd", issue, some feature, Reap.names (get unit "tasks"), none⟩
+      let found ← findMatching true claim
+      pure (if found.closed.isSome then shell ["speckit-flow", "start", "--feature", feature, "--tasks", tasks, issue]
+        else commissionRoute found issue)
   return (Json.mkObj (base ++ [("feature", .str feature), ("run_id", (owner.map Json.str).getD .null),
     ("command", .str command)])).mergeObj unit
 
