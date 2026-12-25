@@ -12,7 +12,10 @@ The current directory holds everything that you need:
   the owner.
 - `files/`: the reviewed documents. A name `a__b.md` is the file `a/b.md` of the
   feature directory.
-- `before/`: the default branch of the repository as it stands.
+- `before/`: the repository before the first commit of these runs.
+- `contribution.patch`: the commits that these runs have published already, each
+  with its diff. It can hold an earlier state of the reviewed documents or a
+  changed rule. It is part of what you review and not a standard.
 - `authority/`: the published text that authorized the work, with its author
   and dates, read from GitHub. The folder is empty when the subject names no
   published text outside the repository.

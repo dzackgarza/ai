@@ -333,11 +333,13 @@ class TaskBoundCommitTest(unittest.TestCase):
         observe_route(self.workspace, args)
         program = ["speckit-flow"]
         env = self.env
-        if args[0] == "advance" and args[-1] == "accepted":
+        if args[0] == "advance" and args[-1] in ("accepted", "aligned", "aligned_replan"):
             register = Path(tempfile.mkdtemp(prefix="c-"))
             self.addCleanup(shutil.rmtree, register)
             env = {**env, **clerk_fixture.establish(register / "c")}
-            filed = clerk_fixture.design(register / "c", self.workspace, args[1], self.env)
+            filed = clerk_fixture.design(
+                register / "c", self.workspace, args[1], self.env, **({} if args[-1] == "accepted" else {"text": None})
+            )
             self.assertEqual(filed.returncode, 0, filed.stderr)
             program = [clerk_fixture.BINARY, "speckit"]
         result = subprocess.run(
