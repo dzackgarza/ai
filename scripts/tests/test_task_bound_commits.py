@@ -876,7 +876,7 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertEqual(unit["tasks"], ["T004"])
         self.land(run, feature, "T004", "task_done")
         self.assertIn("Spec-Kit-Tasks: T004", self.git("show", "-s", "--format=%B", "HEAD"))
-        self.assertIn(NEXT_UNIT_REFUSAL.format(issue=issue), self.refused_bind(run))
+        self.assertRegex(self.refused_bind(run), NEXT_UNIT_REFUSAL.format(issue=issue))
         path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
         self.assertEqual(path.read_text().count("- [x]"), 3)
 
