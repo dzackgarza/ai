@@ -519,7 +519,7 @@ Budget: 3h
 Paths: specs/051-workflow-invariants/reviews/owners.tsv, specs/051-workflow-invariants/tasks.md
 Budget: 3h
 
-- [ ] T040 id = "T040"
+- [x] T040 id = "T040"
     order = 39
     prerequisites = []
     requirements = ["R1"]
