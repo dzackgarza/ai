@@ -20,7 +20,7 @@ def reclaim (route progress : Json) : Json :=
 
 def atLeast (value limit : Json) : Bool :=
   match value, limit with
-  | .num spent, .num allowed => allowed.mantissa ≤ spent.mantissa
+  | .num spent, .num allowed => allowed.mantissa * 10 ^ spent.exponent ≤ spent.mantissa * 10 ^ allowed.exponent
   | _, _ => false
 
 def initial (seen : Json) : Json :=
