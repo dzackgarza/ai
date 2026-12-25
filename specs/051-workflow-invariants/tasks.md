@@ -454,7 +454,7 @@ Budget: 3h
 Paths: specs/051-workflow-invariants/reviews/observe.tsv, specs/051-workflow-invariants/tasks.md
 Budget: 3h
 
-- [ ] T035 id = "T035"
+- [x] T035 id = "T035"
     order = 34
     prerequisites = []
     requirements = ["R1"]
