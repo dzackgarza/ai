@@ -121,8 +121,6 @@ L18	openmath-orchestrator	recover	recover-questions.json	unjudged
 L18	openmath-orchestrator	recover	state.json	unjudged	
 L18	openmath-orchestrator	recover	recovery.md	unjudged	
 L18	openmath-orchestrator	host-work	work.json	breach	
-L1	owner-sdd	review-specification	aligned	breach	
-L1	owner-sdd	review-specification	aligned_replan	breach	
 L1	owner-sdd	review-plan	approve	breach	
 L1	owner-sdd	analyze	consistent	breach	
 L2	owner-sdd	review-product-design	review	breach	
@@ -135,8 +133,6 @@ L3	owner-sdd	review-specification	review	breach
 L3	owner-sdd	review-plan	review	breach	
 L3	owner-sdd	analyze	review	breach	
 L3	owner-sdd	audit-contribution	review	unjudged	git-push-audit-contribution
-L4	owner-sdd	review-specification	aligned	breach	
-L4	owner-sdd	review-specification	aligned_replan	breach	
 L4	owner-sdd	review-plan	approve	breach	
 L4	owner-sdd	analyze	consistent	breach	
 L5	owner-sdd	intake	plan	breach	
@@ -152,8 +148,6 @@ L5	owner-sdd	authorization	implement	breach
 L5	owner-sdd	product-ideation	framed	breach	
 L5	owner-sdd	interaction-design	proposed	breach	
 L5	owner-sdd	review-product-design	not_converged	breach	
-L5	owner-sdd	review-specification	aligned	breach	
-L5	owner-sdd	review-specification	aligned_replan	breach	
 L5	owner-sdd	review-specification	not_converged	breach	
 L5	owner-sdd	review-plan	approve	breach	
 L5	owner-sdd	analyze	consistent	breach	
@@ -161,12 +155,12 @@ L5	owner-sdd	analysis-not-converged	continue	breach
 L5	owner-sdd	frame-research	framed	breach	
 L5	owner-sdd	converge	converged	breach	
 L6	owner-sdd	review-product-design	review	unjudged	
-L6	owner-sdd	review-specification	review	breach	
+L6	owner-sdd	review-specification	review	unjudged	
 L6	owner-sdd	review-plan	review	breach	
 L6	owner-sdd	analyze	review	breach	
 L6	owner-sdd	audit-contribution	review	unjudged	
 L8	owner-sdd	review-product-design	review	unjudged	
-L8	owner-sdd	review-specification	review	breach	
+L8	owner-sdd	review-specification	review	unjudged	
 L8	owner-sdd	review-plan	review	breach	
 L8	owner-sdd	analyze	review	breach	
 L8	owner-sdd	audit-contribution	review	unjudged	
@@ -189,8 +183,6 @@ L10	owner-sdd	specify	specified	unjudged	git-commit-specify
 L10	owner-sdd	revise-spec	revised	unjudged	git-commit-revise-spec
 L10	owner-sdd	revise-spec	retained	unjudged	observe-retained-spec
 L10	owner-sdd	plan-repair	planned	unjudged	git-commit-plan-repair
-L10	owner-sdd	review-specification	aligned	breach	
-L10	owner-sdd	review-specification	aligned_replan	breach	
 L10	owner-sdd	review-specification	not_converged	breach	
 L10	owner-sdd	plan	planned	unjudged	git-commit-plan
 L10	owner-sdd	plan	retained	unjudged	observe-retained-plan
@@ -235,7 +227,6 @@ L18	owner-sdd	product-ideation	product-design.md	breach
 L18	owner-sdd	interaction-design	product-design.md	breach	
 L18	owner-sdd	review-product-design	debt.md	breach	
 L18	owner-sdd	review-product-design	review-not-converged.md	breach	
-L18	owner-sdd	review-specification	spec-review-N.md	breach	
 L18	owner-sdd	review-specification	debt.md	breach	
 L18	owner-sdd	review-specification	review-not-converged.md	breach	
 L18	owner-sdd	analyze	debt.md	breach	

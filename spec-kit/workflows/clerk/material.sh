@@ -18,8 +18,8 @@ if [ "$(field '.subject.policies | length')" = 0 ]; then
   revision=${revision:-FETCH_HEAD}
   base=${base:-$revision}
   candidate archive "$base" | tar -x -C before
+  field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
   if [ "$(field .subject.phase)" = contribution ]; then
-    field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
     field '.facts.others[]?' | while read -r commit; do
       candidate show --stat --format='commit %H%nrun %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)%n%n%B' "$commit"
     done > others.txt

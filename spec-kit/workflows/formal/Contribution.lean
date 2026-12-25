@@ -23,7 +23,8 @@ structure Documents where
   returns : String
 
 def documents : List Documents := [
-  ⟨"review-product-design", "design", ["accepted"], "redesign"⟩]
+  ⟨"review-product-design", "design", ["accepted"], "redesign"⟩,
+  ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair"⟩]
 
 /-- The reviews after which the author can close a loop of documents that no review accepted. -/
 def rounds : Nat := 3
