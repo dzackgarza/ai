@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.6.0
+  version: 1.7.0
   description: Ground a workflow intervention in recorded cases and check delivery against its agreed scope.
 requires:
   speckit_version: '>=1.4.4'
@@ -297,15 +297,17 @@ steps:
             type: gate
             verdict_input: evaluate_result
             message: |-
-              Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?
+              Read the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?
 
-              The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }} Choose revise when the step still accepts the shortcut, when none stands where the plan could supply a check or a result, or when the design makes up what a known mechanism already does.
+              The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }}
 
               {{ steps.installed.output.data.after }}
 
-              Compare the delivered change or justified reuse with the plan, recorded case and latest request.md. Check the consequences of corrections at the affected caller. Record the result in {{ steps.observations.output.data.path }} with its evidence, risks and next comparison; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Choose revise for a concrete omission. Choose complete when the agreed delivery and required checks are satisfied. A delivered design can close while a broken build still needs recovery at its own owner.
+              Compare the delivery with the plan, the recorded case and the latest request.md. For a gap that you see yourself select revise. It needs no review, and the next pass takes the gap up.
 
-              Report the requested result and material limits only. Use delivery records for design status. Future comparisons belong to ordinary management. A regression can warrant a new intervention without reopening the historical delivery.
+              You wrote the definition, so you don't judge it. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program gives the clerk the definition before and after the change, the rows that the build computes for it and the answers of your plan on the decision. A reviewer that you do not brief judges each new step by the four questions of docs/workflow-laws.md, and each row that only your declaration closes. The command waits and prints the filed answer; run it again when your shell stops first. Select complete only when the form contribution-review is filed as aligned for the definition as it is installed now: the program reads the register and refuses the word otherwise. After an adverse review select revise, and record its holding findings in {{ steps.observations.output.data.path }} at the next pass. When no review can be had, record the reason with speckit-flow block.
+
+              A delivered design can close while a broken build still needs recovery at its own owner. Report the requested result and material limits only. Future comparisons belong to ordinary management.
 
               {{ steps.proposal.output.data.content }}
 
@@ -315,31 +317,6 @@ steps:
               - revise
               - reject
             on_reject: retry
-          - id: git-commit-evaluate
-            type: shell
-            strict: true
-            output_format: json
-            env:
-              SPECKIT_GIT_RUN: '{{ context.run_id }}'
-              SPECKIT_GIT_STEP: git-commit-evaluate
-            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
-          - id: git-push-evaluate
-            type: shell
-            strict: true
-            timeout: 3600
-            output_format: json
-            env:
-              SPECKIT_GIT_RUN: '{{ context.run_id }}'
-              SPECKIT_GIT_STEP: git-push-evaluate
-            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
-          - id: comparison
-            type: shell
-            strict: true
-            output_format: json
-            env:
-              DOCUMENT: research.md
-              RUN: '{{ context.run_id }}'
-            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
     id: design
     type: do-while
     condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice == ''revise'' }}'

@@ -23,6 +23,7 @@ def clerkReviews : List (String × List String) := [
   ("research-task", ["await-delivery-review", "await-mathematical-delivery-review", "await-result-review"]),
   ("source-transfer", ["independent-review"]),
   ("systemic-investigation", ["await-causal-review"]),
+  ("workflow-design", ["evaluate"]),
   ("writing", ["independent-review"])]
 
 def sessionReviews : List (String × List String) := [

@@ -1,5 +1,6 @@
 import RegisterDesk
 import SpeckitBase
+import Design
 
 open Lean
 open OpenMath.Wire
@@ -28,7 +29,8 @@ def documents : List Documents := [
   ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair", none⟩,
   ⟨"review-plan", "plan", ["approve"], "repair", none⟩,
   ⟨"analyze", "analysis", ["consistent"], "repair", some "analysis-not-converged"⟩,
-  ⟨"review-decomposition", "decomposition", ["accepted"], "repair", none⟩]
+  ⟨"review-decomposition", "decomposition", ["accepted"], "repair", none⟩,
+  ⟨"evaluate", "definition", ["complete"], "revise", none⟩]
 
 def kindAt (gate : String) : Option Documents :=
   documents.find? fun kind => kind.gate == gate || kind.closes == some gate
@@ -90,11 +92,43 @@ def division (run : String) : IO (List (String × String)) := do
     found := found ++ [(name, content)]
   return found
 
+/-- The checkout whose workflow definitions every run on this host uses. -/
+def library : IO String := do return (← Design.home) ++ "/ai"
+
+/-- A definition as it stands in that checkout and as it stood when the work began, the questions of the laws as
+the run read them before the plan, the rows that the build computes for the definition from the conduct
+that its author declared, and what the author's plan says of the bound decision. The run records each of them from a
+program, so its author states nothing here. The plan and the feature stay out: their repository can be private. -/
+def definition (run : String) : IO (List (String × String)) := do
+  let state ← Stage.stateOf run
+  let data := fun step => get (get (get (get state "step_results") step) "output") "data"
+  let name := text (get (data "installed") "name")
+  let place ← Design.definitionOf name
+  if name.isEmpty || !(← Stage.isFile place) then refused s!"Run {run} has no installed definition. The review reads it."
+  let root ← library
+  let git := fun arguments => Design.git (#["-C", root] ++ arguments)
+  let path := s!"spec-kit/workflows/{name}.yml"
+  let started := text (get (← Stage.stateOf ((← runsOf run).getLastD run)) "created_at")
+  let earlier := (← git #["rev-list", "-1", s!"--before={started}", "HEAD"]).trimAscii.toString
+  let before ← if earlier.isEmpty || blank (← git #["ls-tree", "--name-only", earlier, "--", path]) then pure []
+    else (fun content => [("before.yml", content)]) <$> git #["show", s!"{earlier}:{path}"]
+  let list := (← IO.FS.readFile (root ++ "/spec-kit/workflows/breaches.tsv")).splitOn "\n"
+  let listed := list.zipIdx.filterMap fun (line, index) =>
+    if index == 0 || (line.splitOn "\t")[1]? == some name then some line else none
+  let plan := Json.mkObj (("route", get (get (get (get state "step_results") "plan") "output") "choice")
+    :: ["name", "decision", "before", "shortcut", "refused_by", "not_done", "standard"].map
+      fun key => (key, get (data "proposal") key))
+  for key in ["shortcut", "standard"] do ownWords run "work.md" (text (get (data "proposal") key))
+  let questions := text (get (data "authority") "questions")
+  if blank questions then refused s!"Run {run} did not record the questions of the laws. They are the standard of the review."
+  return before ++ [("after.yml", ← IO.FS.readFile place), ("standard.md", questions ++ "\n"), ("breaches.tsv", "\n".intercalate listed ++ "\n"), ("design.json", plan.pretty ++ "\n")]
+
 /-- The documents of a review: the design of the run and, after the design, each text of its feature, and before these the division of
 a unit when that is reviewed. The list of
 findings that hold nothing, `debt.md`, is written after a review, so it is none of them. A name in the request
 has no directory, so `a/b.md` becomes `a__b.md`. -/
 def filesOf (run phase : String) (feature : Option String) : IO (List (String × String)) := do
+  if phase == "definition" then return ← definition run
   let design := Stage.runs / run / "product-design.md"
   let mut found ← if phase == "decomposition" then division run else pure []
   if ← Stage.isFile design then
@@ -125,13 +159,15 @@ def documentsAsked (run phase : String) : IO Asked := do
   let state ← Stage.stateOf run
   let claim ← Stage.runContext run state
   let remote := (← Stage.destination).getD "origin"
-  let repository := Stage.remoteSlug (← Stage.git ["remote", "get-url", "--push", remote])
+  let shared := phase == "definition"
+  let repository := Stage.remoteSlug (← if shared then Design.git #["-C", ← library, "remote", "get-url", "--push", "origin"]
+    else Stage.git ["remote", "get-url", "--push", remote])
   let files ← filesOf run phase claim.feature
   let owner ← if phase == "decomposition" then dividedBy run else pure run
   let request := Stage.runs / owner / "request.md"
   let divided ← if owner == run then pure "" else (locator ·.identity) <$> (Stage.stateOf owner >>= Stage.runContext owner)
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
-  let stated := [locator claim.identity, divided, claim.feature.getD "", locator (text (get (get state "inputs") "plan_authority"))]
+  let stated := if shared then ["docs/workflow-laws.md"] else [locator claim.identity, divided, claim.feature.getD "", locator (text (get (get state "inputs") "plan_authority"))]
   let subject := Json.mkObj [("phase", .str phase), ("repository", .str repository), ("runs", toJson (← runsOf run)),
     ("unit", .str claim.identity), ("revision", .null), ("commits", .null),
     ("authority", toJson ((stated.filter (!blank ·)).eraseDups)), ("policies", .arr #[]), ("request", digest),

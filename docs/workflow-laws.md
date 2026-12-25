@@ -350,7 +350,7 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 
 | Law | Mechanism today | Cheapest route that is accepted |
 | --- | --- | --- |
-| L1, L4 | A gate that needs the review of a contribution (`owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`), the research gates and the causal review read only the [register](review-register.md). The reviewer files the verdict with the clerk. | The other gates record the word that the author types. `owner-sdd` before the implementation, `decompose`: type the accepting word. `drive-agent`: file a statement that names a look that did not take place; the clerk adds the commits and their verdicts, but nobody observes the look. `workflow-design` `evaluate`, `systemic-investigation` `diagnosis-delivery`: judge the own work complete. |
+| L1, L4 | A gate that needs the review of a contribution (`owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`), the research gates and the causal review read only the [register](review-register.md). The reviewer files the verdict with the clerk. | The other gates record the word that the author types. `owner-sdd` before the implementation, `decompose`: type the accepting word. `drive-agent`: file a statement that names a look that did not take place; the clerk adds the commits and their verdicts, but nobody observes the look. `systemic-investigation` `diagnosis-delivery`: judge the own work complete. |
 | L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary results. Each gate that would otherwise accept only success also takes `not_done`: the run ends as not complete, and a successor takes the work up ([Author.lean](../spec-kit/workflows/formal/Author.lean), `honestly`). | An `owner-sdd` author that finds a gap at `converge` or reports an adverse review gets more work from the same run. |
 | L18, L7 | Reviews: a user of its own files and signs them, and each reader checks every entry. Programs observe a few other facts themselves: commits, pushes, Lean checks, confirmed messages. Run records are ordinary files that every agent can write. The clerk also files and signs each research assignment, but the acceptance comment that it names is typed under a login that agents share. | Write or correct the file by hand: each row of the next table. |
 | L10 | Program checks behind some gates: Lean comparison, commit, push, published head, receipts, and the planned commands of a unit before its commit in `owner-sdd`. | `research-task`: a file of the right name passes for a falsification or a diagnosis. `coordinate-workstream`: any existing commit or completed run passes as evidence (W6-103). |
@@ -364,7 +364,7 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 | L13 | A run keeps its workflow and its bound task. | Select the route and the exemptions oneself. |
 | L16 | None | Say nothing. No step asks what is missing or doubtful. |
 | L6 | A reviewer from the register gets only the request, the commits and the earlier reviews. | Settle a question in messages that the run record does not contain. |
-| L14 | None | No accepted work is checked a second time. The writer of a workflow definition also judges it. |
+| L14 | `workflow-design` closes only on a filed review of the installed definition by the clerk's reviewer. | No accepted work is checked a second time. Change a definition without a `workflow-design` run: the build then compares only the list of breaches. |
 | L5 | An entry of the register names the user that filed it, which `sudo` tells the clerk. | Everywhere else the submitter is not recorded. |
 
 ### The breaches, computed
@@ -381,13 +381,16 @@ can therefore make a law broken, but not kept. So the list has two kinds of row,
 
 - `breach`: an agent can pass there without the work, or its word is taken for a fact.
 - `unjudged`: the author says that the law is kept, and nobody else has judged it. The row names the
-  step that is said to observe the fact. Whoever reviews the definition has to read that step. No
-  review of a definition is on the record yet, so no such row can be closed today. A result that is
+  step that is said to observe the fact. Whoever reviews the definition has to read that step: the
+  review at the end of `workflow-design` gets these rows. The list itself takes no entry from the
+  register yet, so an accepted review leaves the row in place. A result that is
   declared to state nothing, and a file that the brief is said only to use, have such a row too.
 
 The list is compared in both directions with the one that the change started from.
 
-- A new breach fails the build.
+- A new breach fails the build. One kind is accepted: what a first review still lacks, in a workflow
+  whose work nobody but its author looked at before. The graver row is gone then, and a refusal would
+  make it cheaper to stay without a review.
 - A row that is gone fails the build, unless the workflow itself gives the reason. The build reads the
   reason from the text of the workflow before and after: the result or the file no longer exists, a
   new or changed command now stands behind it, or the clerk takes a form there. For a missing "not
@@ -422,7 +425,7 @@ the reviewer as well: a gate or a result under a new name, declared to state not
 
 [Forms.lean](../spec-kit/workflows/formal/Forms.lean) holds the forms. It also shows that a workflow can
 keep every law at once. The build refuses a gate that rests on a form until a program takes that form
-(`Form.taken`). The clerk takes the forms for the review of a contribution, a product design, a specification, a plan, the documents of a feature together, a decomposition and a research candidate.
+(`Form.taken`). The clerk takes the forms for the review of a contribution, a product design, a specification, a plan, the documents of a feature together, a decomposition, a workflow definition and a research candidate.
 
 ### Records that agents write
 
