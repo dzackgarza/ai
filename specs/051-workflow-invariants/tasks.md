@@ -787,4 +787,56 @@ Budget: 3h
     goals = []
     description = "Find the missing invariants of the generator of the workflow definitions and proofs. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Generate.lean. Full text: [records/units/T060.md](records/units/T060.md)."
     acceptance = "```console\n$ just check-review generate unnamed\n```"
+
+### Unit 61: T061
+Paths: scripts/tests/clerk_fixture.py, scripts/tests/task_fixture.py, scripts/tests/test_owner_sdd_gate_options.py, spec-kit/workflows/formal/Contribution.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
+Budget: 4h
+
+- [ ] T061 id = "T061"
+    order = 60
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A run binds a task only when the register has a review for each review gate that it passed. Role: repair. Agent: open-high. Proves: law L18 at the gates for documents. Full text: [records/units/T061.md](records/units/T061.md)."
+    acceptance = "```console\n$ just generate-workflows\n$ just test-file scripts/tests/test_owner_sdd_gate_options.py\n$ just test-file scripts/tests/test_returned_units.py\n```"
+
+### Unit 62: T062
+Paths: docs/workflow-laws.md, scripts/tests/test_reviewed_planning.py, scripts/tests/test_workflow_design.py, spec-kit/workflows/README.md, spec-kit/workflows/breaches.tsv, spec-kit/workflows/formal/Contribution.lean, spec-kit/workflows/formal/Definitions/WorkflowDesign.lean, spec-kit/workflows/formal/WorkflowDesign.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/workflow-design.yml, specs/051-workflow-invariants/invariants.md, specs/051-workflow-invariants/invariants.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 6h
+
+- [ ] T062 id = "T062"
+    order = 61
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A changed workflow definition is reviewed before it reaches main. Role: repair. Agent: open-high. Proves: L1-02. Full text: [records/units/T062.md](records/units/T062.md)."
+    acceptance = "```console\n$ just generate-workflows\n$ just check-invariants L1-02\n$ just test-file scripts/tests/test_reviewed_planning.py\n```"
+
+### Unit 63: T063
+Paths: docs/workflow-laws.md, scripts/tests/test_reviewed_planning.py, spec-kit/workflows/formal/Generate.lean, spec-kit/workflows/formal/Judged.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/invariants.md, specs/051-workflow-invariants/invariants.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T063 id = "T063"
+    order = 62
+    prerequisites = ["T062"]
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A reviewed workflow definition changes on main only with a new review. Role: repair. Agent: open-high. Proves: L1-02. Full text: [records/units/T063.md](records/units/T063.md)."
+    acceptance = "```console\n$ just generate-workflows\n$ just check-invariants L1-02\n$ just test-file scripts/tests/test_reviewed_planning.py\n```"
+
+### Unit 64: T064
+Paths: docs/coordinating-agents.md, scripts/tests/test_session.py, spec-kit/workflows/breaches.tsv, spec-kit/workflows/drive-agent.yml, spec-kit/workflows/formal/Definitions/DriveAgent.lean, spec-kit/workflows/formal/Flow.lean, spec-kit/workflows/formal/Session.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/lakefile.toml, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/invariants/Cases/W6_037.lean, specs/051-workflow-invariants/invariants.md, specs/051-workflow-invariants/invariants.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 5h
+
+- [ ] T064 id = "T064"
+    order = 63
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A program observes that a driven session started and ended. Role: repair. Agent: open-high. Proves: W6-033, W6-034, W6-037. Full text: [records/units/T064.md](records/units/T064.md)."
+    acceptance = "```console\n$ just generate-workflows\n$ just check-invariants W6-037 W6-033 W6-034\n$ just test-file scripts/tests/test_session.py\n```"
 <!-- itree-task-document:v1:end -->
