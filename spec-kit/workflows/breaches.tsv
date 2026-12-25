@@ -141,7 +141,6 @@ L4	owner-sdd	review-specification	aligned	breach
 L4	owner-sdd	review-specification	aligned_replan	breach	
 L4	owner-sdd	review-plan	approve	breach	
 L4	owner-sdd	analyze	consistent	breach	
-L4	owner-sdd	await-decomposition	decomposed	breach	
 L5	owner-sdd	intake	plan	breach	
 L5	owner-sdd	intake	checklist	breach	
 L5	owner-sdd	intake	tasks	breach	
@@ -163,7 +162,6 @@ L5	owner-sdd	review-plan	approve	breach
 L5	owner-sdd	analyze	consistent	breach	
 L5	owner-sdd	analysis-not-converged	continue	breach	
 L5	owner-sdd	frame-research	framed	breach	
-L5	owner-sdd	await-decomposition	decomposed	breach	
 L5	owner-sdd	converge	converged	breach	
 L6	owner-sdd	review-product-design	review	breach	
 L6	owner-sdd	review-specification	review	breach	
@@ -211,7 +209,7 @@ L10	owner-sdd	execute	prepare_focused	unjudged
 L10	owner-sdd	execute	task_done	unjudged	git-commit-execute
 L10	owner-sdd	execute	executed	unjudged	observe-finished
 L10	owner-sdd	unit-landed	next_unit	unjudged	
-L10	owner-sdd	await-decomposition	decomposed	breach	
+L10	owner-sdd	await-decomposition	decomposed	unjudged	observe-decomposition
 L10	owner-sdd	converge	converged	breach	
 L10	owner-sdd	deliver	delivered	unjudged	observe-delivery
 L11	owner-sdd	review-product-design	review	breach	

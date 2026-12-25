@@ -184,6 +184,42 @@ class ObservedClaimsTest(unittest.TestCase):
         self.bound("```console\n$ git diff --stat HEAD~1\n```")
         self.assertIn("git diff --stat HEAD~1", self.observe("planned").stderr)
 
+    def test_a_split_task_continues_only_on_the_published_split_of_a_finished_decomposition(self):
+        runs = self.work / ".specify/workflows/runs"
+        child = runs / "4e5f6a7b/state.json"
+        child.parent.mkdir(parents=True)
+        self.assertIn("has taken no decomposition run", self.observe("decomposed").stderr)
+        record = runs / RUN / "state.json"
+        state = json.loads(record.read_text())
+        state["inputs"]["decompositions"] = "4e5f6a7b"
+        record.write_text(json.dumps(state))
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=self.work, env=self.env,
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+        def finished(status="completed", parent=RUN, choice="decomposed", replaced=("T003",), commit=head):
+            child.write_text(json.dumps({
+                "run_id": "4e5f6a7b", "workflow_id": "decompose", "status": status,
+                "inputs": {"parent_run": parent},
+                "step_results": {
+                    "plan-decomposition": {"output": {"choice": choice}},
+                    "git-commit-write-tasks": {
+                        "output": {"data": {"replacements": list(replaced), "commit": commit}}
+                    },
+                },
+            }))
+            return self.observe("decomposed")
+
+        seen = finished()
+        self.assertEqual(seen.returncode, 0, seen.stderr)
+        self.assertEqual(json.loads(seen.stdout), {"decomposed": "4e5f6a7b"})
+        for refused in (
+            {"status": "paused"}, {"parent": "99999999"}, {"choice": "planning_flaw"}, {"replaced": ()},
+        ):
+            self.assertIn("is not a completed decomposition", finished(**refused).stderr, refused)
+        self.assertIn("are not in HEAD", finished(commit="0" * 40).stderr)
+
     def test_a_run_has_finished_when_no_open_task_of_its_work_is_left(self):
         self.assertIsNone(json.loads(self.observe("finished").stdout)["finished"])
         tasks = self.work / FEATURE / "tasks.md"

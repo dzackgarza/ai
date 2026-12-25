@@ -355,6 +355,31 @@ def finished (run : String) : IO Json := do
   if let some reason ← unfinished run state then throw (IO.userError reason)
   return Json.mkObj [("finished", if hasTaskList state then .bool true else .null)]
 
+/-- The reviewed subtasks that a finished decomposition run published for the run that waits for it. -/
+def split (run : String) (child : Json) : Option Json :=
+  let published := get (get (get (get child "step_results") "git-commit-write-tasks") "output") "data"
+  let found := if Reap.has published "skipped" then get published "split" else published
+  if get child "workflow_id" == .str "decompose" && get child "status" == .str "completed"
+      && get (get child "inputs") "parent_run" == .str run
+      && choiceOf child "plan-decomposition" == .str "decomposed"
+      && !(Reap.names (get found "replacements")).isEmpty
+  then some published else none
+
+/-- The run says that its task is split: the decomposition run that it took is finished, and HEAD holds the
+subtasks that this decomposition published. -/
+def decomposed (run : String) : IO Json := do
+  let taken := text (get (get (← stateOf run) "inputs") "decompositions")
+  let some child := filled ((taken.splitOn ",").getLastD "")
+    | throw (IO.userError s!"Run {run} has taken no decomposition run, so nothing shows that its task is split.")
+  let some published := split run (← stateOf child)
+    | throw (IO.userError (s!"{child} is not a completed decomposition of {run} with published subtasks. "
+        ++ s!"Complete it and run speckit-flow resume {run}."))
+  if let some commit := filled (text (get published "commit")) then
+    if !(← ancestor commit "HEAD") then
+      throw (IO.userError (s!"The subtasks that {child} published in {commit} are not in HEAD. "
+        ++ s!"Bring that commit into the branch and run speckit-flow resume {run}."))
+  return Json.mkObj [("decomposed", .str child)]
+
 def run (arguments : List String) : IO Json := do
   let name ← setting "SPECKIT_GIT_RUN"
   if !currentRun name then throw (IO.userError "An observer needs the current native run.")
@@ -368,7 +393,8 @@ def run (arguments : List String) : IO Json := do
   | ["reproduced"] => reproduced name
   | ["finished"] => finished name
   | ["repaired"] => repaired name
-  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired")
+  | ["decomposed"] => decomposed name
+  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe decomposed")
 
 def main (arguments : List String) : IO UInt32 := do
   match ← (run arguments).toBaseIO with

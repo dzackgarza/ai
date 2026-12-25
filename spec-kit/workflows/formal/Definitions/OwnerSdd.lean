@@ -511,13 +511,23 @@ def workflow : Workflow := {
               first := "decomposed",
               alternatives := ["planning_flaw"],
               conduct := {
-                outcomes := [.relayed "decomposed" .report .worker, .setback "planning_flaw"],
+                outcomes := [.shown "decomposed" "observe-decomposition", .setback "planning_flaw"],
                 uses := ["too-large-TASKS.md", "too-large-unit.md"] },
               brief := .start ("Work unit: {{ inputs.work_unit }}. The unit reported in too-large-TASKS.md, or in too-large-unit.md for the whole work of a run without a task list, is too large, and implementation does not continue until a completed decomposition run exists for it. You attempted the unit, so you do not plan its decomposition. Use the same checkout, bound feature directory and task IDs from this run's binding. For the whole work of a run without a task list, omit --tasks and name a new feature directory specs/NAME that holds no tasks.md: the decomposition creates the task list there, and this run then binds and lands its units. Start the decomposition workflow for this run with ") "decompose" (" --parent RUN_ID --feature FEATURE_DIRECTORY --tasks TASKS decompose (RUN_ID is this run's run_id) and follow its gates to completion; it delegates the planning and its review to fresh agents (runbook, Task decomposition). Do not implement, commit or edit the task list meanwhile. When that run has completed, advance this gate with --decomposition DECOMPOSITION_RUN_ID and the result of that run: decomposed when its reviewed subtasks replaced the unit in the task list or formed the new task list, and implementation continues with the first of them; planning_flaw when its reviewed finding is that the acceptance of the unit cannot stand. planning_flaw ends this run: continue the same work unit with speckit-flow start --supersede RUN_ID WORK_UNIT and the revise route, which returns it to product design and specification review. The acceptance of the unit is changed nowhere else.")
             },
             .branch "planning-flaw" (condition! "{{ steps.await-decomposition.output.choice == 'planning_flaw' }}") [
               .halt "task-planning-flaw-failure" "A reviewed decomposition found a planning flaw in the acceptance of a task; continue this work unit in a successor run on the revise route" false true
-            ] []
+            ] [
+              .shell "observe-decomposition" {
+                json := true,
+                timeout := some 120,
+                env := [
+                  ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
+                  ("SPECKIT_GIT_STEP", "observe-decomposition")
+                ],
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe decomposed"
+              }
+            ]
           ] []
         ],
         .shell "guard-commission-converge" {
