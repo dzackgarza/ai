@@ -116,10 +116,55 @@ class ReviewRegisterTests(unittest.TestCase):
         )
 
     def test_the_clerk_reads_the_facts_itself(self):
-        self.refused(self.request(revision="1" * 40), "GitHub does not have commit")
+        self.refused(self.request(revision="1" * 40), "GitHub does not have 1111")
         self.refused(self.request(runs=["run-2"]), "No commit up to")
         self.refused(self.request(repository="other/project"), "")
         self.assertEqual(clerk_fixture.entries(self.place), [])
+
+    def supervise(self, kind, answer, run="drive-1", place="gate", role="worker", **fields):
+        form = {"run": run, "place": place, "kind": f"supervision-{kind}", "answer": answer, **fields}
+        return clerk_fixture.file(self.place, role, "supervise", form)
+
+    def test_a_supervisor_states_what_it_saw_and_the_clerk_adds_the_commits_and_the_verdicts(self):
+        opening = {"repository": "dzackgarza/project", "branch": "session", "writers": []}
+        visit = {"reason": "event", "read": ["the diff"], "findings": [], "actions": [], "unread": ["the chat"]}
+        settlement = {"open": [], "next": "Start T003."}
+        bare = str(self.place / "github/dzackgarza/project")
+
+        def push(revision):
+            self.git("push", "-qf", bare, f"{revision}:refs/heads/session")
+
+        self.refused(self.supervise("opening", opening), "GitHub does not have refs/heads/session")
+        start = self.git("rev-parse", "main^")
+        push(start)
+        self.refused(self.supervise("visit", visit), "File supervision-opening of drive-1 first")
+        self.refused(self.supervise("opening", opening, role="reviewer"), "does not file this form")
+        self.refused(self.supervise("opening", {**opening, "branch": "--upload-pack=x"}), "")
+        self.filed(self.supervise("opening", opening), 1)
+        self.refused(self.supervise("opening", opening), "is open already")
+        self.refused(self.supervise("visit", {**visit, "verdict": "aligned"}), "")
+        self.refused(self.supervise("visit", {**visit, "reason": "all is well"}), "")
+        self.refused(self.supervise("visit", visit, commits=[]), "A supervision form holds")
+
+        push(self.credited)
+        self.filed(self.supervise("visit", visit), 2)
+        self.filed(self.supervise("visit", visit), 3)
+        self.filed(self.request(), 4)
+        self.filed(self.review(request=4), 5)
+        self.filed(self.supervise("settlement", settlement, place="settle"), 6)
+        self.filed(self.review(request=4, model="fixture/two"), 7)
+        self.filed(self.supervise("settlement", settlement, place="settle"), 8)
+        push(start)
+        self.filed(self.supervise("visit", visit), 9)
+
+        opened, first, second, _, _, half, _, whole, back = clerk_fixture.entries(self.place)
+        self.assertEqual((opened["revision"], opened["commits"]), (start, []))
+        self.assertEqual((first["commits"], first["rewritten"]), ([self.revision, self.credited], False))
+        self.assertEqual(second["commits"], [])
+        unread = {"commit": self.credited, "outcome": "not reviewed"}
+        self.assertEqual(half["commits"], [{"commit": self.revision, "outcome": "not reviewed"}, unread])
+        self.assertEqual(whole["commits"], [{"commit": self.revision, "request": 4, "outcome": "aligned"}, unread])
+        self.assertEqual((back["revision"], back["commits"], back["rewritten"]), (start, [], True))
 
     def test_documents_are_judged_by_the_rules_before_their_run(self):
         text = "The reader sees a.txt.\n"

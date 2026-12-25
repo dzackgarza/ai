@@ -34,8 +34,8 @@ own environment, and the gate reads that entry. All rows of the gate then leave 
 files that repeat the review. An open finding is listed by the registry from the filed reviews, so
 `debt.md` and `review-not-converged.md` go too. For `not_converged` and `continue`, someone other
 than the author decides that the work goes on with open findings.
-For `drive-agent` the forms `waking`, `visit` and `settlement` are written in
-[Forms.lean](../../spec-kit/workflows/formal/Forms.lean). The clerk does not take them yet.
+`drive-agent` has no verdict of its own any more: its supervisor files statements, and the clerk adds the
+commits and what the register says of each.
 
 Who: The registry and its forms. The program around the clerk has one owner at a time. Do not start a second version of it.
 

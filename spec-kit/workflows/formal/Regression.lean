@@ -53,7 +53,7 @@ def main : IO Unit := do
       conduct := { outcomes := [.judged "done" .approval form] }}]}
   IO.ofExcept (resting Forms.contribution "The reviewer files contribution-review.").validate
   bad (resting Forms.contribution "Select done.")
-  bad (resting Forms.visit "Select done with supervision-visit.")
+  bad (resting {Forms.visit with id := "supervision-note"} "Select done with supervision-note.")
   let gate : Laws.Conduct := { outcomes := [.claim "done"], writes := ["notes.md"] }
   unless Laws.Law.all.filter (!gate.keeps ·) == [.namedAuthor, .claimantProves, .failureCheap, .onlyClerkWrites] do
     throw (IO.userError "a bare claim keeps a law that it breaks")

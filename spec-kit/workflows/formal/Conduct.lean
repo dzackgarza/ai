@@ -77,7 +77,8 @@ def Form.schema (f : Form) : Schema :=
 
 /-- The forms that a program takes and files today. Whoever makes the program take one enters it here,
 in the same change. A gate cannot rest on any other. -/
-def Form.taken : List String := ["contribution-review", "policy-review"]
+def Form.taken : List String := ["contribution-review", "policy-review",
+  "supervision-opening", "supervision-visit", "supervision-settlement"]
 
 /-- What a result of a gate does. -/
 inductive Act where
@@ -190,6 +191,8 @@ def relayed (choice : String) (act : Act := .approval) (source : Party := .revie
 /-- The reviewer filed the verdict with the clerk, and the program reads the entry. -/
 def judged (choice : String) (act : Act) (form : Form) : Outcome :=
   { choice, act, basis := .filed form, source := some .reviewer }
+/-- The one that answers filed the statement with the clerk, which adds what it looked up. -/
+def stated (choice : String) (form : Form) : Outcome := { choice, act := .report, basis := .filed form }
 def approved (choice : String) : Outcome := { choice, act := .approval }
 def overruled (choice : String) : Outcome := { choice, act := .overrule }
 def exempted (choice : String) : Outcome := { choice, act := .exempt }
