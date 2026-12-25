@@ -2923,6 +2923,10 @@ A Spec Kit constitution should normally include:
 
 ## Authoring workflows
 
+The [tool for authoring checked workflows](../../docs/workflow-authoring-tool.md) has its goal,
+requirements and plan in one document. It replaces the plan to prove statements about each program. The
+rest of this section describes the definitions that exist today.
+
 The [assurance register](formal/Assurance.md) links each of the 115
 historical requirements to its checked theorems and assumptions. Its
 source is [Assurance.lean](formal/Assurance.lean). A requirement counts as
