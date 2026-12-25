@@ -32,7 +32,10 @@ def installable : List String :=
    "scripts/tests/test_install_delivered_source.py", "scripts/tests/test_native_conflict_resolution.py",
    "scripts/tests/test_openmath_allocate.py",
    "scripts/tests/test_openmath_cycle_reap.py", "scripts/tests/test_openmath_disk_due.py",
-   "scripts/tests/test_openmath_orchestrator.py", "scripts/tests/test_orchestrator_permissions.py",
+   "scripts/tests/openmath_orchestrator_case.py", "scripts/tests/test_openmath_orchestrator.py",
+   "scripts/tests/test_openmath_orchestrator_prerequisites.py", "scripts/tests/test_openmath_orchestrator_recovery.py",
+   "scripts/tests/test_openmath_orchestrator_repairs.py", "scripts/tests/test_openmath_orchestrator_waits.py",
+   "scripts/tests/test_orchestrator_permissions.py",
    "scripts/tests/test_owner_sdd_gate_options.py", "scripts/tests/test_publication_config_boundary.py",
    "scripts/tests/test_reclaim.py", "scripts/tests/test_repository_issue_cycle.py",
    "scripts/tests/test_repository_issue_cycle_reap.py", "scripts/tests/test_research_task_workflow.py",
@@ -431,7 +434,7 @@ def delivered (author target : String) : IO UInt32 := do
     installPreparation primary
     return 3
   let state ← nativeState author
-  require (["aligned", "findings_applied"].contains (text (get (← receipt state "audit-contribution" "gate") "choice")))
+  require (get (← receipt state "audit-contribution" "gate") "choice" == .str "aligned")
     "Native contribution was not accepted"
   let push ← receipt state "git-push-audit-contribution" "shell"
   let published ← revision (get (get push "data") "published")

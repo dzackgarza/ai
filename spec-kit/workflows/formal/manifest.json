@@ -1,237 +1,512 @@
 {
   "generated": {
-    "spec-kit/workflows/formal/Assurance.md": "d75c219ed7a321c812a03671f63b2c67b405c94779b9a7e89e41cb4a36f1984b",
-    "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
+    "spec-kit/workflows/formal/Assurance.md":
+      "c47d857b0458f84d63b958ce22e2101a2067331838dd638b4bae325db18c9ba1",
+    "spec-kit/workflows/openmath-cycle/OrderedSystem.tla":
+      "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
   "installed": {
-    ".specify/extensions/mathematical-research/workflows/branch.yml": "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
-    ".specify/extensions/mathematical-research/workflows/campaign.yml": "74d2df0c64680560ff178aaeca49ac0a7f234d30e9f65d1208997764104991b7",
-    ".specify/extensions/mathematical-research/workflows/concept-task.yml": "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
-    ".specify/extensions/mathematical-research/workflows/concepts.yml": "89a5e21816eb2d7144878a5f892ed63805090b3018de4381e20c9389dc3bdd0e",
-    ".specify/extensions/mathematical-research/workflows/controls.yml": "13b0ed95dc96eb2ac7af56a8b7afa2380c06b00783a8be3bfec4d413ba39e309",
-    ".specify/extensions/mathematical-research/workflows/dispatch.yml": "38c85d6438fee4989cef63e1bcefe6fb9d8059ad77cf02b2474b9aaad28e5a28",
-    ".specify/extensions/mathematical-research/workflows/execute.yml": "11917ece71c843728efef8c00ae65c824e413848baf77f50838506be2153bb84",
-    ".specify/extensions/mathematical-research/workflows/exploration-lane.yml": "f786ef62c1393582ceaaab24cb4b8ca78e2ab2f2bae9b8653f0145521000ee8f",
-    ".specify/extensions/mathematical-research/workflows/exploration.yml": "7b57278098d03336f9f7b26ebd2fa56520ec9910a30dd4f1fdc886c3cb2558b2",
-    ".specify/extensions/mathematical-research/workflows/exposition.yml": "634fa1c9d028ff4d1487f8e6204d381f7c38dc7309a10ab0d9a76a35e2a0833c",
-    ".specify/extensions/mathematical-research/workflows/external.yml": "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
-    ".specify/extensions/mathematical-research/workflows/formalization.yml": "e0fc5f5d197ad04951ceb7bacbaef0b11dc21d6bc0f857512390ebb59f1bb755",
-    ".specify/extensions/mathematical-research/workflows/formulation.yml": "3b3efc0a1f9f69fafe703db9bfce461d5d0c79a7f983c1d56d6550859d612a75",
-    ".specify/extensions/mathematical-research/workflows/integration.yml": "d37acf7faa8e7fdc33cf533cf5f88e1dd9e49ea2864a61258367230561374947",
-    ".specify/extensions/mathematical-research/workflows/manuscript-review-task.yml": "6b61aed0439d248b055dc233002f55ca9799ee47f9eb3aa7776bd1efae00f93d",
-    ".specify/extensions/mathematical-research/workflows/manuscript-review.yml": "181e484d70757983530590089ceee7be4991ae77e71f5010ae85d1a49eeb9004",
-    ".specify/extensions/mathematical-research/workflows/reconstruction.yml": "9c516c8ea8f9d15a8f6b2e4bfce6ad3b226e1cadfdd57364b96c788bcb2934da",
-    ".specify/extensions/mathematical-research/workflows/recovery.yml": "f35eca613c3f618db4d8e25689e30ec2c5997a19d0f730bda655e94732b34515",
-    ".specify/extensions/mathematical-research/workflows/repair.yml": "e089b97c3bd89c076477b76de0e5a2b2ab08d7ffd6d3ff0e62a66c7efb10a3be",
-    ".specify/extensions/mathematical-research/workflows/review-round.yml": "0748139e3760896f901151b657838ff1f4e8da7fa97e33aed93ca892904061c0",
-    ".specify/extensions/mathematical-research/workflows/review-task.yml": "bfd0bdd45b1af2df9a136f99423225520d23283f625fbcc7b6b7a86390d84cce",
-    ".specify/extensions/mathematical-research/workflows/review.yml": "1207ae6b5f5402e397e870e8addc237bfbea9b58d5e8193bc4c6b140293791bf",
-    ".specify/extensions/mathematical-research/workflows/salvage.yml": "984ac130372ce4942b7f15503336ada70b4c12982bb4f554b96bfedb49f3bc98",
-    ".specify/extensions/mathematical-research/workflows/section.yml": "563a75b833a5315fb58c1072aa14681f9d811f0954e0951552671acfefd6ed6e",
-    ".specify/extensions/mathematical-research/workflows/semantics.yml": "b42897de16d3697f5338ca6d809777e820c3bd7ed51bea1d130a417276578074",
-    ".specify/extensions/mathematical-research/workflows/simplification.yml": "e508d6d155614ed76b15f2d42d260655cf795c71b410045eabe42fd72e7a56ab",
-    ".specify/extensions/mathematical-research/workflows/sources.yml": "4966412cd690e0bfe2c51ce575c4e6143ceeab4b5d42b37c832340d2b0deb137",
-    ".specify/extensions/mathematical-research/workflows/statement-draft.yml": "ffda89653129e6ecaa754f5e24cc8a69bc09d872f22b272810f195dd1320d182",
-    ".specify/extensions/mathematical-research/workflows/statement-surface.yml": "c363115879097865fd2d93083bbe0ed587643f2e19fbb22af5a4d332599ca2f2",
-    ".specify/workflows/mr-branch/workflow.yml": "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
-    ".specify/workflows/mr-campaign/workflow.yml": "74d2df0c64680560ff178aaeca49ac0a7f234d30e9f65d1208997764104991b7",
-    ".specify/workflows/mr-concept-task/workflow.yml": "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
-    ".specify/workflows/mr-concepts/workflow.yml": "89a5e21816eb2d7144878a5f892ed63805090b3018de4381e20c9389dc3bdd0e",
-    ".specify/workflows/mr-controls/workflow.yml": "13b0ed95dc96eb2ac7af56a8b7afa2380c06b00783a8be3bfec4d413ba39e309",
-    ".specify/workflows/mr-dispatch/workflow.yml": "38c85d6438fee4989cef63e1bcefe6fb9d8059ad77cf02b2474b9aaad28e5a28",
-    ".specify/workflows/mr-execute/workflow.yml": "11917ece71c843728efef8c00ae65c824e413848baf77f50838506be2153bb84",
-    ".specify/workflows/mr-exploration-lane/workflow.yml": "f786ef62c1393582ceaaab24cb4b8ca78e2ab2f2bae9b8653f0145521000ee8f",
-    ".specify/workflows/mr-exploration/workflow.yml": "7b57278098d03336f9f7b26ebd2fa56520ec9910a30dd4f1fdc886c3cb2558b2",
-    ".specify/workflows/mr-exposition/workflow.yml": "634fa1c9d028ff4d1487f8e6204d381f7c38dc7309a10ab0d9a76a35e2a0833c",
-    ".specify/workflows/mr-external/workflow.yml": "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
-    ".specify/workflows/mr-formalization/workflow.yml": "e0fc5f5d197ad04951ceb7bacbaef0b11dc21d6bc0f857512390ebb59f1bb755",
-    ".specify/workflows/mr-formulation/workflow.yml": "3b3efc0a1f9f69fafe703db9bfce461d5d0c79a7f983c1d56d6550859d612a75",
-    ".specify/workflows/mr-integration/workflow.yml": "d37acf7faa8e7fdc33cf533cf5f88e1dd9e49ea2864a61258367230561374947",
-    ".specify/workflows/mr-manuscript-review-task/workflow.yml": "6b61aed0439d248b055dc233002f55ca9799ee47f9eb3aa7776bd1efae00f93d",
-    ".specify/workflows/mr-manuscript-review/workflow.yml": "181e484d70757983530590089ceee7be4991ae77e71f5010ae85d1a49eeb9004",
-    ".specify/workflows/mr-reconstruction/workflow.yml": "9c516c8ea8f9d15a8f6b2e4bfce6ad3b226e1cadfdd57364b96c788bcb2934da",
-    ".specify/workflows/mr-recovery/workflow.yml": "f35eca613c3f618db4d8e25689e30ec2c5997a19d0f730bda655e94732b34515",
-    ".specify/workflows/mr-repair/workflow.yml": "e089b97c3bd89c076477b76de0e5a2b2ab08d7ffd6d3ff0e62a66c7efb10a3be",
-    ".specify/workflows/mr-review-round/workflow.yml": "0748139e3760896f901151b657838ff1f4e8da7fa97e33aed93ca892904061c0",
-    ".specify/workflows/mr-review-task/workflow.yml": "bfd0bdd45b1af2df9a136f99423225520d23283f625fbcc7b6b7a86390d84cce",
-    ".specify/workflows/mr-review/workflow.yml": "1207ae6b5f5402e397e870e8addc237bfbea9b58d5e8193bc4c6b140293791bf",
-    ".specify/workflows/mr-salvage/workflow.yml": "984ac130372ce4942b7f15503336ada70b4c12982bb4f554b96bfedb49f3bc98",
-    ".specify/workflows/mr-section/workflow.yml": "563a75b833a5315fb58c1072aa14681f9d811f0954e0951552671acfefd6ed6e",
-    ".specify/workflows/mr-semantics/workflow.yml": "b42897de16d3697f5338ca6d809777e820c3bd7ed51bea1d130a417276578074",
-    ".specify/workflows/mr-simplification/workflow.yml": "e508d6d155614ed76b15f2d42d260655cf795c71b410045eabe42fd72e7a56ab",
-    ".specify/workflows/mr-sources/workflow.yml": "4966412cd690e0bfe2c51ce575c4e6143ceeab4b5d42b37c832340d2b0deb137",
-    ".specify/workflows/mr-statement-draft/workflow.yml": "ffda89653129e6ecaa754f5e24cc8a69bc09d872f22b272810f195dd1320d182",
-    ".specify/workflows/mr-statement-surface/workflow.yml": "c363115879097865fd2d93083bbe0ed587643f2e19fbb22af5a4d332599ca2f2",
-    ".specify/workflows/speckit/workflow.yml": "dc0409237d62f267b2d496022cbafadb1fcebe2c1335127fead51dbcd5acbd84",
-    "spec-kit/extensions/mathematical-research/workflows/branch.yml": "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
-    "spec-kit/extensions/mathematical-research/workflows/campaign.yml": "74d2df0c64680560ff178aaeca49ac0a7f234d30e9f65d1208997764104991b7",
-    "spec-kit/extensions/mathematical-research/workflows/concept-task.yml": "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
-    "spec-kit/extensions/mathematical-research/workflows/concepts.yml": "89a5e21816eb2d7144878a5f892ed63805090b3018de4381e20c9389dc3bdd0e",
-    "spec-kit/extensions/mathematical-research/workflows/controls.yml": "13b0ed95dc96eb2ac7af56a8b7afa2380c06b00783a8be3bfec4d413ba39e309",
-    "spec-kit/extensions/mathematical-research/workflows/dispatch.yml": "38c85d6438fee4989cef63e1bcefe6fb9d8059ad77cf02b2474b9aaad28e5a28",
-    "spec-kit/extensions/mathematical-research/workflows/execute.yml": "11917ece71c843728efef8c00ae65c824e413848baf77f50838506be2153bb84",
-    "spec-kit/extensions/mathematical-research/workflows/exploration-lane.yml": "f786ef62c1393582ceaaab24cb4b8ca78e2ab2f2bae9b8653f0145521000ee8f",
-    "spec-kit/extensions/mathematical-research/workflows/exploration.yml": "7b57278098d03336f9f7b26ebd2fa56520ec9910a30dd4f1fdc886c3cb2558b2",
-    "spec-kit/extensions/mathematical-research/workflows/exposition.yml": "634fa1c9d028ff4d1487f8e6204d381f7c38dc7309a10ab0d9a76a35e2a0833c",
-    "spec-kit/extensions/mathematical-research/workflows/external.yml": "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
-    "spec-kit/extensions/mathematical-research/workflows/formalization.yml": "e0fc5f5d197ad04951ceb7bacbaef0b11dc21d6bc0f857512390ebb59f1bb755",
-    "spec-kit/extensions/mathematical-research/workflows/formulation.yml": "3b3efc0a1f9f69fafe703db9bfce461d5d0c79a7f983c1d56d6550859d612a75",
-    "spec-kit/extensions/mathematical-research/workflows/integration.yml": "d37acf7faa8e7fdc33cf533cf5f88e1dd9e49ea2864a61258367230561374947",
-    "spec-kit/extensions/mathematical-research/workflows/manuscript-review-task.yml": "6b61aed0439d248b055dc233002f55ca9799ee47f9eb3aa7776bd1efae00f93d",
-    "spec-kit/extensions/mathematical-research/workflows/manuscript-review.yml": "181e484d70757983530590089ceee7be4991ae77e71f5010ae85d1a49eeb9004",
-    "spec-kit/extensions/mathematical-research/workflows/reconstruction.yml": "9c516c8ea8f9d15a8f6b2e4bfce6ad3b226e1cadfdd57364b96c788bcb2934da",
-    "spec-kit/extensions/mathematical-research/workflows/recovery.yml": "f35eca613c3f618db4d8e25689e30ec2c5997a19d0f730bda655e94732b34515",
-    "spec-kit/extensions/mathematical-research/workflows/repair.yml": "e089b97c3bd89c076477b76de0e5a2b2ab08d7ffd6d3ff0e62a66c7efb10a3be",
-    "spec-kit/extensions/mathematical-research/workflows/review-round.yml": "0748139e3760896f901151b657838ff1f4e8da7fa97e33aed93ca892904061c0",
-    "spec-kit/extensions/mathematical-research/workflows/review-task.yml": "bfd0bdd45b1af2df9a136f99423225520d23283f625fbcc7b6b7a86390d84cce",
-    "spec-kit/extensions/mathematical-research/workflows/review.yml": "1207ae6b5f5402e397e870e8addc237bfbea9b58d5e8193bc4c6b140293791bf",
-    "spec-kit/extensions/mathematical-research/workflows/salvage.yml": "984ac130372ce4942b7f15503336ada70b4c12982bb4f554b96bfedb49f3bc98",
-    "spec-kit/extensions/mathematical-research/workflows/section.yml": "563a75b833a5315fb58c1072aa14681f9d811f0954e0951552671acfefd6ed6e",
-    "spec-kit/extensions/mathematical-research/workflows/semantics.yml": "b42897de16d3697f5338ca6d809777e820c3bd7ed51bea1d130a417276578074",
-    "spec-kit/extensions/mathematical-research/workflows/simplification.yml": "e508d6d155614ed76b15f2d42d260655cf795c71b410045eabe42fd72e7a56ab",
-    "spec-kit/extensions/mathematical-research/workflows/sources.yml": "4966412cd690e0bfe2c51ce575c4e6143ceeab4b5d42b37c832340d2b0deb137",
-    "spec-kit/extensions/mathematical-research/workflows/statement-draft.yml": "ffda89653129e6ecaa754f5e24cc8a69bc09d872f22b272810f195dd1320d182",
-    "spec-kit/extensions/mathematical-research/workflows/statement-surface.yml": "c363115879097865fd2d93083bbe0ed587643f2e19fbb22af5a4d332599ca2f2"
+    ".specify/extensions/mathematical-research/workflows/branch.yml":
+      "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
+    ".specify/extensions/mathematical-research/workflows/campaign.yml":
+      "18e6fdeb55f426816e1963688cf6b54f5e90bf9304b15cb1ec83b9b1b90ffdd9",
+    ".specify/extensions/mathematical-research/workflows/concept-task.yml":
+      "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
+    ".specify/extensions/mathematical-research/workflows/concepts.yml":
+      "89a5e21816eb2d7144878a5f892ed63805090b3018de4381e20c9389dc3bdd0e",
+    ".specify/extensions/mathematical-research/workflows/controls.yml":
+      "13b0ed95dc96eb2ac7af56a8b7afa2380c06b00783a8be3bfec4d413ba39e309",
+    ".specify/extensions/mathematical-research/workflows/dispatch.yml":
+      "38c85d6438fee4989cef63e1bcefe6fb9d8059ad77cf02b2474b9aaad28e5a28",
+    ".specify/extensions/mathematical-research/workflows/execute.yml":
+      "11917ece71c843728efef8c00ae65c824e413848baf77f50838506be2153bb84",
+    ".specify/extensions/mathematical-research/workflows/exploration-lane.yml":
+      "820bb436c85602b863f47d8b11dc8c5034205ec318c04033d651b904a552a7d1",
+    ".specify/extensions/mathematical-research/workflows/exploration.yml":
+      "0d7a6a059aca1322dc80b045154c216aecc98bdec9231eb9ce4f9f63f1fdbc17",
+    ".specify/extensions/mathematical-research/workflows/exposition.yml":
+      "e5060926d7298cb7ecb963051733b4005a35039bbaab434bbdf15f68c84179af",
+    ".specify/extensions/mathematical-research/workflows/external.yml":
+      "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
+    ".specify/extensions/mathematical-research/workflows/formalization.yml":
+      "e0fc5f5d197ad04951ceb7bacbaef0b11dc21d6bc0f857512390ebb59f1bb755",
+    ".specify/extensions/mathematical-research/workflows/formulation.yml":
+      "3b3efc0a1f9f69fafe703db9bfce461d5d0c79a7f983c1d56d6550859d612a75",
+    ".specify/extensions/mathematical-research/workflows/integration.yml":
+      "d37acf7faa8e7fdc33cf533cf5f88e1dd9e49ea2864a61258367230561374947",
+    ".specify/extensions/mathematical-research/workflows/manuscript-review-task.yml":
+      "6b61aed0439d248b055dc233002f55ca9799ee47f9eb3aa7776bd1efae00f93d",
+    ".specify/extensions/mathematical-research/workflows/manuscript-review.yml":
+      "181e484d70757983530590089ceee7be4991ae77e71f5010ae85d1a49eeb9004",
+    ".specify/extensions/mathematical-research/workflows/reconstruction.yml":
+      "9c516c8ea8f9d15a8f6b2e4bfce6ad3b226e1cadfdd57364b96c788bcb2934da",
+    ".specify/extensions/mathematical-research/workflows/recovery.yml":
+      "f35eca613c3f618db4d8e25689e30ec2c5997a19d0f730bda655e94732b34515",
+    ".specify/extensions/mathematical-research/workflows/repair.yml":
+      "e089b97c3bd89c076477b76de0e5a2b2ab08d7ffd6d3ff0e62a66c7efb10a3be",
+    ".specify/extensions/mathematical-research/workflows/review-round.yml":
+      "47959d6f36c2b3e228346c5f314074cdad263bb96fcdf2e189b8d004ccb1176b",
+    ".specify/extensions/mathematical-research/workflows/review-task.yml":
+      "bfd0bdd45b1af2df9a136f99423225520d23283f625fbcc7b6b7a86390d84cce",
+    ".specify/extensions/mathematical-research/workflows/review.yml":
+      "1207ae6b5f5402e397e870e8addc237bfbea9b58d5e8193bc4c6b140293791bf",
+    ".specify/extensions/mathematical-research/workflows/salvage.yml":
+      "984ac130372ce4942b7f15503336ada70b4c12982bb4f554b96bfedb49f3bc98",
+    ".specify/extensions/mathematical-research/workflows/section.yml":
+      "563a75b833a5315fb58c1072aa14681f9d811f0954e0951552671acfefd6ed6e",
+    ".specify/extensions/mathematical-research/workflows/semantics.yml":
+      "b42897de16d3697f5338ca6d809777e820c3bd7ed51bea1d130a417276578074",
+    ".specify/extensions/mathematical-research/workflows/simplification.yml":
+      "e508d6d155614ed76b15f2d42d260655cf795c71b410045eabe42fd72e7a56ab",
+    ".specify/extensions/mathematical-research/workflows/sources.yml":
+      "4966412cd690e0bfe2c51ce575c4e6143ceeab4b5d42b37c832340d2b0deb137",
+    ".specify/extensions/mathematical-research/workflows/statement-draft.yml":
+      "ffda89653129e6ecaa754f5e24cc8a69bc09d872f22b272810f195dd1320d182",
+    ".specify/extensions/mathematical-research/workflows/statement-surface.yml":
+      "c363115879097865fd2d93083bbe0ed587643f2e19fbb22af5a4d332599ca2f2",
+    ".specify/workflows/mr-branch/workflow.yml":
+      "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
+    ".specify/workflows/mr-campaign/workflow.yml":
+      "18e6fdeb55f426816e1963688cf6b54f5e90bf9304b15cb1ec83b9b1b90ffdd9",
+    ".specify/workflows/mr-concept-task/workflow.yml":
+      "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
+    ".specify/workflows/mr-concepts/workflow.yml":
+      "89a5e21816eb2d7144878a5f892ed63805090b3018de4381e20c9389dc3bdd0e",
+    ".specify/workflows/mr-controls/workflow.yml":
+      "13b0ed95dc96eb2ac7af56a8b7afa2380c06b00783a8be3bfec4d413ba39e309",
+    ".specify/workflows/mr-dispatch/workflow.yml":
+      "38c85d6438fee4989cef63e1bcefe6fb9d8059ad77cf02b2474b9aaad28e5a28",
+    ".specify/workflows/mr-execute/workflow.yml":
+      "11917ece71c843728efef8c00ae65c824e413848baf77f50838506be2153bb84",
+    ".specify/workflows/mr-exploration-lane/workflow.yml":
+      "820bb436c85602b863f47d8b11dc8c5034205ec318c04033d651b904a552a7d1",
+    ".specify/workflows/mr-exploration/workflow.yml":
+      "0d7a6a059aca1322dc80b045154c216aecc98bdec9231eb9ce4f9f63f1fdbc17",
+    ".specify/workflows/mr-exposition/workflow.yml":
+      "e5060926d7298cb7ecb963051733b4005a35039bbaab434bbdf15f68c84179af",
+    ".specify/workflows/mr-external/workflow.yml":
+      "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
+    ".specify/workflows/mr-formalization/workflow.yml":
+      "e0fc5f5d197ad04951ceb7bacbaef0b11dc21d6bc0f857512390ebb59f1bb755",
+    ".specify/workflows/mr-formulation/workflow.yml":
+      "3b3efc0a1f9f69fafe703db9bfce461d5d0c79a7f983c1d56d6550859d612a75",
+    ".specify/workflows/mr-integration/workflow.yml":
+      "d37acf7faa8e7fdc33cf533cf5f88e1dd9e49ea2864a61258367230561374947",
+    ".specify/workflows/mr-manuscript-review-task/workflow.yml":
+      "6b61aed0439d248b055dc233002f55ca9799ee47f9eb3aa7776bd1efae00f93d",
+    ".specify/workflows/mr-manuscript-review/workflow.yml":
+      "181e484d70757983530590089ceee7be4991ae77e71f5010ae85d1a49eeb9004",
+    ".specify/workflows/mr-reconstruction/workflow.yml":
+      "9c516c8ea8f9d15a8f6b2e4bfce6ad3b226e1cadfdd57364b96c788bcb2934da",
+    ".specify/workflows/mr-recovery/workflow.yml":
+      "f35eca613c3f618db4d8e25689e30ec2c5997a19d0f730bda655e94732b34515",
+    ".specify/workflows/mr-repair/workflow.yml":
+      "e089b97c3bd89c076477b76de0e5a2b2ab08d7ffd6d3ff0e62a66c7efb10a3be",
+    ".specify/workflows/mr-review-round/workflow.yml":
+      "47959d6f36c2b3e228346c5f314074cdad263bb96fcdf2e189b8d004ccb1176b",
+    ".specify/workflows/mr-review-task/workflow.yml":
+      "bfd0bdd45b1af2df9a136f99423225520d23283f625fbcc7b6b7a86390d84cce",
+    ".specify/workflows/mr-review/workflow.yml":
+      "1207ae6b5f5402e397e870e8addc237bfbea9b58d5e8193bc4c6b140293791bf",
+    ".specify/workflows/mr-salvage/workflow.yml":
+      "984ac130372ce4942b7f15503336ada70b4c12982bb4f554b96bfedb49f3bc98",
+    ".specify/workflows/mr-section/workflow.yml":
+      "563a75b833a5315fb58c1072aa14681f9d811f0954e0951552671acfefd6ed6e",
+    ".specify/workflows/mr-semantics/workflow.yml":
+      "b42897de16d3697f5338ca6d809777e820c3bd7ed51bea1d130a417276578074",
+    ".specify/workflows/mr-simplification/workflow.yml":
+      "e508d6d155614ed76b15f2d42d260655cf795c71b410045eabe42fd72e7a56ab",
+    ".specify/workflows/mr-sources/workflow.yml":
+      "4966412cd690e0bfe2c51ce575c4e6143ceeab4b5d42b37c832340d2b0deb137",
+    ".specify/workflows/mr-statement-draft/workflow.yml":
+      "ffda89653129e6ecaa754f5e24cc8a69bc09d872f22b272810f195dd1320d182",
+    ".specify/workflows/mr-statement-surface/workflow.yml":
+      "c363115879097865fd2d93083bbe0ed587643f2e19fbb22af5a4d332599ca2f2",
+    ".specify/workflows/speckit/workflow.yml":
+      "dc0409237d62f267b2d496022cbafadb1fcebe2c1335127fead51dbcd5acbd84",
+    "spec-kit/extensions/mathematical-research/workflows/branch.yml":
+      "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
+    "spec-kit/extensions/mathematical-research/workflows/campaign.yml":
+      "18e6fdeb55f426816e1963688cf6b54f5e90bf9304b15cb1ec83b9b1b90ffdd9",
+    "spec-kit/extensions/mathematical-research/workflows/concept-task.yml":
+      "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
+    "spec-kit/extensions/mathematical-research/workflows/concepts.yml":
+      "89a5e21816eb2d7144878a5f892ed63805090b3018de4381e20c9389dc3bdd0e",
+    "spec-kit/extensions/mathematical-research/workflows/controls.yml":
+      "13b0ed95dc96eb2ac7af56a8b7afa2380c06b00783a8be3bfec4d413ba39e309",
+    "spec-kit/extensions/mathematical-research/workflows/dispatch.yml":
+      "38c85d6438fee4989cef63e1bcefe6fb9d8059ad77cf02b2474b9aaad28e5a28",
+    "spec-kit/extensions/mathematical-research/workflows/execute.yml":
+      "11917ece71c843728efef8c00ae65c824e413848baf77f50838506be2153bb84",
+    "spec-kit/extensions/mathematical-research/workflows/exploration-lane.yml":
+      "820bb436c85602b863f47d8b11dc8c5034205ec318c04033d651b904a552a7d1",
+    "spec-kit/extensions/mathematical-research/workflows/exploration.yml":
+      "0d7a6a059aca1322dc80b045154c216aecc98bdec9231eb9ce4f9f63f1fdbc17",
+    "spec-kit/extensions/mathematical-research/workflows/exposition.yml":
+      "e5060926d7298cb7ecb963051733b4005a35039bbaab434bbdf15f68c84179af",
+    "spec-kit/extensions/mathematical-research/workflows/external.yml":
+      "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
+    "spec-kit/extensions/mathematical-research/workflows/formalization.yml":
+      "e0fc5f5d197ad04951ceb7bacbaef0b11dc21d6bc0f857512390ebb59f1bb755",
+    "spec-kit/extensions/mathematical-research/workflows/formulation.yml":
+      "3b3efc0a1f9f69fafe703db9bfce461d5d0c79a7f983c1d56d6550859d612a75",
+    "spec-kit/extensions/mathematical-research/workflows/integration.yml":
+      "d37acf7faa8e7fdc33cf533cf5f88e1dd9e49ea2864a61258367230561374947",
+    "spec-kit/extensions/mathematical-research/workflows/manuscript-review-task.yml":
+      "6b61aed0439d248b055dc233002f55ca9799ee47f9eb3aa7776bd1efae00f93d",
+    "spec-kit/extensions/mathematical-research/workflows/manuscript-review.yml":
+      "181e484d70757983530590089ceee7be4991ae77e71f5010ae85d1a49eeb9004",
+    "spec-kit/extensions/mathematical-research/workflows/reconstruction.yml":
+      "9c516c8ea8f9d15a8f6b2e4bfce6ad3b226e1cadfdd57364b96c788bcb2934da",
+    "spec-kit/extensions/mathematical-research/workflows/recovery.yml":
+      "f35eca613c3f618db4d8e25689e30ec2c5997a19d0f730bda655e94732b34515",
+    "spec-kit/extensions/mathematical-research/workflows/repair.yml":
+      "e089b97c3bd89c076477b76de0e5a2b2ab08d7ffd6d3ff0e62a66c7efb10a3be",
+    "spec-kit/extensions/mathematical-research/workflows/review-round.yml":
+      "47959d6f36c2b3e228346c5f314074cdad263bb96fcdf2e189b8d004ccb1176b",
+    "spec-kit/extensions/mathematical-research/workflows/review-task.yml":
+      "bfd0bdd45b1af2df9a136f99423225520d23283f625fbcc7b6b7a86390d84cce",
+    "spec-kit/extensions/mathematical-research/workflows/review.yml":
+      "1207ae6b5f5402e397e870e8addc237bfbea9b58d5e8193bc4c6b140293791bf",
+    "spec-kit/extensions/mathematical-research/workflows/salvage.yml":
+      "984ac130372ce4942b7f15503336ada70b4c12982bb4f554b96bfedb49f3bc98",
+    "spec-kit/extensions/mathematical-research/workflows/section.yml":
+      "563a75b833a5315fb58c1072aa14681f9d811f0954e0951552671acfefd6ed6e",
+    "spec-kit/extensions/mathematical-research/workflows/semantics.yml":
+      "b42897de16d3697f5338ca6d809777e820c3bd7ed51bea1d130a417276578074",
+    "spec-kit/extensions/mathematical-research/workflows/simplification.yml":
+      "e508d6d155614ed76b15f2d42d260655cf795c71b410045eabe42fd72e7a56ab",
+    "spec-kit/extensions/mathematical-research/workflows/sources.yml":
+      "4966412cd690e0bfe2c51ce575c4e6143ceeab4b5d42b37c832340d2b0deb137",
+    "spec-kit/extensions/mathematical-research/workflows/statement-draft.yml":
+      "ffda89653129e6ecaa754f5e24cc8a69bc09d872f22b272810f195dd1320d182",
+    "spec-kit/extensions/mathematical-research/workflows/statement-surface.yml":
+      "c363115879097865fd2d93083bbe0ed587643f2e19fbb22af5a4d332599ca2f2"
   },
   "native": {
-    "coordinate-workstream.yml": "4ff98838e1229c0b49f1f8987df699594eaa8e9c4d605f4005975db6e523f014",
-    "decompose.yml": "bb28fbf0f7d9b0f7ab2f7add49ce3993c655740b119aa819fe06219af4504394",
-    "disk-repair.yml": "c0f499ce593c23ae5b467f6763bddc6dd53be7cd75a1641ecb97e6853cd9fdd4",
-    "drive-agent.yml": "b3bfa65ce221d853077eca16db25f11fc4fd48bf2adf83109044918d0267b84f",
-    "hourly-github-implementation.yml": "588e01666eedf64dbde9b64ecc140ea0f75f99352e26431247d591051ee15761",
-    "mathematical-monograph.yml": "820543841de2475e194e648be967bbacb2314d74e38b1ed11030b2a38c18df87",
-    "openmath-orchestrator.yml": "70f535c5135066746b0993d6e92a3ca62900c1350c054a2ecde00c30f0561556",
-    "owner-sdd.yml": "285000ec3a27a34e7f47df56b58d2ae7faefa1fcabf255c54ed9e6837eb1d540",
-    "research-plan.yml": "99d1c892d062d331bf0a3b763c7d82c509d23b711ffe56a075a7c507ef5a44e3",
-    "research-task.yml": "d0023074ce502acb985d417b7a096a4b6fcdf960f485a4b1ecddd4ba238c5b85",
-    "review.yml": "bebfe0327f0c5c68288d62920e4d4bb57f0dbd78fd4b55e8ba241710fcad12f0",
-    "source-transfer.yml": "c172a9e519f7a103b9a92400e0c3a92db029be07aaacd24b38a8a50632a107a6",
-    "statement-construction.yml": "431b8cfd43929d714caa94e096259e3aeab3840d0cccaa8b1d5eb54015a82a82",
-    "systemic-investigation.yml": "1def0f334d615bb9f5280bde4b836fc44b249249910e3a6e76513e879729dc0a",
-    "workflow-design.yml": "ec7385aad2bc920ee47d56f08fa77208986e87cffb5e45e5806f1dd95d1eb387",
-    "writing.yml": "e4e037fe3b5c145f9ab09fb5ec3032c1f9960512d2cde099381a7b14ff521fe4"
+    "coordinate-workstream.yml":
+      "02bfa7bd39e4e2eccd5c38173fad8b8297daf63b460620202bb42032d813ad8e",
+    "decompose.yml":
+      "02824a515025b35bcdda06f4856e54be4089e35f18ad02d046fb4f36e5939335",
+    "disk-repair.yml":
+      "88d84746d5ee7a8c2314b49203d4244b19104ddbd8a40fb7edf9a8ccc905685e",
+    "drive-agent.yml":
+      "507c1a1059ca9ea9721bfb56bf2dc66edeeb480a7355aa7eb5bc2175ae2e048e",
+    "hourly-github-implementation.yml":
+      "bdd2c6c1895e214944af11c70391fe535fddc918347d562fc3fa512a590b8215",
+    "mathematical-monograph.yml":
+      "ccbe2c89935dc38758fca3ee651c60e820533466cfb4f2885e76139c6bc82a38",
+    "openmath-orchestrator.yml":
+      "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
+    "owner-sdd.yml":
+      "9a5b9cda61f02d02ae16058bbf5bf1c639f61f3e9ab15d2f06f52cfb1ab118d0",
+    "research-plan.yml":
+      "22bf2fc6ffc02481807a90adc332745fdbb317aa2d76ab4ad945905113e92c3c",
+    "research-task.yml":
+      "7f337c90639ad14813f5a34b267b9f680d4f39634f55600bc99ec713e5d00e82",
+    "review.yml":
+      "b254f728e3ad1dbfa5b21b228fba57b4532740677b29c4465398becc703b0d48",
+    "source-transfer.yml":
+      "97cbc7f3909e88245a9c1f48d7ad7066289472c364511ef012ea3f2e45b8d366",
+    "statement-construction.yml":
+      "7ae60481642ebf866d70384fbf4e9a524f48ab6bd8be5503b410541e66135536",
+    "systemic-investigation.yml":
+      "976506a0c6d904682e4c386addce64a143042b272550bda089e81ce823895076",
+    "workflow-design.yml":
+      "39b2fd14d214bba5d2f130a405baedc06b80d54f691c564d133fc090b23d7b54",
+    "writing.yml":
+      "09be90294c2ef90997413e4d1b9f0712e79072a706de6b621f6ab44f1c5abee2"
   },
   "sections": {
-    "spec-kit/workflows/formal/Table.lean": "2b8d3d40815e15ee66f2b86bb91c70d0629e02154cbb45fda2eab162858d0558",
-    "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
+    "spec-kit/workflows/formal/Table.lean":
+      "9518bb56c66c55060642563d668973fd1a29bc215f1755a4098aa05b93f34497",
+    "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
+      "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
-    "Assurance.lean": "13d59064ab2ee0aaa0e0286064ba4ebd29812d503fbbb13a9d4ca3916f2fae31",
-    "Author.lean": "6bb2ee625011cebd3d85d432e96a149336310bc44eba1bdc78d34a3b4730d37b",
-    "Collect.lean": "a86ec28bcf01a17b571d8a41d17d9e526fcb45aaa7995755347ad2dcf7cf5793",
-    "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
-    "Contract.lean": "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
-    "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
-    "Coordinate.lean": "6e1c6eb2f64ed90ddd17ea3b553143aa9d5ac0e422e3f2018d586b42df173d43",
-    "Cycle.lean": "fd053b41b9e403f46f062c2195aa47213e883ce3e12817d4847c62359caf37c1",
-    "Decide.lean": "b74db1f8340ae1b290a7f7638f4a89d647b624440415970ddaa1ca120c5317b3",
-    "Definitions/CoordinateWorkstream.lean": "538bfd12b7e1bcca064971e1b494da91a1a2dce70b39bcaad8af8b6371a155f2",
-    "Definitions/Decompose.lean": "a5e9b6f90dc54a462c6db26624d65ef064d4365e769d607b212af8b5c660788f",
-    "Definitions/DiskRepair.lean": "54a9acd2866478c7004763e55e5d20022a5660e147fd0fe61000e1f2d4319b11",
-    "Definitions/DriveAgent.lean": "68b4602c1bb587011269ca03fd0da11efe04583f3a9b3ec9ceab1804bfcd7030",
-    "Definitions/HourlyGithubImplementation.lean": "2e9a57b68f302b57a87d56c80cea0578caac3ffc0c5b085bbec59e90a6614680",
-    "Definitions/MathematicalMonograph.lean": "136a949ca53ded5f832783d9bf0bc467601d05d46d1403ee37bc2bc15be9b445",
-    "Definitions/OpenmathOrchestrator.lean": "a4df2cc4a3e0715053d16ffa8966340185110d0f3643bdfff284bd484f92d0bb",
-    "Definitions/OwnerSdd.lean": "0ff12ef25076a217530ee61094fecba512c294d4373a05b4fffb752948e4f646",
-    "Definitions/ResearchPlan.lean": "62807623f5f904136f9e91b0e67427ef293260d18f29d5089bf0afe21a6a880f",
-    "Definitions/ResearchTask.lean": "cfb84cc6d911acdae152a7d1e728be25940143c816cea153b5b3d1081fff0381",
-    "Definitions/Review.lean": "258b2a8db47b8ee0c0f5d3294b70cb2ebc41b4a1455351045c9f5a5e64945328",
-    "Definitions/SourceTransfer.lean": "06da0d97b1fcd25b77dea62a312feb79baf96d2b62987e7e407194bac3f91d8a",
-    "Definitions/StatementConstruction.lean": "faa316569eadcbfefacf0f7b943883539bdf89523d918b657f7f09227b63ebc6",
-    "Definitions/SystemicInvestigation.lean": "02a5808eaefec6ea3fbc8d983ea1f60b7a18e68696a1cacf4803f34fb18037a3",
-    "Definitions/WorkflowDesign.lean": "7588647c2baf92448ff85a3d8dcfb523448d2d988511a1a7570d2bd561b836da",
-    "Definitions/Writing.lean": "ce0b7f4b11aafec24bfc5f0ca143871003664ae12201fd438373099341acecae",
-    "Design.lean": "e23f7050a8cfabac132b74bef0ef7f2d9fc6f80c9ad14b0cb39398d40ae50d8e",
-    "Discharge.lean": "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
-    "Disk.lean": "2b83f410ac0c005f7c419348ddec8fbe255e6e77d6c248649ed1bb1de523db12",
-    "Dispatch.lean": "a7095bb33f9f1b6f6bdbba50cfdbb8ab33ba9ce4f48d2c613762b310ffe32d28",
-    "Driver.lean": "d10dd77c384543800b8e90066c1c482ce776c2fcc154aa93eaa6d0bd26672028",
-    "Emit.lean": "f903fee8b7e428ea64214cb2f454f02a91c994da4fa9deac43c2e6b00eb4ab50",
-    "Evidence.lean": "b24fb723b90a05f15a1b3d9f88165399624e3a30e797abbab7c6819c6afcba6d",
-    "Execution.lean": "7cbcf537afc163fe6fc97fdae0dd4e4c32026b2a85c117a297b16a834ecbb4e4",
-    "Expressions.lean": "0e50941574fc9180a1de38c8c1d60a6ffdb2eadde4990ccd1e3a9cf814f80dbf",
-    "Extension.lean": "7e1bcf7f02d60f081c3534b5b16545bba2e7a232aac6ccb8c2ae633375453766",
-    "ExtensionChecks.lean": "b8f77d751cad4a4d85e44e8e52935e6c14943ffadc7694740f5d5e1c4899fe95",
-    "Extensions/Branch.lean": "ff0d25914da730fe7f6ab1b0ae85f6b0d080a86c3db1eb7dd641b899cd3b0881",
-    "Extensions/Campaign.lean": "6223abfd27cfe79002b577d19ed1231b9d495d46a0542b6628e9c0730a50360f",
-    "Extensions/ConceptTask.lean": "3159b1472b4cd86977d2dd6b8b72e2123633cd695db5ac62099db2b5a37a966b",
-    "Extensions/Concepts.lean": "8bfdc8b7d7a8681b7c68a0faaa900c7ce348147a73a0edc5b2971a037f94c140",
-    "Extensions/Controls.lean": "385827686b2de99ef0a66e8b8d7072f6021f7967e197fa7e23bc1d8771cba984",
-    "Extensions/Dispatch.lean": "f8f28aa283210c5c6d0b03d497236507a254aa6f5674e98cce840b4872047480",
-    "Extensions/Execute.lean": "41d622410c475e918e4d0a9b32ec0d1d3f7d83210379b08d9cb307b7b1fd9365",
-    "Extensions/Exploration.lean": "0d4be1a959c524470d534c025249fa51abe49d30aaa9368ac982b11a1f678e04",
-    "Extensions/ExplorationLane.lean": "56f7a65b91f4dd82def2f3b3cf810b7e1ada49f1d4069d62760a7b9321225662",
-    "Extensions/Exposition.lean": "ca8176d396d5c1a1c8dc40f3c52911143417cfbdcdeda87460c350e1f30c1cc7",
-    "Extensions/External.lean": "7c0b72fd372dbf302555d8df4fa5e23ee8d25d867c5864897ec65d2bc394cd47",
-    "Extensions/Formalization.lean": "090da154a441939c44877e1ddecc5188e3d1862ef6d74822f2310c36917d0099",
-    "Extensions/Formulation.lean": "b2cae5d3f03b543b34c8f2743919ae0652c5b71fd7e48f5f6d738d318b44110b",
-    "Extensions/Integration.lean": "444c576d7961fa6a4a520f7059eceb56231e5995485f1f0bd3ffc396661a3e82",
-    "Extensions/ManuscriptReview.lean": "a4e8481ee9739b23b16455543306b3f18b56ec897d906e300f3e32e25f9e45d2",
-    "Extensions/ManuscriptReviewTask.lean": "f16bec85c224f8f8836ac39c564f97b36dc9e8734c101683a585515ec777cc96",
-    "Extensions/Reconstruction.lean": "6aae8689357411ed881ea97d4a65ebccb8a79551c06f1e3c50a834bf834a0c8a",
-    "Extensions/Recovery.lean": "87874473f3d148f8b6fdeb8589ddfa0d604ace59a62ddaf50bb789ee8e0c7182",
-    "Extensions/Repair.lean": "42c665e444248c4547ddc11cf1efad949c472c3052acb6f3a789ce6735020ae8",
-    "Extensions/Review.lean": "c33d6900afb20d5339ba66de8cf11aef7ffa36d2108a61dbf81b92569842d96a",
-    "Extensions/ReviewRound.lean": "fa45dd02ce8c6bb0315b92d6e8e89997cff818fecf350a73e045003d28f153bf",
-    "Extensions/ReviewTask.lean": "2218a579e92d339d34ff4336b006ab290b6939c1e372854277436fac35e73787",
-    "Extensions/Salvage.lean": "bebfea7e231c9a03b9d9f126bd8e3fa0fe0192cc14684519e907acc3b582e078",
-    "Extensions/Section.lean": "49b8f17c6eb3bdb712c1a2b6927ae14b634c2fedc47df54cde27128bc9eb09be",
-    "Extensions/Semantics.lean": "d3a9d85f38f00cdc8cfacac95e5e08a29d65b6023965fbd8b34120fab250e239",
-    "Extensions/Simplification.lean": "53c5e7177836975900d0f10f08d957e6822d2e0faa124e11ee2ebd964a7822a1",
-    "Extensions/Sources.lean": "e12af7de2bfd550ed6d5610fc2ee1224b64566307ead5f3ca65e36b651f94140",
-    "Extensions/StatementDraft.lean": "e742ee6ba7a45215f502bdbc35898296279d7a84fc9d821c477550954ed576cd",
-    "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
-    "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
-    "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "3da4ba1b4c0aa7f9b32cd9debe4d84978f9342ada58e140709e998cac8611f84",
-    "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
-    "Generate.lean": "71216ca14b2fbbd4f25463241e7f23d70cf4191eb120b8a9801f8da920d70d73",
-    "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
-    "Handoffs.lean": "35a13da589629af19b6fdeace8ac10af5deaa90eb71b2852dd715cb76c1cc99c",
-    "Holds.lean": "800794f66cffe0376cb4cb0f9dac3532b95e059cf2c28ccd4dcd9448df8a659d",
-    "Hourly.lean": "fc83a6120d728efb819caacc89b7ded7b070745ec20bce6a0cdb7f8123c3f4a0",
-    "Install.lean": "9f141393a77bdd3bbc8503e44193b33afb4e3269ba994e7b50c8890867f143d7",
-    "Intake.lean": "b8f22d93557af39a9d8970882919aee5286d03314b1d0a8b7f36769c9b0dc170",
-    "Investigation.lean": "fc38b56ac76172cab69b49fbaed2f8a3d69955599afda741183c8b299f916a81",
-    "Joins.lean": "b5771023b27f34f65761cb363e23027d79cb9ad6d4a047492fb53a44e8fb2975",
-    "Lanes.lean": "d2cacf776f4997941bba3d8e57579de2b44cf639a5740a52c1dfcc53272a8b61",
-    "Load.lean": "dd6b464c2475612d8ac25943cf0f67796b3da79f8718061a3c3d9f76c982b661",
-    "Lower.lean": "ccb6b12b510cb0abb007392b5d1076b8085ddda363416e3efc970af49535e7a3",
-    "Machine.lean": "9550b47a05f5082ae5c0a948548237ef270c85337089e124c7927642aa8fb128",
-    "Management.lean": "8ed6d6771b8d0c7244c03c60beebd3b33e0f0c812fef22e210b2a7b610f3375e",
-    "Manifest.lean": "f4b696c2a078ac82a2d5e352121dba13599decf9a5f5be878511302b105d3a3e",
-    "Monitor.lean": "ac1b523c7f098f4b51009b78802596ac035a5f444b86fbe1ffac764a556c9aa7",
-    "Obligations.lean": "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
-    "Occurrence.lean": "4de4f18b72cd7436602f3d9ae64699b30ddafb116c70be4c772c9db2fc3da33d",
-    "Orchestrator.lean": "9048309bfa0a8db6e5e01d7186342da8bd073685ef174d05cfbbec5cf9311a59",
-    "Ordered.lean": "2c4d6604443e62a46c5b9a8fd17830d48f329612942efca0bf59ebd69768af56",
-    "Progress.lean": "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
-    "Proof.lean": "ee26a1b260be151ea5f5dbfd92c0ec71e6f821d95e707e5546183f28899ce3cb",
-    "Reap.lean": "12f4676893f4200dfe5f5691513bc194c620662648b32468d57f0131d7a2889a",
-    "Recovery.lean": "a57801e1a07297ce057c27d1f839089b0f664534d2957b51ca313ca885c6f22b",
-    "Refinement.lean": "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
-    "Regression.lean": "c0dfe43a206ff8e0863ac6acb479a0e7052b1f4c3c110554325c829faca10271",
-    "Replay.lean": "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
-    "Research.lean": "e25ea5620d0a71f8627602a3532de9b3c3aba8935fcb014dae5cdcee81223bf6",
-    "ResearchReview.lean": "e44c1a09dd13a3062347a9e31578f6b295526bd46d2b561b38aa5327b1b11fe2",
-    "Returns.lean": "dfa21e2d43d02a33c445e4d416fb535817dbb7630cfd57c8d807e5d833f23e61",
-    "SpeckitAllocate.lean": "e26832930d384da7194375c50fdf822c460f58f9043dec64637b773a419521b7",
-    "SpeckitBase.lean": "39c8c5c5343901110040285c977a0e7931d2f2917fbe30b62d57a771f239b564",
-    "SpeckitLanes.lean": "a61d4faad0b6516718990a481d86fb67f8f2f6325b74cf6759b0e81dd234f488",
-    "SpeckitMain.lean": "6bf34a7d2d5d543cccd51ada72e5400baf34b6bd223983064fc4e982a25f84fc",
-    "SpeckitOrder.lean": "d52393903e4cdc556239f0df2e0bd05574966fa09239f758a9914badc3b575be",
-    "SpeckitStart.lean": "bd53e2d0045011dc818c0613895f0a6aa575bceb317dce34a3f0072965611df0",
-    "Stage.lean": "1da31715dc7a19417fc244b207b6ee027fc0135307b5c9a884fe6941cf020508",
-    "Successor.lean": "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
-    "Supervision.lean": "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
-    "System.lean": "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",
-    "SystemModel.lean": "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
-    "Tasks.lean": "b58b441766a800064377a33f12e8c365bb57fab14d0070f6e2033316e92d02de",
-    "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
-    "Wire.lean": "e98953610b341d29aaf95a89556ea198d7eb1356e920466145d8e683b3b561d4",
-    "check.sh": "b25aa77b5e6d5ecb49c7b4a72d1a4f613a763e541801ef0a657b8e04fcd4498a",
-    "lakefile.toml": "23d55d52b81ca726eb7f6c8fd7730d85ddb83fd89d36223527e7641f4235923a",
-    "lean-toolchain": "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
-    "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
+    "Assurance.lean":
+      "f91a72cb24b73cd2a3695c6bffc0ed867c4424567d0c7bcbd0bfb13c846edb45",
+    "Author.lean":
+      "3c7d0a48ec16ee67086b93f281a63971fc89754d5e8d31e8fcb70e4362809ebd",
+    "Breaches.lean":
+      "5a3f28ec4c5c057f8d8678aae6d5bb914d31b44e5f2739779ac9de5c4cbe10ae",
+    "Clerk.lean":
+      "93fa728d2c3759671a81d2626849258912118b4b09fe08e58202a9ea3fd4b882",
+    "ClerkMain.lean":
+      "1fbc8822fe5f6f294dc35ac52da455c3cbc953ce4c714eca6ee55893181fff52",
+    "Collect.lean":
+      "e3e08bb1311465f6d6cfb493350914d00aad50872272499b29c36ac4a09f0dae",
+    "Completion.lean":
+      "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
+    "Concluded.lean":
+      "616605a01a2feef6a7305b0d53ebb5981dba0aac1f37dcc6bd88e3651cfddfcf",
+    "Conduct.lean":
+      "39048d823035800f03784ca11bc8c0d60d866e521810b874717a53781c30da39",
+    "Contract.lean":
+      "5b9cf9cc0b9d0c99072d8ff21f660e793f6361948cf8eee1afa715266bba3466",
+    "Contribution.lean":
+      "9a7c234d8e299914ee3161168403dcd81585e780c8b0bdf2bdf786292723f54c",
+    "Control.lean":
+      "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
+    "Coordinate.lean":
+      "81ed6f9e179a1e27c7c2efc180b8c6deed5d3eea7610bc7a84b2fa66c1ff1db6",
+    "Cycle.lean":
+      "a9fd0b0c69ca5e8e13f9063f851628ca725e1164ad5812001a246e2d1768cc4f",
+    "Decide.lean":
+      "86c247c52b27404635f21b1ca02c6fb5e5c54a066699db10481cc48196a19680",
+    "Definitions/CoordinateWorkstream.lean":
+      "f4416961fc8eaacad70ec693b2618c43bddde90db8e687e1afc48a6a6dfb2dce",
+    "Definitions/Decompose.lean":
+      "8f47195db0afae30575cb00e09975b7b6806844f173cff5ebe0274faff02ffcf",
+    "Definitions/DiskRepair.lean":
+      "d2b360575b6aab812100db598ce6cd9988a47bbcc7614cc5efc8275a0b0364e8",
+    "Definitions/DriveAgent.lean":
+      "d80ed16f7c01ce2424472ac8d242a5228966786a21e326e913998c92b259cd19",
+    "Definitions/HourlyGithubImplementation.lean":
+      "02912c100b1952cd9f5271b8b45dd09457dbf9b6ecf506b41dadae48569cf9c8",
+    "Definitions/MathematicalMonograph.lean":
+      "eefeb5b4f4f12abce1e9043e0c066e70095131a94b55188b9b414b197135c9c8",
+    "Definitions/OpenmathOrchestrator.lean":
+      "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
+    "Definitions/OwnerSdd.lean":
+      "96bb9db8eaa8e985f8144adf1cf08618c6d5291612e947825813966533a48ef0",
+    "Definitions/ResearchPlan.lean":
+      "90e99a933c605d48144758ea1297f1efe201748c59e573b80bba421e2e9705a8",
+    "Definitions/ResearchTask.lean":
+      "03c9f9eb83dc90790c1f96c3b3483b2ad582be8b1289720483e585c9cd7c9e89",
+    "Definitions/Review.lean":
+      "92a871066cba580fa72bc2ae9bf48c0ca9eb2ce1f223b611556fbf8852c4a2cc",
+    "Definitions/SourceTransfer.lean":
+      "5ed2d0529e5f2fc259b0507d3e93d5a67445a7a3a3742dab9b1a438b61538e7d",
+    "Definitions/StatementConstruction.lean":
+      "807dbe43b0fc969bdce366806480c73bd5ef97f569969d8010016ad992e7a573",
+    "Definitions/SystemicInvestigation.lean":
+      "d5bd2a3ff09f0fcce23f77d70d40a4c591b66da7be91f5e9b918933268845cdb",
+    "Definitions/WorkflowDesign.lean":
+      "ba2f4d4f3babbe5cb849e8875267d4bcdeb8cba4b5fce4059c84fcb4d0766438",
+    "Definitions/Writing.lean":
+      "1c1d96b7f32a0c0fc0ac7912926ad7f2da452d01eb0d1893428300293c1e31e3",
+    "Design.lean":
+      "0529801cffbd9e3ae26a3249ade0dbe002bed1961b83f6932204ea6449d3649f",
+    "Discharge.lean":
+      "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
+    "Disk.lean":
+      "7ca4f7fb9842101d8d2627dc1d1807ed83b80f48ef6664ddc00bb22ef74d8e33",
+    "Dispatch.lean":
+      "a7095bb33f9f1b6f6bdbba50cfdbb8ab33ba9ce4f48d2c613762b310ffe32d28",
+    "Driver.lean":
+      "d10dd77c384543800b8e90066c1c482ce776c2fcc154aa93eaa6d0bd26672028",
+    "Emit.lean":
+      "680646ea3ac1244a38f921b8fb061cd76db60925864bf9af689c3651e802a692",
+    "Evidence.lean":
+      "b24fb723b90a05f15a1b3d9f88165399624e3a30e797abbab7c6819c6afcba6d",
+    "Execution.lean":
+      "7cbcf537afc163fe6fc97fdae0dd4e4c32026b2a85c117a297b16a834ecbb4e4",
+    "Expressions.lean":
+      "0e50941574fc9180a1de38c8c1d60a6ffdb2eadde4990ccd1e3a9cf814f80dbf",
+    "Extension.lean":
+      "7e1bcf7f02d60f081c3534b5b16545bba2e7a232aac6ccb8c2ae633375453766",
+    "ExtensionChecks.lean":
+      "b8f77d751cad4a4d85e44e8e52935e6c14943ffadc7694740f5d5e1c4899fe95",
+    "Extensions/Branch.lean":
+      "ff0d25914da730fe7f6ab1b0ae85f6b0d080a86c3db1eb7dd641b899cd3b0881",
+    "Extensions/Campaign.lean":
+      "dc0b801cc13813dec5ba4c9e22ad0cbe1296f05d9c8cc5c9aa1f58c30ffdf0ed",
+    "Extensions/ConceptTask.lean":
+      "3159b1472b4cd86977d2dd6b8b72e2123633cd695db5ac62099db2b5a37a966b",
+    "Extensions/Concepts.lean":
+      "8bfdc8b7d7a8681b7c68a0faaa900c7ce348147a73a0edc5b2971a037f94c140",
+    "Extensions/Controls.lean":
+      "385827686b2de99ef0a66e8b8d7072f6021f7967e197fa7e23bc1d8771cba984",
+    "Extensions/Dispatch.lean":
+      "f8f28aa283210c5c6d0b03d497236507a254aa6f5674e98cce840b4872047480",
+    "Extensions/Execute.lean":
+      "41d622410c475e918e4d0a9b32ec0d1d3f7d83210379b08d9cb307b7b1fd9365",
+    "Extensions/Exploration.lean":
+      "4f8b8b9b70ffee437d6c7aa168dfe7b03cd3f04c166ccbdb967a441b959ad9e6",
+    "Extensions/ExplorationLane.lean":
+      "dd85488b934230b8ff5efbb64f52bd98cb1de8eac53fa552c1539118d0691d54",
+    "Extensions/Exposition.lean":
+      "2c4a4056bd3f8ca667ca5ddeb831ac28be9213ba397cfdf51d8e14e7f56c418b",
+    "Extensions/External.lean":
+      "7c0b72fd372dbf302555d8df4fa5e23ee8d25d867c5864897ec65d2bc394cd47",
+    "Extensions/Formalization.lean":
+      "090da154a441939c44877e1ddecc5188e3d1862ef6d74822f2310c36917d0099",
+    "Extensions/Formulation.lean":
+      "b2cae5d3f03b543b34c8f2743919ae0652c5b71fd7e48f5f6d738d318b44110b",
+    "Extensions/Integration.lean":
+      "444c576d7961fa6a4a520f7059eceb56231e5995485f1f0bd3ffc396661a3e82",
+    "Extensions/ManuscriptReview.lean":
+      "a4e8481ee9739b23b16455543306b3f18b56ec897d906e300f3e32e25f9e45d2",
+    "Extensions/ManuscriptReviewTask.lean":
+      "f16bec85c224f8f8836ac39c564f97b36dc9e8734c101683a585515ec777cc96",
+    "Extensions/Reconstruction.lean":
+      "6aae8689357411ed881ea97d4a65ebccb8a79551c06f1e3c50a834bf834a0c8a",
+    "Extensions/Recovery.lean":
+      "87874473f3d148f8b6fdeb8589ddfa0d604ace59a62ddaf50bb789ee8e0c7182",
+    "Extensions/Repair.lean":
+      "42c665e444248c4547ddc11cf1efad949c472c3052acb6f3a789ce6735020ae8",
+    "Extensions/Review.lean":
+      "c33d6900afb20d5339ba66de8cf11aef7ffa36d2108a61dbf81b92569842d96a",
+    "Extensions/ReviewRound.lean":
+      "935fd5897a0ab64a00caff88063b8d48f1507ee41f0fa32612c883cfff4af91c",
+    "Extensions/ReviewTask.lean":
+      "2218a579e92d339d34ff4336b006ab290b6939c1e372854277436fac35e73787",
+    "Extensions/Salvage.lean":
+      "bebfea7e231c9a03b9d9f126bd8e3fa0fe0192cc14684519e907acc3b582e078",
+    "Extensions/Section.lean":
+      "49b8f17c6eb3bdb712c1a2b6927ae14b634c2fedc47df54cde27128bc9eb09be",
+    "Extensions/Semantics.lean":
+      "d3a9d85f38f00cdc8cfacac95e5e08a29d65b6023965fbd8b34120fab250e239",
+    "Extensions/Simplification.lean":
+      "53c5e7177836975900d0f10f08d957e6822d2e0faa124e11ee2ebd964a7822a1",
+    "Extensions/Sources.lean":
+      "e12af7de2bfd550ed6d5610fc2ee1224b64566307ead5f3ca65e36b651f94140",
+    "Extensions/StatementDraft.lean":
+      "e742ee6ba7a45215f502bdbc35898296279d7a84fc9d821c477550954ed576cd",
+    "Extensions/StatementSurface.lean":
+      "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
+    "Fan.lean":
+      "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
+    "Fleet.lean":
+      "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
+    "Flow.lean":
+      "8fe4030db7b089e53bd7e8f1b96de2b4c6fcb637af55143f00d506b13d54d0e2",
+    "FlowFixture.lean":
+      "dfd3492678b20a321343fd06324e369f29200ff20b92a4a0ee86c3bf5a37209f",
+    "FlowProof.lean":
+      "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
+    "Forms.lean":
+      "7d5c5ae7505766f87cb2cb459de4b867de6584c4e6bd9a0d64f6c5b9af5524f0",
+    "Generate.lean":
+      "d633d9c291ecaafe10086ee6011ae632a782014dcacdf0533011ad1edc4c11a7",
+    "Guards.lean":
+      "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
+    "Handoffs.lean":
+      "c72036991129210064c88eb9a3f0fbe0d1846dcdbcb3b19e3be84a61cba599fa",
+    "Holds.lean":
+      "800794f66cffe0376cb4cb0f9dac3532b95e059cf2c28ccd4dcd9448df8a659d",
+    "Hourly.lean":
+      "fc83a6120d728efb819caacc89b7ded7b070745ec20bce6a0cdb7f8123c3f4a0",
+    "Install.lean":
+      "77c8a1c74d964c3a8c73e44420aa814c79caee046aa7d6f3dcc404e4f6a95318",
+    "Intake.lean":
+      "b8f22d93557af39a9d8970882919aee5286d03314b1d0a8b7f36769c9b0dc170",
+    "Investigation.lean":
+      "004dd634994901d73103cfd65674d91877b843dd908ce12e77deec794ab230ba",
+    "Joins.lean":
+      "b5771023b27f34f65761cb363e23027d79cb9ad6d4a047492fb53a44e8fb2975",
+    "Lanes.lean":
+      "d2cacf776f4997941bba3d8e57579de2b44cf639a5740a52c1dfcc53272a8b61",
+    "Laws.lean":
+      "dde9f2229f436af909b2302b7838e49b2ed6bfa1c37431abec9f3691ca3bb2a9",
+    "Load.lean":
+      "dd6b464c2475612d8ac25943cf0f67796b3da79f8718061a3c3d9f76c982b661",
+    "Lower.lean":
+      "ccb6b12b510cb0abb007392b5d1076b8085ddda363416e3efc970af49535e7a3",
+    "Machine.lean":
+      "9550b47a05f5082ae5c0a948548237ef270c85337089e124c7927642aa8fb128",
+    "Management.lean":
+      "8ed6d6771b8d0c7244c03c60beebd3b33e0f0c812fef22e210b2a7b610f3375e",
+    "Manifest.lean":
+      "f4b696c2a078ac82a2d5e352121dba13599decf9a5f5be878511302b105d3a3e",
+    "Monitor.lean":
+      "00725dda594b14cdf34e7404412e934dfb314c6da8ce5e50090229235a5e1fbf",
+    "Obligations.lean":
+      "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
+    "Observe.lean":
+      "4efac47032f43876631176b8b622da4cd5e05aca25aedc5f67d9b0139421084a",
+    "Observed.lean":
+      "672082ab769c5d085064df46c7bf86c80d925d79725e01b2b8b999f0000b53d8",
+    "Occurrence.lean":
+      "10e504f32abca43419e9aace710f48765bd288bec01c986f3f5d436984765a97",
+    "Orchestrator.lean":
+      "45b4d3b855867608ea654bd5ffa3234d2ca6b8e7687546446e9142f495f201b4",
+    "Ordered.lean":
+      "2c4d6604443e62a46c5b9a8fd17830d48f329612942efca0bf59ebd69768af56",
+    "Owners.lean":
+      "2c3354f7235219679644a439dd86c939480585957583dc7f287b4583d0f18630",
+    "Ownership.lean":
+      "48dd8fbfdee3a2a277bd014dbf53af424e2e08358cb02e9e72e850c709937252",
+    "OwnershipProof.lean":
+      "ed5a75a7d8c133f662105bd25de790be2075bcccca07d1b9fb86a2e6f1568f83",
+    "Paths.lean":
+      "3a3897a352c2097622598c04a45162eb4d434d12caeba745396ba1a512ee2e14",
+    "Program.lean":
+      "1a99e3131ab37e9fd4ac332e8ed20b24487cb9660dafaeab04cee5c4dbede4f7",
+    "Progress.lean":
+      "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
+    "Proof.lean":
+      "500c3847422dda7ff62234d241ecbaaa3e2784fa4caa672b9caf7e91debdd063",
+    "Publish.lean":
+      "18dcca750295cccef1bb709baf62cd7dea76fbed485a2d7cb2f8f744a138846e",
+    "PublishProof.lean":
+      "53381cc069a1e22d56d13f989ed295a3febb8b08f51888fb37a77f0354506226",
+    "Reap.lean":
+      "ed3f250be9ff8cd6f35b1b678c0176cdfc77a36c41fef9bcee535c81a1135f92",
+    "Receiving.lean":
+      "231fe9dc4bb29d1bb3e51acdfda9887aaa546c51c8a5c378b21db688a4e08023",
+    "Recovery.lean":
+      "a57801e1a07297ce057c27d1f839089b0f664534d2957b51ca313ca885c6f22b",
+    "Refinement.lean":
+      "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
+    "Register.lean":
+      "c6065507a1057f181d7456202726aa9a19aa54467ab9dbf6d86d6847e4bbe82f",
+    "RegisterDesk.lean":
+      "246b5e207a924ecd8dac2fb628df1ffc946adf0b82bd2b4cb2314e66b501b241",
+    "Regression.lean":
+      "1a89e7269fcc94c9b6ee39db54872685e8009e3b8ca13b8d70434380e8a6ddd0",
+    "Replay.lean":
+      "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
+    "Research.lean":
+      "bcbe1bece58342cf376157712481fedbd17ea5c33f107caf6e63b7db60bfb089",
+    "ResearchReview.lean":
+      "e0971ed890891a70d75a476e6561f4bb338156047a92ddab8c2118bcabb48386",
+    "Returns.lean":
+      "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
+    "SpeckitAllocate.lean":
+      "ff429fc21edc2fa6c3cdbc7cf4a13da150c2ec2698038509dcd64e2ad1d845c5",
+    "SpeckitBase.lean":
+      "05fe02d236685f749dfec653ae6e9d7695c059e7043af0aeb0792232a815f124",
+    "SpeckitLanes.lean":
+      "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
+    "SpeckitMain.lean":
+      "e8018171173f28c5fd68468a798988a6540d0f11aeb104bbf2455fb16de9b069",
+    "SpeckitOrder.lean":
+      "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
+    "SpeckitStart.lean":
+      "6da91baac0adb3b12592c6ea44526d95866faa5388435efc8b4c62d4740b2432",
+    "Stage.lean":
+      "f1afb42903a33083820983e6030483dd7e2b13229d00a1f79a367ea20cb69191",
+    "Successor.lean":
+      "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
+    "Supervision.lean":
+      "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
+    "System.lean":
+      "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",
+    "SystemModel.lean":
+      "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
+    "Tasks.lean":
+      "f9e7a7e48ca6dff319ccbd9de3e685a170b66ecd04df6d69723045080891afd3",
+    "Turn.lean":
+      "e2da137dbb2bd817ff49a2494e5a93b44ead50c540b559692c1d70d5dc58f6d7",
+    "TurnProof.lean":
+      "2dc5c6a77b72f86bd405e7d4f2ce0c6531af24ad6557fe53e0564ee6592a8a93",
+    "UnitLife.lean":
+      "46de945a35defc705d4aaa3dcac7c3a5f9d30818db796d81f761d0b160cae4f8",
+    "UnitLifeProof.lean":
+      "f6923198f104d2c94f3288128e95092b3736c7c862883fa935a1f91ed3e79534",
+    "Upstream.lean":
+      "7774608803b8dfb2b9ad25cb0339c4c4ce55dcdd2f83b686b2918469bbe66e83",
+    "Wire.lean":
+      "8d9675a6472064fc0b86d9fc6dec6b908d1414fee17632a9a50cfa1724292e11",
+    "check.sh":
+      "2e90b3ca4c12e02261fe239afd8359f3b1e9ef29da7d56e26d2aad73a789358c",
+    "lakefile.toml":
+      "8feb2eba359bb7660f56e4ed8402d01c6401eb9e175a4595117cd9dfa5b30c23",
+    "lean-toolchain":
+      "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
+    "ordered-model.sh":
+      "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }
 }

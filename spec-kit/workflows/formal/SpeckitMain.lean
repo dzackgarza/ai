@@ -1,5 +1,7 @@
 import SpeckitStart
 import Intake
+import Contribution
+import Observe
 
 open Lean
 open OpenMath.Wire
@@ -19,7 +21,7 @@ def set (fields : List (String × String)) (key value : String) : List (String �
 
 def flushIds (source : String) (open_ : Bool) : List String :=
   (source.splitOn "\n").filterMap fun line =>
-    (taskLine line).bind fun found =>
+    (Tasks.taskLine line).bind fun found =>
       if found.lead == 0 && (!open_ || found.mark == ' ') then some found.id else none
 
 def completion (listed mine owned : List String) : String :=
@@ -158,19 +160,25 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     if !allowed then
       refused ("This implementation worker may submit its task or retry its commit/push only. "
         ++ "Report other gates or host-tool failures to the driver.")
-  if retired.contains workflow then
-    refused ("This obsolete workflow is preserved as historical evidence. "
-      ++ "Use the authorized successor with its exact task binding.")
-  if ← legacyStatement state (← runInputs run) then
-    refused "This statement run lacks proof assignment. Use its authorized statement successor."
-  if ← retiredMathematicalTask state then
-    refused ("This mathematical task has a retired planning-return route. Start its authorized one-way successor "
-      ++ "with a completed statement workflow; do not resume it.")
-  if workflow == "openmath-orchestrator" && !Reap.has (← runInputs run) "answer_result" then
-    refused s!"This cycle uses an earlier graph; preserve it and start its successor with {dashes}supersede."
-  if command == "block" && workflow == "openmath-orchestrator" then
-    refused ("A cycle has no blocker of its own. Record the blocker on the lane's run, in its checkout, "
-      ++ "and advance the cycle.")
+  let bound ← runInputs run
+  let turn ← turnOf run state bound
+  let act : Turn.Act := match command with
+    | "resume" => .resume
+    | "block" => .block
+    | "unblock" => .unblock
+    | _ => .advance
+  if let .error refusal := Turn.decide act turn then
+    refused (← match refusal with
+      | .retired => pure ((← retirement state bound).getD "This run is retired. Start its authorized successor.")
+      | .blocked => pure (if act == .block then "This stage is already blocked; resolve that blocker first."
+          else "This stage is blocked. Record the actual resolution with speckit-flow unblock before it goes on.")
+      | .notBlocked => pure "An existing blocker and specific resolution evidence are required."
+      | .noBlocker => pure (if workflow == "openmath-orchestrator" then
+            "A cycle has no blocker of its own. Record the blocker on the lane's run, in its checkout, and advance the cycle."
+          else "This run predates explicit blocker state; retain its pending stage and record the blocker at its owner.")
+      | .gateWaits => pure "Only a failed or interrupted engine step may be resumed without a stage verdict."
+      | .noGate | .noStage | .canContinue =>
+        pure "Stale or invalid stage occurrence. Read speckit-flow next again.")
   let directory ← runDirectory run
   let failedBlock := directory / "block"
   if ["block", "unblock"].contains command && get state "status" == .str "failed" then
@@ -178,35 +186,36 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
       refused s!"Name the failed step: {Driver.said (get state "current_step_id")}"
     let stated := Orchestrator.strip result
     if command == "block" then
-      if (← Stage.isFile failedBlock) || stated.isEmpty then
-        refused "One blocker with specific evidence is recorded for a failed step."
+      if stated.isEmpty then refused "Specific blocking evidence is required."
       IO.FS.writeFile failedBlock (stated ++ "\n")
     else
-      if !(← Stage.isFile failedBlock) || stated.isEmpty then
+      if stated.isEmpty then
         refused "An existing blocker and specific resolution evidence are required."
       IO.FS.writeFile (directory / "block-resolved") ((← IO.FS.readFile failedBlock) ++ stated ++ "\n")
       IO.FS.removeFile failedBlock
     IO.println (indented 0 (← describe state))
     return
-  if command == "resume" && (← Stage.isFile failedBlock) then
-    refused ("This failed step is blocked. Record the actual resolution with speckit-flow unblock "
-      ++ "before the resume.")
   if command == "resume" && (revised.isSome || authority.isSome) then
     if !releasesUnit || get state "status" != .str "failed" then
       refused "A resume takes a planning revision only when the commit of a bound unit failed."
     Stage.recordRelease run (← Stage.releaseUnit run (revised.getD "") (authority.getD ""))
-  if command == "resume" && get state "status" == .str "running" then
+  if command == "resume" && allocation.isSome && (get state "status" != .str "failed"
+      || !Reap.has (← runInputs run) "allocation") then
+    refused "A resume takes an allocation only when a step of an assigned run failed."
+  if turn.status == .begun then
     recordInterruption run
     state ← current run
+    if truthy (get state "gate") then return ← output (← describe state true)
   let saved ← runInputs run
   let stageGates := gates (← needed (← definition run) "steps")
   let mut inputs : List (String × String) := []
   for gate in stageGates do
     inputs := set inputs (text (← needed gate "verdict_input")) ""
+  if command == "resume" && allocation.isSome then inputs := set inputs "allocation" (allocation.getD "")
   let status := text (get state "status")
   let gate := get state "gate"
   if ["advance", "block", "unblock"].contains command then
-    if status != "paused" || !truthy gate || occurrence gate != place then
+    if occurrence gate != place then
       refused "Stale or invalid stage occurrence. Read speckit-flow next again."
     let pending := text (get gate "step_id")
     let [found] := stageGates.filter fun stage =>
@@ -215,6 +224,11 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     let verdict := text (get found "verdict_input")
     let id := text (get found "id")
     if command == "advance" then
+      if Contribution.gates.contains id then
+        if result == "findings_applied" then
+          refused s!"A corrected contribution takes a new review: speckit-flow review {run}."
+        if result == "aligned" then Contribution.require run
+      if let some kind := Contribution.documents.find? (·.gate == id) then Contribution.requireDocuments run kind result
       if id == "intake" && workflow == "owner-sdd" && result != "reject" then
         let path := directory / "intake.json"
         if !(← Stage.isFile path) then refused s!"Record the intake observations in {path}."
@@ -232,6 +246,8 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
       let release ← if releasing then
           pure (some (← Stage.releaseUnit run (revised.getD "") (authority.getD "")))
         else pure none
+      if id == "execute" && workflow == "owner-sdd" && result == "executed" && !truthy (get saved "task_ids") then
+        if let some reason ← Observe.unfinished run native then refused reason
       if id == "execute" && workflow == "owner-sdd" && truthy (get saved "task_ids")
           && ["executed", "task_done"].contains result then
         let bindingPath := directory / "binding.json"
@@ -266,30 +282,20 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         inputs ← consumeDecomposition run (decomposition.getD "") result saved inputs
       else if decomposition.isSome then
         refused "Only the await-decomposition gate consumes a decomposition run."
-    let blocked := text (get saved "block_reason")
     let stated := Orchestrator.strip result
     if command == "block" then
-      if !Reap.has saved "block_reason" then
-        refused ("This run predates explicit blocker state; retain its pending stage and record the blocker "
-          ++ "at its owner.")
-      if !blocked.isEmpty then refused "This stage is already blocked; resolve that blocker first."
       if stated.isEmpty then refused "Specific blocking evidence is required."
       if get saved "resume_context" == .str "work.md" then requireWorkContext run place "blocked"
       inputs := set (set (set inputs "block_reason" stated) "block_resolution" "") verdict "reject"
     else if command == "unblock" then
-      if blocked.isEmpty || stated.isEmpty then
+      if stated.isEmpty then
         refused "An existing blocker and specific resolution evidence are required."
       inputs := set (set inputs "block_reason" "") "block_resolution" stated
     else
-      if !blocked.isEmpty then
-        refused ("This stage is blocked. Record the actual resolution with speckit-flow unblock "
-          ++ "before advancing.")
       let options := Reap.names (get gate "options")
       if !options.contains result then refused s!"Invalid result; expected one of {quotedList options}."
       if get saved "resume_context" == .str "work.md" && result != "reject" then requireWorkContext run place result
       inputs := set inputs verdict result
-  else if status != "failed" && !(status == "paused" && !truthy gate) then
-    refused "Only a failed or interrupted engine step may be resumed without a stage verdict."
   if !paths.isEmpty || message.isSome then
     if paths.isEmpty || !(message.bind Stage.filled).isSome then
       refused s!"Use {dashes}path FILE (repeatable) together with {dashes}message."
@@ -308,6 +314,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   if ((text (get (get resumed "gate") "step_id")).splitOn ":").contains "unit-landed" then
     let passed := set (inputs.map fun (name, _) => (name, "")) "unit_landed_result" "next_unit"
     resumed ← engine (["resume", run] ++ options passed)
+  if stopped resumed then disown workflow run
   output (← describe resumed true)
 
 def drive (args : Args) : IO Unit := do
@@ -331,7 +338,7 @@ def drive (args : Args) : IO Unit := do
       let mut summary ← describe (← current run)
       if let some next := replaced then
         summary := Json.mkObj (((entries summary).filter fun (key, _) =>
-          !["advance_command", "block_command", "unblock_command"].contains key)
+          !key.endsWith "_command")
           ++ [("execution_state", .str "superseded"), ("successor_run_id", .str next)])
       summaries := summaries ++ [row.mergeObj summary]
     output (Json.mkObj [("runs", .arr summaries.toArray)])
@@ -411,6 +418,9 @@ def dispatch (arguments : List String) : IO Unit := do
     if !shared workflow then usage s!"argument {dashes}workflow: invalid choice: '{workflow}'"
   if let some root := (← IO.getEnv "SPECIFY_INIT_DIR").bind Stage.filled then
     IO.Process.setCurrentDir (← IO.FS.realPath root)
+  if command == "review" then
+    IO.println (indented 0 (← Contribution.review (args.position 0)))
+    return
   let project : System.FilePath := ".specify"
   if !["lanes", "reclaim", "allocate"].contains command then
     if !(← project.isDir) then refused "Run from the root of an initialized Spec Kit project."

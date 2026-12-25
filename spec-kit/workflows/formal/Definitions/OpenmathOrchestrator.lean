@@ -20,7 +20,6 @@ def workflow : Workflow := {
     .optional "block_resolution",
     .optional "recover_result",
     .optional "answer_result",
-    .optional "act_result",
     .optional "host_result"
   ],
   steps := [
@@ -46,6 +45,10 @@ def workflow : Workflow := {
       .gate "answer" {
         verdict := "answer_result",
         first := "answered",
+        conduct := {
+          outcomes := [.either "answered" "check-answers" ["answers.json"]],
+          writes := ["answers.json"],
+          uses := ["questions.json"] },
         brief := .text ("Read the complete questions.json for this run. The list below groups questions by the first word of subject when several groups exist. You choose no action: the select-lane step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.\n" ++
             "\n" ++
             "Give each group to a local `general` reader in parallel. Supply this gate's evidence requirements and the exact path `.specify/workflows/runs/{{ context.run_id }}/questions.json`. Each reader filters by the first word of subject, reads the primary evidence, and writes only its own `answers.d/GROUP.json` beside the questions file. Use the group name with slashes replaced by underscores. Include the daily group when listed. Never delegate gate decisions, dispatch, worker edits or research tasks.\n" ++
@@ -72,14 +75,12 @@ def workflow : Workflow := {
       run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator decide \".specify/workflows/runs/$RUN\""
     },
     .branch "lane-actions" (condition! "{{ steps.select-lane.output.data.has_commands == 'yes' }}") [
-      .gate "act" {
-        verdict := "act_result",
-        first := "acted",
-        brief := .text ("The select-lane step computed these actions from the snapshot and your answers. Run `bash .specify/workflows/runs/{{ context.run_id }}/actions.sh` once. It runs each command below in order, skips a command whose earlier run succeeded, and records each output and exit status under receipts/ in this cycle's run directory. Exit status 3 of `openmath-status say --if-idle` means the chat became busy before delivery; that lane waits for the next cycle. Compose no message and send nothing else.\n" ++
-            "\n" ++
-            "{{ steps.select-lane.output.data.listing }}\n" ++
-            "\n" ++
-            "acted: actions.sh has recorded the command receipts. Advance immediately so held runs can continue. The host-work gate owns all work.json entries.")
+      .shell "act" {
+        timeout := some 1800,
+        env := [
+          ("RUN", "{{ context.run_id }}")
+        ],
+        run := "bash \".specify/workflows/runs/$RUN/actions.sh\""
       },
       .shell "check-actions" {
         json := true,
@@ -108,6 +109,10 @@ def workflow : Workflow := {
         .gate "recover" {
           verdict := "recover_result",
           first := "answered",
+          conduct := {
+            outcomes := [.either "answered" "compose" ["recover-answers.json"]],
+            writes := ["recover-answers.json"],
+            uses := ["recover-questions.json", "state.json", "recovery.md"] },
           brief := .text ("Read the complete recover-questions.json for the held runs in inspect-holds of this cycle's state.json. The list below groups questions by the first word of subject when several groups exist. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.\n" ++
               "\n" ++
               "Read the exact holder's latest return, its native occurrence and source with `openmath-status log` and `openmath-status files get`. Use the actual issue and approved task order. A delivery receipt establishes transport only: inspect-holds gives since_delivery, and unchanged means the native run did not move after the last delivery. An idle chat's last tool call without its result leaves that operation unresolved; inspect the original output path, run and job. A status read or repeated plan is a status-only return; acknowledgement, dispatch and swarm labels establish nothing. A changed source that compiled still needs its export, independent review and publication.\n" ++
@@ -159,6 +164,9 @@ def workflow : Workflow := {
       .gate "host-work" {
         verdict := "host_result",
         first := "recorded",
+        conduct := {
+          outcomes := [.either "recorded" "check-host-work" ["work.json"]],
+          writes := ["work.json"] },
         brief := .text ("The native dispatch steps are finished. Perform the following host operations under their existing authority. Give independent items to local `general` subagents in parallel. Check the named operation at its source. For GitHub evidence use the allowed `gh issue view` with comments or a bounded local reader. Never delegate dispatch, unblocking or research work.\n" ++
             "\n" ++
             "{{ steps.select-lane.output.data.tasks }}\n" ++

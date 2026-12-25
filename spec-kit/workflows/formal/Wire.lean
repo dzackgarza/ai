@@ -4,6 +4,35 @@ open Lean
 
 namespace OpenMath.Wire
 
+/-- Equality of JSON values. The library's comparison is a `partial` function, which Lean cannot
+unfold, so no theorem could be proved about a decision that compares a state, kind or name. Here
+scalars compare by definition. Lists and objects still go to the library, with the same result. -/
+def same : Json → Json → Bool
+  | .null, .null => true
+  | .bool a, .bool b => a == b
+  | .num a, .num b => a == b
+  | .str a, .str b => a == b
+  | .arr a, .arr b => Json.arr a == Json.arr b
+  | .obj a, .obj b => Json.obj a == Json.obj b
+  | _, _ => false
+
+instance : BEq Json := ⟨same⟩
+
+theorem same_text {value : Json} {expected : String} :
+    (value == .str expected) = true ↔ value = .str expected := by
+  cases value <;> simp [BEq.beq, same]
+
+theorem other_text {value : Json} {expected : String} :
+    (value != .str expected) = true ↔ value ≠ .str expected := by
+  simp only [bne, Bool.not_eq_true', ne_eq, ← same_text, Bool.not_eq_true]
+
+theorem same_null {value : Json} : (value == .null) = true ↔ value = .null := by
+  cases value <;> simp [BEq.beq, same]
+
+theorem same_bool {value : Json} {expected : Bool} :
+    (value == .bool expected) = true ↔ value = .bool expected := by
+  cases value <;> simp [BEq.beq, same]
+
 def get (value : Json) (key : String) : Json := (value.getObjVal? key).toOption.getD .null
 
 def text : Json → String

@@ -205,7 +205,8 @@ A run executes the copy of its workflow definition that it froze at its start. A
 
 `research-review.py` is `flow review` ([ResearchReview.lean](ResearchReview.lean)). The research definitions
 (`research-plan`, `research-task`, `review`) call the installed binary, as every other workflow calls `flow`.
-The allocator calls `Review.authorize` directly. Proved there: a delivery review in a mathematical domain can
+The allocator calls `Review.authorize` directly, which files the assignment with the clerk
+([Register.lean](Register.lean)); this module holds no key. Proved there: a delivery review in a mathematical domain can
 return only `accepted` or `repair` (`mathematical_delivery`), a judgement with no finding is `accepted`
 (`routed_accepted`), and a judgement with a finding is `accepted` only if a policy names that route
 (`routed_finding`).
@@ -218,8 +219,8 @@ stay for those blobs, which import them. Two alternatives keep more of the old p
 refuses a definition that records another source digest (each change of the helper then stops the open runs), or
 one binary is built for each recorded digest (a build cache and a build from a past revision on each host).
 
-The policy registry is still read from the Git blob that `REVIEW_POLICIES_BLOB` in
-[Definitions/Review.lean](Definitions/Review.lean) records.
+The policy registry is still read from the Git blob that `policiesBlob` in
+[ResearchReview.lean](ResearchReview.lean) records.
 
 ## Delivery of the executable
 

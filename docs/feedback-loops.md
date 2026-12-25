@@ -19,6 +19,11 @@ To shorten a long loop:
    recipe that it names.
 4. Run the full suite, such as parity with upstream fixtures, after the code is complete.
 
+**CI runs.** A run that each push starts is a feedback loop, so the same cost applies. To
+shorten it, first replace long tests with smaller proofs of the same claims. Move long work
+that is really necessary to a separate workflow that runs on a schedule and that no push
+starts. No change then waits for it.
+
 **Polling.** Do not sleep, watch or poll for CI, a long command or another agent, because
 a wait adds time and no information. Read the state once, then do work that does not need
 the result, or end the turn.

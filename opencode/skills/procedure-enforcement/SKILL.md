@@ -143,34 +143,19 @@ cost 23% more time: insurance.
 
 ## Trust and independent judgement
 
-Assume corruption: any agent in the workflow can be wrong, can game its
-checks, and can agree with another agent's wrong account. The workflows and
-state machines are the legal system of the work. They, not the agent's good
-faith, make correctness, efficiency, progress toward the goals and freedom
-from drift more probable.
+Assume a well-meaning agent that wants its work to look finished and compliant.
+It takes the easiest route that a step accepts, it can be wrong or irrational, and it
+can agree with another agent's wrong account. It does not attack the system, so
+the design needs no secrecy; it needs steps whose cheapest accepted route is the
+honest one. The [laws of the agent workflows](../../../docs/workflow-laws.md) say what follows
+from that: who may judge, what goes on the record, what decides, who holds
+power, and what honesty costs. Read them before you design, review or repair a
+procedure, because a procedure that breaks a law is wrong even if its machine is
+formalized and proved. For each law, name the mechanism in your procedure that
+enforces it, outside the reach of the agent that it binds. If there is none, say so.
 
-- **The process is fixed before the run.** States, transitions, guards,
-  reviews, audits, self-reflection stages and their instructions are
-  researched and written before the work. An agent inside the workflow does
-  not decide its own process.
-- **Separation of powers.** The party that sets the acceptance criteria does
-  not replace the check with its own verdict. Mathematical criteria are actual
-  elaborated propositions fixed before proof work, checked by the trusted proof
-  checker. For obligations that require review, the judge is a fresh agent with
-  a workflow-fixed prompt and the previously recorded criteria, repository rules
-  and named skills; the author does not brief it.
-- **Evidence, not narrative.** A reviewer gets raw artifacts, diffs, logs and
-  the recorded standard. It does not get the author's account of the task or
-  its conclusions. A reviewer that receives the author's frame produces
-  infected consensus.
-- **No self-certification.** An author's report, a checkbox, a green count or
-  a second agent's agreement is not acceptance. The state's declared guard
-  determines advancement. A mathematical result requires the proof guard even
-  when an independent reviewer agrees.
-- **Context poisoning.** Agents that give each other feedback can reinforce a
-  shared account that has left the external facts. Each review state starts
-  from a fresh context, reads the external record, and forms its account
-  before it reads any other agent's account.
+At a contract between two parties, the laws give this design:
+
 - **Trust the tests, not the implementer.** No design stops an implementer from
   making a false declaration. Where parties meet at a contract, trust comes from
   an independent suite of statements that are true in the domain itself. The
@@ -232,6 +217,10 @@ the checks (month-end close at 24 turns), and an unbound permission.
 - [ ] Reviewers receive evidence and the recorded standard, not the author's
   narrative.
 - [ ] Each failure is repaired in the machine, with a stated prediction.
+- [ ] For each new step the four questions of the
+  [laws](../../../docs/workflow-laws.md#before-you-write-a-step) have an answer: what a hurried,
+  well-meaning agent does there instead of the work, which check refuses it, and what "not done"
+  costs. A brief that is pictured as executed hides the step's real result.
 
 ## Anti-patterns
 

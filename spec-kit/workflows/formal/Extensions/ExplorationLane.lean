@@ -73,6 +73,7 @@ def program : Extension.Program := {
         env := [
           ("MR_CAMPAIGN_DIR", "{{ inputs.campaign_dir }}"),
           ("MR_SCOPE_ID", "{{ inputs.scope_id }}-director-{{ context.run_id }}"),
+          ("MR_RETURNS_TO", "successor"),
           ("MR_STAGE", "integrate"),
           ("MR_NATIVE_RUN_ID", "{{ context.run_id }}"),
           ("MR_INPUT_JSON", "{{ steps.direction-context.output.data | to_json }}")
@@ -102,7 +103,6 @@ def program : Extension.Program := {
           ("MR_DIRECTOR_RETURN_JSON", "{{ steps.lane-director-check.output.data | to_json }}"),
           ("MR_DIRECTOR_INPUT_JSON", "{{ steps.direction-context.output.data | to_json }}"),
           ("MR_CONTROLS_JSON", "{{ inputs.controls_json }}"),
-          ("MR_PORTFOLIO_SNAPSHOT", "{{ steps.assignment-returned.output.data.portfolio_snapshot }}"),
           ("MR_LANE_SCOPE", "{{ inputs.scope_id }}"),
           ("MR_ROUND", "{{ steps.lane-director-packet.output.data.iteration }}"),
           ("MR_LIMIT", "{{ steps.lane-director-packet.output.data.iteration_limit }}")

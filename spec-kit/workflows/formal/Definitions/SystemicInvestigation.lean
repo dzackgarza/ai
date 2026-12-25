@@ -5,8 +5,20 @@ namespace OpenMath.Definitions.SystemicInvestigation
 def workflow : Workflow := {
   id := "systemic-investigation",
   name := "Systemic investigation, causal admission and owner commission",
-  version := "1.1.1",
+  version := "1.3.0",
   description := "Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.",
+  promises := [
+    {
+      says := "Since the last pass began, either a diagnosis was delivered, or a repair was sealed, verified by its gate and checked by the program.",
+      about := ["commission-repair"],
+      claim := .any
+        (.every (.chose "isolate-root-cause" "diagnosis-only") [.since "diagnosis-delivery" "authority"])
+        (.every (.chose "verify-enforcement" "verified") [
+          .since "seal-commission" "authority",
+          .since "verify-enforcement" "seal-commission",
+          .since "check-delivery" "verify-enforcement"])
+    }
+  ],
   inputs := [
     .required "work_unit" "Normalized work unit, set by speckit-flow start --workflow systemic-investigation WORK_UNIT",
     .optional "supersedes",
@@ -17,12 +29,15 @@ def workflow : Workflow := {
     .optional "commission_result",
     .optional "verify_result"
   ],
-  steps := [
+  steps := honestly [
     .loop "intake-loop" (condition! "{{ steps.intake.output.choice == 'prepare_focused' }}") 1000 [
       .gate "intake" {
         verdict := "intake_result",
         first := "recorded",
         alternatives := ["prepare_focused"],
+        conduct := {
+          outcomes := [.noted "recorded" "bind-intake" ["intake.json"], .route "prepare_focused"],
+          writes := ["intake.json", "request.md"] },
         brief := .text ("Bind the work unit {{ inputs.work_unit }} before any causal claim. Write intake.json in this run's directory with the\n" ++
             "requested behavior, the actual symptom, the original operation, the environment, the starting Git revision, the\n" ++
             "ownership locator and the primary evidence locators. For a reported defect, reproduce it through the real affected\n" ++
@@ -41,6 +56,9 @@ def workflow : Workflow := {
         }
       ] []
     ],
+    .branch "intake-not-settled" (condition! "{{ steps.intake.output.choice == 'prepare_focused' }}") [
+      .halt "intake-not-complete-failure" "The last pass still asked for a prepared environment; the intake is not recorded" false true
+    ] [],
     .shell "bind-intake" {
       json := true,
       timeout := some 120,
@@ -51,7 +69,7 @@ def workflow : Workflow := {
         "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
         "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation intake \"$run_dir\""
     },
-    .loop "investigation-loop" (condition! "{{ steps.isolate-root-cause.output.choice == 'counterevidence' or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'adverse-independent-assessment') or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == 'counterevidence') }}") 5 [
+    .loop "investigation-loop" (condition! "{{ steps.isolate-root-cause.output.choice == 'counterevidence' or (steps.isolate-root-cause.output.choice == 'mechanical' and steps.evaluate-predicate.output.data.kind == 'predicate-unsettled') or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.evaluate-predicate.output.data.kind != 'predicate-unsettled') or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'adverse-independent-assessment') or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == 'counterevidence') }}") 5 [
       .shell "authority" {
         json := true,
         timeout := some 120,
@@ -65,6 +83,14 @@ def workflow : Workflow := {
           verdict := "isolate_result",
           first := "mechanical",
           alternatives := ["predicate-unsettled", "diagnosis-only", "counterevidence", "prepare_focused"],
+          conduct := {
+            outcomes := [.noted "mechanical" "evaluate-predicate" ["incident.json", "configuration.json", "claim.json", "owner.json"] .exempt,
+              .noted "predicate-unsettled" "evaluate-predicate" ["incident.json", "configuration.json", "claim.json", "owner.json"] .route,
+              .noted "diagnosis-only" "evaluate-predicate" ["diagnosis.json"] .exempt,
+              .noted "counterevidence" "evaluate-predicate" ["counterevidence.json"] .setback,
+              .route "prepare_focused"],
+            writes := ["incident.json", "configuration.json", "claim.json", "owner.json",
+              "causal-record.json", "diagnosis.json", "counterevidence.json"] },
           brief := .text ("Isolate the root cause of {{ inputs.work_unit }} from raw evidence only. Write typed incident.json,\n" ++
               "configuration.json, claim.json and owner.json in this run's directory: the actual tool invocation, modal or\n" ++
               "operation outcome and completed-child records; the effective agent configuration with its locator; the canonical\n" ++
@@ -88,6 +114,8 @@ def workflow : Workflow := {
               "supported conclusion and owner are complete without repair authorization: write diagnosis.json with that conclusion,\n" ++
               "owner and evidence locators, and make no product edit. Choose counterevidence when new evidence falsifies the\n" ++
               "current account or owner: write counterevidence.json with its locator; the same run returns to isolation. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-isolate; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a discriminating observation.\n" ++
+              "The program judges the records after this choice. When mechanical or predicate-unsettled differs from its\n" ++
+              "result, the run returns to this gate; the step evaluate-predicate printed the kind that the records have.\n" ++
               "\n" ++
               "{{ steps.authority.output.data.procedure }}\n" ++
               "\n" ++
@@ -104,6 +132,9 @@ def workflow : Workflow := {
           }
         ] []
       ],
+      .branch "isolation-not-settled" (condition! "{{ steps.isolate-root-cause.output.choice == 'prepare_focused' }}") [
+        .halt "isolation-not-complete-failure" "The last pass still asked for a prepared environment; the root cause is not isolated" false true
+      ] [],
       .branch "evaluate-observations" (condition! "{{ steps.isolate-root-cause.output.choice != 'counterevidence' }}") [
         .shell "evaluate-predicate" {
           json := true,
@@ -116,7 +147,7 @@ def workflow : Workflow := {
             "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation observe \"$run_dir\""
         }
       ] [],
-      .branch "predicate-unsettled-review" (condition! "{{ steps.isolate-root-cause.output.choice == 'predicate-unsettled' }}") [
+      .branch "predicate-unsettled-review" (condition! "{{ steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.evaluate-predicate.output.data.kind == 'predicate-unsettled' }}") [
         .shell "prepare-causal-review" {
           json := true,
           timeout := some 120,
@@ -130,14 +161,22 @@ def workflow : Workflow := {
         .gate "await-causal-review" {
           verdict := "await_review_result",
           first := "reviewed",
+          conduct := {
+            outcomes := [.judged "reviewed" .route Forms.policies],
+            review := some {
+              briefs := .clerk,
+              frozen := some "bind-intake",
+              examined := some "assess-causal",
+              bound := some "assess-causal",
+              attempts := .clerk,
+              recorded := true } },
           brief := .start ("The predicate did not settle this case, so a fresh independent assessment is mandatory before any commission.\n" ++
-              "A reviewer that did not write this investigation runs the existing native review workflow on the frozen request\n" ++
-              "at {{ steps.prepare-causal-review.output.data.directory }} with request digest\n" ++
-              "{{ steps.prepare-causal-review.output.data.request_sha256 }}. Give it this command and nothing else:\n") "review" (" --request {{ steps.prepare-causal-review.output.data.directory }}\n" ++
-              "\"review:{{ steps.prepare-causal-review.output.data.directory }}\". Do not state the task, your reasoning or\n" ++
-              "your conclusions to it. Its run writes its verdict and receipt into that directory. The assessor judges the\n" ++
-              "premises, discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose\n" ++
-              "reviewed only when receipt.json exists for that exact request digest.")
+              "Run this command. The clerk files the request at {{ steps.prepare-causal-review.output.data.directory }}, a\n" ++
+              "reviewer that you do not start or brief judges it, and the command ends when the verdict is filed:\n") "review" (" --request {{ steps.prepare-causal-review.output.data.directory }}\n" ++
+              "\"review:{{ steps.prepare-causal-review.output.data.directory }}\". The assessor judges the premises,\n" ++
+              "discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose reviewed when\n" ++
+              "the command has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do\n" ++
+              "not choose the verdict.")
         },
         .shell "assess-causal" {
           json := true,
@@ -154,15 +193,21 @@ def workflow : Workflow := {
         .gate "diagnosis-delivery" {
           verdict := "diagnosis_result",
           first := "delivered",
+          conduct := {
+            outcomes := [.approved "delivered"],
+            uses := ["diagnosis.json"] },
           brief := .text ("Deliver the supported causal conclusion and structural owner recorded in diagnosis.json for\n" ++
               "{{ inputs.work_unit }}. This diagnosis-only assignment authorizes no repair and no product edit. Choose delivered\n" ++
               "only when the conclusion, owner and evidence locators are complete in this run's directory.")
         }
       ] [],
-      .branch "commission-repair" (condition! "{{ steps.isolate-root-cause.output.choice == 'mechanical' or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'accepted-independent-assessment') }}") [
+      .branch "commission-repair" (condition! "{{ (steps.isolate-root-cause.output.choice == 'mechanical' and steps.evaluate-predicate.output.data.kind != 'predicate-unsettled') or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.evaluate-predicate.output.data.kind == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'accepted-independent-assessment') }}") [
         .gate "commission-owner" {
           verdict := "commission_result",
           first := "sealed",
+          conduct := {
+            outcomes := [.noted "sealed" "seal-commission" ["commission-input.json"]],
+            writes := ["commission-input.json"] },
           brief := .text ("Write commission-input.json in this run's directory holding the complete typed commission for\n" ++
               "{{ inputs.work_unit }}: the normalized issue and exact assignment with ordered feature and task IDs where\n" ++
               "applicable, the admitted conclusion, owner and evidence locators, the owning repository and checkout, the\n" ++
@@ -187,6 +232,10 @@ def workflow : Workflow := {
           first := "verified",
           alternatives := ["counterevidence"],
           commission := true,
+          conduct := {
+            outcomes := [.noted "verified" "check-delivery" ["delivery.json"],
+              .noted "counterevidence" "invalidate-commission" ["counterevidence.json"] .setback],
+            writes := ["delivery.json", "counterevidence.json"] },
           brief := .text ("The repair runs under the sealed commission while this investigation waits here. After its delivery, write\n" ++
               "delivery.json in this run's directory as one JSON object with exactly these keys and no others: tested_sha\n" ++
               "(the tested full 40-hex commit SHA), published_sha (the same SHA, as published), consumer_evidence (a non-empty\n" ++
@@ -222,7 +271,7 @@ def workflow : Workflow := {
       ] []
     ],
     .branch "investigation-not-complete" (condition! "{{ not (steps.isolate-root-cause.output.choice == 'diagnosis-only' or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == 'verified')) }}") [
-      .halt "investigation-not-complete-failure" "The investigation ended without a delivered diagnosis or a verified repair; preserve its native run and evidence" true false
+      .halt "investigation-not-complete-failure" "The investigation ended without a delivered diagnosis or a verified repair; preserve its native run and evidence" true true
     ] []
   ]
 }

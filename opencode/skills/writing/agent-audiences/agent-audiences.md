@@ -171,7 +171,7 @@ and which dependent action must wait if that comparison fails.
 
 Neither an explanation nor a required output format proves that the check happened.
 Verify that the evidence actually changes the decision. The
-[coverage and semantic drift lesson](../llm-failure-modes/coverage-and-semantic-drift.md)
+[coverage and semantic drift lesson](../../llm-failure-modes/coverage-and-semantic-drift.md)
 demonstrates this combination of teaching, acceptance rules, and bounded repair.
 
 ### State the reason in the policy
@@ -181,6 +181,17 @@ demonstrates this combination of teaching, acceptance rules, and bounded repair.
 A policy states its reason, because an agent that has only the order can obey its words
 and defeat its purpose. Every other text points to the policy
 ([[writing/documentation/documentation#one-source-of-truth|`DOC005`]]).
+
+State a limit as the tradeoff that sets it. Do not give an arbitrary number, because an
+agent works up to the number and not for the purpose. A tool that enforces a limit keeps
+the number in its own source.
+
+- Bad: “A test run must not exceed ten minutes.” An agent plans many runs of nine minutes.
+- Good: “The total cost is the number of loops multiplied by the time of each loop. Select
+  the check with the lowest product.”
+
+A number that comes from a requirement, a measurement or an external contract is a fact.
+Keep it, with its source.
 
 ### Test across models
 

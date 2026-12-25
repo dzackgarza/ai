@@ -1,10 +1,9 @@
-schema_version: '1.0'
+schema_version: "1.0"
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.1.1
-  description: Mathematical statement and definition work releases an independently reviewed, native-checked and
-    published proposition to a separate proof workflow; other domains retain existing planning.
+  version: 3.2.0
+  description: Mathematical statement and definition work releases an independently reviewed, native-checked and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -13,7 +12,7 @@ inputs:
     required: true
   supersedes:
     type: string
-    default: ''
+    default: ""
   feature_directory:
     type: string
     required: true
@@ -21,44 +20,44 @@ inputs:
     type: string
     required: true
     enum:
-    - mathematical-research
-    - lean-formalization
-    - mathematical-computation
-    - qual-corpus
-    - lattice-records
-    - research-contract
-    - research-infrastructure
-    - software
+      - mathematical-research
+      - lean-formalization
+      - mathematical-computation
+      - qual-corpus
+      - lattice-records
+      - research-contract
+      - research-infrastructure
+      - software
   block_reason:
     type: string
-    default: ''
+    default: ""
   block_resolution:
     type: string
-    default: ''
+    default: ""
   intake_result:
     type: string
-    default: ''
+    default: ""
   design_result:
     type: string
-    default: ''
+    default: ""
   await_design_review_result:
     type: string
-    default: ''
+    default: ""
   specify_result:
     type: string
-    default: ''
+    default: ""
   await_spec_review_result:
     type: string
-    default: ''
+    default: ""
   prepare_tasks_result:
     type: string
-    default: ''
+    default: ""
   await_plan_review_result:
     type: string
-    default: ''
+    default: ""
   publish_plan_result:
     type: string
-    default: ''
+    default: ""
   plan_authority:
     type: string
     required: true
@@ -67,454 +66,121 @@ inputs:
     required: true
   task_ids:
     type: string
-    default: ''
+    default: ""
   plan_revision:
     type: string
-    default: ''
+    default: ""
   lean_project:
     type: string
-    default: ''
+    default: ""
   statement_module:
     type: string
-    default: ''
+    default: ""
   proposition:
     type: string
-    default: ''
+    default: ""
   formalize_statement_result:
     type: string
-    default: ''
+    default: ""
   await_statement_review_result:
     type: string
-    default: ''
+    default: ""
   publish_statement_result:
     type: string
-    default: ''
+    default: ""
 steps:
-- id: mathematical-statement-route
-  type: if
-  condition: '{{ inputs.domain == ''mathematical-research'' or inputs.domain == ''lean-formalization'' or inputs.domain
-    == ''mathematical-computation'' or inputs.domain == ''qual-corpus'' or inputs.domain == ''lattice-records''
-    or inputs.domain == ''research-contract'' }}'
-  then:
-  - id: capture-mathematical-plan
-    type: shell
-    strict: true
-    timeout: 120
-    output_format: json
-    env:
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_PLAN: '{{ inputs.plan_revision }}'
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_ROLE: planner
-      REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-      REVIEW_TASKS: '{{ inputs.task_ids }}'
-      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-    run: |-
-      set -eu
-      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review capture "$REVIEW_RUN_ID"
-  - id: bind-lean-statement
-    type: shell
-    strict: true
-    timeout: 120
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: |-
-      set -eu
-      "$HOME/ai/scripts/speckit-flow" statement-inputs "$NATIVE_RUN_ID"
-  - steps:
-    - id: formalize-statement
-      type: gate
-      verdict_input: formalize_statement_result
-      message: |-
-        Start by opening the assigned primary statement and the bound Lean project. Work on the first
-        missing definition or declaration now. Keep this gate open while working on your own definitions
-        or awaiting an assigned construction. A native block disables the child's binding and verification.
-        Use it only for a genuine external obstacle. Define local prerequisites in the statement module
-        yourself. Delegate only to a separate importable module. Before delegating, record it in this run's
-        premises.json under constructions, keyed by fully qualified declaration. Give module, source locator
-        (source), complete Lean type (type) and exact consuming expression (consumer). Use an empty object
-        for constructions only when nothing was delegated. Preserve the assignments when recording premises.
-        For each prerequisite start `speckit-flow start --workflow statement-construction construction:{{ context.run_id }}:Module:Declaration` here, with its real module and fully qualified declaration.
-        The planning authority remains this statement assignment. Use that workflow for every construction
-        assigned to a swarm. Check its publication, import it and use it in the actual proposition. The
-        native consumer check rejects unfinished or unused constructions. This is the statement and
-        definition workflow for the exact ordered tasks {{ inputs.task_ids }} at approved assignment {{ inputs.plan_revision }}. Read and preserve the complete original request, actual source statements
-        and every assigned requirement in the existing native work context. Use speckit-specify,
-        speckit-plan and speckit-tasks in mathematical statement mode. Define the literal proposition {{ steps.bind-lean-statement.output.data.proposition }} in {{ steps.bind-lean-statement.output.data.statement_module }} at {{ steps.bind-lean-statement.output.data.project }}. Preserve every hypothesis, quantifier, map,
-        structure and universal property; use existing semantic definitions and actual library declarations.
-        Discover available Lean agent tools from their real help and repository instructions, and use
-        library retrieval before creating definitions. Apply steps 1 to 3 of the section Proof discovery in
-        opencode/skills/mathematics/research/research.md to the definitions and the statement: read the
-        actual sources and formalizations, and check them before reuse. Read
-        opencode/skills/mathematics/research/references/statement-fidelity.md; apply SOURCE003, SOURCE007,
-        SOURCE011 and DEF-51 when reconstructing the assigned source and its defining objects. Read the
-        Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links. Search
-        existing annotations by the exact source work, numbered result and declaration; resolve each
-        relevant endpoint and compare the actual mathematics before defining P. Record useful
-        correspondences in the existing source context, not in the independent reviewer briefing. A match
-        may guide definition reuse but does not establish a proof of P. Ground tool choice in the installed
-        interfaces, including the effective Google formal-papers agent workflow. Do not replace the intended
-        mathematics by a prose verdict, record of desired conclusions, chosen weaker statement, missing-case
-        assumption or new axiom. Cover the whole assigned task set. This workflow defines P and its
-        prerequisites; it does not attempt the proof or disproof. Commit attributable source as required,
-        preserve unrelated work, and record actual source/library locators, commands and feature-repository
-        commits in the existing native context. The next native step must compile and check the actual
-        proposition before the independent fidelity review. Submit only when that concrete definition is
-        ready. Write premises.json in this run's directory with the key premises: an array, empty when P
-        uses no outside result. Each entry names one hypothesis of P that a proof may use without proving
-        it, with its basis. For basis citation give hypothesis, source (the repository-relative path of the
-        source text), locator (numbered statement and page) and quote (the statement, copied from that
-        source). For basis certificate give hypothesis, command (an argument array that prints the
-        certificate) and sha256 (the digest of that output). The next check finds each quote in its source
-        and runs each command again.
-      options:
-      - submitted
-      - reject
-      on_reject: retry
-    - id: retain-statement-request
-      type: shell
-      strict: true
-      timeout: 120
-      output_format: json
-      env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_ROLE: planner
-        REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
-        REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
-        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review freeze "$REVIEW_RUN_ID"
-    - id: check-lean-statement
-      type: shell
-      strict: true
-      timeout: 600
-      output_format: json
-      env:
-        NATIVE_RUN_ID: '{{ context.run_id }}'
-      run: |-
-        set -eu
-        "$HOME/ai/scripts/speckit-flow" prepare-statement "$NATIVE_RUN_ID"
-        "$HOME/ai/scripts/speckit-flow" statement-constructions "$NATIVE_RUN_ID" > /dev/null
-    - id: check-premises
-      type: shell
-      strict: true
-      timeout: 600
-      output_format: json
-      env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_ROLE: planner
-        REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
-        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
-        REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
-        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review premises "$REVIEW_RUN_ID"
-    - id: prepare-statement-review
-      type: shell
-      strict: true
-      timeout: 120
-      output_format: json
-      env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_ROLE: planner
-        REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
-        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
-        REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
-        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" statement
-    - id: await-statement-review
-      type: gate
-      verdict_input: await_statement_review_result
-      message: 'The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}. A fresh independent
-        reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this
-        command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-statement-review.output.data.directory
-        }} review:{{ steps.prepare-statement-review.output.data.directory }} . Do not state the task, your reasoning
-        or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-        and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the
-        verdict; you do not choose it. The review compares P, its definitions and premises.json with the original
-        assignment and its sources; it does no proof work.'
-      options:
-      - reviewed
-      - reject
-      on_reject: retry
-    - id: review-statement
-      type: shell
-      strict: true
-      timeout: 120
-      output_format: json
-      env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DIRECTORY: '{{ steps.prepare-statement-review.output.data.directory }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_PHASE: statement
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_REQUEST_SHA: '{{ steps.prepare-statement-review.output.data.request_sha256 }}'
-        REVIEW_ROLE: planner
-        REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
-        REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
-        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
-    id: statement-fidelity
-    type: do-while
-    condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
-    max_iterations: 5
-  - id: require-reviewed-statement
+  - id: mathematical-statement-route
     type: if
-    condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
+    condition: '{{ inputs.domain == ''mathematical-research'' or inputs.domain == ''lean-formalization'' or inputs.domain == ''mathematical-computation'' or inputs.domain == ''qual-corpus'' or inputs.domain == ''lattice-records'' or inputs.domain == ''research-contract'' }}'
     then:
-    - id: statement-not-accepted
-      type: shell
-      strict: true
-      run: printf '%s\n' 'The original mathematical statement has not passed independent fidelity review' >&2; exit
-        1
-  - id: publish-statement
-    type: gate
-    verdict_input: publish_statement_result
-    message: Publish the exact independently reviewed Lean statement and its owned source dependencies at the lean-categories
-      owner on origin/main. Preserve the reviewed proposition and definitions. Commit the actual source and project
-      inputs, including the actual dependency manifest, and publish through the repository's authorized contribution
-      path. Apply the Literature Links publication procedure to the source units and definitions just accepted by
-      statement review. Publish their correspondence annotations at their existing mathematical owner, with the
-      actual committed Lean revision and no claim that an unproved P is proved. Apply Research preservation in AGENTS.global.md
-      and the runbook Durable context and attributable work to the established source findings, definition comparisons
-      and mathematical obstructions from this assignment. Preserve them in their maintained source owners, not solely
-      in the issue or private run. Do not substitute a status document or a review receipt for the Lean source.
-      The next native step recompiles committed source privately, compares its export with the reviewed proposition
-      and verifies actual main reachability. The completed producer's reviewed exports will be the unchanged input
-      to the separate proof/disproof workflow. Write proof.json in .specify/workflows/runs/{{ context.run_id }}/
-      with exactly two strings, solution_module (the Lean module in this project where the proof author will define
-      theorem result for P or Not P) and budget (the permitted number of submitted candidates, 1 through 20). Preserve
-      the original assignment. If validation fails, correct that file and resume this run.
-    options:
-    - submitted
-    - reject
-    on_reject: retry
-  - id: verify-statement-publication
-    type: shell
-    strict: true
-    timeout: 600
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: |-
-      set -eu
-      "$HOME/ai/scripts/speckit-flow" statement-publication "$NATIVE_RUN_ID"
-  - id: record-proof-assignment
-    type: shell
-    strict: true
-    timeout: 120
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: '"$HOME/ai/scripts/speckit-flow" proof-assignment "$NATIVE_RUN_ID"'
-  else:
-  - id: capture-baseline
-    type: shell
-    strict: true
-    timeout: 120
-    output_format: json
-    env:
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_ROLE: planner
-      REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-    run: |-
-      set -eu
-      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review capture "$REVIEW_RUN_ID"
-  - id: intake
-    type: gate
-    verdict_input: intake_result
-    message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Read the separately
-      authorized original planning assignment, actual constitution, existing spec, plan, tasks, task order, issue
-      and primary sources; record the original request and source locators in private request.md before editing.
-      Preserve predecessor evidence and all original requirements. If existing approved tasks are ready, the allocator
-      uses them directly rather than assigning planning. Planning changes only its assigned artifacts and existing
-      ordering authority. Set SPECIFY_FEATURE_DIRECTORY to the bound feature_directory and SPECIFY_FEATURE_NO_PERSIST=1
-      for every native planning command; never let the active feature pointer choose a different feature.
-    options:
-    - grounded
-    - reject
-    on_reject: retry
-  - id: freeze-request
-    type: shell
-    strict: true
-    timeout: 120
-    output_format: json
-    env:
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_ROLE: planner
-      REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-    run: |-
-      set -eu
-      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review freeze "$REVIEW_RUN_ID"
-  - steps:
-    - steps:
-      - id: design
-        type: gate
-        verdict_input: design_result
-        message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Read the
-          original owner requirement, source authority, applicable domain planning standard and existing accepted
-          design. For new/changed design perform the actual source/ordinary-use/prior-art and mathematical design
-          work in the feature's research/design artifacts. Retain a sound unchanged previously reviewed design with
-          its actual review locator; do not redo it for a task-only repair. An outstanding redesign or repair_design
-          verdict, or a design-review repair finding, invalidates prior acceptance of that design. Correct the actual
-          design and submit it for independent review; retained does not release a rejected design. No product implementation.
-          Record only attributable commits, in history order, one SHA per line in this native run's commits.txt
-          (empty only for an evidence-only deliverable). Record exact source and check locators in work.md. Commit
-          the actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence
-          and actual checkpoints.
-        options:
-        - retained
-        - submitted
-        - reject
-        on_reject: retry
-      - id: review-new-design
-        type: if
-        condition: '{{ steps.design.output.choice == ''submitted'' or steps.review-design.output.data.verdict ==
-          ''repair'' or steps.review-spec.output.data.verdict == ''redesign'' or steps.review-plan.output.data.verdict
-          == ''repair_design'' }}'
-        then:
-        - id: prepare-design-review
-          type: shell
-          strict: true
-          timeout: 120
-          output_format: json
-          env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_ROLE: planner
-            REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
-            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
-            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" design
-        - id: await-design-review
-          type: gate
-          verdict_input: await_design_review_result
-          message: 'The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}. A fresh
-            independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout.
-            Give it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-design-review.output.data.directory
-            }} review:{{ steps.prepare-design-review.output.data.directory }} . Do not state the task, your reasoning
-            or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-            and receipt.json into that directory. Advance received when receipt.json exists. The next step reads
-            the verdict; you do not choose it.'
-          options:
-          - received
-          - reject
-          on_reject: retry
-        - id: review-design
-          type: shell
-          strict: true
-          timeout: 120
-          output_format: json
-          env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DIRECTORY: '{{ steps.prepare-design-review.output.data.directory }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_PHASE: design
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_REQUEST_SHA: '{{ steps.prepare-design-review.output.data.request_sha256 }}'
-            REVIEW_ROLE: planner
-            REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
-            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
-      id: design-loop
-      type: do-while
-      condition: '{{ not ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
-        == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
-        == ''accepted'')) }}'
-      max_iterations: 5
-    - id: design-is-ready
-      type: if
-      condition: '{{ ((steps.review-new-design.output.condition_result == false and steps.design.output.choice ==
-        ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
-        == ''accepted'')) }}'
-      then:
+      - id: capture-mathematical-plan
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+          REVIEW_DOMAIN: '{{ inputs.domain }}'
+          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+          REVIEW_PLAN: '{{ inputs.plan_revision }}'
+          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+          REVIEW_ROLE: planner
+          REVIEW_RUN_ID: '{{ context.run_id }}'
+          REVIEW_TASKS: '{{ inputs.task_ids }}'
+          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+        run: |-
+          set -eu
+          "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review capture "$REVIEW_RUN_ID"
+      - id: bind-lean-statement
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          NATIVE_RUN_ID: '{{ context.run_id }}'
+        run: |-
+          set -eu
+          "$HOME/ai/scripts/speckit-flow" statement-inputs "$NATIVE_RUN_ID"
       - steps:
-        - id: specify
-          type: gate
-          verdict_input: specify_result
-          message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Run speckit-specify
-            for the actual authorized feature against the accepted design, including its requirements checklist.
-            Preserve the exact mathematical or ordinary user-facing behavior, original acceptance and IDs. Retain
-            unchanged previously independently approved specification with actual review locator; if prior findings
-            require specification repair, perform it. A repaired design or an outstanding repair_spec, repair_design,
-            redesign or spec-review repair finding requires independent review of the affected specification; retained
-            does not release it. A new design requires actual design acceptance before specification. Record only
-            attributable commits, in history order, one SHA per line in this native run's commits.txt (empty only
-            for an evidence-only deliverable). Record exact source and check locators in work.md. Commit the actual
-            candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence and actual
-            checkpoints.
-          options:
-          - retained
-          - submitted
-          - reject
-          on_reject: retry
-        - id: review-new-spec
-          type: if
-          condition: '{{ steps.specify.output.choice == ''submitted'' or steps.review-new-design.output.condition_result
-            == true or steps.review-spec.output.data.verdict == ''repair'' or steps.review-spec.output.data.verdict
-            == ''redesign'' or steps.review-plan.output.data.verdict == ''repair_spec'' or steps.review-plan.output.data.verdict
-            == ''repair_design'' }}'
-          then:
-          - id: prepare-spec-review
+          - id: formalize-statement
+            type: gate
+            verdict_input: formalize_statement_result
+            message: |-
+              Start by opening the assigned primary statement and the bound Lean project. Work on the first
+              missing definition or declaration now. Keep this gate open while working on your own definitions
+              or awaiting an assigned construction. A native block disables the child's binding and verification.
+              Use it only for a genuine external obstacle. Define local prerequisites in the statement module
+              yourself. Delegate only to a separate importable module. Before delegating, record it in this run's
+              premises.json under constructions, keyed by fully qualified declaration. Give module, source locator
+              (source), complete Lean type (type) and exact consuming expression (consumer). Use an empty object
+              for constructions only when nothing was delegated. Preserve the assignments when recording premises.
+              For each prerequisite start `speckit-flow start --workflow statement-construction construction:{{ context.run_id }}:Module:Declaration` here, with its real module and fully qualified declaration.
+              The planning authority remains this statement assignment. Use that workflow for every construction
+              assigned to a swarm. Check its publication, import it and use it in the actual proposition. The
+              native consumer check rejects unfinished or unused constructions. This is the statement and
+              definition workflow for the exact ordered tasks {{ inputs.task_ids }} at approved assignment {{ inputs.plan_revision }}. Read and preserve the complete original request, actual source statements
+              and every assigned requirement in the existing native work context. Use speckit-specify,
+              speckit-plan and speckit-tasks in mathematical statement mode. Define the literal proposition {{ steps.bind-lean-statement.output.data.proposition }} in {{ steps.bind-lean-statement.output.data.statement_module }} at {{ steps.bind-lean-statement.output.data.project }}. Preserve every hypothesis, quantifier, map,
+              structure and universal property; use existing semantic definitions and actual library declarations.
+              Discover available Lean agent tools from their real help and repository instructions, and use
+              library retrieval before creating definitions. Apply steps 1 to 3 of the section Proof discovery in
+              opencode/skills/mathematics/research/research.md to the definitions and the statement: read the
+              actual sources and formalizations, and check them before reuse. Read
+              opencode/skills/mathematics/research/references/statement-fidelity.md; apply SOURCE003, SOURCE007,
+              SOURCE011 and DEF-51 when reconstructing the assigned source and its defining objects. Read the
+              Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links. Search
+              existing annotations by the exact source work, numbered result and declaration; resolve each
+              relevant endpoint and compare the actual mathematics before defining P. Record useful
+              correspondences in the existing source context, not in the independent reviewer briefing. A match
+              may guide definition reuse but does not establish a proof of P. Ground tool choice in the installed
+              interfaces, including the effective Google formal-papers agent workflow. Do not replace the intended
+              mathematics by a prose verdict, record of desired conclusions, chosen weaker statement, missing-case
+              assumption or new axiom. Cover the whole assigned task set. This workflow defines P and its
+              prerequisites; it does not attempt the proof or disproof. Commit attributable source as required,
+              preserve unrelated work, and record actual source/library locators, commands and feature-repository
+              commits in the existing native context. The next native step must compile and check the actual
+              proposition before the independent fidelity review. Submit only when that concrete definition is
+              ready. Write premises.json in this run's directory with the key premises: an array, empty when P
+              uses no outside result. Each entry names one hypothesis of P that a proof may use without proving
+              it, with its basis. For basis citation give hypothesis, source (the repository-relative path of the
+              source text), locator (numbered statement and page) and quote (the statement, copied from that
+              source). For basis certificate give hypothesis, command (an argument array that prints the
+              certificate) and sha256 (the digest of that output). The next check finds each quote in its source
+              and runs each command again. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+            options:
+              - submitted
+              - not_done
+              - reject
+            on_reject: retry
+          - id: formalize-statement-not-done
+            type: if
+            condition: '{{ steps.formalize-statement.output.choice == ''not_done'' }}'
+            then:
+              - id: formalize-statement-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step formalize-statement was answered with not_done; a successor run takes the work up' >&2; exit 1
+          - id: retain-statement-request
             type: shell
             strict: true
             timeout: 120
@@ -524,31 +190,48 @@ steps:
               REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
               REVIEW_DOMAIN: '{{ inputs.domain }}'
               REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-              REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+              REVIEW_PLAN: '{{ inputs.plan_revision }}'
               REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
               REVIEW_ROLE: planner
               REVIEW_RUN_ID: '{{ context.run_id }}'
-              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-              REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+              REVIEW_TASKS: '{{ inputs.task_ids }}'
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
             run: |-
               set -eu
-              "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" spec
-          - id: await-spec-review
-            type: gate
-            verdict_input: await_spec_review_result
-            message: 'The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}. A fresh
-              independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout.
-              Give it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-spec-review.output.data.directory
-              }} review:{{ steps.prepare-spec-review.output.data.directory }} . Do not state the task, your reasoning
-              or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-              and receipt.json into that directory. Advance received when receipt.json exists. The next step reads
-              the verdict; you do not choose it.'
-            options:
-            - received
-            - reject
-            on_reject: retry
-          - id: review-spec
+              "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review freeze "$REVIEW_RUN_ID"
+          - id: check-lean-statement
+            type: shell
+            strict: true
+            timeout: 600
+            output_format: json
+            env:
+              NATIVE_RUN_ID: '{{ context.run_id }}'
+            run: |-
+              set -eu
+              "$HOME/ai/scripts/speckit-flow" prepare-statement "$NATIVE_RUN_ID"
+              "$HOME/ai/scripts/speckit-flow" statement-constructions "$NATIVE_RUN_ID" > /dev/null
+          - id: check-premises
+            type: shell
+            strict: true
+            timeout: 600
+            output_format: json
+            env:
+              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+              REVIEW_DOMAIN: '{{ inputs.domain }}'
+              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+              REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
+              REVIEW_PLAN: '{{ inputs.plan_revision }}'
+              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+              REVIEW_ROLE: planner
+              REVIEW_RUN_ID: '{{ context.run_id }}'
+              REVIEW_TASKS: '{{ inputs.task_ids }}'
+              REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
+              REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            run: |-
+              set -eu
+              "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review premises "$REVIEW_RUN_ID"
+          - id: prepare-statement-review
             type: shell
             strict: true
             timeout: 120
@@ -556,174 +239,422 @@ steps:
             env:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
               REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-              REVIEW_DIRECTORY: '{{ steps.prepare-spec-review.output.data.directory }}'
               REVIEW_DOMAIN: '{{ inputs.domain }}'
               REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-              REVIEW_PHASE: spec
+              REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
+              REVIEW_PLAN: '{{ inputs.plan_revision }}'
               REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-              REVIEW_REQUEST_SHA: '{{ steps.prepare-spec-review.output.data.request_sha256 }}'
               REVIEW_ROLE: planner
               REVIEW_RUN_ID: '{{ context.run_id }}'
-              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+              REVIEW_TASKS: '{{ inputs.task_ids }}'
+              REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
+              REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            run: |-
+              set -eu
+              "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" statement
+          - id: await-statement-review
+            type: gate
+            verdict_input: await_statement_review_result
+            message: 'The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: speckit-flow start --workflow review --request {{ steps.prepare-statement-review.output.data.directory }} review:{{ steps.prepare-statement-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer''s form policy-review in the clerk''s register; you do not choose the verdict. The review compares P, its definitions and premises.json with the original assignment and its sources; it does no proof work.'
+            options:
+              - reviewed
+              - reject
+            on_reject: retry
+          - id: review-statement
+            type: shell
+            strict: true
+            timeout: 120
+            output_format: json
+            env:
+              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+              REVIEW_DIRECTORY: '{{ steps.prepare-statement-review.output.data.directory }}'
+              REVIEW_DOMAIN: '{{ inputs.domain }}'
+              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+              REVIEW_PHASE: statement
+              REVIEW_PLAN: '{{ inputs.plan_revision }}'
+              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+              REVIEW_REQUEST_SHA: '{{ steps.prepare-statement-review.output.data.request_sha256 }}'
+              REVIEW_ROLE: planner
+              REVIEW_RUN_ID: '{{ context.run_id }}'
+              REVIEW_TASKS: '{{ inputs.task_ids }}'
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
             run: |-
               set -eu
               "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
-        id: spec-loop
+        id: statement-fidelity
         type: do-while
-        condition: '{{ not ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
-          == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-          == ''accepted'')) and not (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-          == ''redesign'') }}'
+        condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
         max_iterations: 5
-      - id: spec-is-ready
+      - id: require-reviewed-statement
         type: if
-        condition: '{{ ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
-          == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-          == ''accepted'')) }}'
+        condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
         then:
-        - id: prepare-tasks
-          type: gate
-          verdict_input: prepare_tasks_result
-          message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Apply only
-            the relevant native speckit-plan, speckit-checklist, speckit-tasks and speckit-analyze commands and
-            required hooks. Repair the affected artifact and its dependent planning artifacts; do not regenerate
-            accepted research/spec/plan on a task-order-only finding. Write exact mathematical or product tasks,
-            source locators, actual prerequisites, prescribed method or scoped investigation, focused proof and
-            full acceptance at their actual feature and ordering owner. Do not invent another queue or order. Do
-            not author implementation or solve the future research task. Record only attributable commits, in history
-            order, one SHA per line in this native run's commits.txt (empty only for an evidence-only deliverable).
-            Record exact source and check locators in work.md. Commit the actual candidate before requesting review.
-            Preserve unrelated dirty work, earlier accepted evidence and actual checkpoints. Before a changed plan,
-            apply the global before_plan Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md;
-            apply the same command after changed tasks at after_tasks. Reuse unchanged actual hook evidence. Read
-            the shared native hook rules and actual project hooks. A task-only correction must preserve previously
-            accepted design and specification.
-          options:
+          - id: statement-not-accepted
+            type: shell
+            strict: true
+            run: printf '%s\n' 'The original mathematical statement has not passed independent fidelity review' >&2; exit 1
+      - id: publish-statement
+        type: gate
+        verdict_input: publish_statement_result
+        message: Publish the exact independently reviewed Lean statement and its owned source dependencies at the lean-categories owner on origin/main. Preserve the reviewed proposition and definitions. Commit the actual source and project inputs, including the actual dependency manifest, and publish through the repository's authorized contribution path. Apply the Literature Links publication procedure to the source units and definitions just accepted by statement review. Publish their correspondence annotations at their existing mathematical owner, with the actual committed Lean revision and no claim that an unproved P is proved. Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work to the established source findings, definition comparisons and mathematical obstructions from this assignment. Preserve them in their maintained source owners, not solely in the issue or private run. Do not substitute a status document or a review receipt for the Lean source. The next native step recompiles committed source privately, compares its export with the reviewed proposition and verifies actual main reachability. The completed producer's reviewed exports will be the unchanged input to the separate proof/disproof workflow. Write proof.json in .specify/workflows/runs/{{ context.run_id }}/ with exactly two strings, solution_module (the Lean module in this project where the proof author will define theorem result for P or Not P) and budget (the permitted number of submitted candidates, 1 through 20). Preserve the original assignment. If validation fails, correct that file and resume this run. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+        options:
           - submitted
+          - not_done
           - reject
-          on_reject: retry
-        - id: prepare-plan-review
-          type: shell
-          strict: true
-          timeout: 120
-          output_format: json
-          env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_ROLE: planner
-            REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
-            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
-            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" plan
-        - id: await-plan-review
-          type: gate
-          verdict_input: await_plan_review_result
-          message: 'The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}. A fresh independent
-            reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give
-            it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-plan-review.output.data.directory
-            }} review:{{ steps.prepare-plan-review.output.data.directory }} . Do not state the task, your reasoning
-            or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-            and receipt.json into that directory. Advance received when receipt.json exists. The next step reads
-            the verdict; you do not choose it.'
-          options:
-          - received
+        on_reject: retry
+      - id: publish-statement-not-done
+        type: if
+        condition: '{{ steps.publish-statement.output.choice == ''not_done'' }}'
+        then:
+          - id: publish-statement-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step publish-statement was answered with not_done; a successor run takes the work up' >&2; exit 1
+      - id: verify-statement-publication
+        type: shell
+        strict: true
+        timeout: 600
+        output_format: json
+        env:
+          NATIVE_RUN_ID: '{{ context.run_id }}'
+        run: |-
+          set -eu
+          "$HOME/ai/scripts/speckit-flow" statement-publication "$NATIVE_RUN_ID"
+      - id: record-proof-assignment
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          NATIVE_RUN_ID: '{{ context.run_id }}'
+        run: '"$HOME/ai/scripts/speckit-flow" proof-assignment "$NATIVE_RUN_ID"'
+    else:
+      - id: capture-baseline
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+          REVIEW_DOMAIN: '{{ inputs.domain }}'
+          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+          REVIEW_ROLE: planner
+          REVIEW_RUN_ID: '{{ context.run_id }}'
+          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+        run: |-
+          set -eu
+          "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review capture "$REVIEW_RUN_ID"
+      - id: intake
+        type: gate
+        verdict_input: intake_result
+        message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Read the separately authorized original planning assignment, actual constitution, existing spec, plan, tasks, task order, issue and primary sources; record the original request and source locators in private request.md before editing. Preserve predecessor evidence and all original requirements. If existing approved tasks are ready, the allocator uses them directly rather than assigning planning. Planning changes only its assigned artifacts and existing ordering authority. Set SPECIFY_FEATURE_DIRECTORY to the bound feature_directory and SPECIFY_FEATURE_NO_PERSIST=1 for every native planning command; never let the active feature pointer choose a different feature. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+        options:
+          - grounded
+          - not_done
           - reject
-          on_reject: retry
-        - id: review-plan
-          type: shell
-          strict: true
-          timeout: 120
-          output_format: json
-          env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_PHASE: plan
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
-            REVIEW_ROLE: planner
-            REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
-            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
-        - id: plan-is-accepted
-          type: if
-          condition: '{{ steps.review-plan.output.data.verdict == ''accepted'' }}'
-          then:
+        on_reject: retry
+      - id: intake-not-done
+        type: if
+        condition: '{{ steps.intake.output.choice == ''not_done'' }}'
+        then:
+          - id: intake-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step intake was answered with not_done; a successor run takes the work up' >&2; exit 1
+      - id: freeze-request
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+          REVIEW_DOMAIN: '{{ inputs.domain }}'
+          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+          REVIEW_ROLE: planner
+          REVIEW_RUN_ID: '{{ context.run_id }}'
+          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+        run: |-
+          set -eu
+          "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review freeze "$REVIEW_RUN_ID"
+      - steps:
           - steps:
-            - id: publish-plan
-              type: gate
-              verdict_input: publish_plan_result
-              message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Publish
-                only the independently accepted planning contribution at the actual owner. Preserve accepted task
-                completion and unrelated work; do not implement the feature. Record actual published planning revision
-                and review locator. If reviewed source changed, return repair_result for affected review.
-              options:
-              - submitted
-              - repair_result
-              - reject
-              on_reject: retry
-            - id: check-plan-publication
-              type: if
-              condition: '{{ steps.publish-plan.output.choice == ''submitted'' }}'
-              then:
-              - id: verify-plan-publication
-                type: shell
-                strict: true
-                timeout: 120
-                output_format: json
-                env:
-                  REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-                  REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-                  REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
-                  REVIEW_DOMAIN: '{{ inputs.domain }}'
-                  REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-                  REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-                  REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
-                  REVIEW_ROLE: planner
-                  REVIEW_RUN_ID: '{{ context.run_id }}'
-                  REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-                  REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-                run: |-
-                  set -eu
-                  "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review published "$REVIEW_DIRECTORY"
-            id: publish-plan-loop
+              - id: design
+                type: gate
+                verdict_input: design_result
+                message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Read the original owner requirement, source authority, applicable domain planning standard and existing accepted design. For new/changed design perform the actual source/ordinary-use/prior-art and mathematical design work in the feature's research/design artifacts. Retain a sound unchanged previously reviewed design with its actual review locator; do not redo it for a task-only repair. An outstanding redesign or repair_design verdict, or a design-review repair finding, invalidates prior acceptance of that design. Correct the actual design and submit it for independent review; retained does not release a rejected design. No product implementation. Record only attributable commits, in history order, one SHA per line in this native run's commits.txt (empty only for an evidence-only deliverable). Record exact source and check locators in work.md. Commit the actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence and actual checkpoints. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+                options:
+                  - retained
+                  - submitted
+                  - not_done
+                  - reject
+                on_reject: retry
+              - id: design-not-done
+                type: if
+                condition: '{{ steps.design.output.choice == ''not_done'' }}'
+                then:
+                  - id: design-not-done-failure
+                    type: shell
+                    run: printf '%s\n' 'The step design was answered with not_done; a successor run takes the work up' >&2; exit 1
+              - id: review-new-design
+                type: if
+                condition: '{{ steps.design.output.choice == ''submitted'' or steps.review-design.output.data.verdict == ''repair'' or steps.review-spec.output.data.verdict == ''redesign'' or steps.review-plan.output.data.verdict == ''repair_design'' }}'
+                then:
+                  - id: prepare-design-review
+                    type: shell
+                    strict: true
+                    timeout: 120
+                    output_format: json
+                    env:
+                      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                      REVIEW_DOMAIN: '{{ inputs.domain }}'
+                      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                      REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                      REVIEW_ROLE: planner
+                      REVIEW_RUN_ID: '{{ context.run_id }}'
+                      REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+                      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                    run: |-
+                      set -eu
+                      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" design
+                  - id: await-design-review
+                    type: gate
+                    verdict_input: await_design_review_result
+                    message: 'The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: speckit-flow start --workflow review --request {{ steps.prepare-design-review.output.data.directory }} review:{{ steps.prepare-design-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer''s form policy-review in the clerk''s register; you do not choose the verdict.'
+                    options:
+                      - received
+                      - reject
+                    on_reject: retry
+                  - id: review-design
+                    type: shell
+                    strict: true
+                    timeout: 120
+                    output_format: json
+                    env:
+                      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                      REVIEW_DIRECTORY: '{{ steps.prepare-design-review.output.data.directory }}'
+                      REVIEW_DOMAIN: '{{ inputs.domain }}'
+                      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                      REVIEW_PHASE: design
+                      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                      REVIEW_REQUEST_SHA: '{{ steps.prepare-design-review.output.data.request_sha256 }}'
+                      REVIEW_ROLE: planner
+                      REVIEW_RUN_ID: '{{ context.run_id }}'
+                      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                    run: |-
+                      set -eu
+                      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
+            id: design-loop
             type: do-while
-            condition: '{{ not (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified
-              == true) and not (steps.publish-plan.output.choice == ''repair_result'' or (steps.publish-plan.output.choice
-              == ''submitted'' and steps.verify-plan-publication.output.data.repair_result == true)) }}'
+            condition: '{{ not ((steps.review-new-design.output.condition_result == false and steps.design.output.choice == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict == ''accepted'')) }}'
             max_iterations: 5
-    id: planning-loop
-    type: do-while
-    condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice
-      == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
-      == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
-      == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-      == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice
-      == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
-    max_iterations: 5
-  - id: planning-not-delivered
-    type: if
-    condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice
-      == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
-      == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
-      == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-      == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice
-      == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
-    then:
-    - id: planning-not-delivered-failure
-      type: shell
-      strict: true
-      run: printf '%s\n' 'Original planning obligation is not independently accepted and published' >&2; exit 1
+          - id: design-is-ready
+            type: if
+            condition: '{{ ((steps.review-new-design.output.condition_result == false and steps.design.output.choice == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict == ''accepted'')) }}'
+            then:
+              - steps:
+                  - id: specify
+                    type: gate
+                    verdict_input: specify_result
+                    message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Run speckit-specify for the actual authorized feature against the accepted design, including its requirements checklist. Preserve the exact mathematical or ordinary user-facing behavior, original acceptance and IDs. Retain unchanged previously independently approved specification with actual review locator; if prior findings require specification repair, perform it. A repaired design or an outstanding repair_spec, repair_design, redesign or spec-review repair finding requires independent review of the affected specification; retained does not release it. A new design requires actual design acceptance before specification. Record only attributable commits, in history order, one SHA per line in this native run's commits.txt (empty only for an evidence-only deliverable). Record exact source and check locators in work.md. Commit the actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence and actual checkpoints. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+                    options:
+                      - retained
+                      - submitted
+                      - not_done
+                      - reject
+                    on_reject: retry
+                  - id: specify-not-done
+                    type: if
+                    condition: '{{ steps.specify.output.choice == ''not_done'' }}'
+                    then:
+                      - id: specify-not-done-failure
+                        type: shell
+                        run: printf '%s\n' 'The step specify was answered with not_done; a successor run takes the work up' >&2; exit 1
+                  - id: review-new-spec
+                    type: if
+                    condition: '{{ steps.specify.output.choice == ''submitted'' or steps.review-new-design.output.condition_result == true or steps.review-spec.output.data.verdict == ''repair'' or steps.review-spec.output.data.verdict == ''redesign'' or steps.review-plan.output.data.verdict == ''repair_spec'' or steps.review-plan.output.data.verdict == ''repair_design'' }}'
+                    then:
+                      - id: prepare-spec-review
+                        type: shell
+                        strict: true
+                        timeout: 120
+                        output_format: json
+                        env:
+                          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                          REVIEW_DOMAIN: '{{ inputs.domain }}'
+                          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                          REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                          REVIEW_ROLE: planner
+                          REVIEW_RUN_ID: '{{ context.run_id }}'
+                          REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+                          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                        run: |-
+                          set -eu
+                          "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" spec
+                      - id: await-spec-review
+                        type: gate
+                        verdict_input: await_spec_review_result
+                        message: 'The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: speckit-flow start --workflow review --request {{ steps.prepare-spec-review.output.data.directory }} review:{{ steps.prepare-spec-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer''s form policy-review in the clerk''s register; you do not choose the verdict.'
+                        options:
+                          - received
+                          - reject
+                        on_reject: retry
+                      - id: review-spec
+                        type: shell
+                        strict: true
+                        timeout: 120
+                        output_format: json
+                        env:
+                          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                          REVIEW_DIRECTORY: '{{ steps.prepare-spec-review.output.data.directory }}'
+                          REVIEW_DOMAIN: '{{ inputs.domain }}'
+                          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                          REVIEW_PHASE: spec
+                          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                          REVIEW_REQUEST_SHA: '{{ steps.prepare-spec-review.output.data.request_sha256 }}'
+                          REVIEW_ROLE: planner
+                          REVIEW_RUN_ID: '{{ context.run_id }}'
+                          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                        run: |-
+                          set -eu
+                          "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
+                id: spec-loop
+                type: do-while
+                condition: '{{ not ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict == ''accepted'')) and not (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict == ''redesign'') }}'
+                max_iterations: 5
+              - id: spec-is-ready
+                type: if
+                condition: '{{ ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict == ''accepted'')) }}'
+                then:
+                  - id: prepare-tasks
+                    type: gate
+                    verdict_input: prepare_tasks_result
+                    message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Apply only the relevant native speckit-plan, speckit-checklist, speckit-tasks and speckit-analyze commands and required hooks. Repair the affected artifact and its dependent planning artifacts; do not regenerate accepted research/spec/plan on a task-order-only finding. Write exact mathematical or product tasks, source locators, actual prerequisites, prescribed method or scoped investigation, focused proof and full acceptance at their actual feature and ordering owner. Do not invent another queue or order. Do not author implementation or solve the future research task. Record only attributable commits, in history order, one SHA per line in this native run's commits.txt (empty only for an evidence-only deliverable). Record exact source and check locators in work.md. Commit the actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence and actual checkpoints. Before a changed plan, apply the global before_plan Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md; apply the same command after changed tasks at after_tasks. Reuse unchanged actual hook evidence. Read the shared native hook rules and actual project hooks. A task-only correction must preserve previously accepted design and specification. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+                    options:
+                      - submitted
+                      - not_done
+                      - reject
+                    on_reject: retry
+                  - id: prepare-tasks-not-done
+                    type: if
+                    condition: '{{ steps.prepare-tasks.output.choice == ''not_done'' }}'
+                    then:
+                      - id: prepare-tasks-not-done-failure
+                        type: shell
+                        run: printf '%s\n' 'The step prepare-tasks was answered with not_done; a successor run takes the work up' >&2; exit 1
+                  - id: prepare-plan-review
+                    type: shell
+                    strict: true
+                    timeout: 120
+                    output_format: json
+                    env:
+                      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                      REVIEW_DOMAIN: '{{ inputs.domain }}'
+                      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                      REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                      REVIEW_ROLE: planner
+                      REVIEW_RUN_ID: '{{ context.run_id }}'
+                      REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+                      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                    run: |-
+                      set -eu
+                      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" plan
+                  - id: await-plan-review
+                    type: gate
+                    verdict_input: await_plan_review_result
+                    message: 'The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: speckit-flow start --workflow review --request {{ steps.prepare-plan-review.output.data.directory }} review:{{ steps.prepare-plan-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer''s form policy-review in the clerk''s register; you do not choose the verdict.'
+                    options:
+                      - received
+                      - reject
+                    on_reject: retry
+                  - id: review-plan
+                    type: shell
+                    strict: true
+                    timeout: 120
+                    output_format: json
+                    env:
+                      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                      REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
+                      REVIEW_DOMAIN: '{{ inputs.domain }}'
+                      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                      REVIEW_PHASE: plan
+                      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                      REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
+                      REVIEW_ROLE: planner
+                      REVIEW_RUN_ID: '{{ context.run_id }}'
+                      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                    run: |-
+                      set -eu
+                      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
+                  - id: plan-is-accepted
+                    type: if
+                    condition: '{{ steps.review-plan.output.data.verdict == ''accepted'' }}'
+                    then:
+                      - steps:
+                          - id: publish-plan
+                            type: gate
+                            verdict_input: publish_plan_result
+                            message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Publish only the independently accepted planning contribution at the actual owner. Preserve accepted task completion and unrelated work; do not implement the feature. Record actual published planning revision and review locator. If reviewed source changed, return repair_result for affected review.
+                            options:
+                              - submitted
+                              - repair_result
+                              - reject
+                            on_reject: retry
+                          - id: check-plan-publication
+                            type: if
+                            condition: '{{ steps.publish-plan.output.choice == ''submitted'' }}'
+                            then:
+                              - id: verify-plan-publication
+                                type: shell
+                                strict: true
+                                timeout: 120
+                                output_format: json
+                                env:
+                                  REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                                  REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                                  REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
+                                  REVIEW_DOMAIN: '{{ inputs.domain }}'
+                                  REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                                  REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                                  REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
+                                  REVIEW_ROLE: planner
+                                  REVIEW_RUN_ID: '{{ context.run_id }}'
+                                  REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                                run: |-
+                                  set -eu
+                                  "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review published "$REVIEW_DIRECTORY"
+                        id: publish-plan-loop
+                        type: do-while
+                        condition: '{{ not (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified == true) and not (steps.publish-plan.output.choice == ''repair_result'' or (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.repair_result == true)) }}'
+                        max_iterations: 5
+        id: planning-loop
+        type: do-while
+        condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
+        max_iterations: 5
+      - id: planning-not-delivered
+        type: if
+        condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
+        then:
+          - id: planning-not-delivered-failure
+            type: shell
+            strict: true
+            run: printf '%s\n' 'Original planning obligation is not independently accepted and published' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["On the mathematical route a separate review accepted the last Lean statement, and the program verified the publication that followed.",[["is","steps.mathematical-statement-route.output.condition_result","true"],["no"],["is","steps.review-statement.output.data.verdict","accepted"],["since","review-statement","formalize-statement"],["all"],["since","publish-statement","review-statement"],["all"],["since","verify-statement-publication","publish-statement"],["all"],["any"]]],["On the other route a separate review accepted the last plan, and the program verified the publication that followed.",[["is","steps.mathematical-statement-route.output.condition_result","true"],["is","steps.review-plan.output.data.verdict","accepted"],["is","steps.verify-plan-publication.output.data.verified","true"],["all"],["since","review-plan","prepare-tasks"],["all"],["since","publish-plan","review-plan"],["all"],["since","verify-plan-publication","publish-plan"],["all"],["any"]]],["The loop statement-fidelity did not end by its last pass with its condition still true.",[["since","formalize-statement",""],["no"],["is","steps.review-statement.output.data.verdict","accepted"],["no"],["no"],["any"]]],["The loop planning-loop did not end by its last pass with its condition still true.",[["since","design",""],["no"],["is","steps.review-new-design.output.condition_result","false"],["is","steps.design.output.choice","retained"],["all"],["is","steps.review-new-design.output.condition_result","true"],["is","steps.review-design.output.data.verdict","accepted"],["all"],["any"],["is","steps.review-new-spec.output.condition_result","false"],["is","steps.specify.output.choice","retained"],["all"],["is","steps.review-new-spec.output.condition_result","true"],["is","steps.review-spec.output.data.verdict","accepted"],["all"],["any"],["all"],["is","steps.review-plan.output.data.verdict","accepted"],["all"],["is","steps.publish-plan.output.choice","submitted"],["is","steps.verify-plan-publication.output.data.verified","true"],["all"],["all"],["no"],["no"],["any"]]],["The loop design-loop did not end by its last pass with its condition still true.",[["since","design",""],["no"],["is","steps.review-new-design.output.condition_result","false"],["is","steps.design.output.choice","retained"],["all"],["is","steps.review-new-design.output.condition_result","true"],["is","steps.review-design.output.data.verdict","accepted"],["all"],["any"],["no"],["no"],["any"]]],["The loop spec-loop did not end by its last pass with its condition still true.",[["since","specify",""],["no"],["is","steps.review-new-spec.output.condition_result","false"],["is","steps.specify.output.choice","retained"],["all"],["is","steps.review-new-spec.output.condition_result","true"],["is","steps.review-spec.output.data.verdict","accepted"],["all"],["any"],["no"],["is","steps.review-new-spec.output.condition_result","true"],["is","steps.review-spec.output.data.verdict","redesign"],["all"],["no"],["all"],["no"],["any"]]],["The loop publish-plan-loop did not end by its last pass with its condition still true.",[["since","publish-plan",""],["no"],["is","steps.publish-plan.output.choice","submitted"],["is","steps.verify-plan-publication.output.data.verified","true"],["all"],["no"],["is","steps.publish-plan.output.choice","repair_result"],["is","steps.publish-plan.output.choice","submitted"],["is","steps.verify-plan-publication.output.data.repair_result","true"],["all"],["any"],["no"],["all"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

@@ -25,9 +25,6 @@ inputs:
   answer_result:
     type: string
     default: ""
-  act_result:
-    type: string
-    default: ""
   host_result:
     type: string
     default: ""
@@ -92,18 +89,12 @@ steps:
     condition: '{{ steps.select-lane.output.data.has_commands == ''yes'' }}'
     then:
       - id: act
-        type: gate
-        verdict_input: act_result
-        message: |-
-          The select-lane step computed these actions from the snapshot and your answers. Run `bash .specify/workflows/runs/{{ context.run_id }}/actions.sh` once. It runs each command below in order, skips a command whose earlier run succeeded, and records each output and exit status under receipts/ in this cycle's run directory. Exit status 3 of `openmath-status say --if-idle` means the chat became busy before delivery; that lane waits for the next cycle. Compose no message and send nothing else.
-
-          {{ steps.select-lane.output.data.listing }}
-
-          acted: actions.sh has recorded the command receipts. Advance immediately so held runs can continue. The host-work gate owns all work.json entries.
-        options:
-          - acted
-          - reject
-        on_reject: retry
+        type: shell
+        strict: true
+        timeout: 1800
+        env:
+          RUN: '{{ context.run_id }}'
+        run: bash ".specify/workflows/runs/$RUN/actions.sh"
       - id: check-actions
         type: shell
         strict: true

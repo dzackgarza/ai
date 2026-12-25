@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -8,6 +9,8 @@ import tempfile
 import time
 from intake_fixture import observations, observe_route
 from pathlib import Path
+
+import clerk_fixture
 
 from test_task_bound_commits import fixture_commission, task_document, with_milestone
 
@@ -38,7 +41,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
         self.workspace = workspace
 
-    def test_convergence_reaches_audit_gate_without_codex_cli(self):
+    def reach_audit_gate(self):
         tools = self.workspace / "native-tools"
         tools.mkdir()
         for name in ("speckit-flow", "specify", "uv", "python3", "git", "sh", "bash", "sha256sum", "date"):
@@ -104,68 +107,314 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("audit-contribution", state["gate"]["step_id"].split(":"), state)
         self.assertEqual(
             set(state["gate"]["options"]),
-            {"aligned", "findings_applied", "tasks_appended", "reject"},
+            {"aligned", "tasks_appended", "reject"},
         )
+        return env, state
+
+    def test_convergence_reaches_audit_gate_without_codex_cli(self):
+        self.reach_audit_gate()
+
+    def test_the_gates_of_design_specification_and_plan_read_only_the_register(self):
+        place = Path(tempfile.mkdtemp(prefix="c-"))
+        self.addCleanup(shutil.rmtree, place)
+        register = place / "c"
+        env = {**os.environ, **clerk_fixture.establish(register), "SPECIFY_INIT_DIR": str(self.workspace)}
+
+        def flow(*arguments):
+            return clerk_fixture.flow(register, self.workspace, env, *arguments)
+
+        def advance(result):
+            state = json.loads(flow("next", run).stdout)
+            arguments = ("advance", run, state["occurrence_id"], result)
+            observe_route(self.workspace, arguments)
+            return flow(*arguments)
+
+        self.commission("fixture reviewed design", "owner-sdd", env=env)
+        for arguments in (
+            ("config", "user.name", "Fixture"),
+            ("config", "user.email", "fixture@example.invalid"),
+            ("remote", "add", "origin", "https://github.com/dzackgarza/fixture"),
+            ("commit", "-q", "--allow-empty", "--no-verify", "-m", "Before"),
+        ):
+            subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+        run = json.loads(flow("start", "fixture reviewed design").stdout)["run_id"]
+        for result in ("analyze", "implement", "framed", "proposed"):
+            advanced = advance(result)
+            self.assertEqual(advanced.returncode, 0, advanced.stdout + advanced.stderr)
+        self.assertEqual(json.loads(advanced.stdout)["current_step_id"].split(":")[-1], "review-product-design")
+
+        directory = self.workspace / ".specify/workflows/runs" / run
+        design = directory / "product-design.md"
+        design.write_text("# Design\n\nFirst.\n")
+        self.assertIn(f"speckit-flow review {run}", advance("accepted").stderr)
+        self.assertIn("0 finished reviews", advance("not_converged").stderr)
+
+        private = "The owner wants this for a talk that nobody outside the group knows about yet."
+        (directory / "request.md").write_text(private + "\n")
+        quoted = clerk_fixture.design(register, self.workspace, run, env, text=f"# Design\n\n{private}\n")
+        self.assertIn("repeats a line of request.md", quoted.stderr, quoted.stdout)
+        self.assertEqual(clerk_fixture.entries(register), [])
+
+        for number in range(1, 4):
+            filed = clerk_fixture.design(register, self.workspace, run, env, "aligned" if number == 3 else
+                "tasks_appended", f"# Design\n\nVersion {number}.\n")
+            self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned" if number == 3 else "adverse", filed.stderr)
+            if number == 1:
+                self.assertIn("was adverse", advance("accepted").stderr)
+        subject = clerk_fixture.entries(register)[0]["subject"]
+        self.assertEqual((subject["phase"], list(subject["files"])), ("design", ["product-design.md"]))
+        self.assertEqual(subject["withheld"], ["request.md"])
+
+        reviewed = design.read_text()
+        design.write_text(reviewed + "Later.\n")
+        self.assertIn("no review of the present documents", advance("accepted").stderr)
+        design.write_text(reviewed)
+        accepted = advance("accepted")
+        self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+        self.assertNotIn("review-product-design", json.loads(accepted.stdout)["current_step_id"])
+
+        specification = self.workspace / "specs/001-fixture/spec.md"
+        specification.parent.mkdir(parents=True)
+        specification.write_text("The fixture has one reader.\n")
+        (specification.parent / "plan.md").write_text("One unit.\n")
+        for arguments in (("add", "specs"), ("commit", "-q", "--no-verify", "-m", "Specify")):
+            subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+        (directory / "feature").write_text("specs/001-fixture\n")
+        retained = advance("retained")
+        self.assertEqual(json.loads(retained.stdout)["current_step_id"].split(":")[-1], "review-specification", retained.stderr)
+        for result in ("aligned", "aligned_replan"):
+            self.assertIn("no review of the present documents", advance(result).stderr)
+        self.assertIn("0 finished reviews", advance("not_converged").stderr)
+        filed = clerk_fixture.design(register, self.workspace, run, env, text=None)
+        self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned", filed.stderr)
+        self.assertEqual([entry["subject"]["phase"] for entry in clerk_fixture.entries(register) if "subject" in entry],
+            ["design"] * 3 + ["spec"])
+        specification.write_text("The fixture has two readers.\n")
+        self.assertIn("no review of the present documents", advance("aligned").stderr)
+        specification.write_text("The fixture has one reader.\n")
+        aligned = advance("aligned_replan")
+        self.assertEqual(json.loads(aligned.stdout)["current_step_id"].split(":")[-1], "plan", aligned.stderr)
+
+        retained = advance("retained")
+        self.assertEqual(json.loads(retained.stdout)["current_step_id"].split(":")[-1], "review-plan", retained.stderr)
+        self.assertIn("no review of the present documents", advance("approve").stderr)
+        filed = clerk_fixture.design(register, self.workspace, run, env, text=None)
+        self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned", filed.stderr)
+        subject = [entry["subject"] for entry in clerk_fixture.entries(register) if "subject" in entry][-1]
+        self.assertEqual((subject["phase"], sorted(subject["files"])), ("plan", ["plan.md", "product-design.md", "spec.md"]))
+        approved = advance("approve")
+        self.assertEqual(json.loads(approved.stdout)["current_step_id"], "git-push-plan", approved.stderr)
+
+    def test_the_contribution_gate_reads_only_the_register(self):
+        place = Path(tempfile.mkdtemp(prefix="c-"))
+        self.addCleanup(shutil.rmtree, place)
+        env = {**os.environ, **clerk_fixture.establish(place / "c"), "SPECIFY_INIT_DIR": str(self.workspace)}
+        bare = place / "c/github/dzackgarza/fixture"
+
+        def git(*arguments):
+            identity = ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"]
+            return subprocess.run(
+                ["git", *identity, *arguments], cwd=self.workspace, check=True, capture_output=True, text=True
+            ).stdout.strip()
+
+        def commit(content):
+            (self.workspace / "a.txt").write_text(content)
+            git("add", "a.txt")
+            git("commit", "-qm", content)
+
+        def flow(*arguments):
+            return subprocess.run(
+                [clerk_fixture.BINARY, "speckit", *arguments],
+                cwd=self.workspace, env=env, capture_output=True, text=True, timeout=60,
+            )
+
+        def answer(verdict, status):
+            clerk_fixture.answer(place / "c", answer={
+                "verdict": verdict, "findings": [], "requirements": [
+                    {"requirement": "a.txt is corrected", "source": "issue", "status": status, "path": "a.txt"}
+                ],
+            })
+
+        subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
+        (self.workspace / ".git/info/exclude").write_text(".specify/\nnative-tools/\n")
+        git("config", "core.hooksPath", ".git/hooks")
+        subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+             "commit", "-q", "--allow-empty", "-m", "Before"],
+            cwd=self.workspace, check=True,
+            env={**os.environ, "GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"},
+        )
+        _, state = self.reach_audit_gate()
+        git("remote", "add", "origin", "https://github.com/dzackgarza/fixture")
+        run, occurrence = state["run_id"], state["occurrence_id"]
+        commit("first")
+
+        typed = flow("advance", run, occurrence, "aligned")
+        self.assertNotEqual(typed.returncode, 0)
+        self.assertIn(f"speckit-flow review {run}", typed.stderr)
+        self.assertNotEqual(flow("advance", run, occurrence, "findings_applied").returncode, 0)
+
+        answer("aligned", "met")
+        local = flow("review", run)
+        self.assertNotEqual(local.returncode, 0)
+        self.assertIn("Push the branch", local.stderr)
+
+        answer("aligned", "unmet")
+        git("push", "-q", str(bare), "HEAD:refs/heads/work")
+        adverse = flow("review", run)
+        self.assertEqual(adverse.returncode, 0, adverse.stderr)
+        self.assertEqual(json.loads(adverse.stdout)["outcome"], "adverse")
+        refused = flow("advance", run, occurrence, "aligned")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("was adverse", refused.stderr)
+
+        answer("aligned", "met")
+        self.assertEqual(json.loads(flow("review", run).stdout)["outcome"], "adverse")
+
+        commit("second")
+        git("push", "-q", str(bare), "HEAD:refs/heads/work")
+        accepted = flow("review", run)
+        self.assertEqual(json.loads(accepted.stdout)["outcome"], "aligned", accepted.stderr)
+        self.assertEqual(clerk_fixture.entries(place / "c")[3]["earlier"], [1])
+
+        commit("third")
+        later = flow("advance", run, occurrence, "aligned")
+        self.assertNotEqual(later.returncode, 0)
+        self.assertIn("no review of the present contribution", later.stderr)
+        git("reset", "-q", "--hard", "HEAD^")
+
+        (self.workspace / "a.txt").write_text("staged")
+        git("add", "a.txt")
+        staged = flow("advance", run, occurrence, "aligned")
+        self.assertIn("did not read", staged.stderr)
+        git("reset", "-q", "--hard")
+
+        done = flow("advance", run, occurrence, "aligned")
+        reached = json.loads(done.stdout)["current_step_id"]
+        self.assertEqual(reached, "git-push-audit-contribution", done.stdout + done.stderr)
+
+        def publish():
+            step = {"SPECKIT_GIT_RUN": run, "SPECKIT_GIT_STEP": "git-push-audit-contribution"}
+            return subprocess.run(
+                [clerk_fixture.BINARY, "stage", "push"],
+                cwd=self.workspace, env={**env, **step}, capture_output=True, text=True, timeout=60,
+            )
+
+        self.assertEqual(publish().returncode, 0)
+        commit("fourth")
+        unread = publish()
+        self.assertNotEqual(unread.returncode, 0)
+        self.assertIn("no review of the present contribution", unread.stderr)
+        git("reset", "-q", "--hard", "HEAD^")
+
+        entry = place / "c/register/entries/000002.json"
+        entry.write_text(entry.read_text().replace('"adverse"', '"aligned"'))
+        for edited in (flow("review", run), publish()):
+            self.assertNotEqual(edited.returncode, 0)
+            self.assertIn("no gate reads this register", edited.stderr)
 
     def test_exhausted_writing_run_requires_linked_successor(self):
-        for workflow, preamble in (
-            ("writing", ("draft", "skills_read")),
-            ("source-transfer", ("transfer", "skills_read", "source_read")),
-            ("mathematical-monograph", ("author", "skills_read")),
+        self.exhausted_run_requires_linked_successor("writing", "draft", "skills_read")
+
+    def test_exhausted_source_transfer_run_requires_linked_successor(self):
+        self.exhausted_run_requires_linked_successor("source-transfer", "transfer", "skills_read", "source_read")
+
+    def test_exhausted_monograph_run_requires_linked_successor(self):
+        self.exhausted_run_requires_linked_successor("mathematical-monograph", "author", "skills_read")
+
+    def exhausted_run_requires_linked_successor(self, workflow, *preamble):
+        """Two rounds exhaust the loop like ten, and each answer costs seconds."""
+        identity = f"repair a {workflow} manuscript"
+        self.commission(identity, workflow)
+        source, definitions = REPOSITORY / "spec-kit/workflows", self.workspace / "definitions"
+        (definitions / "formal").mkdir(parents=True)
+        for file in (*source.glob("*"), *source.glob("formal/*")):
+            if file.name != "formal":
+                (definitions / file.relative_to(source)).symlink_to(file)
+        text = (source / f"{workflow}.yml").read_text()
+        shortened = text.replace("max_iterations: 10", "max_iterations: 2")
+        self.assertNotEqual(shortened, text)
+        manifest = (source / "formal/manifest.json").read_text()
+        for name, content in (
+            (f"{workflow}.yml", shortened),
+            ("formal/manifest.json", manifest.replace(*(hashlib.sha256(t.encode()).hexdigest() for t in (text, shortened)))),
         ):
-            with self.subTest(workflow=workflow):
-                identity = f"repair a {workflow} manuscript"
-                self.commission(identity, workflow)
-                result, state = self.flow("start", "--workflow", workflow, identity)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                predecessor = state["run_id"]
-                run = self.workspace / ".specify/workflows/runs" / predecessor
-                original = (run / "workflow.yml").read_bytes()
-                (run / "request.md").write_text(
-                    "Original acceptance: correct the manuscript.\n"
-                )
-                for verdict in (*preamble, *(["written", "tasks_appended"] * 10)):
-                    result, state = self.flow(
-                        "advance", predecessor, state["occurrence_id"], verdict
-                    )
-                self.assertEqual((result.returncode, state["status"]), (1, "failed"))
-                self.assertEqual(
-                    state["current_step_id"], f"{workflow}-not-complete-failure"
-                )
-                result, state = self.flow("start", "--workflow", workflow, identity)
-                self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
-                other = "source-transfer" if workflow == "writing" else "writing"
-                result, _ = self.flow(
-                    "start", "--workflow", other, "--supersede", predecessor, identity
-                )
-                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                result, successor = self.flow(
-                    "start",
-                    "--workflow",
-                    workflow,
-                    "--supersede",
-                    predecessor,
-                    identity,
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(successor["supersedes"], predecessor)
-                self.assertNotEqual(successor["run_id"], predecessor)
-                result, recovered = self.flow("next", predecessor)
-                self.assertEqual(recovered["run_id"], successor["run_id"])
-                result, recovered = self.flow(
-                    "start",
-                    "--workflow",
-                    workflow,
-                    "--supersede",
-                    predecessor,
-                    identity,
-                )
-                self.assertEqual(recovered["run_id"], successor["run_id"])
-                self.assertEqual(
-                    (run / "request.md").read_text(),
-                    "Original acceptance: correct the manuscript.\n",
-                )
-                self.assertEqual((run / "workflow.yml").read_bytes(), original)
+            (definitions / name).unlink()
+            (definitions / name).write_text(content)
+        started = subprocess.run(
+            [source / "formal/.lake/build/bin/flow", "speckit", "start", "--workflow", workflow, identity],
+            cwd=self.workspace, env={**os.environ, "SPECKIT_DEFINITIONS": str(definitions)},
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(started.returncode, 0, started.stderr)
+        state = json.loads(started.stdout)
+        predecessor = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / predecessor
+        original = (run / "workflow.yml").read_bytes()
+        (run / "request.md").write_text(
+            "Original acceptance: correct the manuscript.\n"
+        )
+        for verdict in (*preamble, *(["written", "tasks_appended"] * 2)):
+            result, state = self.flow(
+                "advance", predecessor, state["occurrence_id"], verdict
+            )
+            self.assertIsNotNone(state, result.stderr)
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"))
+        self.assertEqual(
+            state["current_step_id"], f"{workflow}-not-complete-failure"
+        )
+        result, state = self.flow("start", "--workflow", workflow, identity)
+        self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
+        other = "source-transfer" if workflow == "writing" else "writing"
+        result, _ = self.flow(
+            "start", "--workflow", other, "--supersede", predecessor, identity
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        result, successor = self.flow(
+            "start",
+            "--workflow",
+            workflow,
+            "--supersede",
+            predecessor,
+            identity,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(successor["supersedes"], predecessor)
+        self.assertNotEqual(successor["run_id"], predecessor)
+        result, recovered = self.flow("next", predecessor)
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+        result, recovered = self.flow(
+            "start",
+            "--workflow",
+            workflow,
+            "--supersede",
+            predecessor,
+            identity,
+        )
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+        self.assertEqual(
+            (run / "request.md").read_text(),
+            "Original acceptance: correct the manuscript.\n",
+        )
+        self.assertEqual((run / "workflow.yml").read_bytes(), original)
+
+    def test_an_unfinished_step_is_answered_with_not_done_and_a_successor_takes_the_work_up(self):
+        identity = "repair a writing manuscript"
+        self.commission(identity, "writing")
+        result, state = self.flow("start", "--workflow", "writing", identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("advance", state["run_id"], state["occurrence_id"], "draft")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("not_done", state["gate"]["options"])
+        predecessor = state["run_id"]
+        result, state = self.flow("advance", predecessor, state["occurrence_id"], "not_done")
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"))
+        self.assertEqual(state["current_step_id"], "read-skills-not-done-failure")
+        result, successor = self.flow(
+            "start", "--workflow", "writing", "--supersede", predecessor, identity
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(successor["supersedes"], predecessor)
 
     def test_run_whose_native_step_repeats_its_failure_gets_a_linked_successor(self):
         env, _, _ = self.enrolled_feature()
@@ -257,6 +506,46 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         result, successor = self.flow(*succeed)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(successor["supersedes"], ended)
+
+    def test_next_names_the_command_that_carries_each_state_on(self):
+        result, state = self.flow("start", "--workflow", "drive-agent", "fleet:wake")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        run = state["run_id"]
+        stated = self.workspace / ".specify/workflows/runs" / run / "state.json"
+        step = json.loads(stated.read_text())["current_step_id"]
+
+        def become(status):
+            stated.write_text(json.dumps({**json.loads(stated.read_text()), "status": status}))
+
+        def offered(name):
+            result, state = self.flow("next", run)
+            self.assertEqual(state["next_command"][:2], ["speckit-flow", name], result.stdout + result.stderr)
+            return state["next_command"][1:]
+
+        def carry(name):
+            result, state = self.flow(*offered(name))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return state
+
+        self.assertEqual(offered("advance")[2], state["occurrence_id"])
+        self.assertEqual(self.flow("block", run, state["occurrence_id"], "The owner is absent")[0].returncode, 0)
+        result, _ = self.flow("advance", run, state["occurrence_id"], state["gate"]["options"][0])
+        self.assertIn("speckit-flow unblock", result.stderr)
+        carry("unblock")
+        offered("advance")
+        for status in ("running", "created"):
+            with self.subTest(status=status):
+                become(status)
+                self.assertEqual(carry("resume")["status"], "paused")
+                offered("advance")
+        become("failed")
+        offered("resume")
+        self.flow("block", run, step, "The service is absent")
+        self.assertIn("speckit-flow unblock", self.flow("resume", run)[0].stderr)
+        carry("unblock")
+        self.assertEqual(carry("resume")["status"], "paused")
+        become("aborted")
+        self.assertEqual(carry("start")["supersedes"], run)
 
     def test_a_writing_run_at_intake_passes_to_the_workflow_its_intake_names(self):
         identity = "transfer a supplied manuscript"
@@ -400,7 +689,6 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         env = {
             **os.environ,
             "GIT_SSH_COMMAND": str(transport),
-            # A host may rewrite GitHub addresses through these, past the local transport.
             "GIT_CONFIG_COUNT": "0",
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",

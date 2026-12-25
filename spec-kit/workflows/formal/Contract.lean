@@ -313,10 +313,39 @@ def recovery : Schema :=
   .union [.record "NextRoute" true [kind "next", need "run" runId],
     .record "ResumeRoute" true [kind "resume", need "run" runId]]
 
-def covers (surface path : String) : Bool :=
-  let whole := if path.endsWith "/**" then String.ofList (path.toList.take (path.length - 3)) else path
-  let stem := String.ofList (((whole.splitOn "*").headD "").toList.reverse.dropWhile (· == '/')).reverse
-  surface == stem || surface.startsWith (stem ++ "/") || stem.startsWith (surface ++ "/")
+/-- One name against one part of a pattern, where `*` stands for any text without a `/`. -/
+def named : List Char → List Char → Bool
+  | [], [] => true
+  | [], _ :: _ => false
+  | '*' :: rest, [] => named rest []
+  | '*' :: rest, c :: more => named rest (c :: more) || named ('*' :: rest) more
+  | _ :: _, [] => false
+  | p :: rest, c :: more => p == c && named rest more
+termination_by pattern name => pattern.length + name.length
+
+/-- A path against a pattern, both as lists of names. `**` stands for any number of names. What lies below a matched
+directory matches too. `above` is the answer when the path ends first, thus when the pattern may lie below it. -/
+def along (above : Bool) : List String → List String → Bool
+  | [], _ => true
+  | "**" :: rest, [] => along above rest [] || above
+  | "**" :: rest, name :: more => along above rest (name :: more) || along above ("**" :: rest) more
+  | _ :: _, [] => above
+  | part :: rest, name :: more => named part.toList name.toList && along above rest more
+termination_by pattern path => pattern.length + path.length
+
+/-- Whether an assigned path, which can be a pattern, contains this file. -/
+def assigns (pattern path : String) : Bool := along false (pattern.splitOn "/") (path.splitOn "/")
+
+/-- Whether an owner surface lies in an assigned path or contains it. -/
+def covers (surface path : String) : Bool := along true (path.splitOn "/") (surface.splitOn "/")
+
+theorem along_above (pattern path : List String) (found : along false pattern path = true) :
+    along true pattern path = true := by
+  fun_induction along false pattern path <;> simp_all [along]
+  rcases found with found | found <;> simp_all
+
+theorem assigned_covered (pattern path : String) (found : assigns pattern path = true) :
+    covers path pattern = true := along_above _ _ found
 
 def complete (record : Json) : Option String :=
   if (rows (get record "assigned_paths")).isEmpty then some "The operation contract needs assigned paths"

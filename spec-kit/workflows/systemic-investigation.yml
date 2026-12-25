@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: systemic-investigation
   name: Systemic investigation, causal admission and owner commission
-  version: 1.1.1
+  version: 1.3.0
   description: Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.
 requires:
   speckit_version: '>=1.4.4'
@@ -43,12 +43,20 @@ steps:
           ownership locator and the primary evidence locators. For a reported defect, reproduce it through the real affected
           boundary and record a reproduced locator, or record the decisive reason that a new failing regression is not
           appropriate. Do not invent a test merely because an edit was requested. Record the original request and corrections
-          in request.md in this run's directory. Choose recorded only when intake.json holds every binding. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-intake; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a reproduction.
+          in request.md in this run's directory. Choose recorded only when intake.json holds every binding. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-intake; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a reproduction. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
         options:
           - recorded
           - prepare_focused
+          - not_done
           - reject
         on_reject: retry
+      - id: intake-not-done
+        type: if
+        condition: '{{ steps.intake.output.choice == ''not_done'' }}'
+        then:
+          - id: intake-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step intake was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: prepare-if-requested-intake
         type: if
         condition: '{{ steps.intake.output.choice == ''prepare_focused'' }}'
@@ -65,6 +73,13 @@ steps:
     type: do-while
     condition: '{{ steps.intake.output.choice == ''prepare_focused'' }}'
     max_iterations: 1000
+  - id: intake-not-settled
+    type: if
+    condition: '{{ steps.intake.output.choice == ''prepare_focused'' }}'
+    then:
+      - id: intake-not-complete-failure
+        type: shell
+        run: printf '%s\n' 'The last pass still asked for a prepared environment; the intake is not recorded' >&2; exit 1
   - id: bind-intake
     type: shell
     strict: true
@@ -113,6 +128,8 @@ steps:
               supported conclusion and owner are complete without repair authorization: write diagnosis.json with that conclusion,
               owner and evidence locators, and make no product edit. Choose counterevidence when new evidence falsifies the
               current account or owner: write counterevidence.json with its locator; the same run returns to isolation. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-isolate; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a discriminating observation.
+              The program judges the records after this choice. When mechanical or predicate-unsettled differs from its
+              result, the run returns to this gate; the step evaluate-predicate printed the kind that the records have.
 
               {{ steps.authority.output.data.procedure }}
 
@@ -141,6 +158,13 @@ steps:
         type: do-while
         condition: '{{ steps.isolate-root-cause.output.choice == ''prepare_focused'' }}'
         max_iterations: 1000
+      - id: isolation-not-settled
+        type: if
+        condition: '{{ steps.isolate-root-cause.output.choice == ''prepare_focused'' }}'
+        then:
+          - id: isolation-not-complete-failure
+            type: shell
+            run: printf '%s\n' 'The last pass still asked for a prepared environment; the root cause is not isolated' >&2; exit 1
       - id: evaluate-observations
         type: if
         condition: '{{ steps.isolate-root-cause.output.choice != ''counterevidence'' }}'
@@ -158,7 +182,7 @@ steps:
               "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation observe "$run_dir"
       - id: predicate-unsettled-review
         type: if
-        condition: '{{ steps.isolate-root-cause.output.choice == ''predicate-unsettled'' }}'
+        condition: '{{ steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.evaluate-predicate.output.data.kind == ''predicate-unsettled'' }}'
         then:
           - id: prepare-causal-review
             type: shell
@@ -176,14 +200,13 @@ steps:
             verdict_input: await_review_result
             message: |-
               The predicate did not settle this case, so a fresh independent assessment is mandatory before any commission.
-              A reviewer that did not write this investigation runs the existing native review workflow on the frozen request
-              at {{ steps.prepare-causal-review.output.data.directory }} with request digest
-              {{ steps.prepare-causal-review.output.data.request_sha256 }}. Give it this command and nothing else:
+              Run this command. The clerk files the request at {{ steps.prepare-causal-review.output.data.directory }}, a
+              reviewer that you do not start or brief judges it, and the command ends when the verdict is filed:
               speckit-flow start --workflow review --request {{ steps.prepare-causal-review.output.data.directory }}
-              "review:{{ steps.prepare-causal-review.output.data.directory }}". Do not state the task, your reasoning or
-              your conclusions to it. Its run writes its verdict and receipt into that directory. The assessor judges the
-              premises, discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose
-              reviewed only when receipt.json exists for that exact request digest.
+              "review:{{ steps.prepare-causal-review.output.data.directory }}". The assessor judges the premises,
+              discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose reviewed when
+              the command has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do
+              not choose the verdict.
             options:
               - reviewed
               - reject
@@ -209,14 +232,22 @@ steps:
             message: |-
               Deliver the supported causal conclusion and structural owner recorded in diagnosis.json for
               {{ inputs.work_unit }}. This diagnosis-only assignment authorizes no repair and no product edit. Choose delivered
-              only when the conclusion, owner and evidence locators are complete in this run's directory.
+              only when the conclusion, owner and evidence locators are complete in this run's directory. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
             options:
               - delivered
+              - not_done
               - reject
             on_reject: retry
+          - id: diagnosis-delivery-not-done
+            type: if
+            condition: '{{ steps.diagnosis-delivery.output.choice == ''not_done'' }}'
+            then:
+              - id: diagnosis-delivery-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step diagnosis-delivery was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: commission-repair
         type: if
-        condition: '{{ steps.isolate-root-cause.output.choice == ''mechanical'' or (steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.assess-causal.output.data.kind == ''accepted-independent-assessment'') }}'
+        condition: '{{ (steps.isolate-root-cause.output.choice == ''mechanical'' and steps.evaluate-predicate.output.data.kind != ''predicate-unsettled'') or (steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.evaluate-predicate.output.data.kind == ''predicate-unsettled'' and steps.assess-causal.output.data.kind == ''accepted-independent-assessment'') }}'
         then:
           - id: commission-owner
             type: gate
@@ -229,11 +260,19 @@ steps:
               any existing red-regression checkpoint and the required original-operation acceptance. Enforcement stays
               pending: post-repair verification is not a precondition. The commission does not substitute for any planning or
               independent planning review its route requires, and a review workflow cannot own the repair. Choose sealed only
-              when commission-input.json is complete and every binding agrees with the admitted causal proof.
+              when commission-input.json is complete and every binding agrees with the admitted causal proof. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
             options:
               - sealed
+              - not_done
               - reject
             on_reject: retry
+          - id: commission-owner-not-done
+            type: if
+            condition: '{{ steps.commission-owner.output.choice == ''not_done'' }}'
+            then:
+              - id: commission-owner-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step commission-owner was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: seal-commission
             type: shell
             strict: true
@@ -293,7 +332,7 @@ steps:
                   "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation invalidate "$run_dir"
     id: investigation-loop
     type: do-while
-    condition: '{{ steps.isolate-root-cause.output.choice == ''counterevidence'' or (steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.assess-causal.output.data.kind == ''adverse-independent-assessment'') or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == ''counterevidence'') }}'
+    condition: '{{ steps.isolate-root-cause.output.choice == ''counterevidence'' or (steps.isolate-root-cause.output.choice == ''mechanical'' and steps.evaluate-predicate.output.data.kind == ''predicate-unsettled'') or (steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.evaluate-predicate.output.data.kind != ''predicate-unsettled'') or (steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.assess-causal.output.data.kind == ''adverse-independent-assessment'') or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == ''counterevidence'') }}'
     max_iterations: 5
   - id: investigation-not-complete
     type: if
@@ -303,3 +342,11 @@ steps:
         type: shell
         strict: true
         run: printf '%s\n' 'The investigation ended without a delivered diagnosis or a verified repair; preserve its native run and evidence' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["Since the last pass began, either a diagnosis was delivered, or a repair was sealed, verified by its gate and checked by the program.",[["is","steps.isolate-root-cause.output.choice","diagnosis-only"],["since","diagnosis-delivery","authority"],["all"],["is","steps.verify-enforcement.output.choice","verified"],["since","seal-commission","authority"],["all"],["since","verify-enforcement","seal-commission"],["all"],["since","check-delivery","verify-enforcement"],["all"],["any"]]],["The loop intake-loop did not end by its last pass with its condition still true.",[["since","intake",""],["no"],["is","steps.intake.output.choice","prepare_focused"],["no"],["any"]]],["The loop investigation-loop did not end by its last pass with its condition still true.",[["since","authority",""],["no"],["is","steps.isolate-root-cause.output.choice","counterevidence"],["is","steps.isolate-root-cause.output.choice","mechanical"],["is","steps.evaluate-predicate.output.data.kind","predicate-unsettled"],["all"],["any"],["is","steps.isolate-root-cause.output.choice","predicate-unsettled"],["is","steps.evaluate-predicate.output.data.kind","predicate-unsettled"],["no"],["all"],["any"],["is","steps.isolate-root-cause.output.choice","predicate-unsettled"],["is","steps.assess-causal.output.data.kind","adverse-independent-assessment"],["all"],["any"],["is","steps.commission-repair.output.condition_result","true"],["is","steps.verify-enforcement.output.choice","counterevidence"],["all"],["any"],["no"],["any"]]],["The loop isolate-loop did not end by its last pass with its condition still true.",[["since","isolate-root-cause",""],["no"],["is","steps.isolate-root-cause.output.choice","prepare_focused"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

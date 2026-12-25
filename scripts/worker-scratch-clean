@@ -74,6 +74,18 @@ def ignored(project, folder, pattern):
             yield path
 
 
+def unfinished(path, linked):
+    """Whether a checkout holds what no remote has: changes, commits of its own, or the state of a native run."""
+    status = subprocess.check_output(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "--ignored"])
+    if status or next(path.glob("**/.specify/workflows/runs/*/state.json"), None):
+        return True
+    if linked:
+        return not subprocess.check_output(["git", "-C", path, "branch", "-r", "--contains", "HEAD", "--list", "origin/*"])
+    # A full clone is deleted with all of its branches and its stash, not only with its checked-out commit.
+    return bool(subprocess.check_output(
+        ["git", "-C", path, "rev-list", "-1", "--exclude=refs/tags/*", "--all", "--not", "--remotes"]))
+
+
 def clean(path, linked_only):
     marker = path / ".git"
     if linked_only and not marker.is_file():
@@ -115,14 +127,11 @@ def clean(path, linked_only):
         return False
     if not os.path.samestat(path.stat(), original) or path.stat().st_mtime_ns != original.st_mtime_ns:
         return False
-    if registration:
-        status = subprocess.check_output(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "--ignored"])
-        published = subprocess.check_output(["git", "-C", path, "branch", "-r", "--contains", "HEAD", "--list", "origin/*"])
-        if status or not published or next(path.glob("**/.specify/workflows/runs/*/state.json"), None):
-            outputs = list(compiler_output(path))
-            for start in range(0, len(outputs), 100):
-                subprocess.run(["trash", "--trash-dir", trash, "--", *outputs[start:start + 100]], check=True)
-            return False
+    if marker.exists() and unfinished(path, registration is not None):
+        outputs = list(compiler_output(path))
+        for start in range(0, len(outputs), 100):
+            subprocess.run(["trash", "--trash-dir", trash, "--", *outputs[start:start + 100]], check=True)
+        return False
     discard(path)
     if registration and not (registration / "locked").exists():
         discard(registration)

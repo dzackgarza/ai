@@ -86,6 +86,79 @@ def bindingKeys : List String :=
   ["feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "lean_project", "statement_module",
    "proposition", "statement_run", "solution_module", "parent_run"]
 
+def stopOf (run : String) (state inputs : Json) : IO Successor.Stop := do
+  let directory ← runDirectory run
+  let repeats := directory / "failed-resumes"
+  let resumes ← if ← Stage.isFile repeats then counted repeats else pure 0
+  let blocks := truthy (get inputs "block_reason") || (← Stage.isFile (directory / "block"))
+  let changed := (← stamped (directory / "state.json")).1
+  let blocked ← if blocks then pure (some ((← Reap.clock) / 1000 - changed)) else pure none
+  let exhaustion := exhaustionSteps.contains (text (get state "current_step_id"))
+  return { status := text (get state "status"), exhaustion, resumes, handed := ← handovers directory, blocked }
+
+def turnOf (run : String) (state inputs : Json) : IO Turn.State := do
+  let workflow := text (get state "workflow_id")
+  let status := match text (get state "status") with
+    | "paused" => if truthy (get state "gate") then .asked else .stopped
+    | "failed" => .failed
+    | "completed" => .completed
+    | "aborted" => .aborted
+    | _ => .begun
+  let blocked ← match status with
+    | .asked => pure (truthy (get inputs "block_reason"))
+    | .failed => Stage.isFile ((← runDirectory run) / "block")
+    | _ => pure false
+  return {
+    status, blocked,
+    blockable := workflow != "openmath-orchestrator" && (status == .failed || Reap.has inputs "block_reason"),
+    retired := ← retiredGraph state inputs,
+    spent := Successor.path (← stopOf run state inputs) == .supersede
+  }
+
+/-- The options of `start` that carry each bound input to a successor. An owner-sdd run binds through its work unit alone. -/
+def bindingOptions : List (String × String) :=
+  [("feature_directory", "feature"), ("task_ids", "tasks"), ("plan_revision", "plan-revision"), ("domain", "domain"),
+   ("plan_authority", "authority"), ("allocation", "allocation"), ("lean_project", "lean-project"),
+   ("statement_module", "statement-module"), ("proposition", "proposition"), ("statement_run", "statement-run"),
+   ("solution_module", "solution-module"), ("parent_run", "parent"), ("request", "request"), ("attempt_budget", "budget")]
+
+def turnCommand (run place workflow : String) (inputs : Json) : Turn.Act → String × List String
+  | .advance => ("advance_command", ["speckit-flow", "advance", run, place, "<one of gate.options>"])
+  | .resume => ("resume_command", ["speckit-flow", "resume", run])
+  | .block => ("block_command",
+      ["speckit-flow", "block", run, place, "<specific unmet external dependency and evidence>"])
+  | .unblock => ("unblock_command", ["speckit-flow", "unblock", run, place, "<resolution evidence>"])
+  | .succeed =>
+    let bound := if workflow == "owner-sdd" then [] else bindingOptions.flatMap fun (key, name) =>
+      if (text (get inputs key)).isEmpty then [] else [dashes ++ name, text (get inputs key)]
+    let successor := if retired.contains workflow then "<authorized successor workflow>" else workflow
+    ("successor_command", ["speckit-flow", "start", dashes ++ "workflow", successor, dashes ++ "supersede", run]
+      ++ bound ++ [((text (get inputs "work_unit")).splitOn "@").headD ""])
+
+def byClerk : String :=
+  "The clerk files the request and a reviewer that you neither start nor brief judges it; run the command of the gate."
+
+def bySession (run : String) : String :=
+  "The result is the verdict of a fresh reviewer that wrote no part of the work, which you start with the fixed prompt "
+    ++ "(~/ai/spec-kit/workflows/README.md, Reviewer invocation): a one-shot through the rack connector, or a subagent. "
+    ++ "Your own review does not count. If you can start neither, the run goes to a session that can, with nothing lost: "
+    ++ s!"it continues in this checkout with speckit-flow next {run} {dashes}holder ITS_SESSION. Tell the owner of the "
+    ++ "work that sentence before you work towards the gate, not at it."
+
+/-- The gates of the workflow that wait for a reviewer, for the one who takes the run, and at such a gate how the
+review comes about. -/
+def reviewsOf (run workflow step : String) (taken : Bool) : List (String × Json) :=
+  let clerk := (Table.clerkReviews.lookup workflow).getD []
+  let session := (Table.sessionReviews.lookup workflow).getD []
+  let ahead := if !taken || (clerk ++ session).isEmpty then [] else
+    [("review_gates", Json.mkObj ((if session.isEmpty then [] else
+        [("you_start_the_reviewer", Json.mkObj [("gates", toJson session), ("rule", .str (bySession run))])])
+      ++ (if clerk.isEmpty then [] else
+        [("the_clerk_has_it_reviewed", Json.mkObj [("gates", toJson clerk), ("rule", .str byClerk)])])))]
+  let here := if session.contains step then [("reviewer", Json.str (bySession run))]
+    else if clerk.contains step then [("reviewer", Json.str byClerk)] else []
+  ahead ++ here
+
 def number (value : Json) : Float :=
   match value with
   | .num found => found.toFloat
@@ -166,21 +239,20 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
   if !reason.isEmpty && status == "paused" && truthy gate then
     execution := "blocked_dependency"
     state := state.mergeObj (Json.mkObj [("block", Json.mkObj [("reason", .str reason)])])
-  if ← retiredGraph state inputs then
-    return state.mergeObj (Json.mkObj [("execution_state", .str "retired_workflow")])
+  let turn ← turnOf run state inputs
+  let place := if turn.status == .asked then occurrence gate else text (get state "current_step_id")
+  if ← Stage.isFile (Stage.unpublishedRecord run) then
+    if let .ok kept := Json.parse (← IO.FS.readFile (Stage.unpublishedRecord run)) then
+      state := state.mergeObj (Json.mkObj [("unpublished_unit", kept)])
+  let commands := (Turn.offers turn).map (turnCommand run place workflow inputs)
+  state := state.mergeObj (Json.mkObj (commands.map fun (name, words) => (name, toJson words)))
+  if let some (_, words) := commands.head? then
+    state := state.mergeObj (Json.mkObj [("next_command", toJson words)])
+  if turn.retired then return state.mergeObj (Json.mkObj [("execution_state", .str "retired_workflow")])
   state := state.mergeObj (Json.mkObj [("execution_state", .str execution)])
   if status == "paused" && truthy gate then
-    let place := occurrence gate
-    state := state.mergeObj (Json.mkObj [("occurrence_id", .str place)])
-    if !reason.isEmpty then
-      state := state.mergeObj (Json.mkObj [("unblock_command",
-        toJson ["speckit-flow", "unblock", run, place, "<resolution evidence>"])])
-    else
-      state := state.mergeObj (Json.mkObj [("advance_command",
-        toJson ["speckit-flow", "advance", run, place, "<one of gate.options>"])])
-      if Reap.has inputs "block_reason" then
-        state := state.mergeObj (Json.mkObj [("block_command",
-          toJson ["speckit-flow", "block", run, place, "<specific unmet external dependency and evidence>"])])
+    state := state.mergeObj (Json.mkObj ([("occurrence_id", .str place)]
+      ++ reviewsOf run workflow (stepTail (text (get gate "step_id"))) (!holder.isEmpty)))
     if get gate "step_id" == .str "clarify" then
       gate := gate.mergeObj (Json.mkObj [("message", .str (text (← needed gate "message") ++
         " Resolve ambiguity autonomously, with your best judgement, from existing evidence; do not invoke interactive questioning."))])
@@ -229,9 +301,9 @@ def shapes : List (String × Shape) :=
    ("next", { options := ["holder"], least := 1, most := 1 }),
    ("receive", { least := 1, most := 1 }),
    ("advance", { options := ["plan-revision", "authority", "allocation", "decomposition"] ++ checkpoint, least := 3, most := 3 }),
-   ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
+   ("review", { least := 1, most := 1 }), ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
    ("bind", { options := ["feature", "tasks"], least := 1, most := 1 }),
-   ("resume", { options := ["plan-revision", "authority"] ++ checkpoint, least := 1, most := 1 }),
+   ("resume", { options := ["plan-revision", "authority", "allocation"] ++ checkpoint, least := 1, most := 1 }),
    ("check-proof", { options := ["report"], flags := ["attempt"], least := 1, most := 1 }),
    ("attempt", { least := 1, most := 1 }), ("check-reduction", { least := 1, most := 1 }),
    ("construction-assignment", { least := 1, most := 1 }), ("prepare-statement", { least := 1, most := 1 })]
@@ -293,16 +365,6 @@ def workflowParameters (workflow : String) (values : List String) : IO (List (St
 def owns (row : Json) (identity : String) : IO Bool := do
   return (← workIdentity (text (← needed (← runInputs (text (get row "run_id"))) "work_unit"))) == identity
 
-def stopOf (run : String) (state inputs : Json) : IO Successor.Stop := do
-  let directory ← runDirectory run
-  let repeats := directory / "failed-resumes"
-  let resumes ← if ← Stage.isFile repeats then counted repeats else pure 0
-  let blocks := truthy (get inputs "block_reason") || (← Stage.isFile (directory / "block"))
-  let changed := (← stamped (directory / "state.json")).1
-  let blocked ← if blocks then pure (some ((← Reap.clock) / 1000 - changed)) else pure none
-  let exhaustion := exhaustionSteps.contains (text (get state "current_step_id"))
-  return { status := text (get state "status"), exhaustion, resumes, handed := ← handovers directory, blocked }
-
 def stopped (row : Json) : Bool := ["completed", "aborted"].contains (text (get row "status"))
 
 def refuseActive (identity : String) (found : List Json) (detail : String) : IO α := do
@@ -331,6 +393,33 @@ def followed (successors : List (String × String)) (run : String) : String := I
     | some next => target := next
     | none => break
   return target
+
+def ownedRemote (workflow : String) : IO (Option String) := do
+  if !Owners.owning.contains workflow then return none
+  match ← Stage.destination.toBaseIO with
+  | .ok (some remote) => return some (← Stage.git ["remote", "get-url", "--push", remote])
+  | _ => return none
+
+def introduced (state : Json) (workflow holder : String) : IO Json := do
+  let shown ← describe state true holder
+  return shown.mergeObj (Json.mkObj (reviewsOf (text (← needed state "run_id")) workflow "" true))
+
+def disown (workflow run : String) : IO Unit := do
+  if let some url ← ownedRemote workflow then Owners.drop url run
+
+/-- Creates the run after its work is entered in the table that all clones share, under the name that the
+table holds. -/
+def begun (claim : Stage.Claim) (replaces : List String) (arguments : List String) : IO Json := do
+  let some url ← ownedRemote claim.workflow | engine arguments
+  let run ← Owners.fresh
+  Owners.admit url (Owners.entry claim.workflow claim.identity claim.feature claim.tasks run (← Owners.clock)) replaces
+  match ← (engine arguments (some run)).toBaseIO with
+  | .ok state =>
+    if stopped state then Owners.drop url run
+    return state
+  | .error problem =>
+    if !(← ((".specify/workflows/runs" : System.FilePath) / run / "state.json").pathExists) then Owners.drop url run
+    throw problem
 
 def start (args : Args) (sharedRuns : List Json) (successors : List (String × String)) : IO Unit := do
   let mut workflow := (args.option "workflow").getD "owner-sdd"
@@ -560,9 +649,9 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
         if ← owns row identity then refused "A second live run owns this work unit; reconcile it first."
     if implementation.contains workflow then discard <| Stage.requireCommission true (claim none) attempted
     requireNativeMain attempted (workflowNativeMainApplies workflow)
-    let state ← engine (["run", (← checkedDefinition workflow).toString, "--input", s!"work_unit={identity}",
+    let state ← begun (claim none) [old] (["run", (← checkedDefinition workflow).toString, "--input", s!"work_unit={identity}",
       "--input", s!"supersedes={old}"] ++ nativeInputs)
-    output (← describe state true holder)
+    output (← introduced state workflow holder)
     return
   let mut sameIdentity : List Json := []
   for row in active do
@@ -618,7 +707,8 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
     let issue := (← Stage.derivedIssue unit feature).getD unit
     if (← stage ["admit-unit", issue, feature.getD "", tasks.getD ""]) != 0 then halt 1
   if workflow == "statement-construction" then discard <| Proof.constructionAssignment identity
-  let state ← engine (["run", (← checkedDefinition workflow).toString, "--input", s!"work_unit={identity}"] ++ nativeInputs)
-  output (← describe state true holder)
+  let state ← begun (claim none) [] (["run", (← checkedDefinition workflow).toString,
+    "--input", s!"work_unit={identity}"] ++ nativeInputs)
+  output (← introduced state workflow holder)
 
 end OpenMath.Speckit

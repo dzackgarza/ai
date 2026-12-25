@@ -1,3 +1,4 @@
+import Breaches
 import ExtensionChecks
 import Lower
 import Extensions.Execute
@@ -7,8 +8,10 @@ import FlowProof
 import Obligations
 import Replay
 import Completion
+import Definitions.WorkflowDesign
 open OpenMath
-def ex := Definitions.Review.workflow
+def ex : Workflow := {Definitions.Review.workflow with
+  inputs := Definitions.Review.workflow.inputs ++ [.optional "judge_result"]}
 def bad (w : Workflow) : IO Unit := do
   if let .ok _ := w.validate then throw (IO.userError "bad source accepted")
 def expect (ok : Bool) (events : String) : IO Unit := do
@@ -27,14 +30,84 @@ def main : IO Unit := do
   bad {ex with inputs := []}
   let unfinishable := {ex with steps := [.halt "stop" "blocked"]}
   if (Completion.find? unfinishable).isSome then throw (IO.userError "abort certified as success")
-  let generic := {ex with id := "alternate", inputs := ex.inputs ++ [Input.choice "mode" ["x","y"]]}
+  let generic := {Definitions.Review.workflow with
+    id := "alternate", inputs := Definitions.Review.workflow.inputs ++ [Input.choice "mode" ["x","y"]]}
   IO.ofExcept generic.validate
   unless generic.parameters == ["request","mode"] do throw (IO.userError "incorrect public parameters")
   bad {ex with steps := ex.steps ++ ex.steps}
   bad {ex with steps := [.loop "a" (condition! "{{ inputs.request == 'abc' }}") 0 [.halt "b" "unreachable"]]}
-  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "reject", brief := .text "go"}]}
-  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .text "speckit-flow start --workflow review"}]}
-  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .start "here " "review" " now"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "reject", conduct := { outcomes := [.route "reject"] }, brief := .text "go"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", conduct := { outcomes := [.route "done"] }, brief := .text "speckit-flow start --workflow review"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", conduct := { outcomes := [.route "done"] }, brief := .start "here " "review" " now"}]}
+  let noted := Brief.text "Write what you did in notes.md."
+  let declared (conduct : Laws.Conduct) : Workflow :=
+    {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", conduct, brief := noted}]}
+  IO.ofExcept (declared { outcomes := [.claim "done"], writes := ["notes.md"] }).validate
+  bad (declared { outcomes := [.claim "done"] })
+  bad (declared { outcomes := [.claim "finished"], writes := ["notes.md"] })
+  bad (declared { outcomes := [.shown "done" "no-such-step"], writes := ["notes.md"] })
+  bad (declared { outcomes := [.claim "done"], writes := ["notes.md", "other.md"] })
+  let resting (form : Laws.Form) (message : String) : Workflow :=
+    {ex with steps := [.gate "c" {
+      verdict := "judge_result", first := "done", brief := .text message
+      conduct := { outcomes := [.judged "done" .approval form] }}]}
+  IO.ofExcept (resting Forms.contribution "The reviewer files contribution-review.").validate
+  bad (resting Forms.contribution "Select done.")
+  bad (resting Forms.visit "Select done with supervision-visit.")
+  let gate : Laws.Conduct := { outcomes := [.claim "done"], writes := ["notes.md"] }
+  unless Laws.Law.all.filter (!gate.keeps ·) == [.namedAuthor, .claimantProves, .failureCheap, .onlyClerkWrites] do
+    throw (IO.userError "a bare claim keeps a law that it breaks")
+  let found := (Laws.found (declared gate)).filter (·.broken)
+  unless Laws.fresh found [] (fun _ => true) == found && (Laws.fresh found [] (fun _ => false)).isEmpty
+      && (Laws.fresh found (found.map (·.text) |>.filterMap Laws.Row.read) (fun _ => true)).isEmpty do
+    throw (IO.userError "the list of breaches takes a new one, or refuses an old one")
+  let asks (g : Gate) (rest : List Instruction) : Workflow := {ex with steps := .gate "c" g :: rest}
+  let claimed : Gate := {
+    verdict := "judge_result", first := "done", brief := .text "Do it."
+    conduct := { outcomes := [.claim "done"] }}
+  let step (id run : String) := Instruction.shell id {run}
+  let kept := fun (before after : Workflow) => do
+    after.validate
+    let was ← Laws.Reading.of before.document
+    let is ← Laws.Reading.of after.document
+    return (Laws.vanished (fun _ => some (after, was, is)) (Laws.found after) (Laws.found before)).isEmpty
+  let checked := {claimed with conduct := { outcomes := [.shown "done" "check"] }}
+  let reworded := {checked with brief := .text "Do it now."}
+  let checking := asks claimed [step "check" "flow look"]
+  for (label, wanted, before, after) in [
+      ("a new label", false, checking, asks checked [step "check" "flow look"]),
+      ("a new label with other words in the brief", false, checking, asks reworded [step "check" "flow look"]),
+      ("a new label with another step changed", false, checking,
+        asks checked [step "check" "flow look", step "other" "flow other"]),
+      ("a claim called a route", false, checking,
+        asks {claimed with conduct := { outcomes := [.route "done"] }} [step "check" "flow look twice"]),
+      ("a check called a route", false, asks checked [step "check" "flow look"],
+        asks {claimed with conduct := { outcomes := [.route "done"] }} [step "check" "flow look"]),
+      ("a check called a claim", true, asks checked [step "check" "flow look"], checking),
+      ("a new check", true, asks claimed [], asks checked [step "check" "flow look"]),
+      ("a changed check", true, checking, asks checked [step "check" "flow look twice"]),
+      ("a new way to say not done", true, checking, asks {claimed with alternatives := ["stuck"], conduct := {
+        outcomes := [.claim "done", .setback "stuck"] }} [step "check" "flow look"]),
+      ("a file declared as used", false, declared gate, declared { gate with writes := [], uses := ["notes.md"] }),
+      ("a review that the clerk files", true, declared { gate with review := some {} },
+        asks { claimed with
+          brief := .text "The reviewer files contribution-review."
+          conduct := {
+            outcomes := [.judged "done" .approval Forms.contribution]
+            review := some { briefs := .clerk, attempts := .clerk, recorded := true, starts := .clerk } }} []),
+      ("a review dropped", false, declared { gate with review := some {} }, declared gate)] do
+    unless (← IO.ofExcept (kept before after)) == wanted do
+      throw (IO.userError s!"the list of breaches decides wrongly on {label}")
+  let asked := asks {checked with alternatives := ["stuck"], conduct := {
+    outcomes := [.shown "done" "check", .setback "stuck"] }}
+  let onDone := condition! "{{ steps.c.output.choice == 'done' }}"
+  IO.ofExcept (asked [.branch "b" onDone [step "check" "flow look"] []]).validate
+  bad (asked [.branch "b" onDone [] [step "check" "flow look"]])
+  bad (asked [.branch "b" (condition! "{{ inputs.request == 'x' }}") [step "check" "flow look"] []])
+  bad {ex with steps := step "check" "flow look" :: (asked []).steps}
+  bad (asks {checked with brief := noted, conduct := {
+    outcomes := [.shown "done" "check"], writes := ["notes.md"] }}
+    [step "check" "test -s \"$RUN/notes.md\""])
   bad {ex with steps := [.shell "s" {run := "echo test", env := [("A","a"), ("A","b")]}]}
   for run in ["if true; then echo a; fi", "case a in a) echo a ;; esac", "echo a || echo b"] do
     bad {ex with steps := [.shell "s" {run := run}]}
@@ -46,6 +119,24 @@ def main : IO Unit := do
   let bypass := {ex with required := [("", ["issue-verdict"])], steps := [
     .branch "conditional" (condition! "{{ inputs.request == 'abc' }}") ex.steps []]}
   if bypass.mandates then throw (IO.userError "optional verdict was accepted")
+  let design := Definitions.WorkflowDesign.workflow
+  unless design.promised do throw (IO.userError "a promise that holds was refused")
+  let stale := {design with steps := design.steps ++ [step "implement" "true"]}
+  if stale.promised then throw (IO.userError "an evaluation before the last change was accepted")
+  let some broken := design.promises.head? | throw (IO.userError "the design workflow promises nothing")
+  unless ((broken.counterexample stale.code).splitOn "steps.evaluate.output.choice = complete").length == 2 do
+    throw (IO.userError "the counterexample does not name the old answer")
+  let asking := condition! "{{ steps.g.output.choice == 'again' }}"
+  let passes : List Instruction := [.loop "l" asking 3 [
+    .gate "g" {claimed with alternatives := ["again"], conduct := { outcomes := [.claim "done", .route "again"] }}]]
+  if {ex with steps := passes}.promised then throw (IO.userError "a loop that ran out was accepted as finished")
+  unless {ex with steps := passes ++ [Instruction.branch "b" asking [.halt "h" "ran out"] []]}.promised do
+    throw (IO.userError "a loop with a halt after its last pass was refused")
+  let judged := passes ++ [Instruction.branch "b" asking [
+    .gate "ruling" {claimed with verdict := "ruling_result"}] []]
+  if {ex with steps := judged}.promised then throw (IO.userError "an undeclared decision was accepted")
+  unless {ex with steps := judged, decided := [("l", "ruling")]}.promised do
+    throw (IO.userError "a declared decision after the last pass was refused")
   let blocked := r#"[{"actor":"a","action":"claim","revision":0},
     {"actor":"a","action":"block","revision":1,"step":"ground","reason":"busy"},"#
   expect true (blocked ++ r#"{"actor":"a","revision":2,"action":"unblock","step":"ground","evidence":"released"},

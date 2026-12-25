@@ -26,7 +26,7 @@ skill_config_dir := home / ".config" / "skill"
 skill_config := skill_config_dir / "config.toml"
 
 
-specify_cli_release := "v1.4.4-dzack.2"
+specify_cli_release := "f884588212cbc68d8b2674e710d6a366b735e8e2"
 
 
 tmux_conf := dotfiles_dir / "tmux.conf"
@@ -813,7 +813,7 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
-    (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow)
+    (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow flow-fixture)
     "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows verify "{{ justfile_directory() }}"
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
@@ -863,6 +863,42 @@ speckit-upgrade-repos +targets:
 [private]
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
+
+[doc("Check that this host can run the OpenMath cycle named by kind (units: one program pass; session: one OpenCode session); change nothing.")]
+openmath-cycle-check kind="units":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{ kind }}" in
+        units) unit=openmath-units ;;
+        session) unit=openmath-cycle; command -v opencode >/dev/null || test -x "{{ home }}/.opencode/bin/opencode" ;;
+        *) echo "kind is units or session, not {{ kind }}" >&2; exit 2 ;;
+    esac
+    systemd-analyze --user verify "{{ tmux_systemd_dir }}/$unit.service" "{{ tmux_systemd_dir }}/$unit.timer"
+    gh api repos/dzackgarza/lean-categories -q '"GitHub answers: push " + (.permissions.push | tostring)'
+    openmath-status status --json >/dev/null && echo "OpenMath answers"
+    echo "$unit.timer is $(systemctl --user is-enabled "$unit.timer" 2>/dev/null || true)"
+
+[doc("Start the OpenMath cycle on this host every 15 minutes, after its check passes. Only one kind runs at a time, because each gives the open units of the plan to agents.")]
+openmath-cycle-on kind="units": (openmath-cycle-check kind)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unit=openmath-units; [ "{{ kind }}" = units ] || unit=openmath-cycle
+    for other in openmath-units openmath-cycle; do
+        [ "$other" = "$unit" ] || ! systemctl --user is-enabled --quiet "$other.timer" 2>/dev/null \
+            || { echo "$other.timer is on; turn it off first" >&2; exit 1; }
+    done
+    systemctl --user link "{{ tmux_systemd_dir }}/$unit.service"
+    systemctl --user enable --now "{{ tmux_systemd_dir }}/$unit.timer"
+    systemctl --user list-timers "$unit.timer" --no-pager
+
+[doc("Undo openmath-cycle-on: stop the timer and the running pass, and remove their links.")]
+openmath-cycle-off kind="units":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unit=openmath-units; [ "{{ kind }}" = units ] || unit=openmath-cycle
+    systemctl --user disable --now "$unit.timer" "$unit.service"
+    systemctl --user daemon-reload
+    echo "$unit is off. Its records stay in {{ home }}/.local/state; the next start continues from them."
 
 [doc("Exercise recovery through the native workflow CLI.")]
 test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
@@ -928,7 +964,15 @@ test-research-task-workflow case="":
 
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
 test-openmath-orchestrator case="":
-    @timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_orchestrator.py" {{ case }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ justfile_directory() }}/scripts/tests"
+    if [[ -n "{{ case }}" ]]; then
+        exec timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python test_openmath_orchestrator.py {{ case }}
+    fi
+    timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python -m unittest \
+        test_openmath_orchestrator test_openmath_orchestrator_prerequisites test_openmath_orchestrator_repairs test_openmath_orchestrator_recovery \
+        test_openmath_orchestrator_waits
 
 [doc("Allocate the next task of an itree-named unit from a fixture repository with captured itree and GitHub answers.")]
 test-openmath-allocate case="":
@@ -955,6 +999,30 @@ check-workflow-definitions:
     #!/usr/bin/env bash
     set -euo pipefail
     bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" definitions
+
+[doc("Check the definitions, then that one gate no longer breaks the named laws: `just check-breaches owner-sdd deliver L5 L10`.")]
+check-breaches workflow gate +laws: check-workflow-definitions
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ justfile_directory() }}/spec-kit/workflows"
+    if ! grep -qE '^ *- id: {{ gate }}$' "{{ workflow }}.yml"; then
+        echo "{{ workflow }}.yml has no gate {{ gate }}" >&2; exit 1
+    fi
+    awk -F'\t' -v workflow='{{ workflow }}' -v gate='{{ gate }}' -v laws=' {{ laws }} ' '
+        $2 == workflow && $3 == gate && $5 == "breach" && index(laws, " " $1 " ") { print; left++ }
+        END { if (left) { print left " breaches left" > "/dev/stderr"; exit 1 } }' breaches.tsv
+
+[doc("Check that every invariant marked proved, or the named ones, has a proof about the running program.")]
+check-invariants *ids:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/invariants/check.sh" {{ ids }}
+
+[doc("Check the form of a review table: `just check-review decide`, or `just check-review stage unnamed FIRST LAST` for a part.")]
+check-review name *part:
+    @python3 "{{ justfile_directory() }}/spec-kit/workflows/invariants/review.py" "{{ name }}" {{ part }}
+
+[doc("Record the accepted invariant proofs in the list of invariants and refresh its counts.")]
+record-invariants: check-invariants
+    @python3 "{{ justfile_directory() }}/spec-kit/workflows/invariants/record.py"
 
 [doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
 check-workflow-proofs: check-allocator-model check-orchestrator-model
@@ -1008,9 +1076,24 @@ check-orchestrator-model:
     done
     exit $status
 
-[doc("Run one Python test file, or one case of it, within 60 seconds.")]
+[doc("Run one Python test file, or one case of it, within the seconds that AI_REVIEW_CI_LOCAL_BUDGET gives the tests of a push (60 without it).")]
 test-file file case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" python "{{ file }}" {{ replace(case, "::", ".") }}
+    @! grep -qE 'clerk_fixture|speckit-flow|bin/flow' "{{ file }}" || (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build --quiet flow flow-fixture)
+    @timeout --signal=TERM --kill-after=5s "${AI_REVIEW_CI_LOCAL_BUDGET:-60}s" uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" --with tomlkit python "{{ file }}" {{ replace(case, "::", ".") }}
+
+rack_test_modules := "rack_home_clean test_orchestrator_permissions test_searxng_measure test_systemic_operational"
+
+[doc("Run on rack the tests that need its rootless Docker service, its OpenCode or its SearXNG settings, which the hosted runner lacks.")]
+test-rack:
+    cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with graphql-core==3.2.6 python -m unittest -v {{ rack_test_modules }}
+
+[doc("Print the test modules that the daily hosted run divides among its jobs: every one that test-rack does not hold.")]
+[private]
+_hosted-test-modules:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ justfile_directory() }}/scripts/tests"
+    ls test_*.py | sed 's/\.py$//' | grep -vxF "$(printf '%s\n' {{ rack_test_modules }})"
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":

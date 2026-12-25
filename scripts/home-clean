@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import fcntl
 import glob
+import importlib.util
 import json
 import os
 import pwd
@@ -84,7 +85,24 @@ def children_of(directory):
             yield from directory.iterdir()
 
 
+def add_trashcli():
+    """Make the modules of the installed `trash` command importable. It has an environment of its own."""
+    if importlib.util.find_spec("trashcli"):
+        return
+    command = shutil.which("trash")
+    if not command:
+        raise OSError("No trash command is on PATH")
+    python = Path(command).resolve().parent / "python"
+    found = subprocess.run(
+        [python, "-c", "import pathlib, trashcli; print(pathlib.Path(trashcli.__file__).parent.parent)"],
+        capture_output=True, text=True)
+    if found.returncode:
+        raise OSError(f"{python} has no module trashcli: {found.stderr.strip()}")
+    sys.path.append(found.stdout.strip())
+
+
 def reclaim_home_trash(repos):
+    add_trashcli()
     from trashcli.fstab.volume_listing import NoVolumesListing
     from trashcli.parse_trashinfo.parse_path import parse_path
     from trashcli.rm.main import RealRmFileSystemReader, RmCmd

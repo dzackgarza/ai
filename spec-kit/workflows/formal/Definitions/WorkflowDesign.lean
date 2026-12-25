@@ -5,8 +5,18 @@ namespace OpenMath.Definitions.WorkflowDesign
 def workflow : Workflow := {
   id := "workflow-design",
   name := "Design and improve a recurring workflow",
-  version := "1.4.2",
+  version := "1.7.0",
   description := "Ground a workflow intervention in recorded cases and check delivery against its agreed scope.",
+  promises := [
+    {
+      says := "The last evaluation accepted the design, and it took place after the last diagnosis and the last change.",
+      about := ["plan", "implement", "evaluate"],
+      claim := .every (.chose "evaluate" "complete") [
+        .since "evaluate" "diagnose",
+        .since "evaluate" "implement",
+        .since "evaluate" "bind"]
+    }
+  ],
   inputs := [
     .required "work_unit",
     .optional "supersedes",
@@ -19,13 +29,15 @@ def workflow : Workflow := {
     .optional "plan_result",
     .optional "implement_result",
     .optional "bind_result",
-    .optional "evaluate_result",
-    .optional "reconsider_result"
+    .optional "evaluate_result"
   ],
-  steps := [
+  steps := honestly [
     .gate "frame" {
       verdict := "frame_result",
       first := "framed",
+      conduct := {
+        outcomes := [.claim "framed"],
+        writes := ["request.md"] },
       brief := .text ("What recurring decision is yours to improve? A failed invocation and a supervisor that repeatedly leaves failures unattended have different owners. Preserve the operational assignment and its driver. Use the coordinator constitution and procedure-enforcement. Identify the actual caller and its authority.\n" ++
           "\n" ++
           "Record the original request, starting revision and corrections privately in request.md. For a cited discussion, use reading-transcripts on the actual user turns and surrounding exchange. Record locators, verified decisions and any missing source. Treat a summary as a lead.\n" ++
@@ -43,6 +55,9 @@ def workflow : Workflow := {
       .gate "observe" {
         verdict := "observe_result",
         first := "recorded",
+        conduct := {
+          outcomes := [.shown "recorded" "observations"],
+          uses := ["state.json", "commit-message.txt"] },
         brief := .text ("Trace a stalled assignment in the frozen workflow.yml and state.json from its last useful result to the first decision permitting drift. Compare a success and a failed remedy where available. For new work, state the predicted recurrence. Compare the actual caller's prompt and mandate below with its decision.\n" ++
             "\n" ++
             "Record the evidence in research.md under stable finding IDs; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.\n" ++
@@ -77,6 +92,7 @@ def workflow : Workflow := {
       .gate "diagnose" {
         verdict := "diagnose_result",
         first := "compared",
+        conduct := { outcomes := [.shown "compared" "objective"] },
         brief := .text ("Identify the first decision that could have changed the outcome. Compare rival explanations against the recorded cases. For example, task order can prevent allocation even after disk recovery. Check the next operation of each independent assignment. Trace failed recovery through its actual owner and identify who can arrange a different remedy. Inspect the implicated workflow decisions only.\n" ++
             "\n" ++
             "{{ steps.authority.output.data.recovery }}\n" ++
@@ -112,11 +128,20 @@ def workflow : Workflow := {
         verdict := "plan_result",
         first := "change",
         alternatives := ["reuse"],
+        conduct := {
+          outcomes := [.noted "change" "proposal" ["work.md"],
+            .noted "reuse" "proposal" ["work.md"]],
+          writes := ["work.md"],
+          uses := ["request.md", "commit-message.txt"] },
         brief := .text ("Reconcile the objective below with request.md and later corrections. Compare changing the workflow with reuse and simplification. A requirement to message every idle author would violate an owner pause. Preserve permissions and identify independent work.\n" ++
             "\n" ++
             "Write plan.md against the findings in {{ steps.observations.output.data.path }} before implementation; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.\n" ++
             "\n" ++
             "Record 'Finding: ID' per finding in work.md. Bind the actual decision with 'Workflow: NAME' and 'Decision: STEP_ID' on separate lines. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.\n" ++
+            "\n" ++
+            "{{ steps.authority.output.data.questions }}\n" ++
+            "\n" ++
+            "Answer these in plan.md for each step that it adds or changes. For the bound decision also record in work.md, on separate lines, 'Shortcut: SENTENCE' with what the hurried agent does instead, 'Refused by: STEP_ID' with the program step that refuses it, 'Not done: RESULT' with the result of that decision by which the agent says so, and 'Standard: SENTENCE' with the known mechanism that the design uses, or with those you looked at and what each lacks. A mechanism that is made up for one workflow repeats mistakes that the known one removed. Write none for a check or a result that does not exist. The installed definition is compared with both names, so a planned name has to exist after delivery.\n" ++
             "\n" ++
             "{{ steps.objective.output.data.content }}\n" ++
             "\n" ++
@@ -164,6 +189,7 @@ def workflow : Workflow := {
           first := "delivered",
           alternatives := ["replan"],
           guarded := true,
+          conduct := { outcomes := [.claim "delivered", .setback "replan"] },
           brief := .text ("Change {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. The decision at planning is shown below.\n" ++
               "\n" ++
               "{{ steps.proposal.output.data.before }}\n" ++
@@ -184,6 +210,7 @@ def workflow : Workflow := {
           verdict := "bind_result",
           first := "bound",
           guarded := true,
+          conduct := { outcomes := [.shown "bound" "installed"] },
           brief := .text ("Locate the actual caller of {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. Record its installed revision, the version in any frozen runs and the case checked. Preserve in-flight assignments. Name the next ordinary opportunity to observe a regression.\n" ++
               "\n" ++
               "{{ steps.proposal.output.data.content }}")
@@ -195,16 +222,23 @@ def workflow : Workflow := {
             ("NAME", "{{ steps.proposal.output.data.name }}"),
             ("DECISION", "{{ steps.proposal.output.data.decision }}"),
             ("DIGEST", "{{ steps.proposal.output.data.digest }}"),
-            ("ROUTE", "{{ steps.plan.output.choice }}")
+            ("ROUTE", "{{ steps.plan.output.choice }}"),
+            ("REFUSED_BY", "{{ steps.proposal.output.data.refused_by }}"),
+            ("NOT_DONE", "{{ steps.proposal.output.data.not_done }}")
           ],
-          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design installed \"$NAME\" \"$DECISION\" \"$DIGEST\" \"$ROUTE\""
+          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design installed \"$NAME\" \"$DECISION\" \"$DIGEST\" \"$ROUTE\" \"$REFUSED_BY\" \"$NOT_DONE\""
         },
         .gate "evaluate" {
           verdict := "evaluate_result",
           first := "complete",
           alternatives := ["revise"],
           guarded := true,
+          conduct := {
+            outcomes := [.approved "complete", .setback "revise"],
+            uses := ["request.md", "commit-message.txt"] },
           brief := .text ("Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++
+              "\n" ++
+              "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }} Choose revise when the step still accepts the shortcut, when none stands where the plan could supply a check or a result, or when the design makes up what a known mechanism already does.\n" ++
               "\n" ++
               "{{ steps.installed.output.data.after }}\n" ++
               "\n" ++
@@ -244,12 +278,9 @@ def workflow : Workflow := {
       ] []
     ],
     .branch "incomplete-delivery" (condition! "{{ (steps.plan.output.choice == 'change' and steps.implement.output.choice == 'replan') or steps.evaluate.output.choice == 'revise' }}") [
-      .gate "reconsider" {
-        verdict := "reconsider_result",
-        first := "resolved",
-        guarded := true,
-        brief := .text ("Identify which deliverable or required check still fails. Use the existing planning owner for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before closing. Assess future behaviour during ordinary use.")
-      }
+      .halt "incomplete-delivery-failure"
+        "Three passes ended without a design that its own evaluation accepted. The run is not complete; a successor run takes the work up from research.md and plan.md"
+        false true
     ] []
   ]
 }

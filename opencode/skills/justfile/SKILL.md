@@ -66,7 +66,7 @@ and can be stricter.
 | 1. Public recipe | The agent, in the edit loop | One file or one exact case. |
 | 2. Commit hook | The workflow's commit at a task boundary | The acceptance of that task. |
 | 3. Push hook | The workflow's push at a milestone | The acceptance of that milestone. |
-| 4. CI | The pushed commit | The whole project: full suites, full static analysis, builds. |
+| 4. CI | The pushed commit. A schedule, for long work that no smaller proof replaces (`docs/feedback-loops.md` of the `ai` repository) | The whole project: full suites, full static analysis, builds. |
 | 5. PR review | The pull request | The whole change, with judgement. |
 
 Put each check in the earliest layer where these two conditions are true:
@@ -106,7 +106,8 @@ A public recipe has each of these properties:
   to one small test file, with an optional case, has the same property.
 - It keeps the fixtures, the configuration and the assertions of the native runner.
 - It prepares nothing: no installation, no build, no provisioning.
-- It finishes in seconds. The budget is 60 seconds.
+- It is a minimal nontrivial case, because an agent runs it many times
+  (`docs/feedback-loops.md` of the `ai` repository).
 
 A recipe without one of these properties is private. This includes a suite, a regression
 run, a run of each test in a directory, a formatter, and a static check that reports form
@@ -274,9 +275,9 @@ assertion, using stale assets, or changing the expected result. Reject directori
 multiple-file batches, and regex unions in the focused entry point. Native runner
 discovery must select at least one intended test.
 
-Use the shared focused runner when it supports the repository's framework. Its
-default process budget is 60 seconds, it preserves full output and exit status, and
-it serializes resource use per checkout. Give a necessary slower scenario an explicit
+Use the shared focused runner when it supports the repository's framework. It
+bounds each process, preserves full output and exit status, and serializes resource use
+per checkout. Give a necessary slower scenario an explicit
 measured bound. Preloads and collection must not install dependencies or rebuild the
 application. Reuse a prepared debug binary or asset until its actual inputs change;
 document-only changes do not force a release build or provisioning.

@@ -1,4 +1,6 @@
+import RegisterDesk
 import SpeckitOrder
+import Investigation
 
 open Lean
 open OpenMath.Wire
@@ -9,9 +11,10 @@ open OpenMath.Proof (refused)
 open OpenMath.Speckit (taskStates normalizeTasks assignmentError fed planChangesIn planRefusal)
 open OpenMath.Orchestrator (strip fileDigest sha256)
 
-def signer : String := "speckit-research-review"
-
 def phases : List String := ["design", "spec", "plan", "statement", "result", "delivery", "causal"]
+
+/-- The registered review policies, as the blob in the owner's workflow repository. -/
+def policiesBlob : String := "400018c3267569b5ec3c1c7bdcb0c0f19aa89ec4"
 
 def governed : List String := [".specify/memory/constitution.md", "AGENTS.md"]
 
@@ -102,17 +105,9 @@ def blob (revision path : String) : IO String := git ["show", s!"{revision}:{pat
 
 def listed (revision path : String) : IO String := git ["ls-tree", revision, String.ofList ['-', '-'], path]
 
-def taskId (value : String) : Bool :=
-  match value.toList with
-  | 'T' :: rest =>
-    let digits := rest.takeWhile Char.isDigit
-    let tail := rest.drop digits.length
-    !digits.isEmpty && (tail.isEmpty || (tail.length == 1 && tail.all Char.isLower))
-  | _ => false
-
 def taskIds (stated : String) : IO (List String) := do
   let ids := stated.splitOn ","
-  demand (ids.eraseDups.length == ids.length && ids.all taskId) "Invalid assigned task identities"
+  demand (ids.eraseDups.length == ids.length && ids.all Contract.taskId) "Invalid assigned task identities"
   return ids
 
 def named (c : Char) : Bool := (c.isAlphanum && c.toNat < 128) || c == '_' || c == '.' || c == '-'
@@ -143,40 +138,13 @@ def piped (cmd : String) (args : List String) (input : String) : IO String := do
     refused s!"Command '{line}' returned non-zero exit status {out.exitCode}. {strip out.stderr}"
   return out.stdout
 
-def verifiedPayload (receipt : Json) : IO Json := do
-  let payload := text (get receipt "payload")
-  temporary fun directory => do
-    let signers := directory ++ "/signers"
-    let signature := directory ++ "/signature"
-    let trusted ← match ← IO.getEnv "REVIEW_SIGNERS" with
-      | some value => if value.isEmpty then pure none else pure (some value)
-      | none => pure none
-    let home := (← IO.getEnv "HOME").getD ""
-    IO.FS.writeFile signers (← match trusted with
-      | some value => pure value
-      | none => IO.FS.readFile (home ++ "/ai/spec-kit/workflows/research-review.allowed-signers"))
-    IO.FS.writeFile signature (text (get receipt "signature"))
-    discard <| piped "ssh-keygen" ["-Y", "verify", "-f", signers, "-I", signer, "-n", signer, "-s", signature] payload
-  IO.ofExcept (Json.parse payload)
-
+/-- Files an assignment with the clerk. The token is the filed entry with the clerk's signature. -/
 def authorize (repository role unit feature domain authority tasks plan : String) : IO String := do
-  demand (ownerRepository repository) "Expected the actual GitHub owner/repository"
-  demand (["task", "planner"].contains role && !blank authority) "Actual assignment and approval locator required"
-  let fields : List (String × Json) := [("repository", .str repository.toLower), ("role", .str role), ("work_unit", .str unit),
-    ("feature", .str (← repoPath feature)), ("domain", .str domain), ("authority", .str authority)]
-  let assigned ← if role == "task" || Proof.domains.contains domain then do
-      let ids ← taskIds tasks
-      demand (Stage.hex40 plan) "Invalid assigned planning revision"
-      if role == "task" then demand (unit == feature ++ ":" ++ tasks) "Invalid assigned task identity"
-      pure [("tasks", toJson ids), ("plan_revision", Json.str plan)]
-    else do
-      demand (tasks.isEmpty && plan.isEmpty) "A planning assignment is not an execution assignment"
-      pure []
-  let payload := encode (Json.mkObj [("kind", .str "allocation"), ("binding", Json.mkObj (fields ++ assigned))])
-  let key := (← IO.getEnv "HOME").getD "" ++ "/.local/state/speckit-review/authority"
-  let signature ← piped "ssh-keygen" ["-Y", "sign", "-f", key, "-n", signer] payload
-  let token := encode (Json.mkObj [("payload", .str payload), ("signature", .str signature)])
-  return strip (← piped "basenc" ["--base64url", "-w", "0"] token)
+  let token ← Clerk.assign (Json.mkObj [("repository", .str repository), ("role", .str role), ("work_unit", .str unit),
+    ("feature", .str feature), ("domain", .str domain), ("authority", .str authority),
+    ("tasks", toJson (if tasks.isEmpty then [] else tasks.splitOn ",")),
+    ("plan_revision", if plan.isEmpty then .null else .str plan)])
+  return strip (← piped "basenc" ["--base64url", "-w", "0"] token.compress)
 
 def binding : IO Json := do
   let origin := strip (← git ["config", "--get", "remote.origin.url"])
@@ -187,20 +155,22 @@ def binding : IO Json := do
   let feature ← repoPath (← setting "REVIEW_FEATURE")
   let authority ← setting "REVIEW_AUTHORITY"
   demand (["planner", "task"].contains role && !blank authority) "Unknown assigned role or absent authority"
-  let fields : List (String × Json) := [("repository", .str repository.toLower), ("work_unit", .str unit), ("role", .str role),
-    ("feature", .str feature), ("domain", .str domain), ("authority", .str authority)]
-  let assigned ← if role == "task" || Proof.domains.contains domain then do
+  let (tasks, plan) ← if role == "task" || Proof.domains.contains domain then do
       let stated ← setting "REVIEW_TASKS"
       let ids ← taskIds stated
-      let plan ← commit (← setting "REVIEW_PLAN")
       if role == "task" then demand (unit == feature ++ ":" ++ stated) "Task identity differs from native binding"
-      pure [("tasks", toJson ids), ("plan_revision", Json.str plan)]
-    else pure []
-  let bound := Json.mkObj (fields ++ assigned)
+      pure (ids, ← commit (← setting "REVIEW_PLAN"))
+    else pure ([], "")
+  let bound := Clerk.bound repository role unit feature domain authority tasks plan
+  let words := [repository, role, unit, feature, domain, authority]
+    ++ if tasks.isEmpty then [] else [",".intercalate tasks, plan]
+  let repair := s!"File the assignment with the clerk: flow review authorize {Stage.shell words} . Then give the token to the "
+    ++ s!"failed run: speckit-flow resume RUN {Clerk.dashes}allocation TOKEN"
   let decoded ← piped "basenc" ["--base64url", "-d"] (← setting "REVIEW_ALLOCATION")
-  let allocation ← verifiedPayload (← IO.ofExcept (Json.parse decoded))
-  demand (allocation == Json.mkObj [("kind", .str "allocation"), ("binding", bound)])
-    "Allocation does not authorize this repository, role, task and plan"
+  let entry ← try Clerk.opened (← Clerk.trusted.get) (← IO.ofExcept (Json.parse decoded))
+    catch problem => refused s!"The allocation of this run is not an assignment that the clerk filed. {problem} {repair}"
+  demand (get entry "form" == .str "assignment" && get entry "binding" == bound)
+    s!"The assignment does not name this repository, role, task and plan. {repair}"
   return bound
 
 def tasksOf (bound : Json) : List String := (rows (get bound "tasks")).map text
@@ -391,24 +361,87 @@ def resolved (path : String) : IO String := do
   if out.exitCode != 0 then refused (strip out.stderr)
   return strip out.stdout
 
-def reviewed (receipt : Json) (directory author : String) : IO Json := do
-  let reviewer := text (get receipt "review_run")
-  demand (reviewer != author) "The author's run cannot review its own candidate"
-  let state ← load ((← runPath reviewer) ++ "/state.json")
-  demand (get state "workflow_id" == .str "review" && get state "status" == .str "completed") "The review run is not complete"
-  demand ((← resolved (text (get (get state "inputs") "request"))) == (← resolved directory))
-    "The review run judged a different request"
-  IO.ofExcept (Json.parse (text (get receipt "payload")))
+def applicablePolicies (record : Json) : IO (List Json) := do
+  let home := (← IO.getEnv "HOME").getD ""
+  let registry ← IO.ofExcept (Json.parse (← git ["-C", home ++ "/ai", "cat-file", "blob", policiesBlob]))
+  let phase := get record "phase"
+  let domain := get (get record "binding") "domain"
+  let selected := (rows (get registry "policies")).filter fun policy =>
+    (rows (get policy "phases")).contains phase && (rows (get policy "domains")).contains domain
+  demand (!selected.isEmpty) "No registered policy applies to this phase and domain"
+  return selected
+
+/-- The verdict follows from the answer that the clerk filed. No party chooses it. -/
+def verdictOf (record : Json) (selected : List Json) (judged : Json) : IO Json := do
+  let stated := rows (get judged "policies")
+  demand (stated.map (fun entry => get entry "policy") == selected.map fun policy => get policy "id")
+    "Judge each applicable policy once, in the order of policies.json"
+  let mut found : List String := []
+  let mut evidence : List String := []
+  let mut routes : List String := []
+  for (entry, policy) in stated.zip selected do
+    let id := text (get policy "id")
+    demand (["pass", "fail"].contains (text (get entry "result"))) "A policy result is pass or fail"
+    demand (!(rows (get entry "evidence")).isEmpty && texts (get entry "evidence")) (id ++ " has no evidence locator")
+    evidence := evidence ++ (rows (get entry "evidence")).map text
+    if get entry "result" == .str "fail" then
+      demand (!blank (text (get entry "finding"))) (id ++ " failed without a finding")
+      found := found ++ [id ++ ": " ++ strip (text (get entry "finding"))]
+      routes := routes ++ [text (get policy "on_fail")]
+  let sorted := evidence.eraseDups.mergeSort fun a b => !decide (b < a)
+  let phase := text (get record "phase")
+  let verdict := Json.mkObj ([("findings", toJson found), ("evidence", toJson sorted), ("verdict", Json.str (routed found routes))]
+    ++ (if found.isEmpty && ["plan", "statement", "result"].contains phase then [("publication", get judged "publication")] else []))
+  validateVerdict verdict phase (text (get (get record "binding") "domain"))
+  return verdict
+
+def withheld : List String := ["request.md", "original-request.md"]
+
+/-- The form that asks for the review of a frozen directory. The program computes each field from the
+frozen record, so a request for less than the record does not serve the record. -/
+def filing (directory : String) (record : Json) : IO Json := do
+  let origin := strip (← git ["config", "--get", "remote.origin.url"])
+  let some repository := repositoryOf origin | refused "Expected actual GitHub origin"
+  let mut files : List (String × String) := [("request.json", ← IO.FS.readFile (directory ++ "/request.json")),
+    ("policies.json", encode (.arr (← applicablePolicies record).toArray))]
+  for (name, _) in entries (get record "files") do
+    if !withheld.contains name then files := files ++ [(name, ← IO.FS.readFile (directory ++ "/" ++ name))]
+  let commits := rows (get (get record "candidate") "commits")
+  let bound := get record "binding"
+  let run := get record "run_id"
+  let subject ← IO.ofExcept (Contract.check Clerk.subjectForm (Json.mkObj [("phase", get record "phase"),
+    ("repository", .str repository.toLower), ("runs", .arr #[run]),
+    ("unit", if blank (text (get bound "work_unit")) then run else get bound "work_unit"),
+    ("revision", commits.getLast?.getD .null), ("commits", if commits.isEmpty then .null else .arr commits.toArray),
+    ("authority", toJson ([text (get bound "authority")].filter (!blank ·))),
+    ("policies", .arr ((← applicablePolicies record).map (get · "id")).toArray),
+    ("request", .str (← fileDigest (directory ++ "/request.json"))),
+    ("files", Json.mkObj (← files.mapM fun found => do return (found.1, Json.str (← sha256 found.2)))),
+    ("withheld", toJson withheld)]))
+  return Json.mkObj [("subject", subject), ("files", Json.mkObj (files.map fun found => (found.1, Json.str found.2)))]
+
+def filedVerdict (directory : String) (record : Json) : IO Json := do
+  reviewFiles directory record
+  let subject := get (← filing directory record) "subject"
+  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let some request := Clerk.requestOf register subject
+    | refused s!"The register has no review request for this work. File it with flow review obtain {directory}"
+  let some review := Clerk.reviewOf register request
+    | refused s!"The reviewer has not filed the review of request {(get request "number").compress}. {Clerk.startReviewer}"
+  verdictOf record (← applicablePolicies record) (get review "answer")
+
+def obtain (directory : String) : IO Unit := do
+  let record ← load (directory ++ "/request.json")
+  reviewFiles directory record
+  Clerk.obtain (← filing directory record)
+  let verdict ← filedVerdict directory record
+  emit (Json.mkObj [("verdict", get verdict "verdict"), ("findings", get verdict "findings")])
 
 def verdictFile (directory expected : String) : IO (Json × Json) := do
   let request := directory ++ "/request.json"
   demand ((← fileDigest request) == expected) "Review receipt is not for this native occurrence"
   let record ← load request
-  reviewFiles directory record
-  let verdict ← reviewed (← load (directory ++ "/receipt.json")) directory (text (get record "run_id"))
-  demand (get verdict "request_sha256" == .str expected) "Receipt refers to different evidence"
-  validateVerdict verdict (text (get record "phase")) (text (get (get record "binding") "domain"))
-  return (record, verdict)
+  return (record, ← filedVerdict directory record)
 
 def completedData (steps : Json) (step message : String) : IO Json := do
   demand (get (get steps step) "status" == .str "completed") message
@@ -656,16 +689,6 @@ def completeMathematical (run : String) : IO Unit := do
         ("Required delivery reviewed different mathematical evidence: " ++ delivered)
   emit (← checkCompletion run bound candidate (get proof "publication"))
 
-def applicablePolicies (record : Json) : IO (List Json) := do
-  let home := (← IO.getEnv "HOME").getD ""
-  let registry ← IO.ofExcept (Json.parse (← git ["-C", home ++ "/ai", "cat-file", "blob", ← setting "REVIEW_POLICIES_BLOB"]))
-  let phase := get record "phase"
-  let domain := get (get record "binding") "domain"
-  let selected := (rows (get registry "policies")).filter fun policy =>
-    (rows (get policy "phases")).contains phase && (rows (get policy "domains")).contains domain
-  demand (!selected.isEmpty) "No registered policy applies to this phase and domain"
-  return selected
-
 def premises (run : String) : IO Unit := do
   let directory ← privateRun run
   let stated := rows (get (← load (directory ++ "/premises.json")) "premises")
@@ -697,43 +720,36 @@ def reviewBind (directory : String) : IO Unit := do
     ("domain", get (get record "binding") "domain"), ("author_run", get record "run_id"),
     ("policies", .arr (selected.map fun policy => get policy "id").toArray)])
 
-def reviewReconstruction (directory : String) : IO Unit := do
-  let written := directory ++ "/reconstruction.md"
-  demand (!blank (← IO.FS.readFile written)) "Write the reconstruction of the assignment before the candidate is judged"
-  emit (Json.mkObj [("reconstruction_sha256", .str (← fileDigest written))])
-
 def reviewIssue (directory reviewer : String) : IO Unit := do
-  let request := directory ++ "/request.json"
-  let record ← load request
-  let digest ← fileDigest request
-  reviewFiles directory record
-  demand (reviewer != text (get record "run_id")) "The author's run cannot review its own candidate"
-  let selected := rows (← load (directory ++ "/policies.json"))
-  let judged ← load (directory ++ "/findings.json")
-  let stated := rows (get judged "policies")
-  demand (stated.map (fun entry => get entry "policy") == selected.map fun policy => get policy "id")
-    "Judge each applicable policy once, in the order of policies.json"
-  let mut found : List String := []
-  let mut evidence : List String := []
-  let mut routes : List String := []
-  for (entry, policy) in stated.zip selected do
-    let id := text (get policy "id")
-    demand (["pass", "fail"].contains (text (get entry "result"))) "A policy result is pass or fail"
-    demand (!(rows (get entry "evidence")).isEmpty && texts (get entry "evidence")) (id ++ " has no evidence locator")
-    evidence := evidence ++ (rows (get entry "evidence")).map text
-    if get entry "result" == .str "fail" then
-      demand (!blank (text (get entry "finding"))) (id ++ " failed without a finding")
-      found := found ++ [id ++ ": " ++ strip (text (get entry "finding"))]
-      routes := routes ++ [text (get policy "on_fail")]
-  let sorted := evidence.eraseDups.mergeSort fun a b => !decide (b < a)
-  let phase := text (get record "phase")
-  let verdict := Json.mkObj ([("findings", toJson found), ("evidence", toJson sorted), ("verdict", Json.str (routed found routes))]
-    ++ (if found.isEmpty && ["plan", "statement", "result"].contains phase then [("publication", get judged "publication")] else []))
-  validateVerdict verdict phase (text (get (get record "binding") "domain"))
+  let record ← load (directory ++ "/request.json")
+  let digest ← fileDigest (directory ++ "/request.json")
+  let verdict ← filedVerdict directory record
   IO.FS.writeFile (directory ++ "/verdict.json") (encode verdict)
   let payload := encode (verdict.setObjVal! "request_sha256" (.str digest))
   IO.FS.writeFile (directory ++ "/receipt.json") (encode (Json.mkObj [("payload", .str payload), ("review_run", .str reviewer)]))
-  emit (Json.mkObj [("verdict", get verdict "verdict"), ("findings", toJson found.length), ("request_sha256", .str digest)])
+  emit (Json.mkObj [("verdict", get verdict "verdict"), ("findings", toJson (rows (get verdict "findings")).length),
+    ("request_sha256", .str digest)])
+
+/-- The assessment of a causal request, with the verdict from the clerk's register. -/
+def assessment (run request : System.FilePath) : IO Json := do
+  let bound ← Investigation.read Investigation.causalRequest (request / "request.json")
+  demand (get bound "run_id" == .str (Investigation.name run)) "The causal request belongs to a different investigation run"
+  let receipt ← Investigation.read Investigation.reviewReceipt (request / "receipt.json")
+  let verdict ← filedVerdict request.toString bound
+  IO.ofExcept (Investigation.reviewed (Investigation.name run) (text (get receipt "review_run"))
+    (← fileDigest (request / "request.json")) (text (get verdict "verdict")) bound)
+
+def assess (run request : System.FilePath) : IO Unit := do
+  let judged ← assessment run request
+  Investigation.store (run / "assessment.json") judged
+  IO.println judged.compress
+
+/-- Refuses an assessment in the run that differs from what the clerk filed. -/
+def assessed (run : System.FilePath) : IO Unit := do
+  if ← (run / "assessment.json").pathExists then
+    let stored ← load (run / "assessment.json").toString
+    demand (stored == (← assessment run (run / "causal-request")))
+      "assessment.json differs from the review that the clerk filed. Run flow investigation assess again"
 
 def act : List String → IO Unit
   | "authorize" :: repository :: role :: unit :: feature :: domain :: authority :: rest => do
@@ -748,8 +764,9 @@ def act : List String → IO Unit
   | ["complete", directory] => complete directory
   | ["premises", run] => premises run
   | ["review-bind", directory] => reviewBind directory
-  | ["review-reconstruction", directory] => reviewReconstruction directory
+  | ["obtain", directory] => obtain directory
   | ["review-issue", directory, reviewer] => reviewIssue directory reviewer
+  | ["assess", run, request] => assess run request
   | ["complete-mathematical", run] => completeMathematical run
   | _ => refused "Unknown native review operation"
 

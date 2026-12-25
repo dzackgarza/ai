@@ -1,0 +1,16 @@
+name = "WorkflowTool"
+version = "0.1.0"
+defaultTargets = ["WorkflowTool", "workflow"]
+
+[[require]]
+name = "Lasso"
+git = "https://github.com/verse-lab/Lasso"
+rev = "221eed6f68db435a6336282cb78134ffa5bc0e6b"
+
+[[lean_lib]]
+name = "WorkflowTool"
+
+[[lean_exe]]
+name = "workflow"
+root = "Main"
+supportInterpreter = true

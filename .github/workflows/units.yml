@@ -1,0 +1,69 @@
+name: Units
+run-name: Units ${{ inputs.action }} ${{ inputs.request }}
+'on':
+  workflow_dispatch:
+    inputs:
+      action:
+        description: check tests the branches unit/NUMBER/TASK; land also puts the reviewed ones on main
+        type: choice
+        options: [check, land]
+        default: check
+      tasks:
+        description: Units such as 051/T001, separated by spaces
+        type: string
+        required: true
+      request:
+        description: A name for this run, by which the caller finds it
+        type: string
+        default: ''
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: units-${{ inputs.action == 'land' && 'land' || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  units:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ACTION: ${{ inputs.action }}
+      TASKS: ${{ inputs.tasks }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the tools and fetch the unit branches
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q elan
+          scripts/units-setup.sh
+          git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*' \
+            '+refs/heads/unit-record*:refs/remotes/origin/unit-record*' || true
+      - uses: actions/cache@v4
+        with:
+          path: |
+            spec-kit/workflows/formal/.lake
+            spec-kit/workflows/invariants/.lake
+          key: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-${{ github.run_id }}
+          restore-keys: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-
+      - name: Test the units, and land the reviewed ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/units"
+          cp scripts/open_units_check.py scripts/units-run.sh scripts/units-turn.sh "$RUNNER_TEMP/"
+          read -r -a tasks <<< "${TASKS//$'\n'/ }"
+          turn=()
+          if [ "$ACTION" = land ]; then turn=("$RUNNER_TEMP/units-turn.sh"); fi
+          "${turn[@]}" "$RUNNER_TEMP/units-run.sh" "$ACTION" "${tasks[@]}"
+      - name: Publish the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: units
+          path: ${{ runner.temp }}/units/results.json
+          if-no-files-found: ignore

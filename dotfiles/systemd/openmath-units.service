@@ -1,0 +1,11 @@
+[Unit]
+Description=One pass over the bounded units that OpenMath agents write and review
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/dzack/gitclones/openmath-status
+Environment=PATH=/home/dzack/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=-/usr/bin/python3 /home/dzack/ai/scripts/openmath_units.py step
+ExecStart=-/usr/bin/env OPENMATH_UNITS_REPOSITORY=dzackgarza/ai /usr/bin/python3 /home/dzack/ai/scripts/openmath_units.py step
+ExecStopPost=/usr/bin/python3 /home/dzack/ai/scripts/openmath_units.py report
+TimeoutStartSec=3600

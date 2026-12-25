@@ -39,7 +39,8 @@ def word (value : Json) : String := if truthy value then shown value else ""
 def plain (c : Char) : Bool := c.isAlphanum || "_@%+=:,./-".contains c
 
 def quote (value : String) : String :=
-  if !value.isEmpty && value.all plain then value else "'" ++ value.replace "'" "'\"'\"'" ++ "'"
+  if !value.isEmpty && value.all plain then value else "'" ++ String.join (value.toList.map fun c =>
+    if c == '\'' then "'\"'\"'" else String.singleton c) ++ "'"
 
 def join (words : List String) : String := " ".intercalate (words.map quote)
 
@@ -55,7 +56,9 @@ def owners : List (String × String) :=
 
 theorem owners_routes : owners.map Prod.fst = routes := rfl
 
-def project (repository : String) : String := "/".intercalate ((repository.splitOn "/").drop 1)
+/-- The name of a repository without its owner: what stands after the first slash. -/
+def project (repository : String) : String :=
+  String.ofList ((repository.toList.dropWhile (· != '/')).drop 1)
 
 def worker (checkout : String) (command : List String) : String :=
   s!"{pull} && cd ~/repo/{quote checkout} && {join command}"
@@ -230,8 +233,8 @@ def repositoryNeed (name : String) (repository answers : Json) (run : System.Fil
       ("line", .str s!"{pull} && cd ~/repo && speckit-flow lanes"), ("exclude", Json.arr #[])])
   else if allocation == .str "ready" && !truthy (get repository "started") then
     some (merge need [("kind", "start"), ("pick", "idle"), ("capacity", true),
-      ("command", .str (s!"line=\"$(speckit-flow allocate --lanes {quote (run / "openmath-lanes.json").toString} {name} --holder @CHAT@)\""
-        ++ s!" && openmath-status say --if-idle --json {project name}/@CHAT@ \"$line\"")),
+      ("command", .str (s!"line=\"$(speckit-flow allocate --lanes {quote (run / "openmath-lanes.json").toString} {quote name} --holder @CHAT@)\""
+        ++ s!" && openmath-status say --if-idle --json {quote (project name)}/@CHAT@ \"$line\"")),
       ("exclude", Json.arr #[])])
   else if !has answers s!"{name}:remediation" then none
   else
@@ -395,6 +398,14 @@ structure Ordering where
 def place (order : Ordering) (need : Json) : Ordering :=
   { order with needs := upsert order.needs (text (get need "key")) need }
 
+/-- No issue is allocated. A task that waits for one kind of agent is a stated wait with the allocator's reason. -/
+def unassigned (repository base : Json) (lanes : List Json) : Option Json :=
+  if truthy (get repository "agent") then
+    some (waiting base "agent" (text (get repository "reason")))
+  else if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
+    some (reconciliation base "open native obligations remain without an ordered issue")
+  else none
+
 def orderRepository (observed answers attempts : Json) (run : System.FilePath) (maintained chosen : Bool)
     (order : Ordering) (name : String) (repository : Json) : Ordering :=
   let cycle := run.fileName.getD ""
@@ -442,13 +453,8 @@ def orderRepository (observed answers attempts : Json) (run : System.FilePath) (
                   if !chosen && [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "blocked",
                       .str "failed"].contains (get repair "state") then
                     some (laneNeed repair answers repository cycle !maintained)
-                  else if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
-                    some (reconciliation base "open native obligations remain without an ordered issue")
-                  else none
-                | _ =>
-                  if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
-                    some (reconciliation base "open native obligations remain without an ordered issue")
-                  else none
+                  else unassigned repository base lanes
+                | _ => unassigned repository base lanes
     match operation with
     | none => order
     | some found =>
@@ -591,8 +597,8 @@ def confirm (run : System.FilePath) (key : String) : IO Json := do
   let name := get decision "repository"
   unless [Json.str "recover", .str "start", .str "send", .str "new"].contains (get decision "kind")
       && has (get plan "decisions") key && decision == get (get plan "decisions") key
-      && ((entries (get plan "decisions")).filter fun (named, other) => named != Cycle.supervision &&
-        get other "repository" == name && get other "kind" != .str "wait").length == 1 do
+      && ((Cycle.acting (entries (get plan "decisions"))).filter fun (_, other) =>
+        get other "repository" == name).length == 1 do
     throw (IO.userError "the decision is no longer the unique ordered operation")
   let home := (← IO.getEnv "HOME").getD ""
   let check ← IO.Process.output { cmd := "timeout", args := #["120", s!"{home}/ai/scripts/speckit-flow",
@@ -670,7 +676,7 @@ def main : List String → IO UInt32
       return 0
     catch error =>
       IO.eprintln error
-      return 3
+      return 75
   | arguments => Collect.main arguments
 
 end OpenMath.Decide

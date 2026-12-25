@@ -202,12 +202,18 @@ git add .
 
 | Rule | Forbidden command |
 | --- | --- |
-| Never skip hooks, except for a documentation-only change (`AGENTS.global.md`, *Git delivery*) | `--no-verify` |
+| Never skip hooks, except for a documentation-only change (`AGENTS.global.md`, *Git delivery*) and to save unfinished work (below) | `--no-verify` |
 | Never bypass signing | `--no-gpg-sign` |
 | Never amend published commits | `--amend` on pushed commits |
 | Never force push main/master | `git push --force origin main` |
 | Never use interactive flags | `git rebase -i`, `git add -i` |
 | Never `--no-edit` with rebase | not a valid rebase flag |
+
+**Save unfinished work.** When work must stop before its task is complete (a pause, a
+usage limit, a handoff), commit it on its own branch with `--no-verify` and push the branch.
+The hooks accept a complete task, so they refuse this state, and uncommitted work is lost with
+its machine. The commit body states what is done and what comes next. The branch is not a
+delivery: the work reaches `main` only when its task is complete and the hooks pass.
 
 ## Commit Cadence
 

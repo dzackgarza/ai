@@ -1,4 +1,4 @@
-schema_version: '1.0'
+schema_version: "1.0"
 workflow:
   id: statement-construction
   name: Construct a definition for an assigned Lean statement
@@ -12,53 +12,61 @@ inputs:
     required: true
   supersedes:
     type: string
-    default: ''
+    default: ""
   block_reason:
     type: string
-    default: ''
+    default: ""
   block_resolution:
     type: string
-    default: ''
+    default: ""
   construct_result:
     type: string
-    default: ''
+    default: ""
 steps:
-- id: bind-parent
-  type: shell
-  strict: true
-  timeout: 600
-  output_format: json
-  env:
-    CHILD: '{{ context.run_id }}'
-    UNIT: '{{ inputs.work_unit }}'
-  run: |-
-    set -eu
-    "$HOME/ai/scripts/speckit-flow" construction-assignment "$UNIT"
-- id: construct
-  type: gate
-  verdict_input: construct_result
-  message: |-
-    Construct {{ steps.bind-parent.output.data.name }} in module {{ steps.bind-parent.output.data.module }} of {{ steps.bind-parent.output.data.project }} for {{ steps.bind-parent.output.data.target }}. Read the bound parent's source and checked assignment. In the actual definition preserve all maps, parameters, hypotheses and base changes. A proposition parameter asserting the desired conclusion cannot supply its construction.
+  - id: bind-parent
+    type: shell
+    strict: true
+    timeout: 600
+    output_format: json
+    env:
+      CHILD: '{{ context.run_id }}'
+      UNIT: '{{ inputs.work_unit }}'
+    run: |-
+      set -eu
+      "$HOME/ai/scripts/speckit-flow" construction-assignment "$UNIT"
+  - id: construct
+    type: gate
+    verdict_input: construct_result
+    message: |-
+      Construct {{ steps.bind-parent.output.data.name }} in module {{ steps.bind-parent.output.data.module }} of {{ steps.bind-parent.output.data.project }} for {{ steps.bind-parent.output.data.target }}. Read the bound parent's source and checked assignment. In the actual definition preserve all maps, parameters, hypotheses and base changes. A proposition parameter asserting the desired conclusion cannot supply its construction.
 
-    Source: {{ steps.bind-parent.output.data.assignment.source }}
-    Required type: {{ steps.bind-parent.output.data.assignment.type }}
-    Consuming expression: {{ steps.bind-parent.output.data.assignment.consumer }}
+      Source: {{ steps.bind-parent.output.data.assignment.source }}
+      Required type: {{ steps.bind-parent.output.data.assignment.type }}
+      Consuming expression: {{ steps.bind-parent.output.data.assignment.consumer }}
 
-    Keep working on an unfinished construction at this gate. Use the actual consumer and installed library to resolve elaboration failures. Reserve a block for a genuine external obstacle.
+      Keep working on an unfinished construction at this gate. Use the actual consumer and installed library to resolve elaboration failures. Reserve a block for a genuine external obstacle.
 
-    Give each UltraMath member this assignment including the exact declaration, type, source and consumer before work begins. Require the member to read the whole board with ultramath_board({}), register its approach with ultramath_register and use only returned direction IDs. Inspect the resulting source and use it at that site. An example or a solved board entry alone earns no credit. Use the authorized lean-categories contribution path to check and publish the module on main. Resume the parent after native verification. Only the parent can pass statement fidelity.
-  options:
-  - published
-  - reject
-  on_reject: retry
-- id: verify-construction
-  type: shell
-  strict: true
-  timeout: 600
-  output_format: json
-  env:
-    CHILD: '{{ context.run_id }}'
-    UNIT: '{{ inputs.work_unit }}'
-  run: |-
-    set -eu
-    "$HOME/ai/scripts/speckit-flow" construction-publication "$CHILD"
+      Give each UltraMath member this assignment including the exact declaration, type, source and consumer before work begins. Require the member to read the whole board with ultramath_board({}), register its approach with ultramath_register and use only returned direction IDs. Inspect the resulting source and use it at that site. An example or a solved board entry alone earns no credit. Use the authorized lean-categories contribution path to check and publish the module on main. Resume the parent after native verification. Only the parent can pass statement fidelity. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+    options:
+      - published
+      - not_done
+      - reject
+    on_reject: retry
+  - id: construct-not-done
+    type: if
+    condition: '{{ steps.construct.output.choice == ''not_done'' }}'
+    then:
+      - id: construct-not-done-failure
+        type: shell
+        run: printf '%s\n' 'The step construct was answered with not_done; a successor run takes the work up' >&2; exit 1
+  - id: verify-construction
+    type: shell
+    strict: true
+    timeout: 600
+    output_format: json
+    env:
+      CHILD: '{{ context.run_id }}'
+      UNIT: '{{ inputs.work_unit }}'
+    run: |-
+      set -eu
+      "$HOME/ai/scripts/speckit-flow" construction-publication "$CHILD"

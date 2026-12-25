@@ -1,0 +1,417 @@
+law	workflow	gate	detail	state	step
+L1	coordinate-workstream		nobody else reviews the work	breach	
+L5	coordinate-workstream	prepare-workflow	prepared	breach	
+L5	coordinate-workstream	act	acted	breach	
+L5	coordinate-workstream	recover-capacity	continue	breach	
+L5	coordinate-workstream	verify	fulfilled	breach	
+L10	coordinate-workstream	ground	one_off	unjudged	
+L10	coordinate-workstream	ground	design	unjudged	
+L10	coordinate-workstream	prepare-workflow	prepared	breach	
+L10	coordinate-workstream	act	acted	breach	
+L10	coordinate-workstream	recover-capacity	continue	breach	
+L10	coordinate-workstream	verify	fulfilled	breach	
+L18	coordinate-workstream	ground	request.md	breach	
+L18	coordinate-workstream	ground	work.md	breach	
+L18	coordinate-workstream	prepare-workflow	work.md	breach	
+L18	coordinate-workstream	act	work.md	breach	
+L18	coordinate-workstream	recover-capacity	work.md	breach	
+L18	coordinate-workstream	recover-capacity	state.json	unjudged	
+L18	coordinate-workstream	verify	work.md	breach	
+L18	coordinate-workstream	verify	state.json	unjudged	
+L1	decompose	review-decomposition	accepted	breach	
+L2	decompose	review-decomposition	review	breach	
+L3	decompose	review-decomposition	review	breach	
+L4	decompose	plan-decomposition	decomposed	breach	
+L4	decompose	review-decomposition	accepted	breach	
+L5	decompose	plan-decomposition	decomposed	breach	
+L5	decompose	review-decomposition	accepted	breach	
+L6	decompose	review-decomposition	review	breach	
+L8	decompose	review-decomposition	review	breach	
+L9	decompose	review-decomposition	review	breach	
+L10	decompose	plan-decomposition	decomposed	breach	
+L10	decompose	review-decomposition	accepted	breach	
+L10	decompose	write-tasks	written	unjudged	git-commit-write-tasks
+L11	decompose	review-decomposition	review	breach	
+L18	decompose	plan-decomposition	decomposition.md	breach	
+L18	decompose	review-decomposition	review-N.md	breach	
+L18	decompose	write-tasks	commit-message.txt	unjudged	
+L1	disk-repair		nobody else reviews the work	breach	
+L5	disk-repair	attribute	attributed	breach	
+L10	disk-repair	attribute	attributed	breach	
+L10	disk-repair	correct	corrected	unjudged	floor
+L18	disk-repair	attribute	stores.md	breach	
+L18	disk-repair	correct	stores.md	breach	
+L1	drive-agent	review	reviewed	breach	
+L2	drive-agent	review	review	breach	
+L2	drive-agent	settle	review	breach	
+L3	drive-agent	review	review	breach	
+L3	drive-agent	settle	review	breach	
+L4	drive-agent	review	reviewed	breach	
+L4	drive-agent	settle	settled	breach	
+L5	drive-agent	ground	grounded	breach	
+L5	drive-agent	brief	briefed	breach	
+L5	drive-agent	launch	launched	breach	
+L5	drive-agent	await	session_ended	breach	
+L5	drive-agent	review	reviewed	breach	
+L5	drive-agent	settle	settled	breach	
+L6	drive-agent	review	review	breach	
+L6	drive-agent	settle	review	breach	
+L8	drive-agent	review	review	breach	
+L8	drive-agent	settle	review	breach	
+L9	drive-agent	review	review	breach	
+L9	drive-agent	settle	review	breach	
+L10	drive-agent	ground	grounded	breach	
+L10	drive-agent	brief	briefed	breach	
+L10	drive-agent	launch	launched	breach	
+L10	drive-agent	await	session_ended	breach	
+L10	drive-agent	review	reviewed	breach	
+L10	drive-agent	settle	settled	breach	
+L11	drive-agent	review	review	breach	
+L11	drive-agent	settle	review	breach	
+L18	drive-agent	ground	request.md	breach	
+L18	drive-agent	ground	drive.md	breach	
+L18	drive-agent	brief	drive.md	breach	
+L18	drive-agent	launch	drive.md	breach	
+L18	drive-agent	await	supervise.md	breach	
+L18	drive-agent	review	supervise.md	breach	
+L18	drive-agent	settle	settle.md	breach	
+L1	hourly-github-implementation		nobody else reviews the work	breach	
+L5	hourly-github-implementation	recover	ready	breach	
+L5	hourly-github-implementation	prepare	prepared	breach	
+L5	hourly-github-implementation	execute	submitted	breach	
+L5	hourly-github-implementation	cleanup	cleaned	breach	
+L10	hourly-github-implementation	recover	ready	breach	
+L10	hourly-github-implementation	reselect	retry	unjudged	
+L10	hourly-github-implementation	prepare	prepared	breach	
+L10	hourly-github-implementation	execute	submitted	breach	
+L10	hourly-github-implementation	repair-verification	retry	unjudged	
+L10	hourly-github-implementation	cleanup	cleaned	breach	
+L18	hourly-github-implementation	recover	request.md	breach	
+L18	hourly-github-implementation	recover	work.md	breach	
+L18	hourly-github-implementation	select	assignment.json	breach	
+L18	hourly-github-implementation	select	work.md	breach	
+L18	hourly-github-implementation	reselect	work.md	breach	
+L18	hourly-github-implementation	prepare	work.md	breach	
+L18	hourly-github-implementation	execute	delivery.json	breach	
+L18	hourly-github-implementation	cleanup	work.md	breach	
+L2	mathematical-monograph	independent-review	review	breach	
+L3	mathematical-monograph	independent-review	review	unjudged	git-push-independent-review
+L5	mathematical-monograph	read-skills	skills_read	breach	
+L5	mathematical-monograph	check-monograph	converged	breach	
+L6	mathematical-monograph	independent-review	review	unjudged	
+L8	mathematical-monograph	independent-review	review	unjudged	
+L9	mathematical-monograph	independent-review	review	breach	
+L10	mathematical-monograph	intake	author	unjudged	
+L10	mathematical-monograph	read-skills	skills_read	breach	
+L10	mathematical-monograph	develop-subject	written	unjudged	git-commit-develop-subject
+L10	mathematical-monograph	check-monograph	converged	breach	
+L10	mathematical-monograph	deliver	delivered	unjudged	observe-delivery
+L11	mathematical-monograph	independent-review	review	unjudged	git-push-independent-review
+L1	openmath-orchestrator		nobody else reviews the work	breach	
+L5	openmath-orchestrator	answer	answered	breach	
+L5	openmath-orchestrator	recover	answered	breach	
+L5	openmath-orchestrator	host-work	recorded	breach	
+L10	openmath-orchestrator	answer	answered	breach	
+L10	openmath-orchestrator	recover	answered	breach	
+L10	openmath-orchestrator	host-work	recorded	breach	
+L18	openmath-orchestrator	answer	answers.json	breach	
+L18	openmath-orchestrator	answer	questions.json	unjudged	
+L18	openmath-orchestrator	recover	recover-answers.json	breach	
+L18	openmath-orchestrator	recover	recover-questions.json	unjudged	
+L18	openmath-orchestrator	recover	state.json	unjudged	
+L18	openmath-orchestrator	recover	recovery.md	unjudged	
+L18	openmath-orchestrator	host-work	work.json	breach	
+L1	owner-sdd	analyze	consistent	breach	
+L2	owner-sdd	review-product-design	review	breach	
+L2	owner-sdd	review-specification	review	breach	
+L2	owner-sdd	review-plan	review	breach	
+L2	owner-sdd	analyze	review	breach	
+L2	owner-sdd	audit-contribution	review	breach	
+L3	owner-sdd	review-product-design	review	breach	
+L3	owner-sdd	review-specification	review	breach	
+L3	owner-sdd	review-plan	review	breach	
+L3	owner-sdd	analyze	review	breach	
+L3	owner-sdd	audit-contribution	review	unjudged	git-push-audit-contribution
+L4	owner-sdd	analyze	consistent	breach	
+L5	owner-sdd	intake	plan	breach	
+L5	owner-sdd	intake	checklist	breach	
+L5	owner-sdd	intake	tasks	breach	
+L5	owner-sdd	intake	analyze	breach	
+L5	owner-sdd	intake	bug	breach	
+L5	owner-sdd	intake	research	breach	
+L5	owner-sdd	intake	design-source	breach	
+L5	owner-sdd	intake	source	breach	
+L5	owner-sdd	intake	diagnose	breach	
+L5	owner-sdd	authorization	implement	breach	
+L5	owner-sdd	product-ideation	framed	breach	
+L5	owner-sdd	interaction-design	proposed	breach	
+L5	owner-sdd	review-product-design	not_converged	breach	
+L5	owner-sdd	review-specification	not_converged	breach	
+L5	owner-sdd	analyze	consistent	breach	
+L5	owner-sdd	analysis-not-converged	continue	breach	
+L5	owner-sdd	frame-research	framed	breach	
+L5	owner-sdd	converge	converged	breach	
+L6	owner-sdd	review-product-design	review	unjudged	
+L6	owner-sdd	review-specification	review	unjudged	
+L6	owner-sdd	review-plan	review	unjudged	
+L6	owner-sdd	analyze	review	breach	
+L6	owner-sdd	audit-contribution	review	unjudged	
+L8	owner-sdd	review-product-design	review	unjudged	
+L8	owner-sdd	review-specification	review	unjudged	
+L8	owner-sdd	review-plan	review	unjudged	
+L8	owner-sdd	analyze	review	breach	
+L8	owner-sdd	audit-contribution	review	unjudged	
+L9	owner-sdd	review-product-design	review	breach	
+L9	owner-sdd	review-specification	review	breach	
+L9	owner-sdd	review-plan	review	breach	
+L9	owner-sdd	analyze	review	breach	
+L9	owner-sdd	audit-contribution	review	breach	
+L10	owner-sdd	intake	feature	unjudged	
+L10	owner-sdd	intake	revise	unjudged	
+L10	owner-sdd	authorization	plan_only	unjudged	
+L10	owner-sdd	reproduce	red_verified	unjudged	witness-regression
+L10	owner-sdd	reproduce	red_committed	unjudged	witness-regression
+L10	owner-sdd	reproduce	already_fixed	unjudged	witness-repaired
+L10	owner-sdd	reproduce	prepare_focused	unjudged	
+L10	owner-sdd	product-ideation	framed	breach	
+L10	owner-sdd	interaction-design	proposed	breach	
+L10	owner-sdd	review-product-design	not_converged	breach	
+L10	owner-sdd	specify	specified	unjudged	git-commit-specify
+L10	owner-sdd	revise-spec	revised	unjudged	git-commit-revise-spec
+L10	owner-sdd	revise-spec	retained	unjudged	observe-retained-spec
+L10	owner-sdd	plan-repair	planned	unjudged	git-commit-plan-repair
+L10	owner-sdd	review-specification	not_converged	breach	
+L10	owner-sdd	plan	planned	unjudged	git-commit-plan
+L10	owner-sdd	plan	retained	unjudged	observe-retained-plan
+L10	owner-sdd	checklist	checked	unjudged	git-commit-checklist
+L10	owner-sdd	tasks	tasked	unjudged	git-commit-tasks
+L10	owner-sdd	analyze	consistent	breach	
+L10	owner-sdd	repair-artifacts	repaired	unjudged	git-commit-repair-artifacts
+L10	owner-sdd	analysis-not-converged	continue	breach	
+L10	owner-sdd	frame-research	framed	breach	
+L10	owner-sdd	execute	prepare_focused	unjudged	
+L10	owner-sdd	execute	task_done	unjudged	git-commit-execute
+L10	owner-sdd	execute	executed	unjudged	observe-finished
+L10	owner-sdd	unit-landed	next_unit	unjudged	
+L10	owner-sdd	await-decomposition	decomposed	unjudged	observe-decomposition
+L10	owner-sdd	converge	converged	breach	
+L10	owner-sdd	deliver	delivered	unjudged	observe-delivery
+L11	owner-sdd	review-product-design	review	breach	
+L11	owner-sdd	review-specification	review	breach	
+L11	owner-sdd	review-plan	review	breach	
+L11	owner-sdd	analyze	review	breach	
+L11	owner-sdd	audit-contribution	review	unjudged	git-push-audit-contribution
+L12	owner-sdd	review-product-design	not_converged	breach	
+L12	owner-sdd	review-specification	not_converged	breach	
+L12	owner-sdd	analysis-not-converged	continue	breach	
+L13	owner-sdd	authorization	implement	breach	
+L15	owner-sdd	intake	plan	breach	
+L15	owner-sdd	intake	checklist	breach	
+L15	owner-sdd	intake	tasks	breach	
+L15	owner-sdd	intake	analyze	breach	
+L15	owner-sdd	intake	bug	breach	
+L15	owner-sdd	intake	research	breach	
+L15	owner-sdd	intake	design-source	breach	
+L15	owner-sdd	intake	source	breach	
+L15	owner-sdd	intake	diagnose	breach	
+L18	owner-sdd	intake	request.md	breach	
+L18	owner-sdd	intake	intake.json	breach	
+L18	owner-sdd	intake	commit-message.txt	unjudged	
+L18	owner-sdd	intake	commit-paths.txt	unjudged	
+L18	owner-sdd	reproduce	commit-message.txt	unjudged	
+L18	owner-sdd	product-ideation	product-design.md	breach	
+L18	owner-sdd	interaction-design	product-design.md	breach	
+L18	owner-sdd	review-product-design	debt.md	breach	
+L18	owner-sdd	review-product-design	review-not-converged.md	breach	
+L18	owner-sdd	review-specification	debt.md	breach	
+L18	owner-sdd	review-specification	review-not-converged.md	breach	
+L18	owner-sdd	analyze	debt.md	breach	
+L18	owner-sdd	analysis-not-converged	debt.md	breach	
+L18	owner-sdd	execute	too-large-TASKS.md	breach	
+L18	owner-sdd	execute	too-large-unit.md	breach	
+L18	owner-sdd	execute	commit-paths.txt	unjudged	
+L18	owner-sdd	execute	commit-message.txt	unjudged	
+L2	research-plan	await-statement-review	review	breach	
+L2	research-plan	await-design-review	review	breach	
+L2	research-plan	await-spec-review	review	breach	
+L2	research-plan	await-plan-review	review	breach	
+L3	research-plan	await-statement-review	review	unjudged	review-statement
+L3	research-plan	await-design-review	review	unjudged	review-design
+L3	research-plan	await-spec-review	review	unjudged	review-spec
+L3	research-plan	await-plan-review	review	unjudged	review-plan
+L5	research-plan	formalize-statement	submitted	breach	
+L5	research-plan	intake	grounded	breach	
+L5	research-plan	design	retained	breach	
+L5	research-plan	design	submitted	breach	
+L5	research-plan	specify	retained	breach	
+L5	research-plan	specify	submitted	breach	
+L5	research-plan	prepare-tasks	submitted	breach	
+L6	research-plan	await-statement-review	review	unjudged	
+L6	research-plan	await-design-review	review	unjudged	
+L6	research-plan	await-spec-review	review	unjudged	
+L6	research-plan	await-plan-review	review	unjudged	
+L8	research-plan	await-statement-review	review	unjudged	
+L8	research-plan	await-design-review	review	unjudged	
+L8	research-plan	await-spec-review	review	unjudged	
+L8	research-plan	await-plan-review	review	unjudged	
+L9	research-plan	await-statement-review	review	breach	
+L9	research-plan	await-design-review	review	breach	
+L9	research-plan	await-spec-review	review	breach	
+L9	research-plan	await-plan-review	review	breach	
+L10	research-plan	formalize-statement	submitted	breach	
+L10	research-plan	publish-statement	submitted	unjudged	verify-statement-publication
+L10	research-plan	intake	grounded	breach	
+L10	research-plan	design	submitted	breach	
+L10	research-plan	specify	submitted	breach	
+L10	research-plan	prepare-tasks	submitted	breach	
+L10	research-plan	publish-plan	submitted	unjudged	verify-plan-publication
+L11	research-plan	await-statement-review	review	unjudged	review-statement
+L11	research-plan	await-design-review	review	unjudged	review-design
+L11	research-plan	await-spec-review	review	unjudged	review-spec
+L11	research-plan	await-plan-review	review	unjudged	review-plan
+L15	research-plan	design	retained	breach	
+L15	research-plan	specify	retained	breach	
+L18	research-plan	formalize-statement	premises.json	breach	
+L18	research-plan	publish-statement	proof.json	breach	
+L18	research-plan	intake	request.md	breach	
+L18	research-plan	design	commits.txt	breach	
+L18	research-plan	design	work.md	breach	
+L18	research-plan	specify	commits.txt	breach	
+L18	research-plan	specify	work.md	breach	
+L18	research-plan	prepare-tasks	commits.txt	breach	
+L18	research-plan	prepare-tasks	work.md	breach	
+L2	research-task	await-mathematical-delivery-review	review	breach	
+L2	research-task	await-result-review	review	breach	
+L2	research-task	await-delivery-review	review	breach	
+L3	research-task	await-mathematical-delivery-review	review	unjudged	review-mathematical-delivery
+L3	research-task	await-result-review	review	unjudged	review-result
+L3	research-task	await-delivery-review	review	unjudged	review-delivery
+L5	research-task	scout	scouted	breach	
+L5	research-task	falsify	no_counterexample	breach	
+L5	research-task	deliver-mathematical-obligations	submitted	breach	
+L5	research-task	complete-mathematical-task	submitted	breach	
+L5	research-task	execute-task	submitted	breach	
+L5	research-task	complete-task	submitted	breach	
+L5	research-task	await-plan	revised	breach	
+L6	research-task	await-mathematical-delivery-review	review	unjudged	
+L6	research-task	await-result-review	review	unjudged	
+L6	research-task	await-delivery-review	review	unjudged	
+L8	research-task	await-mathematical-delivery-review	review	unjudged	
+L8	research-task	await-result-review	review	unjudged	
+L8	research-task	await-delivery-review	review	unjudged	
+L9	research-task	await-mathematical-delivery-review	review	unjudged	freeze-request
+L9	research-task	await-result-review	review	unjudged	freeze-request
+L9	research-task	await-delivery-review	review	unjudged	freeze-request
+L10	research-task	scout	scouted	breach	
+L10	research-task	falsify	no_counterexample	breach	
+L10	research-task	solve-mathematical-task	proved	unjudged	check-lean-result
+L10	research-task	solve-mathematical-task	refuted	unjudged	check-lean-result
+L10	research-task	solve-mathematical-task	decompose	unjudged	check-reduction
+L10	research-task	publish-mathematical-proof	submitted	unjudged	verify-proof-publication
+L10	research-task	deliver-mathematical-obligations	submitted	breach	
+L10	research-task	complete-mathematical-task	submitted	breach	
+L10	research-task	execute-task	submitted	breach	
+L10	research-task	deliver-task	submitted	unjudged	verify-publication
+L10	research-task	complete-task	submitted	breach	
+L10	research-task	await-plan	revised	breach	
+L11	research-task	await-mathematical-delivery-review	review	unjudged	review-mathematical-delivery
+L11	research-task	await-result-review	review	unjudged	review-result
+L11	research-task	await-delivery-review	review	unjudged	review-delivery
+L18	research-task	scout	scout.md	breach	
+L18	research-task	falsify	falsification.md	breach	
+L18	research-task	solve-mathematical-task	decomposition.json	breach	
+L18	research-task	diagnose-attempt	attempts.md	breach	
+L18	research-task	deliver-mathematical-obligations	work.md	breach	
+L18	research-task	deliver-mathematical-obligations	commits.txt	breach	
+L18	research-task	complete-mathematical-task	commits.txt	breach	
+L18	research-task	complete-mathematical-task	completion.txt	breach	
+L18	research-task	execute-task	commits.txt	breach	
+L18	research-task	execute-task	work.md	breach	
+L18	research-task	deliver-task	work.md	breach	
+L18	research-task	complete-task	completion.txt	breach	
+L2	source-transfer	independent-review	review	breach	
+L3	source-transfer	independent-review	review	unjudged	git-push-independent-review
+L5	source-transfer	read-skills	skills_read	breach	
+L5	source-transfer	read-source	source_read	breach	
+L5	source-transfer	compare-source	converged	breach	
+L6	source-transfer	independent-review	review	unjudged	
+L8	source-transfer	independent-review	review	unjudged	
+L9	source-transfer	independent-review	review	breach	
+L10	source-transfer	intake	transfer	unjudged	
+L10	source-transfer	read-skills	skills_read	breach	
+L10	source-transfer	read-source	source_read	breach	
+L10	source-transfer	transfer	written	unjudged	git-commit-transfer
+L10	source-transfer	compare-source	converged	breach	
+L10	source-transfer	deliver	delivered	unjudged	observe-delivery
+L11	source-transfer	independent-review	review	unjudged	git-push-independent-review
+L10	statement-construction	construct	published	unjudged	verify-construction
+L1	systemic-investigation	diagnosis-delivery	delivered	breach	
+L2	systemic-investigation	await-causal-review	review	breach	
+L3	systemic-investigation	await-causal-review	review	unjudged	assess-causal
+L5	systemic-investigation	intake	recorded	breach	
+L5	systemic-investigation	isolate-root-cause	mechanical	breach	
+L5	systemic-investigation	isolate-root-cause	diagnosis-only	breach	
+L5	systemic-investigation	diagnosis-delivery	delivered	breach	
+L5	systemic-investigation	commission-owner	sealed	breach	
+L5	systemic-investigation	verify-enforcement	verified	breach	
+L6	systemic-investigation	await-causal-review	review	unjudged	
+L8	systemic-investigation	await-causal-review	review	unjudged	
+L9	systemic-investigation	await-causal-review	review	breach	
+L10	systemic-investigation	intake	recorded	breach	
+L10	systemic-investigation	intake	prepare_focused	unjudged	
+L10	systemic-investigation	isolate-root-cause	prepare_focused	unjudged	
+L10	systemic-investigation	diagnosis-delivery	delivered	breach	
+L10	systemic-investigation	commission-owner	sealed	breach	
+L10	systemic-investigation	verify-enforcement	verified	breach	
+L11	systemic-investigation	await-causal-review	review	unjudged	assess-causal
+L15	systemic-investigation	isolate-root-cause	mechanical	breach	
+L15	systemic-investigation	isolate-root-cause	diagnosis-only	breach	
+L18	systemic-investigation	intake	intake.json	breach	
+L18	systemic-investigation	intake	request.md	breach	
+L18	systemic-investigation	isolate-root-cause	incident.json	breach	
+L18	systemic-investigation	isolate-root-cause	configuration.json	breach	
+L18	systemic-investigation	isolate-root-cause	claim.json	breach	
+L18	systemic-investigation	isolate-root-cause	owner.json	breach	
+L18	systemic-investigation	isolate-root-cause	causal-record.json	breach	
+L18	systemic-investigation	isolate-root-cause	diagnosis.json	breach	
+L18	systemic-investigation	isolate-root-cause	counterevidence.json	breach	
+L18	systemic-investigation	commission-owner	commission-input.json	breach	
+L18	systemic-investigation	verify-enforcement	delivery.json	breach	
+L18	systemic-investigation	verify-enforcement	counterevidence.json	breach	
+L1	workflow-design		nobody else reviews the work	breach	
+L1	workflow-design	evaluate	complete	breach	
+L5	workflow-design	frame	framed	breach	
+L5	workflow-design	plan	change	breach	
+L5	workflow-design	plan	reuse	breach	
+L5	workflow-design	implement	delivered	breach	
+L5	workflow-design	evaluate	complete	breach	
+L10	workflow-design	frame	framed	breach	
+L10	workflow-design	observe	recorded	unjudged	observations
+L10	workflow-design	diagnose	compared	unjudged	objective
+L10	workflow-design	plan	change	breach	
+L10	workflow-design	plan	reuse	breach	
+L10	workflow-design	implement	delivered	breach	
+L10	workflow-design	bind	bound	unjudged	installed
+L10	workflow-design	evaluate	complete	breach	
+L18	workflow-design	frame	request.md	breach	
+L18	workflow-design	observe	state.json	unjudged	
+L18	workflow-design	observe	commit-message.txt	unjudged	
+L18	workflow-design	plan	work.md	breach	
+L18	workflow-design	plan	commit-message.txt	unjudged	
+L18	workflow-design	evaluate	commit-message.txt	unjudged	
+L2	writing	independent-review	review	breach	
+L3	writing	independent-review	review	unjudged	git-push-independent-review
+L5	writing	read-skills	skills_read	breach	
+L5	writing	read-source	source_read	breach	
+L5	writing	compare	converged	breach	
+L6	writing	independent-review	review	unjudged	
+L8	writing	independent-review	review	unjudged	
+L9	writing	independent-review	review	breach	
+L10	writing	intake	draft	unjudged	
+L10	writing	intake	review	unjudged	
+L10	writing	read-skills	skills_read	breach	
+L10	writing	read-source	source_read	breach	
+L10	writing	write	written	unjudged	git-commit-write
+L10	writing	compare	converged	breach	
+L10	writing	deliver	delivered	unjudged	observe-delivery
+L11	writing	independent-review	review	unjudged	git-push-independent-review

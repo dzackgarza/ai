@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.4.2
+  version: 1.7.0
   description: Ground a workflow intervention in recorded cases and check delivery against its agreed scope.
 requires:
   speckit_version: '>=1.4.4'
@@ -43,9 +43,6 @@ inputs:
   evaluate_result:
     type: string
     default: ""
-  reconsider_result:
-    type: string
-    default: ""
 steps:
   - id: frame
     type: gate
@@ -55,11 +52,19 @@ steps:
 
       Record the original request, starting revision and corrections privately in request.md. For a cited discussion, use reading-transcripts on the actual user turns and surrounding exchange. Record locators, verified decisions and any missing source. Treat a summary as a lead.
 
-      Recover the feature's spec.md, research.md and plan.md. For new work establish the scope, governing sources, owners and acceptance in spec.md. Compare the full objective with the proposed intervention. A sandbox repair alone cannot cover fleet utilization. Identify what finishes this attempt. Limit work to intake and primary evidence.
+      Recover the feature's spec.md, research.md and plan.md. For new work establish the scope, governing sources, owners and acceptance in spec.md. Compare the full objective with the proposed intervention. A sandbox repair alone cannot cover fleet utilization. Identify what finishes this attempt. Limit work to intake and primary evidence. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
     options:
       - framed
+      - not_done
       - reject
     on_reject: retry
+  - id: frame-not-done
+    type: if
+    condition: '{{ steps.frame.output.choice == ''not_done'' }}'
+    then:
+      - id: frame-not-done-failure
+        type: shell
+        run: printf '%s\n' 'The step frame was answered with not_done; a successor run takes the work up' >&2; exit 1
   - steps:
       - id: authority
         type: shell
@@ -76,11 +81,19 @@ steps:
 
           Record the evidence in research.md under stable finding IDs; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.
 
-          {{ steps.authority.output.data.principles }}
+          {{ steps.authority.output.data.principles }} When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
         options:
           - recorded
+          - not_done
           - reject
         on_reject: retry
+      - id: observe-not-done
+        type: if
+        condition: '{{ steps.observe.output.choice == ''not_done'' }}'
+        then:
+          - id: observe-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step observe was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: git-commit-observe
         type: shell
         strict: true
@@ -114,11 +127,19 @@ steps:
 
           {{ steps.authority.output.data.recovery }}
 
-          {{ steps.observations.output.data.content }}
+          {{ steps.observations.output.data.content }} When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
         options:
           - compared
+          - not_done
           - reject
         on_reject: retry
+      - id: diagnose-not-done
+        type: if
+        condition: '{{ steps.diagnose.output.choice == ''not_done'' }}'
+        then:
+          - id: diagnose-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step diagnose was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: git-commit-diagnose
         type: shell
         strict: true
@@ -154,15 +175,27 @@ steps:
 
           Record 'Finding: ID' per finding in work.md. Bind the actual decision with 'Workflow: NAME' and 'Decision: STEP_ID' on separate lines. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.
 
+          {{ steps.authority.output.data.questions }}
+
+          Answer these in plan.md for each step that it adds or changes. For the bound decision also record in work.md, on separate lines, 'Shortcut: SENTENCE' with what the hurried agent does instead, 'Refused by: STEP_ID' with the program step that refuses it, 'Not done: RESULT' with the result of that decision by which the agent says so, and 'Standard: SENTENCE' with the known mechanism that the design uses, or with those you looked at and what each lacks. A mechanism that is made up for one workflow repeats mistakes that the known one removed. Write none for a check or a result that does not exist. The installed definition is compared with both names, so a planned name has to exist after delivery.
+
           {{ steps.objective.output.data.content }}
 
           Private intake
-          {{ steps.authority.output.data.request }}
+          {{ steps.authority.output.data.request }} When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
         options:
           - change
           - reuse
+          - not_done
           - reject
         on_reject: retry
+      - id: plan-not-done
+        type: if
+        condition: '{{ steps.plan.output.choice == ''not_done'' }}'
+        then:
+          - id: plan-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step plan was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: git-commit-plan
         type: shell
         strict: true
@@ -234,11 +267,19 @@ steps:
             message: |-
               Locate the actual caller of {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. Record its installed revision, the version in any frozen runs and the case checked. Preserve in-flight assignments. Name the next ordinary opportunity to observe a regression.
 
-              {{ steps.proposal.output.data.content }}
+              {{ steps.proposal.output.data.content }} When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
             options:
               - bound
+              - not_done
               - reject
             on_reject: retry
+          - id: bind-not-done
+            type: if
+            condition: '{{ steps.bind.output.choice == ''not_done'' }}'
+            then:
+              - id: bind-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step bind was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: installed
             type: shell
             strict: true
@@ -247,14 +288,18 @@ steps:
               DECISION: '{{ steps.proposal.output.data.decision }}'
               DIGEST: '{{ steps.proposal.output.data.digest }}'
               NAME: '{{ steps.proposal.output.data.name }}'
+              NOT_DONE: '{{ steps.proposal.output.data.not_done }}'
+              REFUSED_BY: '{{ steps.proposal.output.data.refused_by }}'
               ROUTE: '{{ steps.plan.output.choice }}'
               RUN: '{{ context.run_id }}'
-            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design installed "$NAME" "$DECISION" "$DIGEST" "$ROUTE"'
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design installed "$NAME" "$DECISION" "$DIGEST" "$ROUTE" "$REFUSED_BY" "$NOT_DONE"'
           - id: evaluate
             type: gate
             verdict_input: evaluate_result
             message: |-
               Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?
+
+              The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }} Choose revise when the step still accepts the shortcut, when none stands where the plan could supply a check or a result, or when the design makes up what a known mechanism already does.
 
               {{ steps.installed.output.data.after }}
 
@@ -303,11 +348,14 @@ steps:
     type: if
     condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice == ''revise'' }}'
     then:
-      - id: reconsider
-        type: gate
-        verdict_input: reconsider_result
-        message: Identify which deliverable or required check still fails. Use the existing planning owner for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before closing. Assess future behaviour during ordinary use.
-        options:
-          - resolved
-          - reject
-        on_reject: retry
+      - id: incomplete-delivery-failure
+        type: shell
+        run: printf '%s\n' 'Three passes ended without a design that its own evaluation accepted. The run is not complete; a successor run takes the work up from research.md and plan.md' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["The last evaluation accepted the design, and it took place after the last diagnosis and the last change.",[["is","steps.evaluate.output.choice","complete"],["since","evaluate","diagnose"],["all"],["since","evaluate","implement"],["all"],["since","evaluate","bind"],["all"]]],["The loop design did not end by its last pass with its condition still true.",[["since","authority",""],["no"],["is","steps.plan.output.choice","change"],["is","steps.implement.output.choice","replan"],["all"],["is","steps.evaluate.output.choice","revise"],["any"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

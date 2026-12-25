@@ -49,21 +49,18 @@ def causalRequest : Schema :=
 def reviewReceipt : Schema :=
   .record "ReviewReceipt" true [need "payload" string, need "review_run" runId]
 
-def reviewPayload : Schema :=
-  .record "ReviewPayload" true [need "verdict" (among ["accepted", "repair"]), need "request_sha256" sha,
-    preset "findings" (.list string) (.arr #[]), preset "evidence" (.list string) (.arr #[])]
-
-def reviewState : Schema :=
-  .record "ReviewRunState" false [need "workflow_id" string, need "status" string,
-    need "inputs" (.record "ReviewRunInputs" false [need "request" string])]
-
 def undecided (reason : String) : Json :=
   Json.mkObj [("kind", "predicate-unsettled"), ("reason", .str reason)]
+
+/-- The incident is dzackgarza/ai#141 itself or a part of it, and no issue whose number continues these digits. -/
+def recorded (incident : String) : Bool :=
+  let known := "dzackgarza/ai#141"
+  incident.startsWith known && !((incident.toList.drop known.length).head?.any Char.isDigit)
 
 def observe (seen settings stated holder : Json) : Json :=
   if !(get stated "kind" == .str "permission_admitted_action" && get holder "kind" == .str "harness-permission") then
     undecided "different-claim-or-owner"
-  else if !(text (get seen "incident")).startsWith "dzackgarza/ai#141" then undecided "unrecognized"
+  else if !recorded (text (get seen "incident")) then undecided "unrecognized"
   else if get (get seen "invocation") "session_id" != .str "ses_d87057280ffeX3NysMA50wKsMM" then
     undecided "conflicting"
   else if get (get seen "outcome") "completed_children" != get seen "completed_child_results" then
@@ -89,12 +86,8 @@ theorem foreign_undecided {seen settings stated holder : Json}
     observe seen settings stated holder = undecided "different-claim-or-owner" := by
   simp [observe, other]
 
-def reviewed (investigation review workflow status bound expected verdict : String)
-    (request : Json) : Except String Json :=
+def reviewed (investigation review bound verdict : String) (request : Json) : Except String Json :=
   if review == investigation then .error "The causal assessor must be a distinct native review run"
-  else if workflow != "review" then .error "Causal assessment must come from the native review workflow"
-  else if status != "completed" then .error "Causal assessment requires a completed review run"
-  else if bound != expected then .error "The review receipt binds a different causal request"
   else if verdict == "repair" then
     .ok (Json.mkObj [("kind", "adverse-independent-assessment"), ("verdict", "repair"),
       ("request_sha256", .str bound)])
@@ -105,8 +98,8 @@ def reviewed (investigation review workflow status bound expected verdict : Stri
     ("request_sha256", .str bound), ("conclusion", get request "claim"), ("owner", get request "owner"),
     ("evidence", get request "evidence")])
 
-theorem own_review_refused {run workflow status bound expected verdict : String} {request : Json} :
-    reviewed run run workflow status bound expected verdict request
+theorem own_review_refused {run bound verdict : String} {request : Json} :
+    reviewed run run bound verdict request
       = .error "The causal assessor must be a distinct native review run" := by
   simp [reviewed]
 
@@ -115,7 +108,8 @@ def sealable (order decision judged : Json) : Option String :=
   if get judged "kind" == .str "adverse-independent-assessment" then
     some "An adverse causal assessment cannot support a commission"
   else if get admission "kind" == .str "accepted-independent-assessment" then
-    if judged != .null && judged != admission then some "The commission differs from its independent assessment"
+    if judged == .null then some "The run holds no independent assessment. Record the review with assess first"
+    else if judged != admission then some "The commission differs from its independent assessment"
     else if get decision "kind" == .str "f1-modal-question-permission"
         || get decision "kind" == .str "f2-direct-edit-permission" then
       some "The commission differs from its observation decision"
@@ -147,6 +141,15 @@ def intact (path : System.FilePath) : IO Json := do
     throw (IO.userError "The commission seal does not match its contents")
   return closed
 
+/-- An assessment judges the observation that was there when it was made. A new observation keeps the old
+assessment under a number, so that it says nothing about the new one. -/
+def setAside (run : System.FilePath) : IO Unit := do
+  let judged := run / "assessment.json"
+  if ← judged.pathExists then
+    let mut number := 1
+    while ← (run / s!"assessment-{number}.json").pathExists do number := number + 1
+    IO.FS.rename judged (run / s!"assessment-{number}.json")
+
 def observed (run : System.FilePath) : IO Unit := do
   let stated ← read claim (run / "claim.json")
   let holder ← read owner (run / "owner.json")
@@ -156,6 +159,7 @@ def observed (run : System.FilePath) : IO Unit := do
       let settings ← read configuration (run / "configuration.json")
       pure (observe seen settings stated holder)
     else pure (undecided "different-claim-or-owner")
+  setAside run
   store (run / "observation.json") decision
   IO.println decision.compress
 
@@ -179,26 +183,6 @@ def prepare (run request : System.FilePath) : IO Unit := do
   IO.println (Json.mkObj [("directory", .str directory),
     ("request_sha256", .str (← fileDigest (request / "request.json")))]).compress
 
-def assess (run request : System.FilePath) : IO Unit := do
-  let bound ← read causalRequest (request / "request.json")
-  if get bound "run_id" != .str (name run) then
-    throw (IO.userError "The causal request belongs to a different investigation run")
-  for (file, digest) in entries (get bound "files") do
-    if .str (← fileDigest (request / file)) != digest then
-      throw (IO.userError s!"Causal request evidence changed: {file}")
-  let receipt ← read reviewReceipt (request / "receipt.json")
-  let review := text (get receipt "review_run")
-  let state ← read reviewState ((run.parent.getD ".") / review / "state.json")
-  let judgedAt ← try pure (some (← IO.FS.realPath (text (get (get state "inputs") "request")))) catch _ => pure none
-  if judgedAt != some (← IO.FS.realPath request) then
-    throw (IO.userError "The review run judged a different causal request")
-  let payload ← IO.ofExcept (Json.parse (text (get receipt "payload")) >>= check reviewPayload)
-  let judged ← IO.ofExcept (reviewed (name run) review (text (get state "workflow_id"))
-    (text (get state "status")) (text (get payload "request_sha256"))
-    (← fileDigest (request / "request.json")) (text (get payload "verdict")) bound)
-  store (run / "assessment.json") judged
-  IO.println judged.compress
-
 def close (run : System.FilePath) : IO Unit := do
   let order ← read commission (run / "commission-input.json")
   let decision ← read observation (run / "observation.json")
@@ -206,8 +190,14 @@ def close (run : System.FilePath) : IO Unit := do
     else pure .null
   if let some reason := sealable order decision judged then throw (IO.userError reason)
   let digest ← stamp order
-  if ← (run / "invalidation.json").pathExists then IO.FS.removeFile (run / "invalidation.json")
+  let current := run / "invalidation.json"
+  let earlier := fun (voided : String) => run / s!"invalidation-{voided}.json"
+  let voided ← if ← current.pathExists then pure (some (text (get (← load current) "commission_sha256"))) else pure none
+  if voided == some digest || (← (earlier digest).pathExists) then
+    throw (IO.userError "Counterevidence voided this commission. Change commission-input.json and seal again")
   store (run / "commission.json") (Json.mkObj [("commission", order), ("sha256", .str digest)])
+  -- The invalidation keeps its name until the new commission is stored, so no stop revives the old one.
+  if let some old := voided then IO.FS.rename current (earlier old)
   IO.println (Json.mkObj [("sha256", .str digest)]).compress
 
 def git (checkout : String) (arguments : Array String) : IO IO.Process.Output :=
@@ -300,7 +290,6 @@ def main : List String → IO UInt32
     IO.println (← read intakeRecord ((run : System.FilePath) / "intake.json")).compress
   | ["observe", run] => reported "observe" (observed run)
   | ["prepare-review", run, request] => reported "prepare-review" (prepare run request)
-  | ["assess", run, request] => reported "assess" (assess run request)
   | ["verify", run] => reported "verify" (verify run)
   | ["invalidate", run] => reported "invalidate" (invalidate run)
   | ["sealed", path] => reported "sealed" (discard <| intact path)

@@ -121,6 +121,31 @@ class OpenMathDiskDueTest(unittest.TestCase):
             ],
         )
 
+    def test_a_malformed_record_of_one_project_leaves_the_turn_of_the_others(self):
+        def project(name, time, checkout="."):
+            return {
+                "chats": [chat(f"c-{name}", "idle")],
+                "lanes": {checkout: []},
+                "disk": {"time": time, "roots": [f"/{name}"]},
+            }
+
+        old = (datetime.now(UTC) - timedelta(hours=30)).isoformat()
+        snapshot = {
+            "o/quote": project("quote", old, "it's"),
+            "o/text": project("text", "not-a-time"),
+            "o/none": project("none", None),
+            "o/good": project("good", old),
+        }
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
+            json.dump(snapshot, handle)
+            handle.flush()
+            result = subprocess.run([str(SCRIPT), handle.name], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        targets = {line.split()[4] for line in result.stdout.splitlines()}
+        self.assertEqual(targets, {"text/c-text", "none/c-none", "good/c-good"})
+        self.assertIn("o/text has no readable time", result.stderr)
+        self.assertIn("o/quote is not safe to quote", result.stderr)
+
     def test_dispatched_line_installs_managed_trash_in_a_home_with_uv(self):
         repo = Path(__file__).resolve().parents[2]
         uv = shutil.which("uv")

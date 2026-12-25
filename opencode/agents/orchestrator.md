@@ -182,7 +182,7 @@ until the next authorized wakeup.
 3. **Dispatch bounded slices:** Give each subagent:
    - the exact behavioral objective and acceptance criteria,
    - the target paths and required repo skills (`test-driven-development`, `test-guidelines`, language style skills),
-   - one exact case/file verification command, a 60-second default process bound,
+   - one exact case/file verification command, selected as `~/ai/docs/feedback-loops.md` explains,
    - one red and one post-fix run, the full log path, and the instruction to inspect the first failure before another attempt,
    - explicit ownership and budgets for any required build, installation, live-service test, or CI observation,
    - explicit scope limits and an instruction not to commit or push.

@@ -20,6 +20,7 @@ else
     "$flow" workflows check "$repo"
 fi
 "$parser" "$repo/scripts/tests/test_native_parser.py"
+bash "$root/../invariants/check.sh"
 if [[ $action != check ]]; then
     exit 0
 fi
@@ -40,6 +41,6 @@ tests="$root/../../../scripts/tests"
 cd "$WORKFLOW_TLA_DIR"
 for cfg in W_*_Local.cfg; do
     module=${cfg%_Local.cfg}
-    java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
+    java -Xss16m -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
         -metadir "$scratch/$module" -config "$cfg" "$module.tla"
 done

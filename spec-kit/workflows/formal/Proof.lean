@@ -31,16 +31,11 @@ def assignmentInputs : List String :=
 
 def permittedAxioms : List String := ["propext", "Quot.sound", "Classical.choice"]
 
-def plainTask (value : String) : Bool :=
-  match value.toList with
-  | 'T' :: digits => !digits.isEmpty && digits.all Char.isDigit
-  | _ => false
-
 def distinct (items : List String) : Bool := items.eraseDups.length == items.length
 
 def taskIds : Schema := .text "TaskIds" fun value =>
   let ids := value.splitOn ","
-  ids.all plainTask && distinct ids
+  ids.all taskId && distinct ids
 
 def relativeFeature (value : String) : Bool :=
   !value.startsWith "/" && value != "." && !value.isEmpty && !(value.splitOn "/").contains ".."
@@ -621,14 +616,21 @@ def axiomsOf (report : String) : List String :=
   | _ :: tail :: _ => (((tail.splitOn "]").headD "").splitOn ",").map Orchestrator.strip |>.filter (· != "")
   | _ => []
 
+/-- The file that checks a reduction. Each child is read as one hypothesis. A child that is the proposition
+itself, or `False`, leaves nothing to prove by itself, so the file does not compile with it. -/
+def reductionSource (module reduction proposition : String) (children : List String) : String :=
+  let chain := " → ".intercalate ((children ++ [proposition]).map fun part => s!"({part})")
+  let distinct := children.map fun child =>
+    s!"example : True := by\n  fail_if_success (have : ({child}) → ({proposition}) := fun h => h)\n" ++
+      s!"  fail_if_success (have : ({child}) → False := fun h => h)\n  trivial\n\n"
+  s!"import {module}\n\ntheorem SpeckitReductionCheck.reduction : {chain} :=\n  @{reduction}\n\n" ++
+    String.join distinct ++ "#print axioms SpeckitReductionCheck.reduction\n"
+
 def checkReduction (project module proposition : String) (plan : Json) (directory : System.FilePath)
     (revision : String) : IO Json := do
   let children := (rows (get plan "children")).map fun entry => text (get entry "proposition")
   let source := directory / "ReductionCheck.lean"
-  let chain := " → ".intercalate (children ++ [proposition])
-  IO.FS.writeFile source (s!"import {module}\n\n" ++
-    s!"theorem SpeckitReductionCheck.reduction : {chain} :=\n  @{text (get plan "reduction")}\n\n" ++
-    "#print axioms SpeckitReductionCheck.reduction\n")
+  IO.FS.writeFile source (reductionSource module (text (get plan "reduction")) proposition children)
   let log := directory / "reduction-check.log"
   let code ← logged project log.toString ["lake", "env", "lean", (← IO.FS.realPath source).toString]
   let report ← IO.FS.readFile log

@@ -1,6 +1,7 @@
 import Emit
 import Replay
 import Manifest
+import Breaches
 import Definitions.CoordinateWorkstream
 import Definitions.Decompose
 import Definitions.DiskRepair
@@ -169,8 +170,10 @@ def identifier (row : Json) : String := text (get (get (get row "document") "wor
 def listed (row : Json) (key : String) : List String := (rows (get row key)).map text
 
 def tableText (found : List Json) : String :=
-  let guarded := (found.filter fun row => !(listed row "guarded").isEmpty).map fun row =>
-    s!"  ({(Json.str (identifier row)).compress}, {strings (listed row "guarded")})"
+  let steps := fun (name key : String) =>
+    let lines := (found.filter fun row => !(listed row key).isEmpty).map fun row =>
+      s!"  ({(Json.str (identifier row)).compress}, {strings (listed row key)})"
+    s!"def {name} : List (String × List String) := [\n" ++ ",\n".intercalate lines ++ "]\n\n"
   let stated := Json.mkObj ((found.filter fun row => !(listed row "parameters").isEmpty).map fun row =>
     (identifier row, Json.mkObj ((listed row "parameters").map fun name =>
       (name, get (get (get row "document") "inputs") name))))
@@ -178,7 +181,7 @@ def tableText (found : List Json) : String :=
     ++ s!"def workflows : List String := {strings (found.map identifier)}\n\n"
     ++ s!"def parameters : String := {(Json.str stated.compress).compress}\n\n"
     ++ s!"def prose : List String := {strings ((found.filter fun row => truthy (get row "prose")).map identifier)}\n\n"
-    ++ "def guarded : List (String × List String) := [\n" ++ ",\n".intercalate guarded ++ "]\n\n"
+    ++ steps "guarded" "guarded" ++ steps "clerkReviews" "clerkReviews" ++ steps "sessionReviews" "sessionReviews"
     ++ s!"def exhaustion : List String := {strings (found.flatMap fun row => listed row "exhaustion").eraseDups}\n\n"
     ++ "end OpenMath.Table\n"
 
@@ -202,7 +205,7 @@ def registered (repo : System.FilePath) : IO Unit := do
   let roots ← IO.ofExcept (Json.parse (← call (formal repo) "yq"
     ["-p=toml", "-o=json", "-I=0", ".lean_lib[0].roots", "lakefile.toml"]))
   let declared := ((rows roots).map text).filter fun root => !["Definitions", "Extensions"].contains root
-  unless sorted (declared ++ ["Regression", "Flow"]).eraseDups == (← stems (formal repo)) do
+  unless sorted (declared ++ ["Regression", "Flow", "ClerkMain", "FlowFixture"]).eraseDups == (← stems (formal repo)) do
     throw (IO.userError "Unregistered Lean proof module in formal/")
 
 def certify (repo out : System.FilePath) : IO Unit := do
@@ -220,6 +223,67 @@ def certify (repo out : System.FilePath) : IO Unit := do
     elaborate repo out [(out / s!"Certificate{name}.lean").toString]
   elaborate repo out ["--run", "Regression.lean"]
 
+def breaches : List Laws.Row := catalog.flatMap (Laws.found ·.2)
+
+def ledger : String := "spec-kit/workflows/breaches.tsv"
+
+def nonempty (content : String) : List String := (content.splitOn "\n").filter (!·.isEmpty)
+
+/-- The commits that this work starts from: where it left the main branch, and the commit before the
+present one. A run on GitHub names the commit before the push. -/
+def bases (repo : System.FilePath) : IO (List String) := do
+  let git := fun (args : Array String) => do
+    let out ← IO.Process.output { cmd := "git", args, cwd := some repo }
+    return if out.exitCode == 0 then nonempty out.stdout else []
+  let stated := ((← IO.getEnv "WORKFLOW_BASE").getD "").trimAscii.toString
+  if !stated.isEmpty && (← git #["cat-file", "-t", stated]).isEmpty then
+    throw (IO.userError s!"The commit {stated} in WORKFLOW_BASE is not in this checkout")
+  return ((if stated.isEmpty then [] else [stated]) ++ (← git #["merge-base", "HEAD", "origin/main"])
+    ++ (← git #["rev-parse", "--verify", "--quiet", "HEAD^"])).eraseDups
+
+/-- Compares the list with the one of each base. Refuses a breach that a base does not list, in a
+workflow that no longer reads as it did there, and a row that is gone without a reason in the text of
+the workflow. -/
+def admitted (repo out : System.FilePath) (documents : List (String × System.FilePath)) : IO Unit := do
+  if let some reason := (Laws.missing (catalog.map (·.2))).head? then throw (IO.userError reason)
+  for base in ← bases repo do
+    let shown := fun (path : String) =>
+      IO.Process.output { cmd := "git", args := #["show", s!"{base}:{path}"], cwd := some repo }
+    let list ← shown ledger
+    if list.exitCode != 0 then continue
+    let before := (nonempty list.stdout).filterMap Laws.Row.read
+    let mut changed : List String := []
+    let mut readings : List (String × Workflow × Laws.Reading × Laws.Reading) := []
+    for (name, file) in documents do
+      let earlier ← shown s!"spec-kit/workflows/{name}.yml"
+      if earlier.exitCode != 0 || earlier.stdout != (← IO.FS.readFile file) then changed := changed ++ [name]
+      if earlier.exitCode == 0 && before.any fun r => r.workflow == name && !breaches.contains r then
+        if let some (_, workflow) := catalog.find? (·.2.id == name) then
+          let copy := out / "before.yml"
+          IO.FS.writeFile copy earlier.stdout
+          let was ← IO.ofExcept (Laws.Reading.of (← parsed repo copy))
+          let is ← IO.ofExcept (Laws.Reading.of workflow.document)
+          readings := readings ++ [(name, workflow, was, is)]
+    let new := Laws.fresh breaches before changed.contains
+    unless new.isEmpty do
+      throw (IO.userError ("These breaches of docs/workflow-laws.md are new since " ++ base ++ ":\n"
+        ++ "\n".intercalate (new.map Laws.Row.text)
+        ++ "\nChange the workflow so that the honest result is the easiest one that it accepts. "
+        ++ "The list of breaches takes no new row, because every row is a way to pass without the work."))
+    let gone := Laws.vanished (readings.lookup ·) breaches before
+    unless gone.isEmpty do
+      throw (IO.userError ("These rows of " ++ ledger ++ " are gone since " ++ base
+        ++ ", and the workflow gives no reason for it:\n" ++ "\n".intercalate (gone.map Laws.Row.text)
+        ++ "\nA new label in `conduct` repairs nothing: an agent can still pass there without the work. "
+        ++ "Repair the step itself: let a new or changed command observe the result, let the clerk take a "
+        ++ "form, or drop the result or the file. A program that changed behind the same command needs a new "
+        ++ "name for its command, because runs that are open hold the old one. If the row was always wrong, "
+        ++ "leave it: a row too many costs nothing, and its author cannot take it off. "
+        ++ "docs/workflow-laws.md, \"The breaches, computed\", gives the reasons."))
+
+/-- A line for the name and one for its digest: git then merges changes of two files that stand next to each other. -/
+def mergeable (manifest : String) : String := manifest.replace "\": \"" "\":\n      \""
+
 def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FilePath × System.FilePath)) := do
   let staged := out / "stage"
   IO.FS.createDirAll staged
@@ -230,6 +294,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
     programs out (identifier row) (rows (get (get row "document") "steps"))
     render repo out (listed row "inputOrder") (get row "document") (shared repo / name) (staged / name)
     native := native ++ [(name, staged / name)]
+  admitted repo out (native.map fun (name, file) => ((name.dropEnd 4).toString, file))
   let mut installed : List (String × System.FilePath) := [(vendor, repo / vendor)]
   for document in rows (← Orchestrator.load (out / "extension.json")) do
     let name := text (get (get document "workflow") "id")
@@ -247,6 +312,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
   let current ← IO.FS.readFile (repo / model)
   let gates := gatesText found
   IO.FS.writeFile (staged / "Table.lean") (tableText found)
+  IO.FS.writeFile (staged / "breaches.tsv") (Laws.listing breaches)
   IO.FS.writeFile (staged / "Orchestrator.tla") (current.replace (← IO.ofExcept (Manifest.gates current)) gates)
   let digested := fun (files : List (String × System.FilePath)) => do
     return Json.mkObj ((files.map (·.1)).zip ((← digests (files.map (·.2))).map Json.str))
@@ -255,13 +321,14 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
     ("sections", Json.mkObj [(table, Json.str (← Orchestrator.sha256 (tableText found))),
       (model, Json.str (← Orchestrator.sha256 gates))])]
   IO.FS.writeFile (staged / "manifest.raw") manifest.compress
-  IO.FS.writeFile (staged / "manifest.json")
-    (← call repo "jq" ["-S", "--indent", "2", ".", (staged / "manifest.raw").toString])
+  IO.FS.writeFile (staged / "manifest.json") (mergeable (← call repo "jq"
+    ["-S", "--indent", "2", ".", (staged / "manifest.raw").toString]))
   let unregistered := (← names (shared repo) ["yml", "yaml"]).filter fun name => !(native.map (·.1)).contains name
   unless unregistered.isEmpty do
     throw (IO.userError s!"Unregistered native definitions: {", ".intercalate unregistered}")
   return (native.map fun (name, file) => (shared repo / name, file))
-    ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (model, staged / "Orchestrator.tla"),
+    ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (ledger, staged / "breaches.tsv"),
+      (model, staged / "Orchestrator.tla"),
       ("spec-kit/workflows/formal/manifest.json", staged / "manifest.json")]).map fun (target, file) =>
         (repo / target, file)
 

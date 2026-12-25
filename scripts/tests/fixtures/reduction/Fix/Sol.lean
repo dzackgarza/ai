@@ -12,4 +12,10 @@ theorem cheat : C1 → P := fun _ => sorry
 
 theorem wrong : C1 → C1 := id
 
+def Alias : Prop := P
+
+theorem self : P → P := id
+
+theorem absurdity : False → P := False.elim
+
 end Fix

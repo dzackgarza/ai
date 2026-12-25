@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOW = Path.home() / "ai/spec-kit/workflows/formal/.lake/build/bin/flow"
+FLOW = ROOT.parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 
 
 class ContractError(ValueError):
@@ -86,6 +86,12 @@ class ArtifactContracts(unittest.TestCase):
     def test_prohibited_material_is_rejected(self) -> None:
         with self.assertRaises(ContractError):
             self.packet("reconstruct", {"materials": [{"kind": "candidate_proof", "path": str(self.proof)}]})
+        copied = self.project / "background-notes.md"
+        copied.write_bytes(self.proof.read_bytes())
+        with self.assertRaises(ContractError) as refused:
+            self.packet("reconstruct", {"subject": {"statement": str(self.statement), "proof": str(self.proof)},
+                                        "materials": [{"kind": "background", "path": str(copied)}]})
+        self.assertIn("may not read the proof of its subject", str(refused.exception))
 
     def test_nested_branch_artifacts_and_evidence_are_frozen(self) -> None:
         packet = self.packet("seeds")
@@ -112,6 +118,15 @@ class ArtifactContracts(unittest.TestCase):
         with self.assertRaises(ContractError):
             self.packet("sources", {"iteration": 1})
 
+    def test_packets_made_at_the_same_time_share_one_bound(self) -> None:
+        env = {**os.environ, **self.env, "MR_STAGE": "sources", "MR_SCOPE_ID": "exercise", "MR_INPUT_JSON": "{}"}
+        running = [subprocess.Popen([str(FLOW), "research", "packet", str(ROOT)], env=env, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=True) for _ in range(8)]
+        refused = [stderr for process in running for _, stderr in [process.communicate(timeout=120)] if process.returncode]
+        self.assertEqual(len(refused), 6)
+        self.assertTrue(all("exceeds its authorized bound" in stderr for stderr in refused), refused)
+        self.assertEqual(len(list(self.campaign.glob("packets/exercise/sources-*/manifest.json"))), 2)
+
     def test_director_context_and_child_ancestry_survive_dispatch(self) -> None:
         packet = self.packet("seeds", {"subject": {"statement": str(self.statement)}})
         manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
@@ -122,6 +137,90 @@ class ArtifactContracts(unittest.TestCase):
         self.assertEqual(dispatch["attack"], "Audit the common parameter choice.")
         self.assertEqual(dispatch["action"], "controls")
         self.assertIn(checked["report_material"], dispatch["materials"])
+
+    def received(self, receiver: str, inputs: dict, refused: list[tuple[dict, str]], accepted: dict) -> dict:
+        """Check that each refused return can be corrected in the same packet, and give the accepted one."""
+        self.env["MR_RETURNS_TO"] = receiver
+        packet = self.packet("seeds" if receiver == "lanes" else "integrate", inputs, receiver)
+        del self.env["MR_RETURNS_TO"]
+        decision = "ready" if receiver == "lanes" else "accepted"
+        for fields, message in refused:
+            with self.assertRaises(ContractError) as error:
+                self.returned(packet, decision, fields)
+            self.assertIn(message, str(error.exception))
+        return self.returned(packet, decision, accepted)
+
+    def context(self, operation: str, **env: object) -> object:
+        variables = {name: value if isinstance(value, str) else json.dumps(value) for name, value in env.items()}
+        done = subprocess.run([str(FLOW), "research", "context", operation], env={**os.environ, **variables}, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_an_accepted_seed_return_starts_its_lanes(self) -> None:
+        seed = {"scope_id": "a", "task": "Study the first implication."}
+        checked = self.received("lanes", {}, [
+            ({"items": [seed, seed]}, "same scope_id"),
+            ({"items": [{"scope_id": "a"}]}, "needs the task"),
+            ({"items": [{**seed, "scope_id": name} for name in "abcde"]}, "permits 4 initial items"),
+        ], {"items": [seed]})
+        lanes = self.context("controls", MR_BASE_JSON={}, MR_ITEMS_JSON=checked["items"], MR_SHARED_MATERIALS_JSON=[], MR_LANE_LIMIT="4", MR_SEED_RECEIPT=checked["receipt_path"])
+        self.assertEqual([item["scope_id"] for item in lanes["items"]], ["a"])
+
+    def test_an_accepted_lane_return_gives_its_successor(self) -> None:
+        snapshot = self.campaign / "portfolios" / "wave" / "snapshots" / "one.json"
+        snapshot.parent.mkdir(parents=True)
+        snapshot.write_text("{}\n")
+        item = {"scope_id": "a", "action": "explore", "task": "Study the next implication.", "subject": {}}
+        checked = self.received("successor", {}, [
+            ({"next_action": "explore", "items": [item, {**item, "scope_id": "b"}]}, "at most one immediate successor"),
+            ({"next_action": "continue", "items": [item]}, "commission one explore item or stop with none"),
+            ({"next_action": "explore", "items": [{"scope_id": "a", "action": "explore", "subject": {}}]}, "concrete exploratory question"),
+            ({"next_action": "explore", "items": [{**item, "materials": [{"kind": "construction", "path": str(snapshot)}]}]}, "not worker background"),
+        ], {"next_action": "explore", "items": [item]})
+        chosen = self.context("successor", MR_DIRECTOR_RETURN_JSON=checked, MR_DIRECTOR_INPUT_JSON={}, MR_CONTROLS_JSON=[], MR_LANE_SCOPE="lane", MR_ROUND="1", MR_LIMIT="2")
+        self.assertTrue(chosen["continue"])
+
+    def test_an_accepted_examination_design_starts_its_examinations(self) -> None:
+        subject = {"statement": str(self.statement), "proof": str(self.proof), "dependencies": []}
+        questions = ["mathematical_hinge", "relevant_hypotheses", "discriminating_construction", "outcome_interpretation"]
+        review = {"scope_id": "a", "action": "review", "constraints": dict.fromkeys(questions, "A stated question.")}
+        proof = {"kind": "candidate_proof", "path": str(self.proof)}
+        self.env["MR_RETURNS_TO"] = "examinations"
+        with self.assertRaises(ContractError):
+            self.packet("integrate", {"subject": {"statement": str(self.statement), "proof": str(self.proof)}}, "unbound")
+        checked = self.received("examinations", {"subject": subject}, [
+            ({}, "must supply substantive work items"),
+            ({"items": [{**review, "constraints": {}}]}, "needs a mathematical hinge"),
+            ({"items": [{"scope_id": "b", "action": "reconstruct"}]}, "at least one candidate-specific proof examination"),
+            ({"items": [review, {"scope_id": "b", "action": "reconstruct", "materials": [proof]}]}, "outside its information boundary"),
+        ], {"items": [review, {"scope_id": "b", "action": "reconstruct"}]})
+        prepared = self.context("examinations", MR_BASE_JSON={"subject": subject}, MR_ITEMS_JSON=checked["items"])
+        self.assertEqual([item["action"] for item in prepared], ["reconstruct", "review"])
+
+    def test_a_return_with_a_proof_can_be_examined(self) -> None:
+        packet = self.packet("explore", {})
+        subject = {"statement": str(self.statement), "proof": str(self.proof)}
+        with self.assertRaises(ContractError) as error:
+            self.returned(packet, "candidate", {"subject": subject})
+        self.assertIn("dependency binding", str(error.exception))
+        self.returned(packet, "candidate", {"subject": {**subject, "dependencies": []}})
+
+    def test_an_accepted_assessment_continues_with_an_action(self) -> None:
+        packet = self.packet("saturation", {})
+        with self.assertRaises(ContractError) as error:
+            self.returned(packet, "continue", {"next_action": "none"})
+        self.assertIn("concrete permitted research action", str(error.exception))
+        checked = self.returned(packet, "continue", {"next_action": "sources"})
+        self.assertEqual(self.context("route", MR_DIRECTED_JSON={"action": "stop"}, MR_ASSESSMENT_JSON=checked)["action"], "sources")
+
+    def test_a_long_composed_scope_names_one_place(self) -> None:
+        scope = "campaign-action-3-" + "a" * 150 + "-review-reviewer"
+        packet = self.packet("explore", {}, scope)
+        self.assertLessEqual(len(packet["scope_id"]), 160)
+        self.env["MR_SCOPE_ID"] = scope
+        self.assertEqual(self.call("decision")["scope_id"], packet["scope_id"])
+        self.assertNotEqual(self.packet("explore", {}, scope + "-b")["scope_id"], packet["scope_id"])
+        self.returned(packet, "continue")
 
     def test_recovery_budget_is_inspected_without_consumption(self) -> None:
         self.packet("recover", scope="recovery")
@@ -151,6 +250,36 @@ class ArtifactContracts(unittest.TestCase):
         self.assertFalse((self.campaign / "receipts").exists())
         frozen = self.call("check")
         self.assertTrue(Path(frozen["receipt_path"]).is_file())
+
+    def test_interrupted_freeze_is_repeated(self) -> None:
+        packet = self.packet("seeds")
+        manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
+        receipts = self.campaign / "receipts" / manifest["packet_id"]
+        (receipts / "artifacts").mkdir(parents=True)
+        first = self.returned(packet, "ready")
+        self.assertEqual(first["receipt_path"], str(receipts / "receipt.json"))
+        self.assertEqual(self.returned(packet, "ready"), first)
+        with self.assertRaises(ContractError) as refused:
+            self.returned(packet, "ready", {"attack": "Another return for the same packet."})
+        self.assertIn("already has a frozen return", str(refused.exception))
+        self.assertEqual(list(self.campaign.rglob("*.pending")), [])
+
+    def test_changed_contract_has_a_verdict_that_asks_for_no_new_return(self) -> None:
+        packet = self.packet("seeds")
+        self.returned(packet, "ready")
+        self.assertTrue(self.call("inspect")["valid"])
+        self.contract["bounds"]["campaign_rounds"] = 3
+        (self.campaign / "contract.json").write_text(json.dumps(self.contract))
+        inspected = self.call("inspect")
+        self.assertEqual((inspected["valid"], inspected["retryable"]), (False, False))
+        self.assertTrue(Path(inspected["diagnostic_path"]).is_file())
+
+    def test_each_receipt_of_a_shared_history_is_checked_once(self) -> None:
+        # With one check for each path instead, this history of 12 receipts has 2^11 checks.
+        receipts: list[str] = []
+        for index in range(12):
+            packet = self.packet("explore", {"task": "Continue.", "receipts": list(receipts)}, f"round-{index}")
+            receipts.append(self.returned(packet, "continue")["receipt_path"])
 
     def test_blind_dependency_binding_does_not_expose_private_content(self) -> None:
         dependency = self.project / "background-lemma.md"
@@ -199,6 +328,12 @@ class ArtifactContracts(unittest.TestCase):
         self.assertIs(result["resolved"], False)
         self.assertEqual(result["completion_path"], "")
         self.assertFalse((self.campaign / "completion").exists())
+
+    def test_a_completion_names_the_versions_that_it_judged(self) -> None:
+        result = self.report_chain()
+        kept = json.loads(Path(result["completion_path"]).read_text())
+        self.assertEqual(kept["contract_digest"], digest(self.campaign / "contract.json"))
+        self.assertEqual(set(kept["deliverables"].values()), {kept["subject_hashes"]["manuscript"]})
 
     def test_proof_claim_without_native_semantic_evidence_is_rejected(self) -> None:
         self.contract.update(goal="prove", required_examinations=[])

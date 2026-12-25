@@ -11,17 +11,43 @@ the method.
 
 ## Counts
 
-| Mark | Reason | Program entries | General entries |
-| --- | --- | --- | --- |
-| proved | A theorem states the whole entry about a function that the running program calls | 56 | 0 |
-| open | false: a counterexample is given | 206 | |
-| open | not-stated: no theorem and no known counterexample | 506 | 40 |
-| open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | |
-| open | part proved: a theorem about a running function covers only a part of the entry | 23 | |
-| open | assumption: a fact about the world outside the program, for which no check is proved | 76 | |
-| **Total** | | **897** (56 proved, 841 open) | **40** (0 proved, 40 open) |
+<!-- counts -->
+| Mark | Reason | Program entries | General entries | Law entries |
+| --- | --- | --- | --- | --- |
+| proved | A theorem states the whole entry about a function that the running program calls | 150 | 0 | 1 |
+| open | false: a counterexample is given | 124 | 0 | 15 |
+| open | not-stated: no theorem and no known counterexample | 514 | 40 | 8 |
+| open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 31 | 0 | 9 |
+| open | part proved: a theorem about a running function covers only a part of the entry | 28 | 0 | 0 |
+| open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
+| **Total** | | **922** | **40** | **37** |
 
-Together: 937 entries, 56 proved, 881 open.
+Together: 999 entries, 151 proved, 848 open.
+
+Entries that serve each law. An entry can serve several.
+
+| Law | Entries | Proved | Of the open ones, false |
+| --- | --- | --- | --- |
+| L1 | 18 | 3 | 5 |
+| L2 | 21 | 3 | 6 |
+| L3 | 11 | 1 | 2 |
+| L4 | 17 | 2 | 3 |
+| L5 | 30 | 4 | 7 |
+| L6 | 6 | 0 | 2 |
+| L7 | 10 | 0 | 0 |
+| L8 | 15 | 1 | 1 |
+| L9 | 13 | 0 | 2 |
+| L10 | 68 | 7 | 17 |
+| L11 | 30 | 1 | 8 |
+| L12 | 15 | 4 | 2 |
+| L13 | 27 | 4 | 3 |
+| L14 | 11 | 1 | 2 |
+| L15 | 9 | 2 | 1 |
+| L16 | 9 | 1 | 1 |
+| L17 | 14 | 0 | 3 |
+| L18 | 33 | 1 | 7 |
+| none: correctness of one program | 732 | 124 | 84 |
+<!-- end counts -->
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one
   named record. Of these, 88 are the cells of the table "phase of a unit × event"
@@ -30,7 +56,12 @@ Together: 937 entries, 56 proved, 881 open.
   failure class, for all programs. Each is open: for each one at least one program that
   runs is not covered by a theorem.
 
-The 56 proved entries are about pure functions: the choice of a successor, the order
+- A **law entry** (`L1-01` to `L18-06`, `kind` = `law`) states a law of
+  [the workflows](../../docs/workflow-laws.md) for all of them, or a property of the clerk, the
+  forms and the environments that the law needs. Section "The laws" of the
+  [specification](spec.md) says how the other entries got their law.
+
+The proved entries are about pure functions: the choice of a successor, the order
 of a task graph, the reading of a record. None of them states what a run does to a
 repository. No proved entry covers `bind`, `releaseUnit`, the commit step, the push step,
 the start of a run, an interruption, or two runs at the same time.
@@ -42,6 +73,9 @@ permitted afterwards (guard), who writes each variable (variable), what a second
 at the same time (concurrent), what the environment supplies (external), what a claim in a
 record shows (evidence), what ends each loop and wait (termination), and whether the writer
 and the readers of a record agree on its format (format).
+
+This table counts the first derivation. Later entries, whose ids end in a letter or which the
+column `unit` names, are not in it.
 
 | Program area | guard | variable | concurrent | external | evidence | termination | format | entries | proved |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -236,8 +270,37 @@ definitions, which runs when definitions are generated and not when a workflow r
 - Eight entries were removed because they stated no property: W5-003, W6-089, W6-108,
   W6-118, W6-130, W6-138, W6-145 and W6-150.
 
+## Units of work
+
+[tasks.md](tasks.md) holds the units, and `records/units/` holds one record for each. The
+column `unit` of the list names the unit of an entry. A record needs no other context than
+the files that it names. There are four kinds:
+
+- **proof**: prove a statement that is fixed in `Goals.lean`, about a function that runs.
+- **repair**: make a computed example hold for which the present program fails.
+- **extraction**: move one decision out of an IO function into a pure function with a given
+  signature, so that a theorem can be about it.
+- **review**: read one program without its author's list in mind, and report the properties
+  that the list does not have.
+
+A record is the whole assignment of an agent that knows nothing else about this repository, so a
+fact that the record leaves out costs a complete round: writing, testing and refusing. The first
+units showed two such facts. Every record says both:
+
+- **The version of Lean, by the file that pins it.** The writer of T001 had no Lean of the pinned
+  version and could not tell a missing program from a wrong proof. The section "Check" names the
+  `lean-toolchain` file, the version, and the command that shows which one is installed.
+- **A helper is a private theorem or lemma, never a `def`.** The record of T003 introduced a word
+  ("keyed") for a property, the writer made it a `private def`, and the check refused the unit. The
+  check refuses new definitions because one can shadow a name in the fixed statement. When a hint
+  uses an abbreviation, the record therefore gives the formula to write out in each lemma. When a
+  proof really needs a new definition, the author of the record puts it into `Goals.lean` or
+  `Facts.lean`, where it is reviewed with the statement.
+
+An entry that is a large property has parts: `W5-032a` to `W5-032c` are parts of `W5-032`.
+The entry `W5-032` stays open until its own statement is proved from them.
+
 ## What is not done
 
-The independent search for missing invariants, the proof task for each open entry, and the
-correction of the rows in `Assurance.lean` whose theorems are not about running code are not
-started.
+Most open entries have no unit yet. The independent search for missing invariants has one
+unit (T008, for `Decide.lean`); the other programs have none yet.

@@ -33,9 +33,10 @@ class CoordinateChecksTest(unittest.TestCase):
             [str(FLOW), "coordinate", *arguments], cwd=self.project, env=self.env, capture_output=True, text=True,
         )
 
-    def designed(self, digest):
+    def designed(self, digest, evaluated="complete"):
         installed = {"status": "completed", "output": {"data": {"name": "disk-repair", "sha256": digest}}}
-        self.state("dddd", workflow_id="workflow-design", status="completed", step_results={"installed": installed})
+        self.state("dddd", workflow_id="workflow-design", status="completed",
+                   step_results={"installed": installed, "evaluate": {"output": {"choice": evaluated}}})
         (self.state("cccc") / "work.md").write_text("Design: dddd\n")
         return self.coordinate("usable", "cccc")
 
@@ -47,6 +48,9 @@ class CoordinateChecksTest(unittest.TestCase):
         changed = self.designed("0" * 64)
         self.assertNotEqual(changed.returncode, 0, changed.stdout)
         self.assertIn("The installed workflow changed", changed.stderr)
+        revised = self.designed(digest, "revise")
+        self.assertNotEqual(revised.returncode, 0, revised.stdout)
+        self.assertIn("Start another design run", revised.stderr)
 
     def pending(self):
         capacity = {"status": "completed", "output": {"data": {"open": {"fixture/project": "not ready"}}}}

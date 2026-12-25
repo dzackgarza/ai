@@ -7,6 +7,7 @@ roots = [
   "Guards",
   "Wire",
   "Machine",
+  "Observed",
   "Author",
   "Progress",
   "Control",
@@ -14,6 +15,8 @@ roots = [
   "Obligations",
   "FlowProof",
   "Execution",
+  "Paths",
+  "Concluded",
   "Management",
   "Fleet",
   "Refinement",
@@ -27,11 +30,11 @@ roots = [
   "SystemModel",
   "Discharge",
   "Cycle",
-  "Disk",
+  "Disk", "Register", "RegisterDesk", "Contribution",
   "Hourly",
   "Lanes",
   "Tasks",
-  "Orchestrator", "Collect", "Decide", "Holds", "Dispatch", "Returns", "Contract", "Investigation", "Occurrence", "Reap", "Driver", "Stage", "Proof", "Design", "Coordinate", "Install", "Table", "SpeckitBase", "SpeckitLanes", "SpeckitOrder", "ResearchReview", "Research", "Manifest", "Monitor", "Successor", "Intake", "SpeckitAllocate", "SpeckitStart", "SpeckitMain",
+  "Orchestrator", "Collect", "Decide", "Holds", "Dispatch", "Returns", "Contract", "Conduct", "Clerk", "Laws", "Forms", "Breaches", "Investigation", "Occurrence", "Reap", "Driver", "UnitLife", "UnitLifeProof", "Publish", "PublishProof", "Ownership", "OwnershipProof", "Owners", "Turn", "TurnProof", "Stage", "Observe", "Proof", "Design", "Coordinate", "Install", "Table", "SpeckitBase", "SpeckitLanes", "SpeckitOrder", "ResearchReview", "Receiving", "Research", "Manifest", "Monitor", "Successor", "Intake", "SpeckitAllocate", "SpeckitStart", "SpeckitMain", "Program",
   "Extension",
   "Expressions",
   "Replay",
@@ -50,6 +53,7 @@ globs = [
   "Guards",
   "Wire",
   "Machine",
+  "Observed",
   "Author",
   "Progress",
   "Control",
@@ -57,6 +61,8 @@ globs = [
   "Obligations",
   "FlowProof",
   "Execution",
+  "Paths",
+  "Concluded",
   "Management",
   "Fleet",
   "Refinement",
@@ -70,11 +76,11 @@ globs = [
   "SystemModel",
   "Discharge",
   "Cycle",
-  "Disk",
+  "Disk", "Register", "RegisterDesk", "Contribution",
   "Hourly",
   "Lanes",
   "Tasks",
-  "Orchestrator", "Collect", "Decide", "Holds", "Dispatch", "Returns", "Contract", "Investigation", "Occurrence", "Reap", "Driver", "Stage", "Proof", "Design", "Coordinate", "Install", "Table", "SpeckitBase", "SpeckitLanes", "SpeckitOrder", "ResearchReview", "Research", "Manifest", "Monitor", "Successor", "Intake", "SpeckitAllocate", "SpeckitStart", "SpeckitMain",
+  "Orchestrator", "Collect", "Decide", "Holds", "Dispatch", "Returns", "Contract", "Conduct", "Clerk", "Laws", "Forms", "Breaches", "Investigation", "Occurrence", "Reap", "Driver", "UnitLife", "UnitLifeProof", "Publish", "PublishProof", "Ownership", "OwnershipProof", "Owners", "Turn", "TurnProof", "Stage", "Observe", "Proof", "Design", "Coordinate", "Install", "Table", "SpeckitBase", "SpeckitLanes", "SpeckitOrder", "ResearchReview", "Receiving", "Research", "Manifest", "Monitor", "Successor", "Intake", "SpeckitAllocate", "SpeckitStart", "SpeckitMain", "Program",
   "Extension",
   "Expressions",
   "Replay",
@@ -95,3 +101,11 @@ weakLeanArgs = ["-s65536"]
 [[lean_exe]]
 name = "flow"
 root = "Flow"
+
+[[lean_exe]]
+name = "clerk"
+root = "ClerkMain"
+
+[[lean_exe]]
+name = "flow-fixture"
+root = "FlowFixture"

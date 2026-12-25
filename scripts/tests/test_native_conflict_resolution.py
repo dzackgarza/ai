@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from test_task_bound_commits import TO_EXECUTE, HELPER, REPOSITORY, TaskBoundCommitTest
+from test_task_bound_commits import TO_EXECUTE, HELPER, TaskBoundCommitTest
 
 BASE_MACROS = """{
   "macros": {
@@ -25,6 +24,7 @@ LOCAL_MACROS = """{
   }
 }
 """
+MOVED_MACROS = LOCAL_MACROS.replace("local-shared", "moved-shared")
 REMOTE_MACROS = """{
   "macros": {
     "alpha": "base-alpha",
@@ -52,7 +52,6 @@ RACE_REMOTE_EMIT = (
 RACE_RESOLVED_EMIT = (
     'LOCAL = "local-edit"\nSEPARATOR = "local + remote"\nREMOTE = "remote-edit"\n'
 )
-LEGACY_HELPER_REVISION = "0f249a4b42310effe199834b1b60f9e9d9432171"
 
 
 class NativeConflictResolutionTest(TaskBoundCommitTest):
@@ -333,34 +332,6 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             merge,
         )
 
-    def prepare_legacy_runtime(self) -> Path:
-        runtime = self.workspace / "native-runtime"
-        shutil.copytree(
-            REPOSITORY / "spec-kit/workflows",
-            runtime / "spec-kit/workflows",
-            ignore=shutil.ignore_patterns(".venv", "__pycache__", ".owner-sdd.lock"),
-        )
-        (runtime / "scripts").mkdir()
-        for name in (
-            "speckit-flow",
-            "lean_actions.py",
-            "lean_statement.py",
-        ):
-            shutil.copy2(REPOSITORY / "scripts" / name, runtime / "scripts" / name)
-        legacy = subprocess.check_output(
-            [
-                "git",
-                "-C",
-                str(REPOSITORY),
-                "show",
-                f"{LEGACY_HELPER_REVISION}:spec-kit/workflows/git-stage.py",
-            ],
-            text=True,
-        )
-        (runtime / "spec-kit/workflows/git-stage.py").write_text(legacy)
-        self.env["PATH"] = f"{runtime / 'scripts'}:{self.env['PATH']}"
-        return runtime
-
     def advance_remote(self, changes: dict[str, str], message: str) -> str:
         with tempfile.TemporaryDirectory(prefix="native-conflict-peer-") as peer:
             peer_env = {**self.env, "SPECKIT_TRIVIAL": "1"}
@@ -398,10 +369,9 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
                 ["git", "rev-parse", "HEAD"], cwd=peer, env=self.env, text=True
             ).strip()
 
-    def legacy_conflict(
-        self, apply_fix: bool, seed_execute: bool = False
+    def conflicted_run(
+        self, seed_execute: bool = False
     ) -> tuple[Path, str, str, Path, Path]:
-        runtime = self.prepare_legacy_runtime()
         macro_path = self.workspace / "vocabularies/macros.json"
         emit_path = self.workspace / "tools/qualc/emit.py"
         macro_path.parent.mkdir()
@@ -415,7 +385,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         self.env.pop("SPECKIT_TRIVIAL")
 
         if seed_execute:
-            seeded_run = self.native_run("specs/001-fixture", repository=runtime)
+            seeded_run = self.native_run("specs/001-fixture")
             seeded_result, state = self.flow("next", seeded_run.name)
             self.assertEqual(seeded_result.returncode, 0, seeded_result.stderr)
             self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
@@ -458,9 +428,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
             remote_candidate,
         )
-        self.assertFalse((run / "merge-conflict.json").exists())
-        if apply_fix:
-            (runtime / "spec-kit/workflows/git-stage.py").write_text(HELPER.read_text())
+        self.assertTrue((run / "merge-conflict.json").is_file())
         return run, local_candidate, remote_candidate, macro_path, emit_path
 
     def assert_merge_published(
@@ -480,19 +448,22 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         )
         self.assertFalse((run / "merge-conflict.json").exists())
 
-    def assert_resume_refused(self, run: Path, local: str, remote: str) -> None:
+    def assert_asked_again(self, run: Path, local: str, remote: str) -> None:
         refused, failed = self.flow("resume", run.name)
         self.assertEqual(refused.returncode, 1)
         self.assertEqual(failed["current_step_id"], "git-push-execute")
-        self.assertFalse((run / "merge-conflict.json").exists())
+        self.assertIn("vocabularies/macros.json", str(failed["failure_output"]))
+        self.assertIn(f"speckit-flow resume {run.name}", str(failed["failure_output"]))
+        recorded = json.loads((run / "merge-conflict.json").read_text())
+        self.assertEqual((recorded["source"], recorded["remote"]), (local, remote))
         self.assertEqual(self.git("rev-parse", "HEAD"), local)
         self.assertEqual(
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"), remote
         )
 
-    def test_legacy_source_already_published_resumes_current_main(self) -> None:
-        run, local_candidate, remote_candidate, _, _ = self.legacy_conflict(
-            True, seed_execute=True
+    def test_source_already_published_resumes_current_main(self) -> None:
+        run, local_candidate, remote_candidate, _, _ = self.conflicted_run(
+            seed_execute=True
         )
         later_local = self.workspace / "later-local.txt"
         later_local.write_text("advance HEAD beyond the original source\n")
@@ -565,113 +536,36 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             "foreign.bin", self.git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
         )
 
-    def test_legacy_published_source_readback_preserves_divergent_head(self) -> None:
-        run, local_candidate, remote_candidate, _, _ = self.legacy_conflict(
-            True, seed_execute=True
-        )
-        later_local = self.workspace / "later-local.txt"
-        later_local.write_text("advance HEAD beyond current main\n")
-        self.git("add", "later-local.txt")
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("commit", "-q", "-m", "Advance local HEAD", "--", "later-local.txt")
-        self.env.pop("SPECKIT_TRIVIAL")
-        advanced_head = self.git("rev-parse", "HEAD")
-        self.assertEqual(
-            self.git("show", "-s", "--format=%P", advanced_head), local_candidate
-        )
-        with tempfile.TemporaryDirectory(prefix="native-conflict-publisher-") as peer:
-            peer_env = {**self.env, "SPECKIT_TRIVIAL": "1"}
-            subprocess.run(
-                ["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", peer],
-                env=self.env,
-                check=True,
-            )
-            subprocess.run(
-                ["git", "config", "core.hooksPath", ".git/hooks"],
-                cwd=peer,
-                env=self.env,
-                check=True,
-            )
-            subprocess.run(
-                ["git", "fetch", "-q", str(self.workspace), local_candidate],
-                cwd=peer,
-                env=self.env,
-                check=True,
-            )
-            subprocess.run(
-                ["git", "merge", "-q", "-s", "ours", "--no-edit", "FETCH_HEAD"],
-                cwd=peer,
-                env=peer_env,
-                check=True,
-            )
-            subprocess.run(
-                ["git", "push", "-q", "origin", "main"],
-                cwd=peer,
-                env=peer_env,
-                check=True,
-            )
-            current_main = subprocess.check_output(
-                ["git", "rev-parse", "HEAD"], cwd=peer, env=self.env, text=True
-            ).strip()
-        self.git("fetch", "-q", "origin", "main")
-        self.assertEqual(self.git("rev-parse", "FETCH_HEAD"), current_main)
-        self.assertEqual(
-            self.git("merge-base", "--is-ancestor", local_candidate, current_main),
-            "",
-        )
-        unpublished_head = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", advanced_head, current_main],
-            cwd=self.workspace,
-            env=self.env,
-        )
-        self.assertEqual(unpublished_head.returncode, 1)
-        foreign = self.workspace / "foreign.bin"
-        foreign.write_bytes(b"\x00foreign staged bytes\n")
-        self.git("add", "foreign.bin")
-        foreign_oid = self.git("rev-parse", ":foreign.bin")
-
-        resumed, published = self.flow("resume", run.name)
-        self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
-        self.assertIn("converge", published["gate"]["step_id"].split(":"))
-        self.assertEqual(self.git("rev-parse", "HEAD"), advanced_head)
-        self.assertEqual(self.git("show", "-s", "--format=%P", "HEAD"), local_candidate)
-        self.git("fetch", "-q", "origin", "main")
-        self.assertEqual(self.git("rev-parse", "FETCH_HEAD"), current_main)
-        self.assertEqual(
-            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
-            current_main,
-        )
-        state = json.loads((run / "state.json").read_text())
-        self.assertEqual(
-            state["step_results"]["git-push-execute"]["output"]["data"]["published"],
-            local_candidate,
-        )
-        self.assertEqual(self.git("rev-parse", ":foreign.bin"), foreign_oid)
-        self.assertEqual(foreign.read_bytes(), b"\x00foreign staged bytes\n")
-        self.assertNotIn(
-            "foreign.bin", self.git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
-        )
-
-    def test_legacy_unpublished_source_retains_remote_revision_refusal(self) -> None:
-        run, local_candidate, _, _, _ = self.legacy_conflict(True, seed_execute=True)
+    def test_unpublished_source_with_a_moved_remote_takes_its_resolution(self) -> None:
+        run, local_candidate, remote_candidate, macro_path, _ = self.conflicted_run(seed_execute=True)
         changed_remote = self.advance_remote(
             {"later-remote.txt": "current main does not contain the source\n"},
-            "Move current main without the legacy source",
+            "Move current main without the source",
         )
-        push_attempts = self.workspace.parent / "legacy-negative-push-attempts"
+        push_attempts = self.workspace.parent / "unpublished-push-attempts"
         hook = self.workspace / ".git/hooks/pre-push"
         hook.write_text(
             f"#!/bin/sh\nprintf 'ordinary push attempted\\n' >> '{push_attempts}'\n"
         )
         hook.chmod(0o755)
-        self.assert_resume_refused(run, local_candidate, changed_remote)
+        refused, failed = self.flow("resume", run.name)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("Stage exactly the conflict paths", str(failed["failure_output"]))
         self.assertFalse(push_attempts.exists())
-
-    def changed_local_candidate(self, apply_fix: bool) -> tuple[Path, str, str]:
-        run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
-            apply_fix
+        macro_path.write_text(RESOLVED_MACROS)
+        self.git("add", "vocabularies/macros.json")
+        resumed, _ = self.flow("resume", run.name)
+        self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
+        merged = self.git("show", "-s", "--format=%P", "HEAD").split()
+        self.assertEqual(merged[1], changed_remote)
+        self.assertEqual(
+            self.git("show", "-s", "--format=%P", merged[0]), f"{local_candidate} {remote_candidate}"
         )
-        macro_path.write_text(REMOTE_MACROS)
+        self.assertEqual(self.git("show", "HEAD:vocabularies/macros.json"), RESOLVED_MACROS.strip())
+
+    def changed_local_candidate(self, committed: str) -> tuple[Path, str, str]:
+        run, local_candidate, remote_candidate, macro_path, _ = self.conflicted_run()
+        macro_path.write_text(committed)
         later = self.workspace / "later.txt"
         later.write_text("a later local commit\n")
         self.git("add", "vocabularies/macros.json", "later.txt")
@@ -698,53 +592,52 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         )
         return run, changed_local, remote_candidate
 
-    def test_legacy_same_revisions_resume_staged_resolution(self) -> None:
-        run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
-            True
-        )
+    def test_same_revisions_resume_staged_resolution(self) -> None:
+        run, local_candidate, remote_candidate, macro_path, _ = self.conflicted_run()
         macro_path.write_text(RESOLVED_MACROS)
         self.git("add", "vocabularies/macros.json")
         self.assert_merge_published(
             run, local_candidate, remote_candidate, RESOLVED_MACROS
         )
 
-    def test_legacy_changed_local_publishes(self) -> None:
-        run, changed_local, remote_candidate = self.changed_local_candidate(False)
+    def test_changed_local_without_a_conflict_publishes(self) -> None:
+        run, changed_local, remote_candidate = self.changed_local_candidate(REMOTE_MACROS)
         self.assert_merge_published(run, changed_local, remote_candidate, REMOTE_MACROS)
 
-    def test_changed_local_retains_revision_refusal(self) -> None:
-        run, changed_local, remote_candidate = self.changed_local_candidate(True)
-        self.assert_resume_refused(run, changed_local, remote_candidate)
+    def test_changed_local_asks_again_and_publishes(self) -> None:
+        run, changed_local, remote_candidate = self.changed_local_candidate(MOVED_MACROS)
+        self.assert_asked_again(run, changed_local, remote_candidate)
+        self.assert_merge_published(run, changed_local, remote_candidate, RESOLVED_MACROS)
 
-    def test_legacy_changed_remote_publishes(self) -> None:
-        run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
-            False
-        )
+    def test_a_record_of_another_revision_gives_way(self) -> None:
+        run, changed_local, remote_candidate = self.changed_local_candidate(MOVED_MACROS)
+        self.assert_asked_again(run, changed_local, remote_candidate)
+        (self.workspace / "again.txt").write_text("a commit after the record\n")
+        self.git("add", "again.txt")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-q", "-m", "Move the branch again", "--", "again.txt")
+        self.env.pop("SPECKIT_TRIVIAL")
+        moved = self.git("rev-parse", "HEAD")
+        self.assert_asked_again(run, moved, remote_candidate)
+        self.assert_merge_published(run, moved, remote_candidate, RESOLVED_MACROS)
+
+    def test_a_remote_that_conflicts_again_is_asked_again(self) -> None:
+        run, local_candidate, remote_candidate, macro_path, _ = self.conflicted_run()
         macro_path.write_text(RESOLVED_MACROS)
         self.git("add", "vocabularies/macros.json")
         changed_remote = self.advance_remote(
-            {
-                "vocabularies/macros.json": LOCAL_MACROS,
-                "later-remote.txt": "a later remote commit\n",
-            },
-            "Move the remote candidate",
+            {"vocabularies/macros.json": LOCAL_MACROS}, "Move the remote candidate"
         )
-        self.assert_merge_published(run, local_candidate, changed_remote, LOCAL_MACROS)
-
-    def test_legacy_changed_remote_retains_revision_refusal(self) -> None:
-        run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
-            True
+        refused, failed = self.flow("resume", run.name)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn(f"speckit-flow resume {run.name}", str(failed["failure_output"]))
+        merged = self.git("rev-parse", "HEAD")
+        self.assertEqual(
+            self.git("show", "-s", "--format=%P", merged), f"{local_candidate} {remote_candidate}"
         )
-        macro_path.write_text(RESOLVED_MACROS)
+        macro_path.write_text(LOCAL_MACROS)
         self.git("add", "vocabularies/macros.json")
-        changed_remote = self.advance_remote(
-            {
-                "vocabularies/macros.json": LOCAL_MACROS,
-                "later-remote.txt": "a later remote commit\n",
-            },
-            "Move the remote candidate",
-        )
-        self.assert_resume_refused(run, local_candidate, changed_remote)
+        self.assert_merge_published(run, merged, changed_remote, LOCAL_MACROS)
 
 
 if __name__ == "__main__":

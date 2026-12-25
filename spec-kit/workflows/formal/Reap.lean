@@ -249,11 +249,7 @@ def under (path stem : String) : Bool :=
   let base := String.ofList (stem.toList.reverse.dropWhile (· == '/')).reverse
   path == base || path.startsWith (base ++ "/")
 
-def assignedTo (path : String) (assigned : List String) : Bool :=
-  assigned.any fun candidate =>
-    let whole := if candidate.endsWith "/**" then String.ofList (candidate.toList.take (candidate.length - 3))
-      else String.ofList (((candidate.splitOn "*").headD "").toList.reverse.dropWhile (· == '/')).reverse
-    !whole.isEmpty && under path whole
+def assignedTo (path : String) (assigned : List String) : Bool := assigned.any (Contract.assigns · path)
 
 partial def split (chars : List Char) (mode : Char) (word : Option String) (out : List String) :
     Option (List String) :=
@@ -313,7 +309,7 @@ def watch (messages : List Json) (order : Json) (holder state : String) :
       let progress := get part "state"
       if progress == .null then throw "A tool message part has no state"
       let argv ← match get (get progress "input") "command" with
-        | .str command => words command
+        | .str command => pure ((words command).toOption.getD [])
         | _ => pure []
       let tool := text (get part "name")
       let moves := tool == "shell" && argv.length ≥ 2 && argv.head? == some "speckit-flow"
@@ -350,6 +346,11 @@ def watch (messages : List Json) (order : Json) (holder state : String) :
 def gap (id reason : String) : Json :=
   Json.mkObj [("kind", "investigate"), ("session_id", .str id), ("ownership_gap", .str reason)]
 
+/-- The job that runs the attempt: the one whose id the attempt names. Another job of the session, such as a
+watcher, says nothing about the time that the attempt has used. -/
+def running (link : Option String) (jobs : List Json) : Option Json :=
+  link.bind fun shell => jobs.find? fun job => get job "id" == .str shell
+
 def judge (client : Client) (checkout : String) (active : Json) (jobs : List Json) (now : Int)
     (record : Json) (directories : List System.FilePath) : IO Json := do
   let id := text (get record "id")
@@ -367,8 +368,7 @@ def judge (client : Client) (checkout : String) (active : Json) (jobs : List Jso
     else if get (get record "time") "idle" != .null then "idle" else "ended"
   let (turn, attempted, link) ← IO.ofExcept (watch messages order id state)
   let candidates := jobs.filter fun job => get job "sessionID" == .str id || get job "childSessionID" == .str id
-  let chosen := (link.bind fun shell => candidates.find? fun job => get job "id" == .str shell).orElse
-    fun _ => candidates.head?
+  let chosen := running link candidates
   let elapsed : Json := match chosen.map fun job => get (get job "time") "started" with
     | some (.num started) => toJson ((now - started.mantissa).fdiv 1000)
     | _ => .null
@@ -381,9 +381,15 @@ def judge (client : Client) (checkout : String) (active : Json) (jobs : List Jso
     return Json.mkObj [("kind", "recovered"), ("session_id", .str id), ("decision", decision)]
   return Json.mkObj [("kind", "preserved"), ("session_id", .str id), ("decision", decision)]
 
+/-- The time that `date +%s%3N` printed, in milliseconds. -/
+def stamp (output : String) : Except String Int :=
+  match (strip output).toInt? with
+  | some milliseconds => .ok milliseconds
+  | none => .error s!"date +%s%3N printed {repr output}. The time in milliseconds is needed, as GNU date prints it."
+
 def clock : IO Int := do
   let out ← IO.Process.output { cmd := "date", args := #["+%s%3N"] }
-  return (strip out.stdout).toInt?.getD 0
+  return (← IO.ofExcept (stamp out.stdout))
 
 def reap (client : Client) (repository checkout : String) : IO Json := do
   let known ← sessionList client

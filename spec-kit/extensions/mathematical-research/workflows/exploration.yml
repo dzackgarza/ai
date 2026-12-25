@@ -1,16 +1,148 @@
+schema_version: "1.0"
+workflow:
+  id: mr-exploration
+  name: Parallel exploration
+  version: 0.1.3
+  description: Distant seeds start bounded concurrent lanes with common controls. Each returned assignment can redirect its available lane using frozen same-wave mathematics while other lanes continue; final integration inspects the complete retained evidence.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
 inputs:
   campaign_dir:
+    type: string
     required: true
-    type: string
   input_json:
+    type: string
     default: '{}'
-    type: string
   integration:
+    type: string
     default: auto
-    type: string
   scope_id:
-    default: campaign
     type: string
+    default: campaign
+steps:
+  - id: bind
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{{ inputs.input_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_RESULT_JSON: '[]'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: integrate
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
+  - id: seed-packet
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{"task":"Design distant mechanism seeds with the same fixed target and controls. Return at most the configured parallel_branches initial items, each with unique scope_id, explicit materials, subject and one discriminating task. Preserve further seed ideas and their mathematical rationale in the report for later lane allocation. Every selected lane may continue adaptively after a return; do not pad the first allocation with redundant questions. Include prior refutations; do not reseed an unchanged failed mechanism.","subject":{{ steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials | default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{ steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_RETURNS_TO: lanes
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: seeds
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+  - workflow: mr-execute
+    id: seed-work
+    type: workflow
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      input_json: '{"agent_args":{{ steps.seed-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+      scope_id: '{{ inputs.scope_id }}'
+  - id: seed-check
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.seed-packet.output.data.packet_path }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: seeds
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - id: common-controls
+    type: shell
+    strict: true
+    timeout: 60
+    output_format: json
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ITEMS_JSON: '{{ steps.seed-check.output.data.items | to_json }}'
+      MR_LANE_LIMIT: '{{ steps.seed-packet.output.data.bounds.parallel_branches }}'
+      MR_SEED_RECEIPT: '{{ steps.seed-check.output.data.receipt_path }}'
+      MR_SHARED_MATERIALS_JSON: '{{ steps.seed-check.output.data.materials | to_json }}'
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context controls'
+  - id: branches
+    type: fan-out
+    items: '{{ steps.common-controls.output.data.items }}'
+    max_concurrency: 4
+    step:
+      workflow: mr-exploration-lane
+      id: branch
+      type: workflow
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        controls_json: '{{ steps.common-controls.output.data.controls | to_json }}'
+        input_json: '{{ item | to_json }}'
+        integration: '{{ inputs.integration }}'
+        portfolio_id: '{{ steps.common-controls.output.data.portfolio_id }}'
+        scope_id: '{{ inputs.scope_id }}-{{ item.scope_id }}'
+  - id: join-branches
+    type: fan-in
+    output: {}
+    wait_for:
+      - branches
+  - id: collection-context
+    type: shell
+    strict: true
+    timeout: 60
+    output_format: json
+    env:
+      MR_ANCHOR_JSON: '{{ steps.seed-check.output.data | to_json }}'
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '{{ steps.branches.output.results | to_json }}'
+      MR_TASK: Compare every completed lane and its full receipt ancestry against the exact target and common controls. Lanes may have pursued successive questions and used earlier frozen results from other lanes; inspect all retained candidates, obstructions, controls and reviews, not merely each lane director's last summary. Preserve every failed mechanism and incidental result, including seed ideas not selected initially. Assemble only compatible conclusions. Select the next concrete mathematical action. A newly assembled or changed argument needs its own review; do not repeat review of an unchanged already examined snapshot. A finished lane or exhausted allowance does not close the original target.
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context attempt'
+  - id: collect-packet
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{{ steps.collection-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: integrate
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+  - workflow: mr-execute
+    id: collect-work
+    type: workflow
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      input_json: '{"agent_args":{{ steps.collect-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+      scope_id: '{{ inputs.scope_id }}'
+  - id: collect-check
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.collect-packet.output.data.packet_path }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: integrate
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
 outputs:
   decision:
     value: '{{ steps.collect-check.output.data.decision }}'
@@ -40,150 +172,3 @@ outputs:
     value: '{{ steps.collect-check.output.data.state }}'
   subject:
     value: '{{ steps.collect-check.output.data.subject }}'
-requires:
-  speckit_version: '>=1.4.4,<2.0.0'
-schema_version: '1.0'
-steps:
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{{ inputs.input_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_RESULT_JSON: '[]'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: integrate
-  id: bind
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{"task":"Design distant mechanism seeds with the same fixed target and controls. Return at most
-      the configured parallel_branches initial items, each with unique scope_id, explicit materials, subject and
-      one discriminating task. Preserve further seed ideas and their mathematical rationale in the report for later
-      lane allocation. Every selected lane may continue adaptively after a return; do not pad the first allocation
-      with redundant questions. Include prior refutations; do not reseed an unchanged failed mechanism.","subject":{{
-      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials |
-      default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{
-      steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding
-      | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: seeds
-  id: seed-packet
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- id: seed-work
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    input_json: '{"agent_args":{{ steps.seed-packet.output.data.agent_args | to_json }}}'
-    integration: '{{ inputs.integration }}'
-    scope_id: '{{ inputs.scope_id }}'
-  type: workflow
-  workflow: mr-execute
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_PACKET_PATH: '{{ steps.seed-packet.output.data.packet_path }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: seeds
-  id: seed-check
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- env:
-    MR_BASE_JSON: '{{ inputs.input_json }}'
-    MR_ITEMS_JSON: '{{ steps.seed-check.output.data.items | to_json }}'
-    MR_LANE_LIMIT: '{{ steps.seed-packet.output.data.bounds.parallel_branches }}'
-    MR_SEED_RECEIPT: '{{ steps.seed-check.output.data.receipt_path }}'
-    MR_SHARED_MATERIALS_JSON: '{{ steps.seed-check.output.data.materials | to_json }}'
-  id: common-controls
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context controls'
-  strict: true
-  timeout: 60
-  type: shell
-- id: branches
-  items: '{{ steps.common-controls.output.data.items }}'
-  max_concurrency: 4
-  step:
-    id: branch
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      controls_json: '{{ steps.common-controls.output.data.controls | to_json }}'
-      input_json: '{{ item | to_json }}'
-      integration: '{{ inputs.integration }}'
-      portfolio_id: '{{ steps.common-controls.output.data.portfolio_id }}'
-      scope_id: '{{ inputs.scope_id }}-{{ item.scope_id }}'
-    type: workflow
-    workflow: mr-exploration-lane
-  type: fan-out
-- id: join-branches
-  output: {}
-  type: fan-in
-  wait_for:
-  - branches
-- env:
-    MR_ANCHOR_JSON: '{{ steps.seed-check.output.data | to_json }}'
-    MR_BASE_JSON: '{{ inputs.input_json }}'
-    MR_ROWS_JSON: '{{ steps.branches.output.results | to_json }}'
-    MR_TASK: Compare every completed lane and its full receipt ancestry against the exact target and common controls.
-      Lanes may have pursued successive questions and used earlier frozen results from other lanes; inspect all
-      retained candidates, obstructions, controls and reviews, not merely each lane director's last summary. Preserve
-      every failed mechanism and incidental result, including seed ideas not selected initially. Assemble only compatible
-      conclusions. Select the next concrete mathematical action. A newly assembled or changed argument needs its
-      own review; do not repeat review of an unchanged already examined snapshot. A finished lane or exhausted allowance
-      does not close the original target.
-  id: collection-context
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context attempt'
-  strict: true
-  timeout: 60
-  type: shell
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{{ steps.collection-context.output.data | to_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: integrate
-  id: collect-packet
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- id: collect-work
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    input_json: '{"agent_args":{{ steps.collect-packet.output.data.agent_args | to_json }}}'
-    integration: '{{ inputs.integration }}'
-    scope_id: '{{ inputs.scope_id }}'
-  type: workflow
-  workflow: mr-execute
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_PACKET_PATH: '{{ steps.collect-packet.output.data.packet_path }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: integrate
-  id: collect-check
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-workflow:
-  description: Distant seeds start bounded concurrent lanes with common controls. Each returned assignment can redirect
-    its available lane using frozen same-wave mathematics while other lanes continue; final integration inspects
-    the complete retained evidence.
-  id: mr-exploration
-  name: Parallel exploration
-  version: 0.1.3

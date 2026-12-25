@@ -26,6 +26,7 @@ def program : Extension.Program := {
       env := [
         ("MR_CAMPAIGN_DIR", "{{ inputs.campaign_dir }}"),
         ("MR_SCOPE_ID", "{{ inputs.scope_id }}-{{ context.run_id }}"),
+        ("MR_RETURNS_TO", "lanes"),
         ("MR_STAGE", "seeds"),
         ("MR_INPUT_JSON", "{\"task\":\"Design distant mechanism seeds with the same fixed target and controls. Return at most the configured parallel_branches initial items, each with unique scope_id, explicit materials, subject and one discriminating task. Preserve further seed ideas and their mathematical rationale in the report for later lane allocation. Every selected lane may continue adaptively after a return; do not pad the first allocation with redundant questions. Include prior refutations; do not reseed an unchanged failed mechanism.\",\"subject\":{{ steps.bind.output.data.input.subject | to_json }},\"materials\":{{ steps.bind.output.data.input.materials | default([]) | to_json }},\"receipts\":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},\"constraints\":{{ steps.bind.output.data.input.constraints | to_json }},\"formal_binding\":{{ steps.bind.output.data.input.formal_binding | to_json }},\"attack\":{{ steps.bind.output.data.input.attack | default('') | to_json }}}"),
         ("MR_NATIVE_RUN_ID", "{{ context.run_id }}")

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+register=/var/lib/clerk
+PATH=/usr/local/bin:/usr/bin:/bin
+number=${1:-}
+if [[ ! $number =~ ^[1-9][0-9]{0,5}$ ]]; then
+  echo "Use review-request NUMBER, the number of a request in the register." >&2
+  exit 2
+fi
+jq -e '.form == "request"' "$register/entries/$(printf '%06d' "$number").json" > /dev/null
+umask 077
+cd "$HOME"
+mkdir -p reviews
+if [ "${2:-}" != read ]; then
+  exec 9> "reviews/$number.lock"
+  if ! flock -n 9; then
+    echo "The review of request $number is running." >&2
+    exit 3
+  fi
+  setsid "$0" "$number" read < /dev/null > "reviews/$number.log" 2>&1 &
+  exit 0
+fi
+file() { sudo -n -u clerk /usr/local/bin/clerk review; }
+closed=
+unfinished() {
+  if [ -z "$closed" ]; then
+    jq -n --argjson request "$number" --arg reason "$1" '{request: $request, unfinished: $reason}' | file > /dev/null || true
+  fi
+  closed=yes
+}
+trap 'unfinished "The reading stopped before it had an answer."' EXIT
+found=$(mktemp "reviews/$number-XXXXXX.json")
+problem=
+sudo -n -u "$(cat /usr/local/lib/clerk/reader)" /usr/local/bin/review-chat "$number" > "$found" 2> "$found.problem" || problem=yes
+filed=$(jq -s --argjson request "$number" \
+  '[.[] | select(.form == "review" and .request == $request) | .reviewer.model // empty]' "$register"/entries/*.json)
+while read -r review; do
+  if ! printf '%s' "$review" | file; then problem=yes; fi
+done < <(jq -c --argjson filed "$filed" '.request as $request | .reviews[] | select(.model as $model | $filed | index($model) | not)
+  | {request: $request, answer, reviewer: {model, started, ended, transcript, prompt}}' "$found")
+if [ -n "$problem" ]; then
+  unfinished "$(head -c 500 "$found.problem" | tr '\n' ' ')The review needs another reading."
+  exit 1
+fi
+closed=yes

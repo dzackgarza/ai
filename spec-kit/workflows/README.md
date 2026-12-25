@@ -58,7 +58,12 @@ commits and pushes. The agent stages only its attributable paths and puts the
 ordinary commit message in the run directory's `commit-message.txt`, then
 advances the actual author stage. For a newly reproduced defect select
 `red_verified`; the graph commits and publishes the red checkpoint before
-implementation. Subsequent writing/implementation checkpoints and the
+implementation. The message of that commit names the one command that runs the
+failing test, as the line `Regression: COMMAND`. The graph runs the command
+before the correction, where it must fail, and again at `executed`, where it
+must succeed: a red state that only its author reports proves nothing. At
+`already_fixed` the same line in `commit-message.txt` names the test, and it
+must succeed at once. Subsequent writing/implementation checkpoints and the
 independently accepted final contribution use the same native shell steps.
 The native commit step records the actual SHA, tree and parent as its JSON
 output. At a push checkpoint the step fetches the owned `main`. When it
@@ -69,6 +74,23 @@ change stays as it was. A conflict, or a local change to a path that the merge
 changes, stops the step with Git's message. When `HEAD` is not already on the
 remote `main`, the step pushes and the push hooks run. The step verifies that remote
 `main` contains the published commit.
+
+In another repository of the owner the workflow makes no commits, so the agent
+commits and publishes its planning files with the repository's own hooks. The
+planning checkpoints of `owner-sdd` still check it: a commit step refuses while
+a file is staged, a push step refuses while `HEAD` is not on the remote `main`,
+and each refusal names the files or the commit, the push command and
+`speckit-flow resume RUN_ID`. The result of the push step names the published
+commit. Without this check a run would end with a plan that exists only in one
+worktree. A file that was never staged is not seen, as in an enrolled
+repository.
+
+Work that must stop before its task is complete does not go through these steps,
+because they publish to `main` and their hooks accept only complete work. Save it as
+[Save unfinished work](../../opencode/skills/git-guidelines/operations/operations.md)
+says: a commit on its own branch, which is no delivery. The run stays at its present
+stage. Leave that stage, its next action and the branch in the branch's commit message,
+because the run directory is not in Git and stays on this machine.
 
 An Open Math project keeps its GitHub credentials in the platform, and shell
 `git push` has none there. The push step recognizes such a project from its
@@ -260,6 +282,12 @@ correction then goes into a returned unit, as above. If there is nothing to
 change, advance with `executed`: the commit step makes no commit, and the run
 goes on to `converge` and the next review.
 
+`executed` says that no open task of the run is left. The program compares it
+with the committed list, for the tasks that the run states, or else for those
+of its commission, or else for the whole list. It names the open ones and asks
+for `task_done`. A run without a task list has no such comparison: its
+independent reviewer judges whether the request is met.
+
 ##### Planning revision
 
 A bound unit keeps the paths, the budget and the tasks that the plan had when
@@ -296,6 +324,21 @@ directories for these explicit file inputs. Task scope does not control
 filesystem permissions. The native result exposes the existing
 `bound_unit` and, for a failed shell step, its recorded `failure_output`
 including stdout, stderr and exit code.
+
+Before the commit, the commit step itself carries out the acceptance that the
+task list at `HEAD` gives for each bound task, because the worker's word that a
+unit is done is not evidence. It runs the commands of each `console` block in
+one shell and compares the lines that the plan shows below a command with what
+the command printed, in that order. In such a line `...` stands for any text,
+and a name in angle brackets, as `<n>`, for a number: another value there is
+refused, since an open place would otherwise be the easiest way to pass. A
+command below which nothing or only `...` is shown must exit 0. The step prints
+every command with its output. An acceptance in plain words is named in the
+result with no command, and the contribution review examines it. The files are
+read as the worktree has them, before the commit exists. So `HEAD` is still the
+parent, and planning refuses an acceptance whose command reads it: read the
+index (`git diff --cached`, `git show :PATH`) or the files.
+
 The commit holds
 the listed files and `tasks.md`, taken from the index, and the timing records
 that the checkpoint publishes; every other staged entry stays staged. Every
@@ -318,8 +361,14 @@ boxes checked, or `HEAD` plus the bound unit's section. The commit carries
 `Spec-Kit-Tasks:` and appends the unit, its tasks and its SHA to `units.jsonl`.
 When the unit completes its milestone, or the run's assignment ends, the graph
 pushes. Otherwise the push step reports the milestone and the units that it
-waits for, and pushes nothing. The graph then returns to `execute` for the next
-unit. The agent receives
+waits for, and pushes nothing to main. A finished unit must not depend on one
+checkout, because a container can disappear before the milestone ends. So the
+step keeps the commits on the branch `held-units/RUN_ID` of the push remote.
+Until the milestone is published, the output of the run holds
+`unpublished_unit` with that place (`kept_at`), or `only_in_this_checkout` when
+the remote did not take the branch. The step that publishes the milestone
+removes the branch. The graph then returns to `execute` for the next unit. The
+agent receives
 the results of the checks assigned to that boundary. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
@@ -328,8 +377,12 @@ stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
 step again. At a failed `git-push-execute`, the resume replaces the last
 unpublished unit commit with one that holds the staged correction, limited to
 the paths of the milestone's landed units, through the commit hook, before it
-merges and pushes (spec 002,
-Push-check correction). Each prose graph commits at its declared stage boundaries.
+merges and pushes (spec 002, Push-check correction). When a commit of another
+run or agent is above the unit commit, the correction is a new commit above it,
+because the resume rewrites no commit of others. A merge
+conflict is recorded with its two revisions and asked for once; the next resume
+takes the staged resolution. When either revision moved and the present pair
+conflicts too, that conflict is asked for in the same way. Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
@@ -542,7 +595,9 @@ evidence. A pure question is not an execution assignment (see
 `AGENTS.global.md`). On the planning routes, the `authorization` gate
 records whether the assignment authorizes implementation or planning only. A
 `plan_only` run ends when its planning artifacts are reviewed, committed and
-pushed; the graph skips execution and delivery for it.
+pushed, by the workflow or by the agent as
+[Native Git checkpoints](#native-git-checkpoints) states; the graph skips
+execution and delivery for it.
 
 ## Resuming an assignment
 
@@ -603,12 +658,17 @@ unfinished run with `speckit-flow next RUN_ID`.
 
 The feature owns the scope, dated findings and decision. Keep the original
 request private. The decision ID names the precise gate, branch or check
-in the shared definition. A design receipt covers delivery of the change.
+in the shared definition. The plan also says what a hurried, well-meaning agent
+will do at that decision instead of the work, which program step refuses it, and
+by which result the agent can say "not done"
+([the questions](../../docs/workflow-laws.md#before-you-write-a-step)). `design
+installed` compares both names with the delivered definition, because a check that
+only the plan mentions refuses nothing. A design receipt covers delivery of the change.
 Operational acceptance stays with the original assignment.
 
 ## Coordination
 
-Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
+[Coordinating agents](../../docs/coordinating-agents.md) states what a coordinating session does. Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
 
 ## Hourly GitHub implementation
 
@@ -716,10 +776,9 @@ enablement stays under that receipt gate.
 
 `just install` links `repository-issue-cycle.service` and
 `repository-issue-cycle.timer` beside `openmath-cycle.service` in
-`~/.config/systemd/user`, reloads the user manager and enables the timers. No
-timer starts an OpenMath cycle: a Claude thread is the orchestrator and starts
-each cycle itself, so a timer on a host would put a second driver on the same
-lanes and chats. The
+`~/.config/systemd/user`, reloads the user manager and enables the timers. It
+turns on no OpenMath cycle; [The unit cycle](#the-unit-cycle) has the two
+commands for that. The
 scoped installer enrolls the delivered systemic, commission, permission,
 repository-cycle, reaper and OpenMath reconciliation paths. It installs only
 native attributable revisions with matching trees and reconciles primary work
@@ -817,81 +876,39 @@ sound evidence rather than researching or writing it twice. Retain the final
 rationale and actual prior-art citations in the governing specification or
 repair contract, not a new project-level tracker.
 
-### Product design reviewer prompt
+### Product design review
 
-Use the following prompt with the repository and run ID substituted. The
-coordinator may supply only the artifact and evidence paths, not a summary or
-its conclusions. The reviewer must be a fresh non-author agent, must inspect
-the sources independently, and must return an actual written result. The
-coordinator retains the result in the private run directory and submits its
-verdict unchanged.
+`speckit-flow review RUN_ID` at the gate `review-product-design` hands
+`product-design.md` to the clerk, and a reviewer that the author does not brief
+judges it with [document.md](clerk/document.md) and [design.md](clerk/design.md).
+[Contribution review](#contribution-review) states what the author does and does
+not do.
 
-```text
-You are the independent product design reviewer for REPOSITORY, run RUN_ID.
-Read the owner's full recorded request and starting revision first:
-REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
-Read applicable pre-change project rules, relevant product behavior and skills.
-Before reading the author's design, independently write what the user is
-trying to accomplish, the concrete situation, the expected action/result and
-the simplest conventional design. If the owner is the only user, that user is
-the owner: apply the cover test of "Screens for the owner" in the design skill
-to each word and mark that the design puts on the screen, and report each one
-that the decision does not need. Inspect and cite actual analogous examples;
-use existing product context and independent external sources, not the author's
-account or your recollection alone. Use the Product design procedure in
-~/ai/spec-kit/workflows/README.md. Now read the actual product-design.md and
-its evidence. Compare the candidate against your independently established
-baseline. Walk the user's ordinary and repeated task end to end: what they
-see, choose, expect and actually get. Challenge every invented abstraction,
-nonstandard interaction, extra prerequisite, deferred result, unrelated step,
-loss of control and unnecessary decision. Is the feature useful in the situation
-that motivates it? Would an ordinary user expect the proposed result? What
-simpler existing pattern achieves the same purpose? Require a concrete user
-need or an explicit owner decision to justify a departure; implementation
-convenience and a pre-existing bad design are not grounds. Check the author's
-actual cited examples. Do not make up new user requirements, redesign unrelated
-features, or demand generality that the owner did not request. The depth of
-the design matches the size of the request: a small request needs a short
-design, and an absent alternative, walkthrough or citation is a finding only
-when a holding finding rests on it.
-Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
-it: one complete report, a source for each finding, the two score questions,
-and the findings table. Report your independently derived baseline and the
-walkthrough above the table. Return redesign only when the table has a
-holding finding; otherwise return accepted.
-Read only; do not edit or advance the run.
-```
+- The reviewer reads the design, the published text that authorizes the work
+  and the repository. It does not read `request.md`, because that file can hold
+  private words of the owner. A request that is not published at the owning issue
+  cannot be judged: state it there first, in your own words.
+- `product-design.md` leaves the host. The command refuses a design that repeats
+  a line of `request.md`.
+- `redesign` needs no review. `accepted` needs an aligned review of the present
+  text. `not_converged` needs three finished reviews of this run in the register.
 
-### Specification reviewer prompt
+### Specification review
 
-Use the same independence and evidence rules for the fresh specification
-reviewer; substitute only the repository, run ID and relevant artifact paths.
+`speckit-flow review RUN_ID` at the gate `review-specification` hands the design
+and each text of the feature directory to the clerk. A reviewer that the author
+does not brief judges them with [document.md](clerk/document.md) and
+[spec.md](clerk/spec.md). What the [design review](#product-design-review) says
+about `request.md` holds here too.
 
-```text
-You are the independent specification reviewer for REPOSITORY, run RUN_ID.
-Read the owner's full recorded request and starting revision first:
-REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
-Read the applicable pre-change authority, actual accepted design and its
-independent review, then the actual candidate specification or repair contract
-and any proposed governing-rule changes. Reconstruct the user goal and walk
-the specified behavior as its actual user or caller (the owner, for a screen
-only the owner uses), checking the concrete
-outcome against the request, accepted design and real prior art. A spec must
-not replace the requested result with a weaker or later result, an unrelated
-prerequisite, an unnecessary step, a novel convention without justification,
-or an incidental limitation of the implementation. Check the normative
-requirements, user stories, acceptance scenarios and negative obligations;
-ensure they prove the expected user-visible behavior, not an internal flag.
-No new material design decision can be accepted without the independent
-design review. Check any changed constitution or policy against pre-change
-authority and the request: it cannot authorize its own deviation.
-Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
-it: one complete report, a source for each finding, the two score questions,
-and the findings table. Return repair only when the table has a holding
-finding. If the spec is sound but changed governing behavior invalidates
-existing feature plan/tasks/acceptance, return aligned_replan; otherwise
-return aligned. Read only; do not edit or advance the run.
-```
+- The rules that the reviewer uses are those of the repository before the first
+  commit of this run. A rule that the run changed is shown as a part of the work.
+- `repair` needs no review. `aligned` and `aligned_replan` need an aligned review
+  of the present text. `not_converged` needs three finished reviews of this run
+  in the register.
+- The author chooses between `aligned` and `aligned_replan`: the second one makes
+  an existing plan again, because the reviewer judges the specification and not
+  what was derived from an earlier one.
 
 The design/specification loop ends with an accepted design and an aligned
 specification, or at the third review of a kind under
@@ -909,30 +926,12 @@ consistent spec as evidence of a reviewed product design.
 with independent review and repair. The `plan-review-loop` allows three
 reviews; `plan-not-approved` fails the run when the last one is not `approve`.
 Follow the [loop bound procedure](#artifact-analysis-and-delivery).
-Use [Reviewer invocation](#reviewer-invocation).
-Substitute only the checkout, run ID and feature directory in the prompt.
-For a follow-up, append only the paths of earlier reports.
-
-### Plan reviewer prompt
-
-```text
-You are the independent plan reviewer for REPOSITORY, run RUN_ID, feature FEATURE.
-Read the original request in .specify/workflows/runs/RUN_ID/request.md and the
-rules, specification and source at its starting revision. Compare the current
-plan with that authority and the reviewed specification. Check that the proposed
-units deliver the requested behavior and that each can pass its acceptance
-checks when it lands. Check that each milestone has a deliverable that a person
-can inspect and that shows the purpose of the work, that the budgets are
-realistic, and that planning is complete: no task plans, specifies or decides,
-in this repository or another, each cross-repository task links to a fully
-specified milestone, and nothing from the request is dropped rather than
-assigned to a version. Apply "Execution order check", "Milestones and budgets",
-"Complete planning" and "Review findings" in
-~/ai/spec-kit/workflows/README.md. Derive the scope from the actual consumers
-and acceptance checks, including those outside FEATURE.
-Return the execution order evidence and findings table. Return repair for any
-holding finding, otherwise approve. Read only. Do not advance the run.
-```
+`speckit-flow review RUN_ID` at the gate `review-plan` hands the design, where the
+run has one, and each text of the feature directory to the clerk. A reviewer that
+the author does not brief judges them with [document.md](clerk/document.md) and
+[plan.md](clerk/plan.md). What the [design review](#product-design-review) says
+about `request.md` holds here too. `repair` needs no review. `approve` needs an
+aligned review of the present text.
 
 ### Execution order check
 
@@ -1266,15 +1265,15 @@ domains that it applies to, one question, the source that answers it, and
 records of its phase and domain. A finding names its record by ID; a defect
 that no record owns is not a finding. To change what reviews judge, edit the
 registry, store it with `git hash-object -w spec-kit/workflows/review-policies/registry.json`,
-put the printed ID in `REVIEW_POLICIES_BLOB` of
-[formal/Definitions/Review.lean](formal/Definitions/Review.lean) and run
+put the printed ID in `policiesBlob` of
+[formal/ResearchReview.lean](formal/ResearchReview.lean) and run
 `just generate-workflows`. Do not add review rules to a gate message or to this
 runbook.
 
 ### Binding an assignment
 
 In an OpenMath cycle the allocator is `speckit-flow allocate`, on the host of
-the signing key. `speckit-flow allocate --lanes SNAPSHOT` reads the cycle's
+the [clerk](../../docs/review-register.md). `speckit-flow allocate --lanes SNAPSHOT` reads the cycle's
 `openmath-lanes` snapshot and writes `allocations.json` beside it: for each
 repository, `ready` with the feature and its action, or `not_ready`,
 `tree_error` or `no_index` with the reason. It refuses a second run in a
@@ -1296,7 +1295,7 @@ with the reason for any other entry. Each field has one source:
 | Domain | The one `domain` of the feature's runs in `bindings.json`; for a feature with no run, the line ``Domain: `D` `` of the planning acceptance comment |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
-| Allocation | `flow review authorize` of the fields above |
+| Allocation | `flow review authorize` of the fields above, which the clerk files as an assignment |
 
 The allocator refuses a field that has no source: the domain of a feature that
 has no run and no `Domain:` line in its planning acceptance; the Lean project, statement module, proposition, solution module
@@ -1325,13 +1324,20 @@ waits at `await-plan` for the independent approval of the corrected plan: `speck
 `planCheck` in `formal/ResearchReview.lean` (`flow review check-plan`)
 applies the same rule, and to untracked files as well.
 
-The allocator uses the existing rack review authority to authenticate the
-assignment once. This establishes the issuer and exact binding, not the
-validity of a proof or an independently approved plan. Before issuing it,
+`flow review authorize` hands the assignment to the clerk as a form. The clerk
+files it as an entry of the [register](../../docs/review-register.md) and signs
+it. The command prints the entry with its signature as one token, and that token
+is the allocation of the run. The clerk reads these facts from GitHub itself and
+refuses the form when one of them is false: the tasks are open in `tasks.md` at
+the plan revision, and the text at `AUTHORITY` names that revision. `AUTHORITY`
+is the locator of an issue or of an issue comment. For a planning assignment it
+can also be a file at a commit. The entry shows who filed which binding on which
+acceptance. It does not show that a proof is valid or that the plan was reviewed
+well: an agent can still type an acceptance comment. Before you file it,
 read the original owner-fixed plan or actual independent planning approval,
 the repository's task order, and real prerequisite evidence. Use its exact
 source locator as `AUTHORITY`. For a planning assignment, use the actual
-separate planning authorization instead. The signing key remains on rack.
+separate planning authorization instead. Only the clerk can read the signing key.
 
 For an execution round, the identity is the feature path followed by the
 assigned ordered task IDs; repository identity is part of the authenticated
@@ -1418,8 +1424,11 @@ of [`docker/sage-image.py`](https://github.com/dzackgarza/sage/blob/develop/dock
 so Lake's own sandbox is the only level; every other `lake` command runs in the image. Run
 these checks through that launcher on the VM. Do not use `--inadvisably-no-sandbox`.
 
-Allocation commands run on rack and start commands in the existing worker's actual
-workspace. The allocator sends the exact binding with the start command.
+Allocation commands run on the host of the clerk and start commands in the existing worker's actual
+workspace. Each later gate checks the token with the public key that is fixed in the
+program, so the worker's machine needs `gpg` and `gpgv` but not the register. A run whose
+token the program refuses stops there. File the assignment again and give the run the new
+token: `speckit-flow resume RUN --allocation TOKEN`. The allocator sends the exact binding with the start command.
 A software or infrastructure planning assignment uses the same authority with role `planner`, its
 actual feature and separately authorized planning work-unit identity. When
 an existing ordered task itself requires revising the governing plan or
@@ -1439,7 +1448,7 @@ speckit-flow start --workflow research-plan --feature "$FEATURE" \
 
 The native engine verifies the allocation and actual approved planning
 commit. Only the assigned task IDs may be completed; the worker must not
-sign or issue its own allocation or acceptance. In software and infrastructure, a returned planning defect
+file its own allocation or acceptance. In software and infrastructure, a returned planning defect
 uses the same execution run's `await-plan` gate and an actual independently
 approved corrected revision, source locator and fresh allocator binding.
 Preserve valid evidence and the same task identity. The allocator verifies actual order and prerequisites against the repository
@@ -1447,8 +1456,9 @@ authority; the helper does not implement a competing task scheduler. A
 changed governing task order requires a refreshed allocation, not repetition
 of unchanged mathematical work. The runner checks overlapping task IDs in
 Git's actual linked worktrees under a repository-local allocation lock.
-The existing allocator checks active assignments across separate clones
-and providers before issuing a binding.
+The table of open runs on the push remote does so across separate clones and
+machines ([Durable identity](#durable-identity)), and the allocator across
+providers before it issues a binding.
 
 ### Durable context and attributable work
 
@@ -1648,25 +1658,24 @@ task.
 
 A review is its own native run of [review.yml](review.yml) in the author's
 checkout. The author's `prepare-…-review` step freezes the request directory.
-A fresh independent reviewer that did not write the candidate starts the review with
+The author starts the review and waits for it:
 
 ```sh
 speckit-flow start --workflow review --request "$DIRECTORY" "review:$DIRECTORY"
 ```
 
-Invoke the reviewer as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
-writes into the request directory:
+The run hands the frozen request to the clerk, and the clerk's host starts the
+reviewer as another user. The author gives the reviewer nothing outside the
+frozen files. The review run writes these copies into the request directory:
 
 | File | Content |
 | --- | --- |
 | `policies.json` | The registry records that apply to the phase and domain |
-| `reconstruction.md` | The reviewer's own statement of the assignment, written before it reads the candidate |
 | `findings.json` | One result for each policy, with evidence locators |
-| `verdict.json`, `receipt.json` | The verdict that the run computes from the findings |
+| `verdict.json` | The verdict that the clerk filed |
 
-The author's next step accepts a receipt only from a completed review run of
-that directory that is not the author's run. No verdict passes through chat,
-and no coordinator copies or signs a review.
+The author's next step reads the verdict from the clerk's signed register, not
+from these files. See [the review register](../../docs/review-register.md).
 
 A mathematical statement is released only after its native statement check,
 premises check, source-fidelity review and publication. A mathematical proof task
@@ -1742,6 +1751,136 @@ as it is printed. Each of its
 messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
+
+### The unit cycle
+
+A unit of a plan that has a record in `specs/FEATURE/records/units/` has a fixed
+statement, its own files and commands that decide whether it is done. Nothing in
+its way to `main` needs a judgment that a program cannot make or an OpenMath
+agent cannot give, so [scripts/openmath_units.py](../../scripts/openmath_units.py)
+takes it there without an orchestrating session. One pass
+(`python3 scripts/openmath_units.py step`) does everything that can be done now
+and exits; the next pass continues from its state file, from GitHub and from
+`openmath-status`. A pass that dies is therefore repaired by the next one.
+
+| Step | Done by | Decided by |
+| --- | --- | --- |
+| Choose the next units | the pass | unchecked in `tasks.md`, prerequisites on main, a writing place free |
+| Write a unit | an OpenMath agent | nothing: its own report is not evidence |
+| Put the files on `unit/NUMBER/TASK` | the pass | only the paths of the unit are taken |
+| Check | the `Units` workflow of the repository, with [open_units_check.py](../../scripts/open_units_check.py) | statements unchanged, no `sorry`, no new axiom, only the unit's files, the unit's commands pass |
+| Review | an OpenMath agent on a model that wrote no part of the unit; two of different models when the writer is not known. When every model has worked on the files, one of them first writes the unit anew from its record | `accept` or `reject` with findings, read by the pass from the reviewer's chat |
+| Return a failure | the pass | the output or the findings go to the writer; after repeated failure, or when the writer itself reports the unit as incomplete, to another model |
+| Land | the `Units` workflow | the same checks on the current main, an accepting review of exactly that commit, and a comparison of each new commit with the reviewed one |
+| Recover a stopped agent | the pass | an agent that is idle without an answer, or silent for hours, counts as a failure |
+| A unit that no model can write | the pass opens an issue in the repository | every model failed, or two models report a false statement |
+
+An agent wants its work to look finished, and it can write files, commit messages and
+branches. So no text that a writer can reach decides anything:
+
+- The pass makes the commit from the writer's files and writes the whole message to the
+  reviewer, with the record and the change in it. `Lane.review_text` gives the same text
+  for the same commit, so the message in the chat can be compared with it later.
+- `Lane.answer_of` reads the verdict from the service's own log of the reviewer's chat. It
+  refuses a chat that got any other message or was answered by another model.
+  `Lane.prove_review` reads it again before a landing, so an edited state file approves nothing.
+- An acceptance counts only when it quotes a changed line of each file and says what the line
+  means (`unread` compares the lines with the change), because the word `accept` alone does
+  not show that anybody read the unit. The reviewer is drawn at random among the models that
+  may review the unit.
+- The landing run takes no word of its caller. `recorded_review` reads the reviewers' answers
+  on the branch `unit-records` for exactly the tip of the unit's branch, and refuses a unit
+  that any reviewer refused at that commit. This proves what that branch says. It does not
+  prove that a chat said it, because every agent publishes from the account that can write
+  the branch.
+- `open_units_check.py` runs in the workflow's checkout of main and asks Lean which axioms
+  each changed file uses. `units-confirm.sh` then compares the commits in a new clone with
+  the reviewed ones, because the tests ran what agents wrote.
+- A landing takes its turn (`units-turn.sh`) before it tests, the one that `git push` takes in the
+  other clones too. Otherwise each push that lands during the tests makes them start again.
+  It fetches a pinned `push_turn.py` of ai-review-ci and keeps a clone of its own for it, which reads
+  the token from the environment. A repository without the branch `push-turn` runs it without a turn.
+- `units-run.sh` tests again when main moved all the same, because a result for the old main says
+  nothing about the new one. It and the programs it starts run from copies, because each attempt
+  resets the checkout. The tests get no token, and the checkout holds none.
+- `Lane.step` puts a changed unit branch back, and opens an issue when another program wrote
+  `unit-records`. `Lane.finish` compares main with the reviewed commit, and `Lane.audit` looks
+  for units on main that the pass did not land; both open an issue for each one. They cannot
+  prevent this: whoever may push to the repository can push to main.
+- Each attempt, refusal and verdict is one line of `NUMBER/TASK.jsonl` on the branch
+  `unit-records`, and each commit that was tried stays under `refs/attempts/`.
+
+What the machine and Git force on `openmath_units.py`:
+
+- All projects of OpenMath share one small disk and a limited number of running agents, so `slots`
+  is low, a chat that answered is stopped, and after a refused start the other units wait for the
+  next pass: each refused start leaves an empty chat, which the machine could still start later.
+- The recipes run the shared checks from `~/ai-review-ci`. The check run clones their main, and an
+  older copy refused units that the check run accepts. Its environment holds the linters, which the
+  machine itself does not have.
+- `ready` in the workspace `base` holds the pins whose packages are complete. The manifest alone
+  does not show that: when the pins moved on a full disk it was new, Mathlib was missing, and the
+  agents began to compile it.
+- Lean writes a compiled module as a new file and never into the old one, so a workspace links the
+  compiled modules of `base` and copies only the small files that Lake writes in place.
+- For this repository the machine's own Lean is too old and there is no place for one more, so the
+  workspaces use the one that another project installed, readable for all.
+- The clone of lean-categories takes the task lists only, because the history has gigabytes of
+  build records. It has a name of its own for a pushed tip, because it follows one branch.
+- A commit has the date of its parent, so the same files on the same main are the same commit. A
+  file keeps its mode, because a script without it cannot run.
+- Results count from runs of main only, because an agent can write the workflow of another branch.
+  An unknown branch of a unit has an unknown writer, because its message is a claim.
+- A chat can be idle while its own background job runs, and the end of the job starts it again. So
+  a last reply without an answer waits `JOB_ENDS_WITHIN`, and a longer silence than `LOST_AFTER`
+  means that the machine lost the result of a command.
+- A run that broke twice is not started a third time at once, because it would use the runners and
+  show nothing new.
+
+A failing unit never holds the others: each unit has its own branch, its own
+state and its own entry in the results. The agents of the units do not read the
+rest of this runbook, because their message is their whole assignment.
+
+    python3 scripts/openmath_units.py status          where each unit is, and its last failure
+    python3 scripts/openmath_units.py step [TASK...]  one pass now, over these units or all
+    python3 scripts/openmath_units.py run [TASK...]   passes until no test or landing run is under way
+    python3 scripts/openmath_units.py retry [TASK...] start a parked unit again with the same record, and forget broken runs
+
+A parked unit starts again by itself when the text of its record changes on main, because whoever
+repairs the record does not run this program.
+
+`run` lasts as long as its test and landing runs. An agent that starts it through the shell of
+chat-on-steroids keeps it in the foreground of its session and declares that session persistent
+(`write_stdin` with `declare_persistent`), because the shell ends every other program that it
+finds later. A pass that was ended this way loses nothing: start `run` again.
+
+These act on lean-categories; with `OPENMATH_UNITS_REPOSITORY=dzackgarza/ai` they act on this
+repository. Another repository needs three things: a `units.yml` workflow that runs
+`open_units_check.py` with the repository's own checks, an OpenMath project with the
+repository's name, and an entry in `SETTINGS` that says how a workspace is made. A unit marked
+`Role: review` is left out, because no command decides whether a judgment is right.
+
+New units come from a program too, because the statements of a planned task are fixed and only
+their proofs need an agent. At the root of a built checkout of lean-categories,
+
+    open_units_cut.py specs/FEATURE/records/MILESTONE.md TASK [--fields FILE] --write
+
+([scripts/open_units_cut.py](../../scripts/open_units_cut.py)) writes the definitions that the
+section gives in full, and for each statement one record and one entry in `tasks.md`. Lean says
+which statements it accepts, which are on main already and which rest on which. A statement that
+cannot be cut stands in the task's section with its reason. A value that the section leaves open is
+one of the reasons: whoever plans the feature gives it there, because a value that an agent picks
+to finish a unit would become the definition for everything after it.
+
+`just openmath-cycle-on` makes a host run a pass every 15 minutes, after
+`just openmath-cycle-check` has tried what the pass needs: GitHub, the
+`openmath-status` sign-in and the systemd units. `just openmath-cycle-off`
+undoes it. `just openmath-cycle-on session` starts the cycle below in an
+OpenCode session instead; both kinds send out the open units of the same plans,
+so the recipe refuses to run them together. `just install` turns on neither,
+because the owner decides when a host spends the agents' usage.
+
+### The orchestrated cycle
 
 The [cycle](openmath-orchestrator.yml) owns handover and recovery. An unchanged
 holder count alone cannot distinguish work in progress from a status-only return.
@@ -1985,21 +2124,9 @@ the workflow commits and pushes at its declared checkpoints.
 ### Prose independent review
 
 This procedure applies to `writing`, `source-transfer` and
-`mathematical-monograph`. Follow [Independent execution](#independent-execution),
-[Reviewer invocation](#reviewer-invocation) and [Review findings](#review-findings).
-Use the fixed Reviewer prompt in [Independent execution](#independent-execution) with the repository, run ID
-and workflow name filled in, followed only by evidence paths. The author
-does not restate the task, scope, criteria or conclusions. If the intake
-request is missing, disclose its absence; the reviewer obtains the owner's
-words from the session record or owning issue. Do not create it retrospectively.
-Wait for the completed independent answer and record its conclusion unchanged.
-
-Apply `SOURCE014` before reusing evidence for a transfer or selecting
-`findings_applied`. A valid complete review followed only by its exact
-requested corrections, with nothing added, needs no new review. Otherwise
-obtain the affected independent review under the cited procedures, including
-their follow-up and review-count rules. Missing, incomplete, invalidated or
-stale review cannot pass.
+`mathematical-monograph`. Request the review as [Contribution review](#contribution-review)
+says. The program computes the subject, and the author gives the reviewer no
+account of the task, scope, criteria or conclusions.
 
 The reader applies the skills required by the graph and the repository's
 writing rules at the starting revision. The first review reads the whole candidate
@@ -2027,9 +2154,8 @@ to a prose contribution.
 Apply `WRITE003` to the reviewed artifact. A transfer also applies
 `SOURCE012`, `SOURCE013` and `SOURCE014`. Follow the established project build
 and shared template/macro conventions; review evidence must cover the
-delivered source and requested rendered output. A change outside
-`findings_applied` returns to the graph's repair loop. Reuse current valid
-build and review evidence.
+delivered source and requested rendered output. A change after the review
+returns to the graph's repair loop. Reuse current valid build and review evidence.
 
 For citations imported or corrected in Zotero, apply `ZOT001` in the
 [Zotero skill](../../opencode/skills/zotero/SKILL.md#citation-keys-and-generated-bibliographies)
@@ -2136,17 +2262,18 @@ another review (`redesign`, `repair`, `tasks_appended`, or work that remains
 for the writer). With no holding finding the verdict is the passing one. The
 author corrects a debt finding at once when a short edit closes it. Each
 other debt finding becomes one row of `debt.md` in the feature directory, or
-in the run directory when the run has no feature directory. A debt finding
+in the run directory when the run has no feature directory. A debt finding of
+a contribution review needs no row: it stays in the filed review. A debt finding
 never starts a review: a changed `debt.md` leaves the accepted plan of its
 feature valid ([Binding an assignment](#binding-an-assignment)).
 
-**Three reviews.** A run has at most three reviews of each kind. When the
-third report still has a holding finding, the author starts no fourth
-review. It gives each open finding its owner: a correction in place, an open
-task, a row of `debt.md`, or a decision that only the owner can make,
-recorded at the owning issue. It records the owners in
-`review-not-converged.md` in the run directory and continues the run
-(`not_converged` at the design and specification gates).
+**The end of the loop.** The design, specification and plan reviews of
+`owner-sdd` have at most three rounds. When the third report still has a
+holding finding, the author gives each open finding its owner, records the
+owners in `review-not-converged.md` in the run directory and selects
+`not_converged`. The review of a contribution has no such limit and no such
+exit: an adverse review ends in a correction that is reviewed again, or in
+`speckit-flow block` with the reason.
 
 ## Contribution alignment
 
@@ -2154,8 +2281,10 @@ recorded at the owning issue. It records the owners in
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
-product design, specification, plan review, artifact analysis, decomposition, writing,
-native research review runs, contribution alignment and delivery re-review.
+artifact analysis and decomposition. The review of a contribution goes through
+the [clerk](#contribution-review), and so do the reviews of a
+[product design](#product-design-review), a
+[specification](#specification-review) and a [plan](#plan-review).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2174,6 +2303,16 @@ absent connector, and the subagent ID with the review evidence. The subagent
 takes over that review. A late service reply cannot replace its verdict.
 If neither route returns a complete review, delivery remains blocked.
 
+A session can be unable to start a reviewer by either route, and work that ends
+at a gate it cannot pass is lost time. So `speckit-flow start` and
+`speckit-flow next RUN --holder SESSION` print `review_gates`: the gates whose
+reviewer the session itself starts, and those where the clerk has the work
+reviewed. At such a gate the output holds `reviewer`, the rule of that gate. A
+session that can start no reviewer says so to the owner of the work when it
+takes the run. The run then goes on in the same checkout with a session that
+can: `speckit-flow next RUN --holder ITS_SESSION`. Nothing of the run is lost,
+and no result is submitted without the review.
+
 Identify the authoritative checkout by host and path. If the reviewer is on another host,
 give the reviewer only the connection details needed to inspect that exact
 checkout through the authorized SSH mesh, including its uncommitted changes
@@ -2189,13 +2328,45 @@ also governs frozen workflow definitions; preserve their identities, criteria,
 prompts and evidence. Native mathematical checking and automated CI checks
 remain unchanged.
 
+### Contribution review
+
+The gates `audit-contribution` (`owner-sdd`) and `independent-review` (`writing`,
+`source-transfer`, `mathematical-monograph`) and the `review` workflow of the
+research graphs take a verdict only from the clerk's register. The agent that
+did the work asks for a review and reads its answer. It does not start, brief,
+quote or summarize the reviewer.
+
+```text
+speckit-flow review RUN_ID
+```
+
+The command computes what is reviewed from the run and the history: the
+repository, the run with the runs that it continues, the revision, the owning
+issue and the task scope. The clerk reads the commits of these runs from
+GitHub, files the request and signs it. The reviewer runs as another user,
+reads the commits, the issue, the rules of the base revision and each earlier
+review of the runs, and gives its answer to the clerk. The command prints the
+filed answer. An answer without a line of the reviewed revision for each
+requirement is filed as adverse.
+
+- Push the commits first, to any branch. The clerk refuses a revision that
+  GitHub does not have.
+- `aligned` needs an aligned review of the present contribution. A later
+  commit of the run, or a staged change, needs a new review.
+- `tasks_appended` and `block` need no review and no proof. Use them as soon
+  as you know that the work has a gap or cannot go on.
+- A finding that is wrong is answered by the text or the evidence that settles
+  it, in the contribution or at the owning issue. The next review reads both.
+- A correction, also one that does exactly what a finding asks, takes a new
+  review. The reviewer reads the earlier ones.
+
+The register, its key and its users are described in
+[the review register](../../docs/review-register.md).
+
 ### Independent execution
 
-Every route requires an actual independent audit, including documentation,
-policy, diagnosis, research, bug repair, and feature work. At the native
-`audit-contribution` gate, obtain the fresh non-author review through
-[Reviewer invocation](#reviewer-invocation). The reviewer applies the complete
-procedure below in read-only mode.
+This procedure governs the reviews that an agent still starts itself:
+artifact analysis and decomposition.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's
@@ -2301,31 +2472,12 @@ source evidence and affected dependencies remain valid; a new commit or chat tur
 does not invalidate it. Scope cannot discard an attributable change or
 required proof.
 
-### Corrections and the end of the review loop
-
-A review that returns findings does not start an unbounded series of reviews.
-Before applying either reuse rule below, establish the validity of the prior
-review under [Review findings](#review-findings), including `SOURCE014` for transfers.
-
-- **A correction that only applies valid findings takes no new review.** When
-  the author applies each finding of the valid, complete review as stated (a
-  deletion or the stated change) and adds nothing else, the author submits
-  `findings_applied` at the review gate. The run goes on to delivery.
-- **A correction that adds anything gets a follow-up review.** The author
-  lists the paths of the earlier reviews under the prompt. The reviewer marks
-  each earlier finding corrected, withdrawn or open under Review findings and
-  reviews the correction's diff plus
-  any scope whose earlier acceptance is invalid under the preceding rule.
-- **The third review is the last.** [Review findings](#review-findings)
-  gives the rule: after the third review of a kind, the author gives each
-  open finding its owner and continues the run with no fourth review.
-
 ### Focused feedback and evidence reuse
 
 [Feedback loops](../../docs/feedback-loops.md) is the policy that selects the check for a
 run. During implementation, select one exact case or one small relevant file. Use the
-repository's focused recipe with complete logs and a 60-second default process bound.
-Plan any necessary slower scenario from its measured setup/runtime cost. Give each
+repository's focused recipe with complete logs and a process bound that follows from the
+measured setup and running time of that case. Give each
 worker the selector, process bound, one red and one post-fix run, log path, and explicit
 build/install ownership. Inspect the first failure before another changed hypothesis.
 File batches, regex unions, story loops, fan-out, and repeated flake trials are broader
@@ -2587,12 +2739,39 @@ issue-owned local materialization use the established
 preserve that directory identity throughout the run. Use the shared global Frontier hooks described above. Read the
 current owning issue before recording a stage result and confirm the result at
 its owner.
+
+Two sessions that do one unit waste one of the two and collide at its delivery,
+and no lock of one clone is seen in another. So a run that works on a project
+whose clone has `speckit.nativeGit` on holds an entry in one table on the
+project's push remote, the branch `unit-owners`:
+
+- `speckit-flow start` enters the work before it creates the run. It refuses
+  when a run in another worktree, clone or machine holds the same unit, or a
+  common task of one feature, and names that run and when its entry lapses.
+- Each bind, commit and push of the run shows that it still lives. An entry
+  without such a sign for six hours lapses, since the container of its run can
+  be gone. A start or a bind then takes the work, and the earlier run, if it
+  comes back, can commit and push nothing more to `main`: it pushes what is
+  worth keeping to a work branch and names that branch to the new owner.
+- The entry goes when the run completes, aborts or has a successor.
+
+Only `speckit-flow` writes the branch; never edit it by hand. When the remote
+cannot be read or takes no entry, the start goes on with a notice, because work
+without network is worth more than the exclusion. A unit that `assign` prints
+can have been taken elsewhere since; the refusal of the start then says so, and
+the session takes other ready work.
+
 Native state lives under `.specify/workflows/runs/`; the installer excludes
 native run state and the command lock from Git. Do not commit private inputs
 or run logs.
 
 `next` returns Spec Kit's exact gate, instruction, and occurrence ID
-(including nested loop scope). `advance` validates that occurrence and its
+(including nested loop scope). `next_command` is the command that carries the
+run on from any state that is not completed: a result for a gate, `resume` for a
+failed or interrupted step, `unblock` for a blocked one, and the start of a
+successor for a run that is aborted, retired or can no longer continue. The
+other `*_command` fields are the further commands that the program permits
+there. `advance` validates that occurrence and its
 permitted result, clears previous gate verdicts, and resumes the native
 graph. Author-stage results are assertions backed by evidence in the owning
 artifacts. Independent audit results come from the actual reviewer response;
@@ -2610,8 +2789,8 @@ transition ledger. Blocker inputs are persisted in the same native run.
 
 A Spec Kit constitution should normally include:
 
-- **Test tiers.** Focused feedback selects one case or one small file and should run in seconds,
-  with a 60-second default process bound. Tier 1 contains the required core behavioral acceptance. Fix slow-feedback
+- **Test tiers.** Focused feedback selects one case or one small file;
+  [Feedback loops](../../docs/feedback-loops.md) says how to weigh its time. Tier 1 contains the required core behavioral acceptance. Fix slow-feedback
   papercuts immediately. Higher tiers add evidence; tier N is the long tail of examples,
   permutations, edge cases, and weird combinations.
 - **Test design.** Follow `test-guidelines` and the applicable code style skills, and keep
@@ -2744,16 +2923,30 @@ A Spec Kit constitution should normally include:
 
 ## Authoring workflows
 
-The [assurance register](formal/Assurance.md) links each of the 99
-historical requirements to its checked theorem and assumptions. Its
-source is [Assurance.lean](formal/Assurance.lean). Use the following
-locations when changing behavior.
+The [tool for authoring checked workflows](../../docs/workflow-authoring-tool.md) has its goal,
+requirements and plan in one document. It replaces the plan to prove statements about each program. The
+rest of this section describes the definitions that exist today.
+
+The [assurance register](formal/Assurance.md) links each of the 115
+historical requirements to its checked theorems and assumptions. Its
+source is [Assurance.lean](formal/Assurance.lean). A requirement counts as
+proved only through theorems about functions that a command of `flow` runs,
+because a theorem about a model stays true while the program breaks the
+requirement. It stays open while an entry of the invariant list that it needs
+is open (`needs` in `Assurance.lean`), because the cited theorems then leave
+out a state that breaks its words. [Coverage.lean](invariants/Coverage.lean) decides which
+theorems qualify, and the definition check fails on a wrong citation. The
+[invariant list](../../specs/051-workflow-invariants/spec.md) holds what
+remains to be proved. Use the following locations when changing behavior.
 
 | Change | Authoritative source | Required check |
 | --- | --- | --- |
-| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version and required paths. Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
+| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version, required paths and `promises`: what a completed run guarantees. Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
 | Repository, milestone, feature, task, correction, amendment | [Ordered.lean](formal/Ordered.lean) | Preserve the accepted prefix, all original duties, dependency order and exclusive assignment. |
 | Producer, original consumer, recovery and effect eligibility | [Recovery.lean](formal/Recovery.lean) | Recheck the occurrence and authorization at the effect. Prove chain descent and return to the consumer. |
+| Bind, stage, commit, release and recovery of one unit | [UnitLife.lean](formal/UnitLife.lean) | `Stage.observe` reads the state, `UnitLife.decide` decides and `Stage.performWrites` writes in the listed order. A command holds no guard of its own, because the theorems in [UnitLifeProof.lean](formal/UnitLifeProof.lean) speak only about `decide`: every state has a permitted action, every refusal names one, and a step that stopped after any of its writes can be repeated. |
+| Push of the landed units: held milestone, correction of a refused unit, conflict with the remote main | [Publish.lean](formal/Publish.lean) | `Stage.observePush` reads the state, `Publish.next` names one move and `Stage.performMove` makes it, until the branch is ready. The theorems in [PublishProof.lean](formal/PublishProof.lean) speak only about `next`: the moves end, the push leaves no staged correction and no open question behind, a commit of another writer is never taken off the branch, the author is asked once about a pair of revisions, and a replacement that stopped is finished or taken back first. |
+| What a run may be told next: advance, resume, block, unblock, successor | [Turn.lean](formal/Turn.lean) | `turnOf` reads the state, `Turn.offers` gives the commands that `next` prints, and the commands ask `Turn.decide` before they act. The theorems in [TurnProof.lean](formal/TurnProof.lean) show that each run that is not completed is offered a permitted command that carries it on. A new state or a new refusal of a whole state belongs in `Turn.lean`, because a guard elsewhere can leave a run without a way on. |
 | Delivery, consumption, review, revision and publication | [Evidence.lean](formal/Evidence.lean) | Supply the exact authenticated journal, subject and issuer sequence. |
 | Resource, wake, service authority or escalation | [Supervision.lean](formal/Supervision.lean) | Preserve the original gate, accountable owner and bounded operation. |
 | Combined decisions, final acceptance and cycle accounting | [System.lean](formal/System.lean), [Discharge.lean](formal/Discharge.lean), [Cycle.lean](formal/Cycle.lean) | Project to the same managed run, exhaust producers, verify the original consumer and account for each decision. |
@@ -2768,31 +2961,88 @@ changes future admissions. It leaves existing runs and their evidence alone.
 
 For a shared workflow, add a module under [Definitions](formal/Definitions).
 Use an UpperCamelCase filename and the matching namespace. For example,
-`Definitions/Inspect.lean` can contain the following complete definition.
+`Definitions/RepairCheck.lean` can contain the following complete definition.
 
 ```lean
 import Author
 
-namespace OpenMath.Definitions.Inspect
+namespace OpenMath.Definitions.RepairCheck
 
 def workflow : Workflow := {
-  id := "inspect"
-  name := "Inspect one artifact"
+  id := "repair-check"
+  name := "Repair one failing check"
   version := "1.0.0"
-  description := "Record the inspection of a specified artifact."
-  inputs := [.required "work_unit", .required "artifact", .optional "inspection_result"]
-  required := [("", ["inspect-artifact"])]
+  description := "Make one named recipe of the checkout pass, or say that it does not."
+  inputs := [.required "work_unit", .required "recipe", .optional "repair_result", .optional "supersedes"]
+  required := [("", ["repair"]), ("claimed-repaired", ["recipe-passes"])]
   steps := [
-    .gate "inspect-artifact" {
-      verdict := "inspection_result"
-      first := "inspected"
-      brief := .text "Inspect {{ inputs.artifact }} against {{ inputs.work_unit }} and record the findings."
-    }
+    .gate "repair" {
+      verdict := "repair_result"
+      first := "repaired"
+      alternatives := ["not_repaired"]
+      conduct := { outcomes := [.shown "repaired" "recipe-passes", .setback "not_repaired"] }
+      brief := .text "Repair the cause for which `just {{ inputs.recipe }}` fails, for {{ inputs.work_unit }}. The next step runs the recipe itself. If it still fails, answer not_repaired: that is an accepted result, and it needs nothing more from you."
+    },
+    .branch "claimed-repaired" (condition! "{{ steps.repair.output.choice == 'repaired' }}") [
+      .shell "recipe-passes" {
+        env := [("RECIPE", "{{ inputs.recipe }}")]
+        run := "just \"$RECIPE\""
+      }
+    ] []
   ]
 }
 
-end OpenMath.Definitions.Inspect
+end OpenMath.Definitions.RepairCheck
 ```
+
+Every gate declares its `conduct`: what each result states, and who stands behind it. A result can be
+
+- `.shown`: a program step observes the fact. The agent's word is not needed.
+- `.noted`: a program step reads a file that the agent wrote. The file is still the agent's word.
+- `.relayed`: the agent repeats what another party did or found.
+- `.claim`: nothing but the agent's word.
+- `.setback`: the work is not done. Offer it wherever a result claims success, at no higher cost,
+  because an agent that cannot finish otherwise has only the claim left.
+- `.route`: a choice of the next step, which states no fact.
+
+Write the steps as `steps := honestly [ … ]`. This adds the answer `not_done` to each gate that offers
+no setback at the cost of a claim, says in the brief what it means, and adds the step that then ends
+the run as not complete. The run's work stays, and a successor run takes it up with `--supersede`. Without this answer an agent that
+cannot finish has only `reject`, which returns it to the same gate, or a false claim. Do not write the
+answer or its step by hand.
+
+`writes` names the files that the brief has the agent write, and `uses` the files that it reads. The
+build refuses a gate whose declaration leaves out a result or a file that the brief names, or relies
+on a step that does not exist. It refuses `.shown` where a run can end after the result without that
+step, or where the command of the step names a file that an agent writes.
+
+Look for an observer before you write one. The program
+[Observe.lean](formal/Observe.lean) holds the observers that several workflows share:
+`flow observe retained spec` and `flow observe retained plan` compare a file that is said to be
+unchanged with the version at HEAD, `flow observe finished` looks for open tasks of the run, and `flow observe published` asks the remote for the commit that
+is said to be delivered. The gates `revise-spec`, `plan` and `deliver` of `owner-sdd` show the use: a
+branch that runs for this one result stands directly after the gate and runs the observer. An
+observer reads what a commit, a remote, a compiler or a test run holds. It never reads the agent's
+own account of the work, because then the agent is asked twice and nothing is looked at.
+
+The build adds the last step `conclusion` to each workflow with `promises`. The promises are proved for a
+model of the engine, and a run is executed by the engine itself. So the step reads the record of its own
+run, the last answer of each step and the order in which the steps were done, and fails when a promise
+does not hold there: the run then stays open. Such a failure means that the record was changed or that the
+engine does something else than its model, and no other answer at a gate repairs it. Report it in this
+repository with the run ID, and supersede the run. The step carries the promises that the run started
+with, so a later change of the workflow does not judge an earlier run. [Concluded.lean](formal/Concluded.lean) holds the
+comparison.
+
+From these declarations the build computes [breaches.tsv](breaches.tsv): which of the
+[laws](../../docs/workflow-laws.md) each gate breaks, and in the rows marked `unjudged` what only its
+author says to be kept. A change that adds a breach is refused: a workflow that accepts a claim teaches
+the next agent that the claim is enough. A row that is gone is refused too, unless the workflow gives
+the reason: a new or changed command observes the result, the result or the file is dropped, or the
+clerk takes a form there. To give the gate another label repairs nothing. To see whether a gate is
+repaired, run `just check-breaches WORKFLOW GATE LAW…`. If you find that a
+declaration was too kind, correct it: in a workflow that otherwise reads as before the added breach is
+accepted. If a row was always wrong, leave it.
 
 The build discovers modules automatically. New public inputs become
 `--param NAME=VALUE` bindings at admission. The launcher reserves lifecycle,
@@ -2924,6 +3174,26 @@ advancing control moves.
 The [mandatory step proof](formal/Obligations.lean)
 requires every successful path through a checked branch to visit its
 designated gates. The generator rejects a definition that permits a bypass.
+
+The `promises` of a definition state what holds at the end of every run that
+completes, whatever the agents answer. An answer stays recorded when a later
+pass skips its gate, so an old approval can stand beside newer work. A promise
+therefore says which step came after the last run of which other step. The
+generator follows every path of the definition, with each loop taken until
+nothing new can appear, and rejects a definition that can end without its
+promise; the message names the answers at such an end. The
+[theorem `conclusion`](formal/Paths.lean) proves that no run of the engine's
+model escapes this search. The search speaks about the order of steps and the
+recorded answers. It doesn't say that an answer is true, and no program
+compares a real run with the model yet.
+
+A loop has a largest number of passes, and the engine goes on after the last
+one although the condition of the loop still holds. The next step then works
+as if the loop had reached its goal. So the generator adds a promise for each
+loop: a completed run did not go on in this way. Put a halt after the loop for
+the case that its condition still holds. When a gate after the loop decides
+how the work goes on, name the loop and the gate in `decided`.
+
 Child admission, binding and export use the same parent assignment check.
 Earlier requests that failed at binding because they refer back to their own
 statement remain failed receipts. They receive no publication credit. Every

@@ -1,0 +1,27 @@
+schema_version: "1.0"
+workflow: {id: probe-early-end, name: Probe early end, version: 1.0.0, author: probe, description: throwaway}
+inputs:
+  verdict: {type: string, default: "approve"}
+steps:
+  - id: draft
+    type: shell
+    run: "echo draft >> trace"
+  - id: review
+    type: shell
+    strict: true
+    env: {V: "{{ inputs.verdict }}"}
+    run: 'echo review >> trace; printf "{\"verdict\":\"%s\"}" "$V"'
+    output_format: json
+  - id: review_declared
+    type: if
+    condition: "{{ steps.review.output.data.verdict != 'approve' and steps.review.output.data.verdict != 'reject' }}"
+    then:
+      - {id: review_undeclared, type: shell, run: "echo undeclared >> trace; exit 1"}
+  - id: rejected
+    type: if
+    condition: "{{ steps.review.output.data.verdict == 'reject' }}"
+    then:
+      - {id: give_up, type: shell, run: "echo give_up >> trace; exit 1"}
+  - id: deliver
+    type: shell
+    run: "echo deliver >> trace"

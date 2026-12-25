@@ -1,668 +1,584 @@
-inputs:
-  campaign_dir:
-    required: true
-    type: string
-  input_json:
-    default: '{}'
-    type: string
-  integration:
-    default: auto
-    type: string
-  scope_id:
-    default: campaign
-    type: string
-outputs:
-  decision:
-    value: '{{ steps.whole-manuscript-repair.output.decision | default(steps.whole-manuscript-review.output.decision)
-      | default(steps.introduction-integrate-check.output.data.decision) | default(steps.body-integrate-check.output.data.decision)
-      | default(steps.pilots-integrate-check.output.data.decision) | default(steps.opening-integrate-check.output.data.decision)
-      | default(steps.statement-surface.output.decision) }}'
-  input-json:
-    value: '{{ steps.whole-manuscript-repair.output.input-json | default(steps.whole-manuscript-review.output.input-json)
-      | default(steps.introduction-integrate-check.output.data.continuation_json) | default(steps.body-integrate-check.output.data.continuation_json)
-      | default(steps.pilots-integrate-check.output.data.continuation_json) | default(steps.opening-integrate-check.output.data.continuation_json)
-      | default(steps.statement-surface.output.input-json) }}'
-  items:
-    value: '{{ steps.whole-manuscript-repair.output.items | default(steps.whole-manuscript-review.output.items)
-      | default(steps.introduction-integrate-check.output.data.items) | default(steps.body-integrate-check.output.data.items)
-      | default(steps.pilots-integrate-check.output.data.items) | default(steps.opening-integrate-check.output.data.items)
-      | default(steps.statement-surface.output.items) }}'
-  material-json:
-    value: '{{ steps.whole-manuscript-repair.output.report-material | default(steps.whole-manuscript-review.output.report-material)
-      | default(steps.introduction-integrate-check.output.data.report_material) | default(steps.body-integrate-check.output.data.report_material)
-      | default(steps.pilots-integrate-check.output.data.report_material) | default(steps.opening-integrate-check.output.data.report_material)
-      | default(steps.statement-surface.output.report-material) | to_json }}'
-  materials:
-    value: '{{ steps.whole-manuscript-repair.output.materials | default(steps.whole-manuscript-review.output.materials)
-      | default(steps.introduction-integrate-check.output.data.materials) | default(steps.body-integrate-check.output.data.materials)
-      | default(steps.pilots-integrate-check.output.data.materials) | default(steps.opening-integrate-check.output.data.materials)
-      | default(steps.statement-surface.output.materials) }}'
-  next-action:
-    value: '{{ steps.whole-manuscript-repair.output.next-action | default(steps.whole-manuscript-review.output.next-action)
-      | default(steps.introduction-integrate-check.output.data.next_action) | default(steps.body-integrate-check.output.data.next_action)
-      | default(steps.pilots-integrate-check.output.data.next_action) | default(steps.opening-integrate-check.output.data.next_action)
-      | default(steps.statement-surface.output.next-action) }}'
-  next-input-json:
-    value: '{{ steps.whole-manuscript-repair.output.next-input-json | default(steps.whole-manuscript-review.output.next-input-json)
-      | default(steps.introduction-integrate-check.output.data.next_input_json) | default(steps.body-integrate-check.output.data.next_input_json)
-      | default(steps.pilots-integrate-check.output.data.next_input_json) | default(steps.opening-integrate-check.output.data.next_input_json)
-      | default(steps.statement-surface.output.next-input-json) }}'
-  packet-path:
-    value: '{{ steps.whole-manuscript-repair.output.packet-path | default(steps.whole-manuscript-review.output.packet-path)
-      | default(steps.introduction-integrate-check.output.data.packet_path) | default(steps.body-integrate-check.output.data.packet_path)
-      | default(steps.pilots-integrate-check.output.data.packet_path) | default(steps.opening-integrate-check.output.data.packet_path)
-      | default(steps.statement-surface.output.packet-path) }}'
-  receipt-path:
-    value: '{{ steps.whole-manuscript-repair.output.receipt-path | default(steps.whole-manuscript-review.output.receipt-path)
-      | default(steps.introduction-integrate-check.output.data.receipt_path) | default(steps.body-integrate-check.output.data.receipt_path)
-      | default(steps.pilots-integrate-check.output.data.receipt_path) | default(steps.opening-integrate-check.output.data.receipt_path)
-      | default(steps.statement-surface.output.receipt-path) }}'
-  report-material:
-    value: '{{ steps.whole-manuscript-repair.output.report-material | default(steps.whole-manuscript-review.output.report-material)
-      | default(steps.introduction-integrate-check.output.data.report_material) | default(steps.body-integrate-check.output.data.report_material)
-      | default(steps.pilots-integrate-check.output.data.report_material) | default(steps.opening-integrate-check.output.data.report_material)
-      | default(steps.statement-surface.output.report-material) }}'
-  result:
-    value: '{{ steps.whole-manuscript-repair.output.result | default(steps.whole-manuscript-review.output.result)
-      | default(steps.introduction-integrate-check.output.data.result) | default(steps.body-integrate-check.output.data.result)
-      | default(steps.pilots-integrate-check.output.data.result) | default(steps.opening-integrate-check.output.data.result)
-      | default(steps.statement-surface.output.result) }}'
-  result-path:
-    value: '{{ steps.whole-manuscript-repair.output.result-path | default(steps.whole-manuscript-review.output.result-path)
-      | default(steps.introduction-integrate-check.output.data.result_path) | default(steps.body-integrate-check.output.data.result_path)
-      | default(steps.pilots-integrate-check.output.data.result_path) | default(steps.opening-integrate-check.output.data.result_path)
-      | default(steps.statement-surface.output.result-path) }}'
-  scope-id:
-    value: '{{ steps.whole-manuscript-repair.output.scope-id | default(steps.whole-manuscript-review.output.scope-id)
-      | default(steps.introduction-integrate-check.output.data.scope_id) | default(steps.body-integrate-check.output.data.scope_id)
-      | default(steps.pilots-integrate-check.output.data.scope_id) | default(steps.opening-integrate-check.output.data.scope_id)
-      | default(steps.statement-surface.output.scope-id) }}'
-  state:
-    value: '{{ steps.whole-manuscript-repair.output.state | default(steps.whole-manuscript-review.output.state)
-      | default(steps.introduction-integrate-check.output.data.state) | default(steps.body-integrate-check.output.data.state)
-      | default(steps.pilots-integrate-check.output.data.state) | default(steps.opening-integrate-check.output.data.state)
-      | default(steps.statement-surface.output.state) }}'
-  subject:
-    value: '{{ steps.whole-manuscript-repair.output.subject | default(steps.whole-manuscript-review.output.subject)
-      | default(steps.introduction-integrate-check.output.data.subject) | default(steps.body-integrate-check.output.data.subject)
-      | default(steps.pilots-integrate-check.output.data.subject) | default(steps.opening-integrate-check.output.data.subject)
-      | default(steps.statement-surface.output.subject) }}'
-requires:
-  speckit_version: '>=1.4.4,<2.0.0'
-schema_version: '1.0'
-steps:
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{{ inputs.input_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_RESULT_JSON: '[]'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: integrate
-  id: bind
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- id: statement-surface
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    input_json: '{{ inputs.input_json }}'
-    integration: '{{ inputs.integration }}'
-    scope_id: '{{ inputs.scope_id }}-statements'
-  type: workflow
-  workflow: mr-statement-surface
-- condition: '{{ steps.statement-surface.output.decision == ''clear'' }}'
-  id: opening-after-accepted-prerequisite
-  then:
-  - env:
-      MR_ANCHOR_JSON: 'null'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '[]'
-      MR_TASK: Use the independently reconciled and clause-audited statement surface. Plan the opening as one coherent
-        unit with necessary definitions, principal statements, exact deduction of the original target and proof
-        architecture. Carry the source proof and subject.statement_surface into the section task. Do not redraft
-        the mathematical contract while writing prose.
-    id: opening-planning-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.opening-planning-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: opening-plan-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: opening-plan-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.opening-plan-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-opening-plan'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.opening-plan-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: opening-plan-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - env:
-      MR_UNIT_COUNT: '{{ steps.opening-plan-check.output.data.items | length | to_json }}'
-    id: opening-require-unit-count
-    run: test "$MR_UNIT_COUNT" -eq 1
-    strict: true
-    timeout: 30
-    type: shell
-  - id: opening-units
-    items: '{{ steps.opening-plan-check.output.data.items }}'
-    max_concurrency: 4
-    step:
-      id: opening-unit
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{{ item | to_json }}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-opening-{{ item.scope_id }}'
-      type: workflow
-      workflow: mr-section
-    type: fan-out
-  - id: opening-join
-    output: {}
-    type: fan-in
-    wait_for:
-    - opening-units
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.opening-plan-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '{{ steps.opening-units.output.results | to_json }}'
-      MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect
-        every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of
-        every fixed statement-surface clause. Return accepted only when the phase obligations and required unit
-        examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original
-        target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh
-        clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader
-        examinations after this integration.
-    id: opening-integration-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.opening-integration-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: opening-integrate-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: opening-integrate-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.opening-integrate-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-opening-integrate'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.opening-integrate-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: opening-integrate-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  type: if
-- condition: '{{ steps.opening-integrate-check.output.data.decision == ''accepted'' }}'
-  id: pilots-after-accepted-prerequisite
-  then:
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.opening-integrate-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '[]'
-      MR_TASK: Plan the most diagnostic pilot proof units, up to two when the manuscript has that many distinct
-        difficult units. Test the intended detail standard, notation, clause correspondence and difficult interfaces
-        before expanding the manuscript. Return only actual pilot units, with authoritative sources, fixed statement
-        surface and consumer interfaces in every item.
-    id: pilots-planning-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.pilots-planning-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: pilots-plan-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: pilots-plan-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.pilots-plan-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-pilots-plan'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.pilots-plan-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: pilots-plan-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - env:
-      MR_UNIT_COUNT: '{{ steps.pilots-plan-check.output.data.items | length | to_json }}'
-    id: pilots-require-unit-count
-    run: test "$MR_UNIT_COUNT" -le 2
-    strict: true
-    timeout: 30
-    type: shell
-  - id: pilots-units
-    items: '{{ steps.pilots-plan-check.output.data.items }}'
-    max_concurrency: 4
-    step:
-      id: pilots-unit
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{{ item | to_json }}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-pilots-{{ item.scope_id }}'
-      type: workflow
-      workflow: mr-section
-    type: fan-out
-  - id: pilots-join
-    output: {}
-    type: fan-in
-    wait_for:
-    - pilots-units
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.pilots-plan-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '{{ steps.pilots-units.output.results | to_json }}'
-      MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect
-        every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of
-        every fixed statement-surface clause. Return accepted only when the phase obligations and required unit
-        examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original
-        target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh
-        clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader
-        examinations after this integration.
-    id: pilots-integration-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.pilots-integration-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: pilots-integrate-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: pilots-integrate-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.pilots-integrate-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-pilots-integrate'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.pilots-integrate-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: pilots-integrate-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  type: if
-- condition: '{{ steps.pilots-integrate-check.output.data.decision == ''accepted'' }}'
-  id: body-after-accepted-prerequisite
-  then:
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.pilots-integrate-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '[]'
-      MR_TASK: Partition the remaining actual dependency closure into mathematically coherent proof units with exact
-        producer/consumer interfaces. Use the compiler-derived closure for formal sources, and inspect the proof
-        dependencies for informal sources. Return only runnable remaining proof sections, carrying sources, the
-        fixed statement surface and lessons from the pilots into each item.
-    id: body-planning-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.body-planning-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: body-plan-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: body-plan-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.body-plan-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-body-plan'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.body-plan-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: body-plan-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: body-units
-    items: '{{ steps.body-plan-check.output.data.items }}'
-    max_concurrency: 4
-    step:
-      id: body-unit
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{{ item | to_json }}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-body-{{ item.scope_id }}'
-      type: workflow
-      workflow: mr-section
-    type: fan-out
-  - id: body-join
-    output: {}
-    type: fan-in
-    wait_for:
-    - body-units
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.body-plan-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '{{ steps.body-units.output.results | to_json }}'
-      MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect
-        every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of
-        every fixed statement-surface clause. Return accepted only when the phase obligations and required unit
-        examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original
-        target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh
-        clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader
-        examinations after this integration.
-    id: body-integration-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.body-integration-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: body-integrate-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: body-integrate-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.body-integrate-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-body-integrate'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.body-integrate-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: body-integrate-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  type: if
-- condition: '{{ steps.body-integrate-check.output.data.decision == ''accepted'' }}'
-  id: introduction-after-accepted-prerequisite
-  then:
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.body-integrate-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '[]'
-      MR_TASK: The principal statements and proof sections are fixed and examined. Plan the introduction, abstract,
-        contribution and provenance account last, with no stronger informal claim. Supply one coherent unit with
-        its authoritative statement surface and final proof contents.
-    id: introduction-planning-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.introduction-planning-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: introduction-plan-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: introduction-plan-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.introduction-plan-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-introduction-plan'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.introduction-plan-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-plan-{{ context.run_id }}'
-      MR_STAGE: write
-    id: introduction-plan-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - env:
-      MR_UNIT_COUNT: '{{ steps.introduction-plan-check.output.data.items | length | to_json }}'
-    id: introduction-require-unit-count
-    run: test "$MR_UNIT_COUNT" -eq 1
-    strict: true
-    timeout: 30
-    type: shell
-  - id: introduction-units
-    items: '{{ steps.introduction-plan-check.output.data.items }}'
-    max_concurrency: 4
-    step:
-      id: introduction-unit
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{{ item | to_json }}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-introduction-{{ item.scope_id }}'
-      type: workflow
-      workflow: mr-section
-    type: fan-out
-  - id: introduction-join
-    output: {}
-    type: fan-in
-    wait_for:
-    - introduction-units
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.introduction-plan-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '{{ steps.introduction-units.output.results | to_json }}'
-      MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect
-        every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of
-        every fixed statement-surface clause. Return accepted only when the phase obligations and required unit
-        examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original
-        target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh
-        clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader
-        examinations after this integration.
-    id: introduction-integration-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.introduction-integration-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: introduction-integrate-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: introduction-integrate-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.introduction-integrate-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-introduction-integrate'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.introduction-integrate-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-integrate-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: introduction-integrate-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  type: if
-- condition: '{{ steps.introduction-integrate-check.output.data.decision == ''accepted'' }}'
-  id: read-complete-manuscript
-  then:
-  - env:
-      MR_ANCHOR_JSON: '{{ steps.introduction-integrate-check.output.data | to_json }}'
-      MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
-      MR_ROWS_JSON: '[]'
-      MR_TASK: Examine the actual final integrated manuscript against its fixed statement surface and source proof.
-        Read all requested deliverables and resolve cross-unit definitions, deductions, clauses and explanatory
-        assertions. Preserve the precise unresolved question if source mathematics requires repair.
-    id: whole-manuscript-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-    strict: true
-    timeout: 60
-    type: shell
-  - id: whole-manuscript-review
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{{ steps.whole-manuscript-context.output.data | to_json }}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-whole-manuscript'
-    type: workflow
-    workflow: mr-manuscript-review
-  - condition: '{{ steps.whole-manuscript-review.output.decision == ''repair'' and steps.whole-manuscript-review.output.next-action
-      == ''explain'' }}'
-    id: repair-integrated-manuscript
-    then:
-    - env:
-        MR_ANCHOR_JSON: '{{ steps.introduction-integrate-check.output.data | to_json }}'
-        MR_BASE_JSON: '{{ steps.whole-manuscript-context.output.data | to_json }}'
-        MR_ROWS_JSON: '{{ [steps.whole-manuscript-review.output] | to_json }}'
-        MR_TASK: Repair the exact findings in the entire integrated manuscript. Preserve the fixed target, approved
-          statement surface, all proof units and source correspondences. Make the complete correction in a proposal,
-          integrate it, and obtain current independent examinations. Do not substitute a repaired isolated section
-          for the full required manuscript.
-      id: whole-repair-context
-      output_format: json
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
-      strict: true
-      timeout: 60
-      type: shell
-    - id: whole-manuscript-repair
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{{ steps.whole-repair-context.output.data | to_json }}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-whole-repair'
-      type: workflow
-      workflow: mr-section
-    type: if
-  type: if
+schema_version: "1.0"
 workflow:
-  description: Independent statement drafts and clause reconciliation, diagnostic sections, introduction last, and
-    distinct examinations of the integrated manuscript.
   id: mr-exposition
   name: Mathematical exposition
   version: 0.1.1
+  description: Independent statement drafts and clause reconciliation, diagnostic sections, introduction last, and distinct examinations of the integrated manuscript.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+  scope_id:
+    type: string
+    default: campaign
+steps:
+  - id: bind
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{{ inputs.input_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_RESULT_JSON: '[]'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: integrate
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
+  - workflow: mr-statement-surface
+    id: statement-surface
+    type: workflow
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      input_json: '{{ inputs.input_json }}'
+      integration: '{{ inputs.integration }}'
+      scope_id: '{{ inputs.scope_id }}-statements'
+  - id: opening-after-accepted-prerequisite
+    type: if
+    condition: '{{ steps.statement-surface.output.decision == ''clear'' }}'
+    then:
+      - id: opening-planning-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: "null"
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '[]'
+          MR_TASK: Use the independently reconciled and clause-audited statement surface. Plan the opening as one coherent unit with necessary definitions, principal statements, exact deduction of the original target and proof architecture. Carry the source proof and subject.statement_surface into the section task. Do not redraft the mathematical contract while writing prose.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: opening-plan-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.opening-planning-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_RETURNS_TO: one-unit
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: opening-plan-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.opening-plan-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-opening-plan'
+      - id: opening-plan-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.opening-plan-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+      - id: opening-require-unit-count
+        type: shell
+        strict: true
+        timeout: 30
+        env:
+          MR_UNIT_COUNT: '{{ steps.opening-plan-check.output.data.items | length | to_json }}'
+        run: test "$MR_UNIT_COUNT" -eq 1
+      - id: opening-units
+        type: fan-out
+        items: '{{ steps.opening-plan-check.output.data.items }}'
+        max_concurrency: 4
+        step:
+          workflow: mr-section
+          id: opening-unit
+          type: workflow
+          input:
+            campaign_dir: '{{ inputs.campaign_dir }}'
+            input_json: '{{ item | to_json }}'
+            integration: '{{ inputs.integration }}'
+            scope_id: '{{ inputs.scope_id }}-opening-{{ item.scope_id }}'
+      - id: opening-join
+        type: fan-in
+        output: {}
+        wait_for:
+          - opening-units
+      - id: opening-integration-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.opening-plan-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '{{ steps.opening-units.output.results | to_json }}'
+          MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of every fixed statement-surface clause. Return accepted only when the phase obligations and required unit examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader examinations after this integration.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: opening-integrate-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.opening-integration-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: opening-integrate-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.opening-integrate-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-opening-integrate'
+      - id: opening-integrate-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.opening-integrate-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - id: pilots-after-accepted-prerequisite
+    type: if
+    condition: '{{ steps.opening-integrate-check.output.data.decision == ''accepted'' }}'
+    then:
+      - id: pilots-planning-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.opening-integrate-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '[]'
+          MR_TASK: Plan the most diagnostic pilot proof units, up to two when the manuscript has that many distinct difficult units. Test the intended detail standard, notation, clause correspondence and difficult interfaces before expanding the manuscript. Return only actual pilot units, with authoritative sources, fixed statement surface and consumer interfaces in every item.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: pilots-plan-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.pilots-planning-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_RETURNS_TO: pilot-units
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: pilots-plan-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.pilots-plan-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-pilots-plan'
+      - id: pilots-plan-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.pilots-plan-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+      - id: pilots-require-unit-count
+        type: shell
+        strict: true
+        timeout: 30
+        env:
+          MR_UNIT_COUNT: '{{ steps.pilots-plan-check.output.data.items | length | to_json }}'
+        run: test "$MR_UNIT_COUNT" -le 2
+      - id: pilots-units
+        type: fan-out
+        items: '{{ steps.pilots-plan-check.output.data.items }}'
+        max_concurrency: 4
+        step:
+          workflow: mr-section
+          id: pilots-unit
+          type: workflow
+          input:
+            campaign_dir: '{{ inputs.campaign_dir }}'
+            input_json: '{{ item | to_json }}'
+            integration: '{{ inputs.integration }}'
+            scope_id: '{{ inputs.scope_id }}-pilots-{{ item.scope_id }}'
+      - id: pilots-join
+        type: fan-in
+        output: {}
+        wait_for:
+          - pilots-units
+      - id: pilots-integration-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.pilots-plan-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '{{ steps.pilots-units.output.results | to_json }}'
+          MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of every fixed statement-surface clause. Return accepted only when the phase obligations and required unit examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader examinations after this integration.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: pilots-integrate-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.pilots-integration-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: pilots-integrate-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.pilots-integrate-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-pilots-integrate'
+      - id: pilots-integrate-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.pilots-integrate-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - id: body-after-accepted-prerequisite
+    type: if
+    condition: '{{ steps.pilots-integrate-check.output.data.decision == ''accepted'' }}'
+    then:
+      - id: body-planning-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.pilots-integrate-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '[]'
+          MR_TASK: Partition the remaining actual dependency closure into mathematically coherent proof units with exact producer/consumer interfaces. Use the compiler-derived closure for formal sources, and inspect the proof dependencies for informal sources. Return only runnable remaining proof sections, carrying sources, the fixed statement surface and lessons from the pilots into each item.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: body-plan-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.body-planning-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-body-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: body-plan-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.body-plan-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-body-plan'
+      - id: body-plan-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.body-plan-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-body-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+      - id: body-units
+        type: fan-out
+        items: '{{ steps.body-plan-check.output.data.items }}'
+        max_concurrency: 4
+        step:
+          workflow: mr-section
+          id: body-unit
+          type: workflow
+          input:
+            campaign_dir: '{{ inputs.campaign_dir }}'
+            input_json: '{{ item | to_json }}'
+            integration: '{{ inputs.integration }}'
+            scope_id: '{{ inputs.scope_id }}-body-{{ item.scope_id }}'
+      - id: body-join
+        type: fan-in
+        output: {}
+        wait_for:
+          - body-units
+      - id: body-integration-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.body-plan-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '{{ steps.body-units.output.results | to_json }}'
+          MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of every fixed statement-surface clause. Return accepted only when the phase obligations and required unit examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader examinations after this integration.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: body-integrate-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.body-integration-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-body-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: body-integrate-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.body-integrate-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-body-integrate'
+      - id: body-integrate-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.body-integrate-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-body-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - id: introduction-after-accepted-prerequisite
+    type: if
+    condition: '{{ steps.body-integrate-check.output.data.decision == ''accepted'' }}'
+    then:
+      - id: introduction-planning-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.body-integrate-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '[]'
+          MR_TASK: The principal statements and proof sections are fixed and examined. Plan the introduction, abstract, contribution and provenance account last, with no stronger informal claim. Supply one coherent unit with its authoritative statement surface and final proof contents.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: introduction-plan-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.introduction-planning-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_RETURNS_TO: one-unit
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: introduction-plan-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.introduction-plan-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-introduction-plan'
+      - id: introduction-plan-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.introduction-plan-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-plan-{{ context.run_id }}'
+          MR_STAGE: write
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+      - id: introduction-require-unit-count
+        type: shell
+        strict: true
+        timeout: 30
+        env:
+          MR_UNIT_COUNT: '{{ steps.introduction-plan-check.output.data.items | length | to_json }}'
+        run: test "$MR_UNIT_COUNT" -eq 1
+      - id: introduction-units
+        type: fan-out
+        items: '{{ steps.introduction-plan-check.output.data.items }}'
+        max_concurrency: 4
+        step:
+          workflow: mr-section
+          id: introduction-unit
+          type: workflow
+          input:
+            campaign_dir: '{{ inputs.campaign_dir }}'
+            input_json: '{{ item | to_json }}'
+            integration: '{{ inputs.integration }}'
+            scope_id: '{{ inputs.scope_id }}-introduction-{{ item.scope_id }}'
+      - id: introduction-join
+        type: fan-in
+        output: {}
+        wait_for:
+          - introduction-units
+      - id: introduction-integration-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.introduction-plan-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '{{ steps.introduction-units.output.results | to_json }}'
+          MR_TASK: Integrate this phase plan and examined unit proposals into the actual versioned manuscript. Inspect every unit disposition, reconcile producer/consumer uses, and record the actual manuscript destination of every fixed statement-surface clause. Return accepted only when the phase obligations and required unit examinations are clear. A failed section or mathematical gap returns to its exact owner. Preserve the original target and the approved subject.statement_surface bytes; changing its mathematical clauses requires a fresh clause audit. The final assembled manuscript will receive source-fidelity, prose, ownership and cold-reader examinations after this integration.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - id: introduction-integrate-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.introduction-integration-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: introduction-integrate-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.introduction-integrate-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-introduction-integrate'
+      - id: introduction-integrate-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.introduction-integrate-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-integrate-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - id: read-complete-manuscript
+    type: if
+    condition: '{{ steps.introduction-integrate-check.output.data.decision == ''accepted'' }}'
+    then:
+      - id: whole-manuscript-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: '{{ steps.introduction-integrate-check.output.data | to_json }}'
+          MR_BASE_JSON: '{{ steps.statement-surface.output.input-json }}'
+          MR_ROWS_JSON: '[]'
+          MR_TASK: Examine the actual final integrated manuscript against its fixed statement surface and source proof. Read all requested deliverables and resolve cross-unit definitions, deductions, clauses and explanatory assertions. Preserve the precise unresolved question if source mathematics requires repair.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+      - workflow: mr-manuscript-review
+        id: whole-manuscript-review
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{{ steps.whole-manuscript-context.output.data | to_json }}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-whole-manuscript'
+      - id: repair-integrated-manuscript
+        type: if
+        condition: '{{ steps.whole-manuscript-review.output.decision == ''repair'' and steps.whole-manuscript-review.output.next-action == ''explain'' }}'
+        then:
+          - id: whole-repair-context
+            type: shell
+            strict: true
+            timeout: 60
+            output_format: json
+            env:
+              MR_ANCHOR_JSON: '{{ steps.introduction-integrate-check.output.data | to_json }}'
+              MR_BASE_JSON: '{{ steps.whole-manuscript-context.output.data | to_json }}'
+              MR_ROWS_JSON: '{{ [steps.whole-manuscript-review.output] | to_json }}'
+              MR_TASK: Repair the exact findings in the entire integrated manuscript. Preserve the fixed target, approved statement surface, all proof units and source correspondences. Make the complete correction in a proposal, integrate it, and obtain current independent examinations. Do not substitute a repaired isolated section for the full required manuscript.
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context planning'
+          - workflow: mr-section
+            id: whole-manuscript-repair
+            type: workflow
+            input:
+              campaign_dir: '{{ inputs.campaign_dir }}'
+              input_json: '{{ steps.whole-repair-context.output.data | to_json }}'
+              integration: '{{ inputs.integration }}'
+              scope_id: '{{ inputs.scope_id }}-whole-repair'
+outputs:
+  decision:
+    value: '{{ steps.whole-manuscript-repair.output.decision | default(steps.whole-manuscript-review.output.decision) | default(steps.introduction-integrate-check.output.data.decision) | default(steps.body-integrate-check.output.data.decision) | default(steps.pilots-integrate-check.output.data.decision) | default(steps.opening-integrate-check.output.data.decision) | default(steps.statement-surface.output.decision) }}'
+  input-json:
+    value: '{{ steps.whole-manuscript-repair.output.input-json | default(steps.whole-manuscript-review.output.input-json) | default(steps.introduction-integrate-check.output.data.continuation_json) | default(steps.body-integrate-check.output.data.continuation_json) | default(steps.pilots-integrate-check.output.data.continuation_json) | default(steps.opening-integrate-check.output.data.continuation_json) | default(steps.statement-surface.output.input-json) }}'
+  items:
+    value: '{{ steps.whole-manuscript-repair.output.items | default(steps.whole-manuscript-review.output.items) | default(steps.introduction-integrate-check.output.data.items) | default(steps.body-integrate-check.output.data.items) | default(steps.pilots-integrate-check.output.data.items) | default(steps.opening-integrate-check.output.data.items) | default(steps.statement-surface.output.items) }}'
+  material-json:
+    value: '{{ steps.whole-manuscript-repair.output.report-material | default(steps.whole-manuscript-review.output.report-material) | default(steps.introduction-integrate-check.output.data.report_material) | default(steps.body-integrate-check.output.data.report_material) | default(steps.pilots-integrate-check.output.data.report_material) | default(steps.opening-integrate-check.output.data.report_material) | default(steps.statement-surface.output.report-material) | to_json }}'
+  materials:
+    value: '{{ steps.whole-manuscript-repair.output.materials | default(steps.whole-manuscript-review.output.materials) | default(steps.introduction-integrate-check.output.data.materials) | default(steps.body-integrate-check.output.data.materials) | default(steps.pilots-integrate-check.output.data.materials) | default(steps.opening-integrate-check.output.data.materials) | default(steps.statement-surface.output.materials) }}'
+  next-action:
+    value: '{{ steps.whole-manuscript-repair.output.next-action | default(steps.whole-manuscript-review.output.next-action) | default(steps.introduction-integrate-check.output.data.next_action) | default(steps.body-integrate-check.output.data.next_action) | default(steps.pilots-integrate-check.output.data.next_action) | default(steps.opening-integrate-check.output.data.next_action) | default(steps.statement-surface.output.next-action) }}'
+  next-input-json:
+    value: '{{ steps.whole-manuscript-repair.output.next-input-json | default(steps.whole-manuscript-review.output.next-input-json) | default(steps.introduction-integrate-check.output.data.next_input_json) | default(steps.body-integrate-check.output.data.next_input_json) | default(steps.pilots-integrate-check.output.data.next_input_json) | default(steps.opening-integrate-check.output.data.next_input_json) | default(steps.statement-surface.output.next-input-json) }}'
+  packet-path:
+    value: '{{ steps.whole-manuscript-repair.output.packet-path | default(steps.whole-manuscript-review.output.packet-path) | default(steps.introduction-integrate-check.output.data.packet_path) | default(steps.body-integrate-check.output.data.packet_path) | default(steps.pilots-integrate-check.output.data.packet_path) | default(steps.opening-integrate-check.output.data.packet_path) | default(steps.statement-surface.output.packet-path) }}'
+  receipt-path:
+    value: '{{ steps.whole-manuscript-repair.output.receipt-path | default(steps.whole-manuscript-review.output.receipt-path) | default(steps.introduction-integrate-check.output.data.receipt_path) | default(steps.body-integrate-check.output.data.receipt_path) | default(steps.pilots-integrate-check.output.data.receipt_path) | default(steps.opening-integrate-check.output.data.receipt_path) | default(steps.statement-surface.output.receipt-path) }}'
+  report-material:
+    value: '{{ steps.whole-manuscript-repair.output.report-material | default(steps.whole-manuscript-review.output.report-material) | default(steps.introduction-integrate-check.output.data.report_material) | default(steps.body-integrate-check.output.data.report_material) | default(steps.pilots-integrate-check.output.data.report_material) | default(steps.opening-integrate-check.output.data.report_material) | default(steps.statement-surface.output.report-material) }}'
+  result:
+    value: '{{ steps.whole-manuscript-repair.output.result | default(steps.whole-manuscript-review.output.result) | default(steps.introduction-integrate-check.output.data.result) | default(steps.body-integrate-check.output.data.result) | default(steps.pilots-integrate-check.output.data.result) | default(steps.opening-integrate-check.output.data.result) | default(steps.statement-surface.output.result) }}'
+  result-path:
+    value: '{{ steps.whole-manuscript-repair.output.result-path | default(steps.whole-manuscript-review.output.result-path) | default(steps.introduction-integrate-check.output.data.result_path) | default(steps.body-integrate-check.output.data.result_path) | default(steps.pilots-integrate-check.output.data.result_path) | default(steps.opening-integrate-check.output.data.result_path) | default(steps.statement-surface.output.result-path) }}'
+  scope-id:
+    value: '{{ steps.whole-manuscript-repair.output.scope-id | default(steps.whole-manuscript-review.output.scope-id) | default(steps.introduction-integrate-check.output.data.scope_id) | default(steps.body-integrate-check.output.data.scope_id) | default(steps.pilots-integrate-check.output.data.scope_id) | default(steps.opening-integrate-check.output.data.scope_id) | default(steps.statement-surface.output.scope-id) }}'
+  state:
+    value: '{{ steps.whole-manuscript-repair.output.state | default(steps.whole-manuscript-review.output.state) | default(steps.introduction-integrate-check.output.data.state) | default(steps.body-integrate-check.output.data.state) | default(steps.pilots-integrate-check.output.data.state) | default(steps.opening-integrate-check.output.data.state) | default(steps.statement-surface.output.state) }}'
+  subject:
+    value: '{{ steps.whole-manuscript-repair.output.subject | default(steps.whole-manuscript-review.output.subject) | default(steps.introduction-integrate-check.output.data.subject) | default(steps.body-integrate-check.output.data.subject) | default(steps.pilots-integrate-check.output.data.subject) | default(steps.opening-integrate-check.output.data.subject) | default(steps.statement-surface.output.subject) }}'

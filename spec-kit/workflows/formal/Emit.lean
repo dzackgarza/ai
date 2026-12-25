@@ -195,7 +195,9 @@ private def entry (w : Workflow) : Lean.Json :=
     ("document", w.document), ("parameters", Lean.toJson w.parameters),
     ("inputOrder", Lean.toJson (w.inputs.map Input.key)),
     ("research", Lean.toJson w.research), ("prose", Lean.toJson w.prose),
-    ("guarded", Lean.toJson w.guarded), ("recovery", Lean.toJson w.recovery),
+    ("guarded", Lean.toJson w.guarded),
+    ("clerkReviews", Lean.toJson (w.reviews true)), ("sessionReviews", Lean.toJson (w.reviews false)),
+    ("recovery", Lean.toJson w.recovery),
     ("exhaustion", Lean.toJson w.exhaustion), ("steps", Lean.toJson w.code.ids),
     ("cost", Lean.toJson w.code.cost)]
 
@@ -237,6 +239,8 @@ def compileWorkflows (shared : List (String × Workflow)) (ext : List (String ×
     IO.ofExcept w.validate
     IO.ofExcept (checkWorkflowFlow w)
     unless w.mandates do throw (IO.userError s!"{w.id} permits a mandatory step to be skipped")
+    if let some broken := w.guarantees.find? (!·.held w.code) then
+      throw (IO.userError s!"{w.id} can complete a run in which this does not hold: {broken.says} {broken.counterexample w.code}")
   let native := shared.map Prod.snd
   let routes := native.flatMap fun w => w.recovery.map fun step => (w.id, step)
   let research := (native.filter (·.research)).map (·.id)

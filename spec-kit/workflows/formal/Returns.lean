@@ -59,6 +59,11 @@ def sinceDelivery (delivered entry : Json) : Json :=
   else if get delivered "step" == get entry "step" && get delivered "updated" == get entry "updated" then .str "unchanged"
   else .str "changed"
 
+/-- The last record of a run names another repository, checkout or work unit than its lane now. -/
+def reassigned (prior entry : Json) (repository checkout : String) : Bool :=
+  truthy prior && (get prior "repository" != .str repository || get prior "checkout" != .str checkout
+    || get prior "work_unit" != get entry "work_unit")
+
 def inspect (cycle : String) : IO Json := do
   let runs : System.FilePath := ".specify/workflows/runs"
   let root := runs / cycle
@@ -95,8 +100,7 @@ def inspect (cycle : String) : IO Json := do
         for (run, _) in entries (get (get (get approval "output") "data") "targets") do
           if !history.any (·.1 == run) && !pending.any (·.1 == run) then
             pending := pending ++ [(run, directory.toString)]
-  let active := ((entries (get decided "decisions")).filter fun decision => get decision.2 "kind" != .str "wait").map
-    fun decision => text (get decision.2 "repository")
+  let active := (Cycle.acting (entries (get decided "decisions"))).map fun decision => text (get decision.2 "repository")
   if active.length != active.eraseDups.length then refused "Multiple competing actions for one repository"
   let mut holds : List Json := []
   for key in (rows (get decided "recover")).map text do
@@ -116,8 +120,7 @@ def inspect (cycle : String) : IO Json := do
       && get note.2 "checkout" == .str checkout && get note.2 "work_unit" == get entry "work_unit").map (·.2)
     let records := (history.filter (·.1 == run)).map (·.2)
     let prior := records.head?.getD .null
-    if truthy prior && (get prior "repository" != .str repository || get prior "checkout" != .str checkout
-        || get prior "work_unit" != get entry "work_unit") then
+    if reassigned prior entry repository checkout then
       refused ("Changed assignment for " ++ run)
     let stated := get prior "delivered_state"
     let delivered := if truthy prior && truthy (get prior "delivery") && !truthy stated then

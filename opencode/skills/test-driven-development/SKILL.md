@@ -78,7 +78,8 @@ Use the focused execution contract in `AGENTS.global.md` and
 [[test-guidelines/SKILL|test-guidelines]]. Select one exact case or one small relevant
 file with `just test-file FILE [CASE]`; inspect the recipe and preload before running.
 Dependency installation, builds, and live-service preparation are explicit prerequisites,
-not per-test side effects. The default process budget is 60 seconds. Record a measured
+not per-test side effects. `docs/feedback-loops.md` of the `ai` repository explains how to
+select a check by its total cost. Record a measured
 reason and bound for a required slower scenario in the existing plan.
 
 Run once red, then once after the fix. Read the complete saved failure before another
@@ -415,7 +416,7 @@ delegate_task(
     External-tool uncertainty: known-solution-first.
 
     Project test command: just test-file [exact file] [exact case]
-    Budget: one red run, one post-fix run; 60 seconds per process.
+    Budget: one red run, one post-fix run, with the bound of the focused recipe.
     Failure: preserve/read the complete log before changing a hypothesis or rerunning.
     Log destination: [existing ignored test-log path]
     Build/install owner: [coordinator or named worker]; prepare only invalidated inputs.

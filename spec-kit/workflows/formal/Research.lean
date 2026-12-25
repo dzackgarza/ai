@@ -1,5 +1,6 @@
 import Contract
 import Collect
+import Receiving
 
 open Lean
 
@@ -13,6 +14,9 @@ def reject {α : Type} (message : String) : IO α := throw (IO.userError message
 
 def demand (condition : Bool) (message : String) : IO Unit := do
   unless condition do reject message
+
+def demandAll (checks : List (Bool × String)) : IO Unit := do
+  if let some message := refusal checks then reject message
 
 def record (value : Json) (label : String) : IO Json :=
   match value with
@@ -51,18 +55,21 @@ def isFile (path : String) : IO Bool := do
   let file : System.FilePath := path
   return (← file.pathExists) && !(← file.isDir)
 
+def unique : IO String := do
+  return (strip (← IO.FS.readFile "/proc/sys/kernel/random/uuid")).replace "-" ""
+
+/-- Write a new record. The record is complete when its name exists, also if the process stops. -/
 def saveNew (path : String) (value : Json) : IO Unit := do
   let file : System.FilePath := path
   if let some parent := file.parent then IO.FS.createDirAll parent
   demand (!(← file.pathExists)) s!"File exists: {path}"
-  IO.FS.writeFile file (value.pretty ++ "\n")
+  let pending := s!"{path}.{← unique}.pending"
+  IO.FS.writeFile pending (value.pretty ++ "\n")
+  IO.FS.rename pending file
 
 def now : IO String := do
   let out ← IO.Process.output { cmd := "date", args := #["-u", "+%Y-%m-%dT%H:%M:%S.%6N+00:00"] }
   return strip out.stdout
-
-def unique : IO String := do
-  return (strip (← IO.FS.readFile "/proc/sys/kernel/random/uuid")).replace "-" ""
 
 def resolve (path : String) : IO String := do
   let out ← IO.Process.output { cmd := "realpath", args := #["-m", "--", path] }
@@ -99,6 +106,11 @@ theorem scopeChars_bounded {name : List Char} (ok : scopeChars name = true) :
     omega
 
 def scopeId (name : String) : Bool := scopeChars name.toList
+
+/-- The workflows compose a scope from the scope of the parent, a scope_id and a run id, so its length
+has no bound. A longer one keeps its start and gets the digest of the whole. -/
+def bounded (name digest : String) : String :=
+  if name.length ≤ 160 then name else String.ofList (name.toList.take 95) ++ "-" ++ digest
 
 def identifier (part : String) : Bool :=
   match part.toList with
@@ -138,7 +150,8 @@ def parsed (name fallback : String) : IO Json := do
 
 def environment (root : String) : IO Scope := do
   let campaign ← resolve (← setting "MR_CAMPAIGN_DIR")
-  let scope ← setting "MR_SCOPE_ID"
+  let composed ← setting "MR_SCOPE_ID"
+  let scope := bounded composed (← valueDigest composed)
   let stage ← setting "MR_STAGE"
   demand (scopeId scope) "Invalid scope ID"
   let stated ← record (← parsed "MR_INPUT_JSON" "{}") "MR_INPUT_JSON"
@@ -159,10 +172,18 @@ def validateValue (root : String) (value : Json) (schema : String) : IO Unit :=
     handle.flush
     validate root path.toString schema
 
+/-- A review round needs one integration, and `campaign_rounds` limits the integrations. The rounds that the review
+loop admits are limited by `review_rounds` and by one round more than the repairs. -/
+def roundsCovered (campaign review repair : Nat) : Bool := min review (repair + 1) ≤ campaign
+
 def contractAt (root campaign : String) : IO Bound := do
   let path := campaign ++ "/contract.json"
   let contract ← loadRecord path
   validate root path "contract.schema.json"
+  let limits ← record (← field contract "bounds") "bounds"
+  let limit := fun (name : String) => ((get limits name).getNat?.toOption).getD 0
+  demand (roundsCovered (limit "campaign_rounds") (limit "review_rounds") (limit "repair_rounds"))
+    s!"campaign_rounds is {limit "campaign_rounds"}. Each review round needs one integration: raise it to at least {min (limit "review_rounds") (limit "repair_rounds" + 1)}, or lower review_rounds or repair_rounds"
   let project ← resolve (← string (← field contract "project_root") "project_root")
   demand (← System.FilePath.isDir project) s!"Missing project: {project}"
   let sources ← (← array (← field contract "source_roots") "source_roots").mapM fun value => do
@@ -179,6 +200,14 @@ def policyAt (root stage : String) : IO Json := do
   demand (has policies stage) s!"Unknown research stage: {stage}"
   record (get policies stage) stage
 
+/-- The allowance of a stage that has used some of its iterations, as the packet and the context record it. -/
+def granted (used limit : Nat) : Json :=
+  Json.mkObj [("iteration", (used + 1 : Nat)), ("iteration_limit", limit),
+    ("remaining", remaining used limit), ("available", available used limit)]
+
+/-- Whether an allowance lets the stage start one more iteration. -/
+def grants (budget : Json) : Bool := get budget "available" == .bool true
+
 def allowance (root campaign scope stage : String) (bounds : Json) : IO Json := do
   let directory : System.FilePath := campaign ++ "/packets/" ++ scope
   let mut used := 0
@@ -189,9 +218,7 @@ def allowance (root campaign scope stage : String) (bounds : Json) : IO Json := 
   let bound := get (← policyAt root stage) "bound"
   let stated ← if truthy bound then field bounds (text bound) else pure (1 : Json)
   let some limit := stated.getNat?.toOption | reject "The stage allowance must be an integer"
-  let iteration : Nat := used + 1
-  return Json.mkObj [("iteration", iteration), ("iteration_limit", limit),
-    ("remaining", remaining used limit), ("available", available used limit)]
+  return granted used limit
 
 def receiptPaths (value : Json) : IO (List String) := do
   (← array value "receipts").mapM fun item => do resolve (← string item "receipt path")
@@ -202,6 +229,12 @@ def subjectFields : List String :=
 def subjectKinds : List (String × String) :=
   [("statement", "statement"), ("proof", "candidate_proof"), ("formal_target", "formal_target"),
     ("formal_proof", "formal_proof"), ("manuscript", "manuscript"), ("statement_surface", "statement_surface")]
+
+/-- The part of the subject that a stage may not read and whose content the given file repeats. A file that the
+subject also presents as a part which the stage may read is no copy: a manuscript can be the proof. -/
+def withheld (allowed : List String) (fingerprints : Json) (digest : String) : Option String :=
+  let repeated := subjectKinds.filter fun part => get fingerprints part.1 == .str digest
+  if repeated.any (allowed.contains ·.2) then none else (repeated.head?).map (·.1)
 
 def subjectFingerprints (subject : Json) (base : String) (roots : List String) : IO Json := do
   let mut found : List (String × Json) := []
@@ -247,8 +280,12 @@ partial def subjects (change : Json → IO Json) (result : Json) : IO Json := do
   if has result "items" then out := out.setObjVal! "items" (.arr items.toArray)
   return out
 
-partial def verifyReceipt (stated campaign : String) (active : List String := []) : IO Json := do
+/-- Check a receipt and everything that it depends on. `done` holds the receipts that were checked before.
+Each receipt is checked once, so the cost grows with the number of receipts and not with the number of paths. -/
+partial def verifiedReceipt (campaign : String) (active : List String) (done : List (String × Json))
+    (stated : String) : IO (List (String × Json) × Json) := do
   let path ← resolve stated
+  if let some receipt := done.lookup path then return (done, receipt)
   demand (inside path [campaign ++ "/receipts"]) s!"Not a campaign receipt: {path}"
   demand (!active.contains path) "Circular receipt dependency"
   let receipt ← loadRecord path
@@ -266,9 +303,19 @@ partial def verifyReceipt (stated campaign : String) (active : List String := []
     let original ← string (← field artifact "source") "source"
     unless (← isFile original) && Json.str (← fileDigest original) == (← field artifact "sha256") do
       reject s!"Stale input: {original}. Reopen only its affected uses."
+  let mut checked := done
   for dependency in ← receiptPaths (← field receipt "receipts") do
-    discard <| verifyReceipt dependency campaign (path :: active)
-  return receipt
+    checked := (← verifiedReceipt campaign (path :: active) checked dependency).1
+  return ((path, receipt) :: checked, receipt)
+
+def verifyReceipts (paths : List String) (campaign : String) : IO (List Json) := do
+  let mut done : List (String × Json) := []
+  let mut receipts : List Json := []
+  for path in paths do
+    let (checked, receipt) ← verifiedReceipt campaign [] done path
+    done := checked
+    receipts := receipts ++ [receipt]
+  return receipts
 
 def native (project : String) (seconds : Nat) (arguments : Array String) : IO IO.Process.Output := do
   let out ← IO.Process.output
@@ -341,14 +388,22 @@ def packet (root : String) : IO Json := do
   let roots := bound.roots
   let policy ← policyAt scope.root stage
   let bounds ← record (← field contract "bounds") "bounds"
+  let shelf := s!"{campaign}/packets/{scope.scope}"
+  IO.FS.createDirAll shelf
+  let turn ← IO.FS.Handle.mk s!"{shelf}/{stage}.lock" .append
+  turn.lock
   let budget ← allowance scope.root campaign scope.scope stage bounds
-  demand (get budget "available" == .bool true) s!"The {stage} iteration exceeds its authorized bound"
+  demand (grants budget) s!"The {stage} iteration exceeds its authorized bound"
   let role ← string (← field policy "role") "role"
+  let returnsTo := (← IO.getEnv "MR_RETURNS_TO").getD ""
+  let receiver := Receiving.step returnsTo
+  demand (returnsTo == "" || receiver.isSome) s!"No step receives a return as '{returnsTo}'"
   let mut inputs := scope.inputs
   if has inputs "role" then demand (get inputs "role" == .str role) s!"Stage {stage} requires {role}"
   let dependencies ← receiptPaths (fetch inputs "receipts" nothing)
-  let verified ← dependencies.mapM (verifyReceipt · campaign)
+  let verified ← verifyReceipts dependencies campaign
   let mut subject ← record (fetch inputs "subject" empty) "subject"
+  if receiver == some .examinations then demandAll (Receiving.examinable subject)
   let binding := get inputs "formal_binding"
   if binding != .null then validateValue scope.root binding "proof-binding.schema.json"
   let target ← record (← field contract "target") "target"
@@ -389,8 +444,10 @@ def packet (root : String) : IO Json := do
     seen := (source, kind) :: seen
     let copy := s!"{inputDirectory}/{padded index}-{baseName source}"
     frozenCopy source copy
-    listed := listed ++ [Json.mkObj [("source", source), ("path", copy), ("kind", kind),
-      ("sha256", .str (← fileDigest copy))]]
+    let digest ← fileDigest copy
+    if let some part := withheld allowed hashes digest then
+      reject s!"{stage} may not read the {part} of its subject, and the {kind} {source} has the same content"
+    listed := listed ++ [Json.mkObj [("source", source), ("path", copy), ("kind", kind), ("sha256", .str digest)]]
   let mut authors : List String := []
   for item in verified do
     if authoring.contains (text (get item "stage")) then
@@ -425,6 +482,7 @@ def packet (root : String) : IO Json := do
     | none => pure Json.null
   let manifest := Json.mkObj [
     ("format", 1), ("packet_id", id), ("job_id", id), ("scope_id", scope.scope), ("stage", stage), ("role", role),
+    ("returns_to", returnsTo),
     ("native_run_id", .str ((← IO.getEnv "MR_NATIVE_RUN_ID").getD "")),
     ("contract_path", contractPath), ("contract_digest", .str (← fileDigest contractPath)),
     ("target_digest", ← field target "sha256"), ("created_at", .str (← now)), ("materials", .arr listed.toArray),
@@ -440,6 +498,7 @@ def packet (root : String) : IO Json := do
     ("receipt_context", fetch policy "receipt_context" "integrity-only")]
   let manifestDigest ← valueDigest manifest
   saveNew (directory ++ "/manifest.json") (manifest.setObjVal! "digest" (.str manifestDigest))
+  turn.unlock
   saveNew s!"{campaign}/assignments/{id}.json" inputs
   let decisions ← array (← field policy "decisions") "decisions"
   saveNew (directory ++ "/result-template.json") (Json.mkObj [
@@ -460,6 +519,7 @@ def packet (root : String) : IO Json := do
     ++ "Preserve the assigned target. Copy the JSON structure in "
     ++ s!"{tick}{directory}/result-template.json{tick} to {tick}{outputDirectory}/result.json{tick} and complete it. "
     ++ s!"Allowed decisions: {", ".intercalate (decisions.map str)}. "
+    ++ "Give each item its own scope_id. A subject with a proof also has its statement and its dependencies: the list of the files that it relies on, or an empty list. "
     ++ "Every decision needs the substantive report and its evidence; no vote, confidence, or subprocess exit establishes mathematics. "
     ++ "Paths in report/evidence refer to files in this output directory. Do not include hidden reasoning; provide the mathematical argument.\n\n"
     ++ "Read only the context authorized for this role; material permitted to another role is not permission for this assignment. "
@@ -530,6 +590,8 @@ def outputRecord (root receiptPath : String) (receipt : Json) : IO Json := do
     ("continuation_json", .str (Contract.canonical continuation)),
     ("next_input_json", .str (Contract.canonical next))]
 
+/-- Checks a return and freezes it with a receipt. A receipt directory without its receipt is what an
+interrupted check left; no record refers to it, so it is made again. -/
 def check (root : String) (freeze : Bool := true) : IO Json := do
   let scope ← environment root
   let campaign := scope.campaign
@@ -562,7 +624,7 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
       "A claimant may not supply its independent review"
   let dependencies := ((← receiptPaths (← field manifest "receipts"))
     ++ (← receiptPaths (← field stated "dependencies"))).eraseDups
-  for path in dependencies do discard <| verifyReceipt path campaign
+  discard <| verifyReceipts dependencies campaign
   let report ← existing (← field stated "report") out [out]
   demand ((← System.FilePath.metadata report).byteSize > 0) "The mathematical report is empty"
   for raw in ← array (← field stated "evidence") "evidence" do
@@ -575,6 +637,8 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
     demand (has merged "statement") "This disposition requires the exact statement artifact"
   if (← array (fetch policy "proof_required" nothing) "proof_required").contains decision then
     demand (has merged "proof") "This disposition requires the candidate argument artifact"
+  let independent := truthy (← field policy "independent")
+  if !independent && has merged "proof" then demandAll (Receiving.examinable merged)
   if stage == "formalize" && decision == "candidate" then
     demand (has merged "formal_target" && has merged "formal_proof")
       "Formalization requires the exact formal statement and formal proof artifacts"
@@ -595,10 +659,24 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
     return subject.setObjVal! "dependencies" (toJson paths)) result
   if !has (get result "subject") "author_job" && has (get result "subject") "proof" then
     result := result.setObjVal! "subject" ((get result "subject").setObjVal! "author_job" (← field manifest "job_id"))
+  let items ← array (fetch result "items" nothing) "items"
+  let receiver := Receiving.step (str (get manifest "returns_to"))
+  let limit := ((get (← field bound.contract "bounds") "parallel_branches").getNat?.toOption).getD 1
+  demandAll (Receiving.received receiver limit stage decision (get result "next_action") items
+    (if independent then assigned else get result "subject"))
+  demand (receiver != some .successor || items.all fun item => (Wire.rows (get item "materials")).all fun material =>
+      !inside (str (get material "path")) [campaign ++ "/portfolios"])
+    "The controller snapshot is not worker background"
   if !freeze then return Json.mkObj [("valid", true)]
   let receipts := s!"{campaign}/receipts/{← string (← field manifest "packet_id") "packet_id"}"
-  demand (!(← System.FilePath.pathExists receipts))
-    "This packet already has a frozen return; produce a new packet for a new version"
+  let receiptPath := receipts ++ "/receipt.json"
+  let returnDigest ← fileDigest (out ++ "/result.json")
+  if ← isFile receiptPath then
+    let [receipt] ← verifyReceipts [receiptPath] campaign | reject s!"'{receiptPath}'"
+    demand (get receipt "return_digest" == .str returnDigest)
+      "This packet already has a frozen return; produce a new packet for a new version"
+    return ← outputRecord scope.root receiptPath receipt
+  if ← System.FilePath.pathExists receipts then IO.FS.removeDirAll receipts
   IO.FS.createDirAll (receipts ++ "/artifacts")
   let mut mapping : List (String × String) := []
   let mut frozen : List Json := []
@@ -625,27 +703,30 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
     ("format", 1), ("job_id", ← field manifest "job_id"), ("scope_id", scope.scope), ("stage", stage),
     ("packet_path", directory), ("packet_digest", ← field manifest "digest"),
     ("contract_digest", ← field manifest "contract_digest"), ("target_digest", ← field manifest "target_digest"),
-    ("result_path", resultPath), ("artifacts", .arr frozen.toArray), ("inputs", ← field manifest "materials"),
+    ("result_path", resultPath), ("return_digest", returnDigest), ("artifacts", .arr frozen.toArray), ("inputs", ← field manifest "materials"),
     ("receipts", toJson dependencies), ("examined_subject", ← field manifest "subject_hashes"),
     ("returned_subject", ← subjectFingerprints (get result "subject") bound.project bound.roots),
     ("assignment", assignment), ("created_at", .str (← now)), ("native_run_id", ← field manifest "native_run_id")]
-  let receiptPath := receipts ++ "/receipt.json"
   saveNew receiptPath (receipt.setObjVal! "digest" (.str (← valueDigest receipt)))
   outputRecord scope.root receiptPath receipt
 
+/-- Checks a return without freezing it. A changed contract or packet is told apart from a defect of the
+return, because another return cannot repair it. -/
 def inspect (root : String) : IO Json := do
   let scope ← environment root
   let directory ← resolve (← setting "MR_PACKET_PATH")
   demand (inside directory [scope.campaign ++ "/packets"]) "Packet is outside this campaign"
-  discard <| contractAt scope.root scope.campaign
-  discard <| packetManifest scope.campaign directory
-  let (valid, retryable, diagnostic) ← match ← (check root false).toBaseIO with
+  let bound ← (do
+    discard <| contractAt scope.root scope.campaign
+    discard <| packetManifest scope.campaign directory : IO Unit).toBaseIO
+  let intact := bound matches .ok _
+  let (valid, retryable, diagnostic) ← match ← (do IO.ofExcept bound; check root false : IO Json).toBaseIO with
     | .ok _ => pure (true, true, "")
     | .error error => do
       IO.FS.createDirAll (directory ++ "/execution")
       let path := s!"{directory}/execution/validation-{← unique}.txt"
       IO.FS.writeFile path s!"The returned representation did not satisfy the assigned artifact contract.\n\n{error}\n\nPreserve the target, context restrictions, exposure record and completed mathematical checkpoints. Repair the representation or finish the actual missing work. A formatting correction cannot establish a theorem or erase prohibited exposure.\n"
-      pure (false, toString error != exposed, path)
+      pure (false, intact && toString error != exposed, path)
   return Json.mkObj [("valid", valid), ("retryable", retryable), ("diagnostic_path", diagnostic),
     ("recovery_args", Json.mkObj [("packet_path", directory), ("output_path", directory ++ "/output/result.json"),
       ("scope_id", scope.scope), ("stage", scope.stage), ("task", directory ++ "/prompt.md"),
@@ -677,7 +758,7 @@ def decision (root : String) : IO Json := do
     demand (["start", "returned", "snapshot"].contains event) "Unknown exploration publication event"
     if event != "snapshot" then
       let assignment ← string (.str ((← IO.getEnv "MR_PORTFOLIO_ASSIGNMENT").getD "")) "exploration assignment"
-      for path in paths do discard <| verifyReceipt path campaign
+      discard <| verifyReceipts paths campaign
       demand (event != "returned" || !paths.isEmpty) "A completed branch must publish its frozen receipt"
       let mut publication := Json.mkObj [("event", event), ("lane", scope.scope), ("assignment_id", assignment),
         ("contract_digest", contractDigest), ("created_at", .str (← now)),
@@ -710,8 +791,8 @@ def decision (root : String) : IO Json := do
             assignments := upsert assignments lane (current.setObjVal! "status" "returned")
     paths := paths.eraseDups
   let mut results : List Json := []
-  for path in paths do
-    results := results ++ [← outputRecord scope.root path (← verifyReceipt path campaign)]
+  for (path, receipt) in paths.zip (← verifyReceipts paths campaign) do
+    results := results ++ [← outputRecord scope.root path receipt]
   let budget ← allowance scope.root campaign scope.scope scope.stage (← record (← field bound.contract "bounds") "bounds")
   let mut output := Json.mkObj ([("scope_id", Json.str scope.scope), ("stage", .str scope.stage), ("input", inputs),
     ("receipts", toJson paths), ("results", .arr results.toArray)] ++ entries budget)
@@ -754,8 +835,9 @@ def positive : List (String × String) := [
   ("semantics", "matched"), ("fresh_read", "clear"), ("sources", "ready"), ("fidelity", "clear"),
   ("prose", "clear"), ("ownership", "clear"), ("clause_audit", "clear")]
 
-def adverse : List String :=
-  ["defect", "counterexample", "inconclusive", "mismatch", "unresolved", "mathematical_gap", "revise"]
+/-- Each decision of an examination other than its favorable one leaves a finding that needs an answer. -/
+def unfavorable (examination decision : String) : Bool :=
+  (positive.lookup examination).any (· != decision)
 
 def favorable (examination outcome disposition goal : String) : Bool :=
   positive.lookup examination == some outcome
@@ -769,6 +851,16 @@ theorem favorable_listed {examination outcome disposition goal : String}
   · exact Or.inl (by simpa using direct)
   · exact Or.inr same
 
+/-- The required deliverables whose content no standing examination read. -/
+def unexamined (delivered : List (String × String)) (read : List String) : List String :=
+  (delivered.filter fun (_, digest) => !read.contains digest).map (·.1)
+
+theorem examined_read (delivered : List (String × String)) (read : List String)
+    (none : unexamined delivered read = []) (label digest : String) (member : (label, digest) ∈ delivered) :
+    digest ∈ read := by
+  simp only [unexamined, List.map_eq_nil_iff, List.filter_eq_nil_iff] at none
+  simpa using none (label, digest) member
+
 def finish (root : String) : IO Json := do
   let scope ← environment root
   let campaign := scope.campaign
@@ -776,7 +868,7 @@ def finish (root : String) : IO Json := do
   let contract := bound.contract
   let paths ← returnedReceipts
   demand (!paths.isEmpty) "Completion requires frozen evidence"
-  let heads ← paths.mapM (verifyReceipt · campaign)
+  let heads ← verifyReceipts paths campaign
   let collected ← closure paths []
   let judged := fun (receipt : Json) => do loadRecord (← string (← field receipt "result_path") "result path")
   let results ← collected.mapM fun (_, receipt) => judged receipt
@@ -812,13 +904,20 @@ def finish (root : String) : IO Json := do
       s!"Required favorable examination of the current artifact is absent: {str stage}"
   let addressed ← record (fetch conclusion "dispositions" empty) "dispositions"
   for ((path, receipt), result) in collected.zip results do
-    if (keys.lookup (str (← field receipt "stage"))).isSome && adverse.contains (str (← field result "decision")) then
+    if unfavorable (str (← field receipt "stage")) (str (← field result "decision")) then
       demand (has addressed path) s!"A preserved examination needs an explicit evidence-backed disposition: {path}"
       let stated ← record (get addressed path) "finding disposition"
       demand (["repaired", "objection_rejected", "evidence_for_refutation", "route_not_used"].contains
         (str (get stated "status"))) "Invalid examination disposition"
       discard <| string (get stated "reason") "mathematical reason"
       discard <| existing (get stated "evidence") bound.project bound.roots
+  let readers := standing.filter fun (stage, _) => goal != "report" || stage == "fresh_read"
+  let mut read : List String := []
+  for (_, receipt, _) in readers do
+    for item in ← array (← field receipt "inputs") "examined inputs" do
+      read := read ++ [str (← field (← record item "examined input") "sha256")]
+  let products ← required.mapM fun label => do
+    return (label, ← fileDigest (← existing (get delivered label) bound.project bound.roots))
   let target ← string targetDigest "target digest"
   let verified ← if ["prove", "settle"].contains goal then do
       let semantics := (standing.filter (·.1 == "semantics")).map (·.2.2)
@@ -830,17 +929,14 @@ def finish (root : String) : IO Json := do
       nativeProof scope.root binding campaign target (← string (get current "formal_target") "formal target hash")
     else do
       demand (disposition == "delivered") "A report assignment completes by delivery of its requested artifact"
-      let readers := (standing.filter (·.1 == "fresh_read")).map (·.2.1)
       demand (!readers.isEmpty) "The report needs its independent reader's current result"
-      let mut read : List String := []
-      for receipt in readers do
-        for item in ← array (← field receipt "inputs") "reader inputs" do
-          read := read ++ [str (← field (← record item "reader input") "sha256")]
-      for label in required do
-        demand (read.contains (← fileDigest (← existing (get delivered label) bound.project bound.roots)))
-          s!"The required deliverable lacks a current independent read: {label}"
       pure (Json.mkObj [("kind", "requested-artifact-delivery")])
+  let unread := unexamined products read
+  demand unread.isEmpty
+    s!"No current examination read the required deliverable {", ".intercalate unread}. Give the file to an independent examination, and close again"
   let receipt := Json.mkObj [("decision", disposition), ("resolved", true), ("target_digest", target),
+    ("contract_digest", .str (← fileDigest (campaign ++ "/contract.json"))), ("subject_hashes", current),
+    ("deliverables", Json.mkObj (products.map fun (label, digest) => (label, .str digest))),
     ("verification", verified), ("receipts", toJson paths), ("created_at", .str (← now))]
   let path := s!"{campaign}/completion/{← unique}.json"
   saveNew path receipt
@@ -940,8 +1036,7 @@ def routed : IO Json := do
   let judged ← field assessment "decision"
   if judged == "external" then return next.setObjVal! "action" "external"
   if judged == "pause" then return next.setObjVal! "action" "none"
-  demand (![Json.null, "", "stop", "none", "close"].contains (get next "action"))
-    "A continuation requires a concrete permitted research action"
+  demandAll (Receiving.continuation (get next "action"))
   return next
 
 theorem halted_action {value : Json} (ok : halted value = true) :
@@ -958,59 +1053,27 @@ def closed : IO Json := do
   if external != .null then chosen ← IO.ofExcept (Json.parse (str (← field external "input-json")))
   return chosen.setObjVal! "task" (.str (← setting "MR_TASK"))
 
-def questions : List (String × String) := [
-  ("mathematical_hinge", "Exact inference and location"),
-  ("relevant_hypotheses", "Hypotheses and quantitative scope"),
-  ("discriminating_construction", "Discriminating mathematical investigation"),
-  ("outcome_interpretation", "Interpret the possible outcomes")]
-
-def blindKinds : List Json := ["target", "statement", "definition", "background", "source", "control"]
-
-def openKinds : List Json :=
-  blindKinds ++ (["candidate_proof", "construction", "formal_target", "formal_proof", "statement_surface"] : List Json)
-
-theorem blind_open (kind : Json) (member : kind ∈ blindKinds) : kind ∈ openKinds := by
-  simp only [openKinds, List.mem_append]
-  exact Or.inl member
-
 def examinations : IO Json := do
   let base ← loaded "MR_BASE_JSON"
   let items := Wire.rows (← loaded "MR_ITEMS_JSON")
-  demand (!items.isEmpty) "The examination design must supply substantive work items"
   let subject := if has base "subject" then get base "subject" else empty
-  demand (truthy (get subject "statement") && truthy (get subject "proof") && has subject "dependencies")
-    "Examinations require the exact statement, proof and dependency binding"
-  let mut seen : List Json := []
+  demandAll (Receiving.examinable subject ++ Receiving.scopes items ++ Receiving.examinations items)
   let mut prepared : List Json := []
   for raw in items do
     let action := get raw "action"
-    demand (action == "review" || action == "reconstruct") "This round permits only review and reconstruct examinations"
     let name := get raw "scope_id"
-    demand (truthy name && !seen.contains name) "Each independent examination needs its own neutral scope_id"
-    seen := name :: seen
     let selected := Wire.rows (get raw "materials")
-    let allowed := if action == "reconstruct" then blindKinds else openKinds
-    demand (selected.all fun material => allowed.contains (get material "kind"))
-      "An examination was assigned material outside its information boundary"
-    let attack ← if action == "review" then do
-        let parts := get raw "constraints"
-        let stated := fun (key : String) => match get parts key with
-          | .str value => strip value
-          | _ => ""
-        demand (questions.all fun (key, _) => stated key != "")
-          "A reviewer needs a mathematical hinge, hypotheses, discriminating construction and outcome interpretation"
-        pure ("\n\n".intercalate (questions.map fun (key, label) => label ++ ":\n" ++ stated key)
-          ++ "\n\nExamine these claims without adopting a predicted verdict. Preserve the original statement and investigate any actual defect the proposed attack reveals. A failed proposed counterexample is not a proof.")
-      else pure "Derive or refute the exact supplied statement from its definitions and permitted background alone. Do not read the candidate proof, planning rationale, proof hints or any reviewer verdict. Preserve a complete independent derivation before comparison. An unresolved derivation does not refute the statement."
+    let attack := if Receiving.reviews raw then
+        "\n\n".intercalate (Receiving.questions.map fun (key, label) =>
+          label ++ ":\n" ++ strip (text (get (get raw "constraints") key)))
+          ++ "\n\nExamine these claims without adopting a predicted verdict. Preserve the original statement and investigate any actual defect the proposed attack reveals. A failed proposed counterexample is not a proof."
+      else "Derive or refute the exact supplied statement from its definitions and permitted background alone. Do not read the candidate proof, planning rationale, proof hints or any reviewer verdict. Preserve a complete independent derivation before comparison. An unresolved derivation does not refute the statement."
     let receipts := (Wire.rows (get base "receipts") ++ Wire.rows (get raw "receipts")).eraseDups
     let item := Json.mkObj [("scope_id", name), ("action", action), ("examination", action), ("attack", .str attack),
       ("subject", subject), ("materials", .arr selected.toArray), ("receipts", .arr receipts.toArray)]
     prepared := prepared ++ [if get base "formal_binding" != .null
       then item.setObjVal! "formal_binding" (get base "formal_binding") else item]
-  let rebuilt := prepared.filter fun item => get item "action" == "reconstruct"
-  let reviewed := prepared.filter fun item => get item "action" != "reconstruct"
-  demand (rebuilt.length ≤ 1 && !reviewed.isEmpty)
-    "The round permits at most one new reconstruction and requires at least one candidate-specific proof examination"
+  let (rebuilt, reviewed) := prepared.partition Receiving.reconstructs
   return .arr (rebuilt ++ reviewed).toArray
 
 def returned : IO Json := do
@@ -1038,25 +1101,12 @@ def count (name : String) : IO Nat := do
 def successor : IO Json := do
   let result ← loaded "MR_DIRECTOR_RETURN_JSON"
   let base ← loaded "MR_DIRECTOR_INPUT_JSON"
-  let items ← match fetch result "items" nothing with
-    | .arr listed => pure listed.toList
-    | _ => reject "A bounded lane may commission at most one immediate successor"
-  demand (items.length ≤ 1) "A bounded lane may commission at most one immediate successor"
-  let next := fetch result "next_action" "none"
-  demand (if items.isEmpty then next == "none" else next == "explore")
-    "The lane must either commission one explore item or stop with none"
+  let items ← array (fetch result "items" nothing) "items"
+  demandAll (Receiving.successor items (fetch result "next_action" "none"))
   let round ← setting "MR_ROUND"
   let mut item := empty
   if let some chosen := items.head? then
-    demand (get chosen "action" == "explore" && !blank (str (get chosen "task")))
-      "The successor needs a concrete exploratory question"
-    demand (match get chosen "subject" with
-      | .obj _ => true
-      | _ => false) "Select the successor mathematical subject explicitly"
     let materials := Wire.rows (get chosen "materials")
-    let snapshot ← setting "MR_PORTFOLIO_SNAPSHOT"
-    demand (materials.all fun material => get material "path" != .str snapshot)
-      "The controller snapshot is not worker background"
     let controls := Wire.rows (← loaded "MR_CONTROLS_JSON")
     let receipts := (Wire.rows (get base "receipts") ++ Wire.rows (get chosen "receipts")
       ++ [← field result "receipt_path"]).eraseDups
@@ -1092,14 +1142,14 @@ def controls : IO Json := do
   let listed ← (Wire.rows (get base "materials") ++ shared).filterM fun material => do
     return (← field material "kind") == "control"
   let common ← distinct listed
-  let selected ← (items.take (← count "MR_LANE_LIMIT")).mapM fun item => do
+  demandAll (Receiving.scopes items ++ Receiving.lanes (← count "MR_LANE_LIMIT") items)
+  let selected ← items.mapM fun item => do
     let placed := item.setObjVal! "materials" (.arr (← distinct (common ++ Wire.rows (get item "materials"))).toArray)
     return if get base "formal_binding" != .null && !has placed "formal_binding"
       then placed.setObjVal! "formal_binding" (get base "formal_binding") else placed
   let receipt : System.FilePath := ← setting "MR_SEED_RECEIPT"
-  let retained : Nat := items.length - selected.length
   return Json.mkObj [("portfolio_id", .str ((receipt.parent.bind (·.fileName)).getD "")),
-    ("controls", .arr common.toArray), ("items", .arr selected.toArray), ("retained_seed_count", retained)]
+    ("controls", .arr common.toArray), ("items", .arr selected.toArray)]
 
 theorem dropLast_surface : (subjectKinds.dropLast.map (·.1)).contains "statement_surface" = false := by decide
 
