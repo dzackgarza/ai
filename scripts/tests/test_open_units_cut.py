@@ -27,7 +27,7 @@ New file, namespace `LeanCategories.Doubling`, importing `LeanCategories.Start`.
 def double (n : Nat) : Nat := start n + n
 theorem double_zero : double 0 = 0   -- by evaluation
 theorem double_mono {a b : Nat} (h : a ≤ b) : double a ≤ double b
-theorem double_pos {a : Nat} (h : 0 < a) : 0 < double a
+theorem double_pos {a : Nat}  (h : 0 < a) :  0 < double a
 theorem half_double (n : Nat) : half (double n) = n
 theorem start_again (n : Nat) : start n = n
 def pick (n : Nat) : Fin (n + 2)

@@ -157,6 +157,7 @@ def declarations(section: str) -> list[Declaration]:
         bare = OPEN_FIELD.sub(f":= by\n    {GAP}", text)
         opened = GAP in bare
         bare = "\n".join(l for l in re.sub(rf"[ \t]*(?<!/)--(?! to prove$)[^\n]*", "", bare, flags=re.MULTILINE).split("\n") if l.strip())
+        bare = re.sub(r"(?<=\S)[ \t]{2,}(?=\S)", " ", bare)
         body = re.search(r":=|\bwhere\b|^\s*\|", re.sub(r"\([^()]*\)|\{[^{}]*\}", "", bare), re.MULTILINE)
         if not body and head[1] not in ("structure", "class", "inductive"):
             bare, opened = bare + f" := by\n  {GAP}", True
