@@ -66,6 +66,29 @@ class Repository(program.GitHub):
         self.met.append((issue, commit))
 
 
+class Issues(program.GitHub):
+    """The issues of a repository behind the three REST endpoints that `notice` uses."""
+
+    def __init__(self):
+        super().__init__("o/r", Path())
+        self.issues: list[dict] = []
+
+    def ask(self, method: str, path: str, data: dict | None = None) -> dict:
+        if method == "GET":
+            return {"items": self.issues}
+        if method == "POST":
+            number = len(self.issues) + 1
+            self.issues.append({"number": number, "state": "open", "html_url": f"https://github.com/o/r/issues/{number}"})
+        issue = self.issues[int(path.rsplit("/", 1)[1]) - 1 if method == "PATCH" else -1]
+        issue.update(data)
+        return issue
+
+    def said(self) -> str | None:
+        """The text of the one issue, or None while no issue is open."""
+        opened = [issue["body"] for issue in self.issues if issue["state"] == "open"]
+        return opened[0] if opened else None
+
+
 class Agents:
     """Chats that have answered by the next step. `writes` and `reviews` give the answers of each model."""
 
@@ -586,6 +609,82 @@ class OpenMathUnitsTest(unittest.TestCase):
         agents = Agents(proves, accepts)
         self.steps(agents, 12)
         self.assertEqual(sorted(agents.stopped), sorted(agents.chats))
+
+
+    def reported(self, issues: Issues) -> str | None:
+        program.report(issues, {"o/r": {**self.state, "round": {"began": self.now, "failures": 0}}}, self.now)
+        return issues.said()
+
+    def test_a_repository_without_an_open_unit_is_reported_and_only_then(self) -> None:
+        agents, issues = Agents(proves, accepts), Issues()
+        for _ in range(20):
+            self.assertIsNone(self.reported(issues))
+            self.steps(agents, 1)
+            if self.checked() == ["T1", "T2", "T3"] and not self.state["units"]:
+                break
+        self.steps(agents, 1)
+        self.assertIn("## o/r\n\n- No unit is left.", self.reported(issues))
+
+    def test_a_unit_that_no_step_moves_is_reported_until_it_moves(self) -> None:
+        silent, issues = {"005/T1"}, Issues()
+
+        def reviews(model: str, task: str) -> dict:
+            return {} if task in silent else accepts(model, task)
+
+        agents = Agents(proves, reviews)
+        self.until(agents, "005/T1", "passed")
+        while len(self.state["units"]["005/T1"].get("refused", [])) < len(program.MODELS) - 1:
+            self.steps(agents, 1)
+        since = program.moment(self.now)
+        self.assertIsNone(self.reported(issues))
+        self.steps(agents, 11)
+        text = self.reported(issues)
+        self.assertIn(f"005/T1 is `passed` since {since}", text)
+        self.assertNotIn("005/T2 is", text)
+        silent.clear()
+        self.state["units"]["005/T1"].update(state="failed", failures={}, disputes={}, refused=[])
+        self.steps(agents, 1)
+        self.assertNotIn("005/T1 is", self.reported(issues) or "")
+        self.steps(agents, 12)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        self.assertEqual([issue["number"] for issue in issues.issues], [1])
+
+    def test_units_that_all_wait_for_a_parked_one_are_reported(self) -> None:
+        def writes(model: str, task: str, turn: int) -> tuple[str, str]:
+            return ("false-statement", "") if task == "005/T1" else ("complete", "rfl")
+
+        agents = Agents(writes, accepts)
+        self.steps(agents, 12)
+        self.assertEqual({t: e["state"] for t, e in self.state["units"].items()}, {"005/T1": "parked"})
+        self.assertIn("No unit can be worked on. 2 are not done: 1 are parked", self.reported(Issues()))
+
+    def test_rounds_that_fail_one_after_the_other_are_reported_until_one_succeeds(self) -> None:
+        issues, state, kept = Issues(), {}, []
+
+        def breaks() -> None:
+            raise program.Failed("the text can hold what a command printed")
+
+        def one(step) -> str | None:
+            self.now += 900
+            with contextlib.suppress(program.Failed):
+                program.one_round(state, self.now, lambda: kept.append(json.loads(json.dumps(state))), step)
+            program.report(issues, {"o/r": state}, self.now)
+            return issues.said()
+
+        self.assertIsNone(one(breaks))
+        text = one(breaks)
+        self.assertIn("The last rounds failed", text)
+        self.assertNotIn("the text can hold", text)
+        self.assertIsNone(one(lambda: None))
+        one(breaks)
+        one(lambda: None)
+        one(breaks)
+        self.assertIsNone(issues.said())
+        program.report(issues, {"o/r": {"round": {**kept[-1]["round"], "failures": 2}}}, self.now)
+        self.assertIn("It was stopped before its end.", issues.said())
+        program.report(issues, {"o/r": {"round": {"began": self.now, "failures": 0}}}, self.now + 3 * 3600)
+        self.assertIn("No round has begun since", issues.said())
+        self.assertEqual(len(issues.issues), 1)
 
 
 class SideBySide(unittest.TestSuite):

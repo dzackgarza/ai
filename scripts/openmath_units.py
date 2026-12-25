@@ -5,6 +5,7 @@
     openmath_units.py run [TASK...]   the same, and again each time that a test or landing run ends, until none is under way
     openmath_units.py status    what each unit waits for
     openmath_units.py retry [TASK...] give parked units to the agents again, and start again what a broken run held back
+    openmath_units.py report    keep the one issue about rounds that cannot go on by themselves as the last rounds left it
 
 A unit is a task marked `Agent: open-standard` or `Agent: open-high` whose record has its
 complete statement (open_units_check.py says what a finished unit is). Each `step` reads
@@ -41,6 +42,14 @@ When every model has failed, or two of them report that the statement is false, 
 `parked` and an issue asks for a repair of its record. Every unit moves alone, so a bad one
 holds up only the units that need it.
 
+Nobody reads the output of a round that a timer starts. So each step also saves what no later step
+repairs: units that stopped moving, no landing for a long time, or no unit left to work on. `report`
+puts this of every repository into one issue of dzackgarza/ai, together with the rounds that failed.
+It opens the issue again when something new comes, and closes it when nothing is left. A single
+failed round is not in it, because the next one mostly repairs that. The service `openmath-units` takes
+a step for each repository, the second also when the first one failed, and then calls `report`, also
+when it had to stop a step that never returned.
+
 The state is one JSON file. When it is lost, the branches on GitHub are tested and reviewed
 again and nothing else changes. OPENMATH_UNITS_REPOSITORY names the repository. The host needs git, a logged-in gh, and a logged-in
 openmath-status.
@@ -58,17 +67,22 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 import zipfile
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from open_units_check import ANEW, MAIN_FAILS, UNRECORDED, Unit, branch, generated, in_order, landing_failure, last_json, read_units, reviewed_change, reviewers_needed, unread
 
 REPOSITORY = os.environ.get("OPENMATH_UNITS_REPOSITORY", "dzackgarza/lean-categories")
 PROJECT = REPOSITORY.split("/")[1]
-STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "openmath-units" / PROJECT
+STATES = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "openmath-units"
+STATE = STATES / PROJECT
+REPORTS = "dzackgarza/ai"
+CANNOT_GO_ON = "The program that takes OpenMath units to main cannot go on by itself"
 PROOFS = "d2bbe145222ce6aed1b45f0890ec3cd668dc37ca"
 RECORDS = "unit-records"
 SAVED_FROM = "c7b864b9"
@@ -91,6 +105,7 @@ LOST_AFTER = 75 * 60
 SILENT_AFTER = 3 * 3600
 REFUSALS = 5
 RETRY_BROKEN_RUN = 3600
+NO_ROUND_AFTER = 2 * 3600
 
 WORKSPACE = """```sh
 export AI_REVIEW_CI_HEAVY_GATE_JOBS={slots}
@@ -104,7 +119,7 @@ cd .scratch/units/{slot}
 
 FETCH = "cd ~/repo && git fetch -q origin main '+refs/heads/unit/*:refs/remotes/origin/unit/*'"
 
-SETTINGS = {
+REPOSITORIES = {
     "dzackgarza/lean-categories": {
         "slots": 4,
         "fetch": FETCH,
@@ -127,7 +142,8 @@ scripts/units-setup.sh
 lean=$(sed 's/:/---/; s,/,--,' spec-kit/workflows/formal/lean-toolchain) && mkdir -p ~/.local/bin
 ln -sfn "$(ls -d /workspace/nucleus/work/projects/*/.elan/toolchains/"$lean"/bin | head -n 1)"/{lean,lake,leanc} ~/.local/bin/ && lean --version""",
     },
-}[REPOSITORY]
+}
+SETTINGS = REPOSITORIES[REPOSITORY]
 
 WRITE = """Write the unit {task} of {repository}: {title}.
 
@@ -395,7 +411,31 @@ class GitHub:
             stdin=json.dumps({"body": body, "state": "closed", "state_reason": "completed"}))
 
 
+    def ask(self, method: str, path: str, data: dict | None = None) -> dict:
+        sent = ("--input", "-") if data else ()
+        return json.loads(run("gh", "api", "-X", method, path, *sent, stdin=json.dumps(data) if data else None))
+
+    def notice(self, title: str, body: str | None) -> str | None:
+        """Keep the one issue with this title open with `body`, or closed when there is nothing to say."""
+        query = quote(f'repo:{self.api.removeprefix("repos/")} is:issue in:title "{title}"')
+        issue = next((i for i in self.ask("GET", f"search/issues?q={query}")["items"] if i["title"] == title), None)
+        if issue is None:
+            return self.ask("POST", f"{self.api}/issues", {"title": title, "body": body})["html_url"] if body else None
+        change = {}
+        if body is None and issue["state"] == "open":
+            change = {"state": "closed", "state_reason": "not_planned"}
+        elif body and (issue["state"], issue["body"].strip()) != ("open", body.strip()):
+            change = {"state": "open", "body": body}
+        if change:
+            self.ask("PATCH", f"{self.api}/issues/{issue['number']}", change)
+        return issue["html_url"] if body else None
+
+
 OPENINGS = tuple(text.split("{")[0] for text in (WRITE, REVIEW))
+
+
+def moment(at: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))
 
 
 def lost(row: dict, now: float) -> bool:
@@ -484,6 +524,7 @@ class Lane:
 
     def __init__(self, github, agents, state: dict, now: float, save=lambda: None):
         self.github, self.agents, self.now, self.save = github, agents, now, save
+        self.state = state
         self.held: dict[str, dict] = state.setdefault("units", {})
         self.runs: dict[str, dict] = state.setdefault("runs", {})
         self.answered: dict[str, str] = state.setdefault("answered", {})
@@ -516,8 +557,7 @@ class Lane:
         self.say(f"{task}: {state}" + (f": {facts['why']}" if facts.get("why") else ""))
 
     def note(self, task: str, what: str, **facts) -> None:
-        when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.now))
-        self.events.append({"unit": task, "at": when, "what": what, **{k: v for k, v in facts.items() if v}})
+        self.events.append({"unit": task, "at": moment(self.now), "what": what, **{k: v for k, v in facts.items() if v}})
 
     def fail(self, task: str, output: str, model: str | None = None) -> None:
         entry = self.held[task]
@@ -587,6 +627,28 @@ class Lane:
             self.put_records()
         except Failed as error:
             self.say(f"The records wait for the next step: {error}")
+        self.state["problems"] = self.problems()
+
+    def problems(self) -> list[str]:
+        """What no later step repairs. Each wait of this program ends within `SILENT_AFTER`, so a longer one is a fault."""
+        unfinished = {t: u for t, u in self.units.items() if not u.done}
+        parked = set(self.of("parked"))
+        able = [t for t, u in unfinished.items() if t not in parked and not u.prerequisites]
+        if not able:
+            self.state["landed_at"] = self.now
+            if not unfinished:
+                return ["No unit is left. Cut the next tasks of the task lists into units with `scripts/open_units_cut.py`."]
+            needed = {f"{t.split('/')[0]}/{p}" for t, u in unfinished.items() for p in u.prerequisites}
+            outside = sorted(needed - set(unfinished))
+            return [f"No unit can be worked on. {len(unfinished)} are not done: {len(parked)} are parked, each with its own issue, and the "
+                    f"others wait for them{' or for tasks that are no units: ' + ', '.join(outside) if outside else ''}."]
+        found = [f"{t} is `{self.held[t]['state']}` since {moment(self.held[t]['since'])}, and no step moves it. "
+                 f"The journal of the service says why; `openmath_units.py retry {t}` gives it to the agents again."
+                 for t in able if t in self.held and self.now - self.held[t]["since"] > SILENT_AFTER]
+        landed = self.state.setdefault("landed_at", self.now)
+        if self.now - landed > SILENT_AFTER:
+            found.append(f"No unit has reached main since {moment(landed)}, although {len(able)} wait for nothing.")
+        return found
 
     def stop_chat(self, chat: str) -> None:
         self.agents.stop(chat)
@@ -622,6 +684,7 @@ class Lane:
         self.note(task, "on main" if why is None else "on main without a proof of its review", why=why)
         self.done.append(task)
         self.keep_done()
+        self.state["landed_at"] = self.now
 
     def audit(self) -> None:
         """Report each unit that is new on main and that this program was not working on."""
@@ -970,11 +1033,50 @@ def follow(lane: Callable[[], Lane], tasks: list[str], pause: float = 60) -> Non
             time.sleep(pause)
 
 
+def one_round(state: dict, now: float, save: Callable[[], None], step: Callable[[], None]) -> None:
+    """Take a step and keep how it ended. The failure is written before the step, because a killed program writes nothing."""
+    failures = state.get("round", {}).get("failures", 0) + 1
+    state["round"] = {"began": now, "failures": failures, "error": "It was stopped before its end."}
+    save()
+    try:
+        step()
+    except BaseException as error:
+        frames = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__]
+        state["round"]["error"] = f"{type(error).__name__} in `{frames[-1].name}`, line {frames[-1].lineno}." if frames else f"{type(error).__name__}."
+        raise
+    state["round"] = {"began": now, "failures": 0}
+
+
+def report(github: GitHub, states: dict[str, dict], now: float) -> None:
+    """Say in one issue what the rounds of all repositories cannot repair."""
+    parts = []
+    for repository, state in states.items():
+        last, found = state.get("round"), list(state.get("problems", []))
+        if last is None:
+            found = ["No round has run."]
+        elif now - last["began"] > NO_ROUND_AFTER:
+            found.insert(0, f"No round has begun since {moment(last['began'])}. Another call of the program can hold its lock.")
+        elif last["failures"] > 1:
+            found.insert(0, f"The last rounds failed, one after the other. The last one: {last['error']} "
+                         "Its output is in `journalctl --user -u openmath-units` on the host of the timer.")
+        if found:
+            parts.append(f"## {repository}\n\n" + "\n".join(f"- {line}" for line in found) + "\n")
+    github.notice(CANNOT_GO_ON, "\n".join([
+        "A timer starts `scripts/openmath_units.py` for each repository below, and what follows is not repaired by another round.\n",
+        *parts,
+        "Each round writes this text anew, and closes the issue when nothing is left of it.\n"]) if parts else None)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["step", "run", "status", "retry"])
+    parser.add_argument("action", choices=["step", "run", "status", "retry", "report"])
     parser.add_argument("tasks", nargs="*", metavar="TASK")
     args = parser.parse_args()
+    if args.action == "report":
+        files = {repository: STATES / repository.split("/")[1] / "state.json" for repository in REPOSITORIES}
+        states = {repository: json.loads(file.read_text()) if file.is_file() else {} for repository, file in files.items()}
+        report(GitHub(REPORTS, STATE / "clone"), states, time.time())
+        return
     STATE.mkdir(parents=True, exist_ok=True)
     file = STATE / "state.json"
     with (STATE / "lock").open("w") as lock:
@@ -995,7 +1097,7 @@ def main() -> None:
                 print(entry["state"], task, entry.get("writer") or "", *(one["model"] for one in entry["reviews"]), entry.get("issue", ""))
         elif args.action == "retry":
             for task in args.tasks:
-                state["units"][task].update(state="failed", failures={}, disputes={})
+                state["units"][task].update(state="failed", failures={}, disputes={}, refused=[])
             state["runs"] = {r: one for r, one in state.get("runs", {}).items() if not one.get("broken")}
             save()
         else:
@@ -1006,7 +1108,7 @@ def main() -> None:
                 if args.action == "run":
                     follow(lane, args.tasks)
                 else:
-                    lane().step(args.tasks)
+                    one_round(state, time.time(), save, lambda: lane().step(args.tasks))
             finally:
                 save()
 

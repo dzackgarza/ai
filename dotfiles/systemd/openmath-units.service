@@ -5,8 +5,7 @@ Description=One pass over the bounded units that OpenMath agents write and revie
 Type=oneshot
 WorkingDirectory=/home/dzack/gitclones/openmath-status
 Environment=PATH=/home/dzack/.local/bin:/usr/local/bin:/usr/bin:/bin
-# One pass for each repository with units; `-` lets the next one run when a pass fails.
 ExecStart=-/usr/bin/python3 /home/dzack/ai/scripts/openmath_units.py step
 ExecStart=-/usr/bin/env OPENMATH_UNITS_REPOSITORY=dzackgarza/ai /usr/bin/python3 /home/dzack/ai/scripts/openmath_units.py step
-# Without it a call that never returns would keep every later pass from starting.
+ExecStopPost=/usr/bin/python3 /home/dzack/ai/scripts/openmath_units.py report
 TimeoutStartSec=3600
