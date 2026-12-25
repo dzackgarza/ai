@@ -13,3 +13,4 @@
 {"unit": "051/T028", "at": "2026-12-25T03:35:33Z", "what": "candidate", "sha": "5489ae8e51a1bf6df8f244dc43315c7a8cc6829b"}
 {"unit": "051/T028", "at": "2026-12-25T03:35:33Z", "what": "checking", "sha": "5489ae8e51a1bf6df8f244dc43315c7a8cc6829b", "run": "check-1798169863975"}
 {"unit": "051/T028", "at": "2026-12-25T03:49:47Z", "what": "failed", "sha": "5489ae8e51a1bf6df8f244dc43315c7a8cc6829b", "output": "$ just test-commit\nspec-kit/workflows/formal/manifest.json records other content for spec-kit/workflows/formal/Author.lean. Run just generate-workflows, then stage its changes with the source.\nerror: recipe `check-workflow-release` failed on line 97 with exit code 1\n\nexit status 1"}
+{"unit": "051/T028", "at": "2026-12-25T03:49:47Z", "what": "writing", "sha": "5489ae8e51a1bf6df8f244dc43315c7a8cc6829b", "slot": "lane-2"}

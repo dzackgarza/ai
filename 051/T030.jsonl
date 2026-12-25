@@ -6,3 +6,4 @@
 {"unit": "051/T030", "at": "2026-12-25T03:35:33Z", "what": "candidate", "sha": "f5980ed5b37a02b9f60e505eefef96c1d7bbb506"}
 {"unit": "051/T030", "at": "2026-12-25T03:35:33Z", "what": "checking", "sha": "f5980ed5b37a02b9f60e505eefef96c1d7bbb506", "run": "check-1798169863975"}
 {"unit": "051/T030", "at": "2026-12-25T03:49:47Z", "what": "passed", "sha": "f5980ed5b37a02b9f60e505eefef96c1d7bbb506"}
+{"unit": "051/T030", "at": "2026-12-25T03:49:47Z", "what": "reviewing", "sha": "f5980ed5b37a02b9f60e505eefef96c1d7bbb506", "review": {"model": "moonshotai/kimi-k3.1-pro", "chat": "chat-00d666827a", "commits": {"051/T030": "f5980ed5b37a02b9f60e505eefef96c1d7bbb506"}}}
