@@ -2325,6 +2325,16 @@ absent connector, and the subagent ID with the review evidence. The subagent
 takes over that review. A late service reply cannot replace its verdict.
 If neither route returns a complete review, delivery remains blocked.
 
+A session can be unable to start a reviewer by either route, and work that ends
+at a gate it cannot pass is lost time. So `speckit-flow start` and
+`speckit-flow next RUN --holder SESSION` print `review_gates`: the gates whose
+reviewer the session itself starts, and those where the clerk has the work
+reviewed. At such a gate the output holds `reviewer`, the rule of that gate. A
+session that can start no reviewer says so to the owner of the work when it
+takes the run. The run then goes on in the same checkout with a session that
+can: `speckit-flow next RUN --holder ITS_SESSION`. Nothing of the run is lost,
+and no result is submitted without the review.
+
 Identify the authoritative checkout by host and path. If the reviewer is on another host,
 give the reviewer only the connection details needed to inspect that exact
 checkout through the authorized SSH mesh, including its uncommitted changes

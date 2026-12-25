@@ -170,8 +170,10 @@ def identifier (row : Json) : String := text (get (get (get row "document") "wor
 def listed (row : Json) (key : String) : List String := (rows (get row key)).map text
 
 def tableText (found : List Json) : String :=
-  let guarded := (found.filter fun row => !(listed row "guarded").isEmpty).map fun row =>
-    s!"  ({(Json.str (identifier row)).compress}, {strings (listed row "guarded")})"
+  let steps := fun (name key : String) =>
+    let lines := (found.filter fun row => !(listed row key).isEmpty).map fun row =>
+      s!"  ({(Json.str (identifier row)).compress}, {strings (listed row key)})"
+    s!"def {name} : List (String × List String) := [\n" ++ ",\n".intercalate lines ++ "]\n\n"
   let stated := Json.mkObj ((found.filter fun row => !(listed row "parameters").isEmpty).map fun row =>
     (identifier row, Json.mkObj ((listed row "parameters").map fun name =>
       (name, get (get (get row "document") "inputs") name))))
@@ -179,7 +181,7 @@ def tableText (found : List Json) : String :=
     ++ s!"def workflows : List String := {strings (found.map identifier)}\n\n"
     ++ s!"def parameters : String := {(Json.str stated.compress).compress}\n\n"
     ++ s!"def prose : List String := {strings ((found.filter fun row => truthy (get row "prose")).map identifier)}\n\n"
-    ++ "def guarded : List (String × List String) := [\n" ++ ",\n".intercalate guarded ++ "]\n\n"
+    ++ steps "guarded" "guarded" ++ steps "clerkReviews" "clerkReviews" ++ steps "sessionReviews" "sessionReviews"
     ++ s!"def exhaustion : List String := {strings (found.flatMap fun row => listed row "exhaustion").eraseDups}\n\n"
     ++ "end OpenMath.Table\n"
 
@@ -279,6 +281,9 @@ def admitted (repo out : System.FilePath) (documents : List (String × System.Fi
         ++ "leave it: a row too many costs nothing, and its author cannot take it off. "
         ++ "docs/workflow-laws.md, \"The breaches, computed\", gives the reasons."))
 
+/-- A line for the name and one for its digest: git then merges changes of two files that stand next to each other. -/
+def mergeable (manifest : String) : String := manifest.replace "\": \"" "\":\n      \""
+
 def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FilePath × System.FilePath)) := do
   let staged := out / "stage"
   IO.FS.createDirAll staged
@@ -316,9 +321,8 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
     ("sections", Json.mkObj [(table, Json.str (← Orchestrator.sha256 (tableText found))),
       (model, Json.str (← Orchestrator.sha256 gates))])]
   IO.FS.writeFile (staged / "manifest.raw") manifest.compress
-  -- A line for the name and one for its digest: git then merges changes of two files that stand next to each other.
-  IO.FS.writeFile (staged / "manifest.json") ((← call repo "jq"
-    ["-S", "--indent", "2", ".", (staged / "manifest.raw").toString]).replace "\": \"" "\":\n      \"")
+  IO.FS.writeFile (staged / "manifest.json") (mergeable (← call repo "jq"
+    ["-S", "--indent", "2", ".", (staged / "manifest.raw").toString]))
   let unregistered := (← names (shared repo) ["yml", "yaml"]).filter fun name => !(native.map (·.1)).contains name
   unless unregistered.isEmpty do
     throw (IO.userError s!"Unregistered native definitions: {", ".intercalate unregistered}")

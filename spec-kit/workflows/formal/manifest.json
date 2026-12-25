@@ -219,7 +219,7 @@
   },
   "sections": {
     "spec-kit/workflows/formal/Table.lean":
-      "5ef8640dff6287b5766b16011039ee3f4c41f1aae031fc143b859fd5ea337bb8",
+      "dfa7e7d086eac20cdd4c7de57bef91abf09f46975af9247cc885c2dfc72e18f0",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
       "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -227,7 +227,7 @@
     "Assurance.lean":
       "f4bca51d665d4b8cc01c14278d8e8f5533c0b9c10926ffa23f24945c35c1b984",
     "Author.lean":
-      "556fda21300b7f2bf6f7e75501c781f30b06b47a3ef5f9094fdf35a3267d48df",
+      "3b12a52c6f1b917af3977bda70c1826498316d0f607c6a7a3be7ec9e1f0d0fab",
     "Breaches.lean":
       "5a3f28ec4c5c057f8d8678aae6d5bb914d31b44e5f2739779ac9de5c4cbe10ae",
     "Clerk.lean":
@@ -295,7 +295,7 @@
     "Driver.lean":
       "d10dd77c384543800b8e90066c1c482ce776c2fcc154aa93eaa6d0bd26672028",
     "Emit.lean":
-      "f903fee8b7e428ea64214cb2f454f02a91c994da4fa9deac43c2e6b00eb4ab50",
+      "a2c5ed4cf6c1d93b48f0eeedea84efae30b74f238a72c1fbe129f927c559e63f",
     "Evidence.lean":
       "b24fb723b90a05f15a1b3d9f88165399624e3a30e797abbab7c6819c6afcba6d",
     "Execution.lean":
@@ -377,7 +377,7 @@
     "Forms.lean":
       "7d5c5ae7505766f87cb2cb459de4b867de6584c4e6bd9a0d64f6c5b9af5524f0",
     "Generate.lean":
-      "490526fbc14b7af68d94ae06c75b4b097bbd1a19f1e3895c82b3fa000c3e7e2f",
+      "d633d9c291ecaafe10086ee6011ae632a782014dcacdf0533011ad1edc4c11a7",
     "Guards.lean":
       "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean":
@@ -467,11 +467,11 @@
     "SpeckitLanes.lean":
       "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
-      "5326b86ee82f7971077f9a073c951798caf75e0cf710dc1928eb7d76c63c3077",
+      "558241017d40ea5e5ab497df5df69bb5fcb8cf974012c20f34b263d10867614f",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "501001cf303f89b7a6480d661058664220322043638455e0446dd418ef029a0b",
+      "8099d20c142279c250bf9472119fb9e46a45f9525376d08aacddbd248eb0081b",
     "Stage.lean":
       "3d1447966658492cbc68d73dd3df38a1d1c634d8c21dfc1b3b644bea74375e69",
     "Successor.lean":
