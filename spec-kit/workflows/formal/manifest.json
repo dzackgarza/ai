@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "79a4a645c1fd22f40541cc56a9a14cc268c269343ce0b3647161d5aa675023c1",
+      "4d8020bd1a75c9ac7e40a18916138ecaa5f104d4a6ab1c94a66b2f150657528a",
     "research-plan.yml":
       "87835b84b9a23f0e8216c149401de12993c625b676237f9b6ab1ca54f9601eea",
     "research-task.yml":
@@ -219,7 +219,7 @@
   },
   "sections": {
     "spec-kit/workflows/formal/Table.lean":
-      "f2a3c531995211ef4205496b2967e31f1f8fc794d74e82b89a52b57db1d9fd11",
+      "c5dc1ced4fa3b9862499e350ff2e4f30150bd5b5aac7d61493fa6185adfa32af",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
       "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -243,7 +243,7 @@
     "Contract.lean":
       "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Contribution.lean":
-      "9a7c234d8e299914ee3161168403dcd81585e780c8b0bdf2bdf786292723f54c",
+      "490e3b06ae0d78431b7eb82e9ca979bdcadc820c0c7e73e9d89c49003c6afec7",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -267,7 +267,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "c9ef3ce231b6cc7a45d741f39734bd2653f7ac2e970e3947190c930d9227d815",
+      "0e7ce52bd5ff55cf819b417ef18c16113fa8364ee2df9db98c08ef091f3eef86",
     "Definitions/ResearchPlan.lean":
       "d3c434e44d2c1d6829b1b7452cd92ef4d82f6e2f2b424d3b348af9b1598afa2a",
     "Definitions/ResearchTask.lean":
@@ -449,7 +449,7 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "c6065507a1057f181d7456202726aa9a19aa54467ab9dbf6d86d6847e4bbe82f",
+      "095de9cdfe2d7fae509159bc6141013dd8728e20f2f999c2042e90eea1e7d478",
     "RegisterDesk.lean":
       "246b5e207a924ecd8dac2fb628df1ffc946adf0b82bd2b4cb2314e66b501b241",
     "Regression.lean":
@@ -469,7 +469,7 @@
     "SpeckitLanes.lean":
       "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
-      "e8018171173f28c5fd68468a798988a6540d0f11aeb104bbf2455fb16de9b069",
+      "5878ba27de4762451fe01db2acefc435f97f9703a750e13ae6a78a46a5ad3fbd",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":

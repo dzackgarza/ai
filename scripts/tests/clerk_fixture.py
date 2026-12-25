@@ -95,7 +95,8 @@ def design(place, workspace, run, env, verdict="aligned", text="# Design\n\nThe 
     if text is not None:
         path.write_text(text)
     status = "met" if verdict == "aligned" else "unmet"
-    requirement = {"requirement": "One reader", "source": "issue", "status": status, "path": "product-design.md"}
+    read = "product-design.md" if path.is_file() else "spec.md"
+    requirement = {"requirement": "One reader", "source": "issue", "status": status, "path": read}
     answer(place, answer={"verdict": verdict, "findings": [], "requirements": [requirement]})
     return flow(place, workspace, env, "review", run)
 
