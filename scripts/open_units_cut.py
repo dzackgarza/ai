@@ -504,11 +504,14 @@ def lay_out(record, owner, fields, limit, write, ctx, section, shared, folder, k
             named = {o.key for o in chosen[: order[d.key]] if o.name and names(notes[d.key], o.name)}
             d.rests |= {n for n in named if by[n].open}
         home[d.key] = d.key if d.open else (max(d.rests, key=order.get) if d.rests else "Basic")
+    late: set[str] = set()
     for d in chosen:
-        if home[d.key] == "Basic" and (set(d.facts["modules"]) & set(task_of) or any(home[n] != "Basic" for n in d.facts["used"])):
-            user = next((u for u in chosen if u.open and d.key in u.facts["used"]), None)
-            home[d.key] = user.key if user else d.key
-            d.reason = "" if user else "It uses a unit that is not on main, and no statement of this section needs it."
+        if home[d.key] == "Basic" and (set(d.facts["modules"]) & set(task_of) or any(home[n] != "Basic" or n in late for n in d.facts["used"])):
+            late.add(d.key)
+    for d in (by[key] for key in sorted(late, key=order.get, reverse=True)):
+        users = [home[u.key] for u in chosen if d.key in u.facts["used"] and home[u.key] in by and by[home[u.key]].open]
+        home[d.key] = min(users, key=order.get, default=d.key)
+        d.reason = "" if users else "It uses a unit that is not on main, and no statement of this section needs it."
     units = [d for d in chosen if d.open][: limit or None]
     basic = [d for d in chosen if home[d.key] == "Basic"]
     parts = lambda held: [m for m in ctx["parts"] if any(m in d.facts["modules"] for d in held)]

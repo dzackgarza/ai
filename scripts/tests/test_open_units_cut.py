@@ -64,6 +64,8 @@ theorem zero_again : two 0 = 0
 def gap (n : Nat) : Nat := half n
 theorem gap_zero : gap 0 = 0
 def some_double : { n : Nat // 0 < double n } := ⟨1, double_pos Nat.one_pos⟩
+def some_sum : Nat := some_double.val + some_double.val
+theorem some_sum_val : some_sum = 2
 theorem some_double_val : some_double.val = 1
 ```
 
@@ -206,14 +208,16 @@ class OpenUnitsCutTest(unittest.TestCase):
         (self.root / "fields.toml").write_text('[body]\nframe = "where\\n  low := 0\\n  small := by\\n    -- to prove"\n')
         made = json.loads(self.run_in(
             sys.executable, str(PROGRAM), "specs/001-doubling/records/v1.md", "T005", "--fields", "fields.toml"))
-        self.assertEqual(sorted(made["units"].values()), ["frame", "some_double_val", "two_mono", "zero_again"])
+        self.assertEqual(sorted(made["units"].values()), ["frame", "some_double_val", "some_sum_val", "two_mono", "zero_again"])
         self.assertEqual(made["left out"]["gap_zero"], "It uses `gap`, which is left out.")
         files = made["files"]
         self.assertNotIn("DoubleMono", files["LeanCategories/Doubling/Later/Basic.lean"])
         named = {name: "DoubleMono" in files[f"LeanCategories/Doubling/Later/{file}.lean"]
                  for name, file in {"frame": "Frame", "two_mono": "TwoMono", "zero_again": "ZeroAgain"}.items()}
-        with_its_definition = files["LeanCategories/Doubling/Later/SomeDoubleVal.lean"]
-        self.assertLess(with_its_definition.index("def some_double"), with_its_definition.index("theorem some_double_val"))
+        with_its_definitions = files["LeanCategories/Doubling/Later/SomeSumVal.lean"]
+        places = [with_its_definitions.index(one) for one in ("def some_double", "def some_sum", "theorem some_sum_val")]
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn("def some_double", files["LeanCategories/Doubling/Later/SomeDoubleVal.lean"])
         self.assertEqual(named, {"frame": False, "two_mono": True, "zero_again": False})
 
         record.write_text(record.read_text().replace(LATER, LATER.replace("the file of T001", "the definitions")))
