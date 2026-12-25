@@ -101,7 +101,7 @@ class Agents:
     def stop(self, chat: str) -> None:
         self.stopped.append(chat)
 
-    def end_refused(self) -> None:
+    def free_places(self, held: set[str]) -> None:
         pass
 
     def reply(self, chat: str) -> str:
@@ -336,6 +336,22 @@ class OpenMathUnitsTest(unittest.TestCase):
         lane.now = program.NOT_STARTED_AFTER + 1.0
         with self.assertRaises(TimeoutError):
             lane.ready_reply(chat, 0.0, states)
+
+    def test_the_places_of_ended_chats_are_given_back(self) -> None:
+        row = {"project_name": "p", "state": "Idle", "live": True, "last_seq": 9, "last_at_ms": 0, "queue": [], "updated": 0}
+        now = program.time.time()
+        rows = {"finished": {}, "waited-for": {}, "of-a-person": {}, "agent-gone": {"live": False}, "at-work": {"state": "Busy", "last_at_ms": now * 1000},
+                "refused": {"last_seq": None, "last_at_ms": None}, "just-made": {"last_seq": None, "last_at_ms": None, "updated": now},
+                "sending": {"queue": [{"id": "m"}]}, "just-answered": {"last_at_ms": now * 1000}}
+        asked = {"refused": [], "of-a-person": ["Please look at the disk."]}
+        agents = program.OpenMath("p")
+        agents.cli = lambda *args, stdin=None: json.dumps([{**row, "ref": {"session": chat}, **facts} for chat, facts in rows.items()])
+        agents.transcript = lambda chat: {"asked": asked.get(chat, [program.WRITE])}
+        ended = []
+        agents.stop = ended.append
+        agents.states()
+        agents.free_places({"waited-for"})
+        self.assertEqual(sorted(ended), ["finished", "refused"])
 
     def test_an_agent_whose_command_was_lost_is_ended_and_replaced(self) -> None:
         agents = Agents(proves, accepts)

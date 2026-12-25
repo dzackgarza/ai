@@ -392,19 +392,36 @@ def lost(row: dict, now: float) -> bool:
     return row["state"] == "Busy" and now - row["last_at_ms"] / 1000 > LOST_AFTER
 
 
+def over(row: dict, now: float) -> bool:
+    """Whether a chat has nothing to do and its agent still holds one of the machine's places."""
+    at = row["updated"] if row["last_at_ms"] is None else row["last_at_ms"] / 1000
+    return row["live"] and row["state"] == "Idle" and not row["queue"] and now - at > NOT_STARTED_AFTER
+
+
 class OpenMath:
     """The chats of the project, through the command line of openmath-status."""
 
     def __init__(self, project: str):
         self.project = project
-        self.refused: list[str] = []
+        self.ended: list[str] = []
+        self.foreign: set[str] = set()
 
-    def end_refused(self) -> None:
-        """End the chats of this program that the machine never started. Their messages went to other chats."""
-        while self.refused:
-            chat = self.refused.pop()
-            if self.transcript(chat)["asked"][0].startswith(OPENINGS):
+    def free_places(self, held: set[str]) -> None:
+        """End the agents of this program's chats that no unit in `held` waits for.
+
+        The machine runs a fixed number of agents, and an agent keeps its place after its last answer. Three kinds of chat
+        are left behind: one whose unit went on elsewhere, one that the machine never started, and one with no message,
+        which the service leaves when it refuses a start. A chat that another person or program began is not touched.
+        """
+        while self.ended:
+            chat = self.ended.pop()
+            if chat in held or chat in self.foreign:
+                continue
+            asked = self.transcript(chat)["asked"]
+            if not asked or asked[0].startswith(OPENINGS):
                 self.stop(chat)
+            else:
+                self.foreign.add(chat)
 
     def cli(self, *args: str, stdin: str | None = None) -> str:
         try:
@@ -416,7 +433,8 @@ class OpenMath:
     def states(self) -> dict[str, str]:
         rows = json.loads(self.cli("status", "--json"))
         rows = [row for row in rows if row["project_name"] == self.project]
-        self.refused = [row["ref"]["session"] for row in rows if lost(row, time.time()) and row["last_seq"] == 0]
+        self.ended = [row["ref"]["session"] for row in rows
+                      if over(row, time.time()) or lost(row, time.time()) and row["last_seq"] == 0]
         return {row["ref"]["session"]: "Silent" if lost(row, time.time()) else row["state"] for row in rows}
 
     def new(self, text: str, model: str) -> str:
@@ -543,12 +561,13 @@ class Lane:
                 self.github.put(task, entry["sha"])
 
         self.each(open_units, adopt)
-        states = self.agents.states() if self.of("writing", "reviewing") else {}
+        states = self.agents.states() if open_units or self.of("writing", "reviewing") else {}
         self.each(self.of("writing"), lambda task: self.collect(task, states))
         for chat in {self.held[t]["review"]["chat"] for t in self.of("reviewing")}:
             self.each([chat], lambda chat: self.verdicts(chat, states))
         self.each(list(self.idle), self.stop_chat)
-        self.each([None], lambda _: self.agents.end_refused())
+        waited = {self.held[t]["chat"] for t in self.of("writing")} | {self.held[t]["review"]["chat"] for t in self.of("reviewing")}
+        self.each([None], lambda _: self.agents.free_places(waited))
         self.start_runs()
         self.start_reviews()
         if not self.full:
