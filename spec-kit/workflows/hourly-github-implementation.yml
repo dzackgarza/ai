@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: hourly-github-implementation
   name: Complete one GitHub issue
-  version: 1.0.1
+  version: 1.0.2
   description: Recover, select, execute, verify and settle one complete implementation delivery across repositories
 requires:
   speckit_version: '>=1.4.4'

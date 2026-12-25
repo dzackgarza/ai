@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: systemic-investigation
   name: Systemic investigation, causal admission and owner commission
-  version: 1.2.0
+  version: 1.2.1
   description: Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.
 requires:
   speckit_version: '>=1.4.4'

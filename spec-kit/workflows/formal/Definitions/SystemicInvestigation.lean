@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.SystemicInvestigation
 def workflow : Workflow := {
   id := "systemic-investigation",
   name := "Systemic investigation, causal admission and owner commission",
-  version := "1.2.0",
+  version := "1.2.1",
   description := "Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.",
   promises := [
     {
@@ -271,7 +271,7 @@ def workflow : Workflow := {
       ] []
     ],
     .branch "investigation-not-complete" (condition! "{{ not (steps.isolate-root-cause.output.choice == 'diagnosis-only' or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == 'verified')) }}") [
-      .halt "investigation-not-complete-failure" "The investigation ended without a delivered diagnosis or a verified repair; preserve its native run and evidence" true false
+      .halt "investigation-not-complete-failure" "The investigation ended without a delivered diagnosis or a verified repair; preserve its native run and evidence" true true
     ] []
   ]
 }

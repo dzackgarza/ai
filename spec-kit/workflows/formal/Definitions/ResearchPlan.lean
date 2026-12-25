@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.ResearchPlan
 def workflow : Workflow := {
   id := "research-plan",
   name := "Plan an authorized research feature",
-  version := "3.1.1",
+  version := "3.1.2",
   description := "Mathematical statement and definition work releases an independently reviewed, native-checked and published proposition to a separate proof workflow; other domains retain existing planning.",
   required := [
     ("mathematical-statement-route", ["bind-lean-statement", "formalize-statement", "check-lean-statement", "check-premises", "await-statement-review", "review-statement", "verify-statement-publication", "record-proof-assignment"])
@@ -243,7 +243,7 @@ def workflow : Workflow := {
         }
       ],
       .branch "require-reviewed-statement" (condition! "{{ steps.review-statement.output.data.verdict != 'accepted' }}") [
-        .halt "statement-not-accepted" "The original mathematical statement has not passed independent fidelity review" true false
+        .halt "statement-not-accepted" "The original mathematical statement has not passed independent fidelity review" true true
       ] [],
       .gate "publish-statement" {
         verdict := "publish_statement_result",
