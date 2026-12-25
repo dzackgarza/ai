@@ -250,7 +250,7 @@ class GitHub:
 
     def git(self, *args: str, stdin: str | None = None, env: dict | None = None) -> str:
         login = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
-        return run("git", *login, *args, stdin=stdin, cwd=self.clone, env=env).decode().strip()
+        return run("git", *login, *args, stdin=stdin, cwd=self.clone, env=env).decode().strip("\n")
 
     def refresh(self) -> dict[str, Unit]:
         if not (self.clone / ".git").is_dir():

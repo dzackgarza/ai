@@ -201,6 +201,15 @@ class OpenMathUnitsTest(unittest.TestCase):
         lane.land_batch = land_batch
         return lane
 
+    def test_a_change_that_ends_with_a_blank_character_lands_as_it_was_reviewed(self) -> None:
+        agents = Agents(proves, accepts)
+        written = agents.file
+        agents.file = lambda path: (written(path) or "").replace("end\n", "end\t\n") or None
+        self.steps(agents, 40)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        self.assertIn("end\t\n", self.main("show", "main:Fact3.lean"))
+        self.assertEqual(self.github.issues, [])
+
     def test_one_call_lands_every_accepted_unit_although_a_landing_takes_only_one(self) -> None:
         agents = Agents(proves, accepts)
         for _ in range(5):
