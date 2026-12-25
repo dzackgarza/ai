@@ -80,8 +80,8 @@ Someone other than the tool's author, using workflows that its author has not se
 Status: a technical reading of the requirements by the agents that do the work. The research may correct
 these, with evidence.
 
-- A library entry is a property over the states and runs of any workflow, an automatic check, and one
-  proof, made when the entry is added, that a passing check implies the property.
+- A library entry is a property over the runs of any workflow, with an automatic check. The research found
+  that no entry needs a proof of its own: two theorems cover every entry.
 - Every loop, and every repetition over a list, declares a maximum. A loop without one
   cannot be written in the language, and only what the language cannot express fails to elaborate. A
   property is never a condition of elaboration.
@@ -223,8 +223,9 @@ expression language and the shell step, and the differences were not reviewed, s
   default integration and model), `requires`, typed `inputs`, `outputs` and a list of `steps`. A step has an
   `id`, a `type` and the fields of that type.
 - **Step types**: `command`, `shell`, `prompt`, `gate`, `if`, `switch`, `while`, `do-while`, `fan-out`,
-  `fan-in`, `workflow`, `init`, `slot`. The definitions in this repository use `shell`, `if`, `gate` and
-  `do-while` only.
+  `fan-in`, `workflow`, `init`, `slot`, `github`. The general definitions in `spec-kit/workflows` use `shell`,
+  `if`, `gate` and `do-while` only. The research extensions also call other workflows (95 steps) and use
+  `fan-out` and `fan-in` (9 steps each, some with four workers), `switch`, `while` and `command`.
 - **A run** is a saved tree of steps with the phases ready, children, outputs, blocked and done. One function
   makes every transition and saves before it reports. The outcomes are completed, paused, failed and aborted.
 - **There is no field for a role, a document or a version.** A gate records the option that was chosen and not
@@ -233,18 +234,31 @@ expression language and the shell step, and the differences were not reviewed, s
   ran three times, the run went on and its status was `completed` [run]. The default limit is 10.
 - **Expressions fail silently.** An unknown path is `None`, and a comparison of things that cannot be compared
   is false. So a misspelled step or result in a condition selects a branch without an error.
-- `execute` does not validate the definition by itself.
+- **A gate stops the run on a rejection unless told otherwise.** `on_reject` is `abort` by default.
+- **Only a gate checks its answer against declared options.** A `shell` or `prompt` step that answers `aproved`
+  goes on, and the next `if` takes its other branch [run].
+- **No step ends a run early as completed.** A failing step ends it early as `failed`, also inside an `if`
+  [run: `spec-kit/early-end.yml`].
+- **A `fan-out` item works on a copy of the results.** What a review inside the list answered is not visible after
+  the list [run, by the independent review of this document].
 
-The last three are properties of the target that the source language has to make impossible to hit by
+The silent ones are properties of the target that the source language has to make impossible to hit by
 accident. They are also why Spec Kit's YAML is an output and not the formal object.
 
 ### Is TLA+ enough?
 
-**For checking, yes.** Seven laws were written once in one generic module and checked on three workflows that
-are given as data. TLC reports the two faulty workflows with a run each [run: `tla/Workflow.tla`]. The whole
-proposed property language can also be passed to TLC as data, with one evaluator, and gave the right verdict
-for all nine pairs of three workflows and three properties [run: `tla/Properties.tla`]. The cost is like
-Lasso's: two nested loops of 1000 are 2,003,000 states in 11 seconds.
+**For checking, yes.** The experiment has three parts, and none of them is the finished back end.
+
+- Seven laws, written by hand in one generic module, and three workflows given as data. TLC reports the two
+  faulty workflows with a run each [run: `tla/Workflow.tla`].
+- The proposed property language passed to TLC as data, with one evaluator. It gave the right verdict for the
+  nine pairs of these workflows and three properties [run: `tla/Properties.tla`]. The third property, that every
+  run ends, cannot fail on these three, so that verdict shows little.
+- Two nested loops of 1000: 2,003,000 states in 11 seconds [run: `tla/Nested.tla`].
+
+The generic module still lacks loop counters (it cuts runs at a fixed length), lets a run give up at any point,
+and does not vary which roles are the same party. The thin version has to add these before the two checkers can
+be compared.
 
 **As the authoring tool, no**, for these reasons.
 
@@ -266,145 +280,198 @@ theorems, for **every** workflow and **every** property of the property language
 - `ask_fails`: if it answers "not satisfied", the run that it returns is a run of the workflow and breaks the
   property.
 
-Neither uses `sorry` or an axiom beyond Lean's three standard ones. The report was right for every pair
-tried, with the author's line numbers in the breaking runs.
+Neither uses `sorry` or an axiom beyond Lean's three standard ones.
+
+The first version of the type was reviewed independently, and it gave wrong reports: giving up did not end a
+run, the library took the first listed result for the approval, one reviewer's approval hid another's
+rejection, and the items of a list shared one document. The type was corrected and the theorems were proved
+again. The corrected experiment gives the verdict that was expected for eleven workflows and ten properties,
+with the author's line numbers in the breaking runs [run: `Exp/Cases.lean`]. They include these cases, an appeal
+to an owner, a standard that changes during the work, and a step that no run reaches. The expected verdicts
+were written by the author of the experiment, so this does not replace the acceptance test.
 
 ### What large limits cost
 
+Measured on the corrected type [run: `Exp/Cost.lean`], unless marked. A property that speaks of every document or
+role is asked as separate questions, because one automaton for all of them grows exponentially with their
+number. In the first attempt, a list of 20 items did not finish for that reason. It now takes half a second for all five properties.
+
 | Case | States explored | Time |
 |---|---|---|
-| One loop of 1000, whole report of three properties | up to 15,025 for each property | under 0.1 s for each |
-| One loop of 20,000 | up to 300,025 | 0.5 to 1.7 s for each |
-| Two nested loops of 1000, the largest in this repository | 4,003,002 | 13 s, 0.7 GB |
-| Two nested loops of 1000 with counters forgotten | 10 | 1 ms |
-| 3, 4, 5, 6 review loops of 3 attempts side by side | 898, 7,170, 57,346, 458,754 | 6 ms, 67 ms, 0.5 s, 7.5 s |
+| One review loop of 1000, five properties | 2,004 to 6,014 for each | under 0.1 s for each |
+| Two nested loops of 100, five properties | 41,008 to 164,038 for each | 0.2 to 1.5 s for each |
+| Two nested loops of 1000, the largest in this repository, one property | 4,010,008 | 29 s, 1.0 GB |
+| Loop of 100 in which two reviewers must both accept | 2,004 to 11,154 for each | 0.1 s for each |
+| The same with four reviewers | 116,550 to 1,279,905 for each | 0.8 to 15 s for each |
+| A list of 20 items, each with a review loop of 3 | up to 11,170 for each | under 0.2 s for each |
+| A list of 100 such items | up to 275,850 for each | 3 to 8 s for each |
+| Two nested loops of 1000 with counters forgotten, on a small hand-written machine | 10 | 1 ms |
+| 3, 4, 5, 6 review loops of 3 attempts side by side, on a small hand-written machine | 898, 7,170, 57,346, 458,754 | 6 ms, 67 ms, 0.5 s, 7.5 s |
 
-Large limits are affordable without any trick. **Once for every limit**: if the loop's counter is forgotten and
-the loop may stop after any round, the model contains the runs for every limit at once. "Satisfied" there means
-satisfied for every maximum. "Not satisfied" may be false for the declared maximum and has to be checked with
-the counter. This is an optimization for later. It needs its own proof, and "every run ends" cannot use it.
+Long loops and lists are affordable. What multiplies the cost is the number of results that the workflow still
+has to remember at the same time, and the ways in which roles can be the same party. **Once for every limit**: if
+a loop's counter is forgotten and the loop may stop after any round, the model contains the runs for every limit
+at once. "Satisfied" there means satisfied for every maximum. "Not satisfied" may be false for the declared
+maximum and has to be checked with the counter. This is an optimization for later. It needs its own proof, and
+"every run ends" cannot use it.
 
-Work that runs side by side is what costs: about eight times more for each branch of this size. No definition in
-this repository uses it today.
+Work that runs side by side is what costs: about eight times more for each branch of this size. The general
+workflows here have none. The research extensions do, so step 5 of the plan needs them.
 
 ## Design
 
-Status: proposed by the agents that did the research. It is to be reviewed before the thin version starts.
+Status: proposed by the agents that did the research, and corrected after an independent review of the first
+version. It is to be reviewed before the thin version starts.
 
 It adapts existing parts: Lasso as the checker, the compliance patterns as the shape of the library, fbpmn's
 split into a generic TLA+ module and data, and AgentRun's treatment of work inside a step as an unknown.
 
 ### How an author works
 
-The author writes a file. This text was elaborated by the experiment [run: `Exp/Language.lean`]; the words of
-the language can still change.
+The author writes a file. This text was elaborated by the experiment [run: `Exp/Cases.lean`]; the words of the
+language can still change.
 
     workflow late_polish where
       roles author, reviewer
       documents design
+      goal design
       steps
         at_most 3 times
           draft: author writes design
-          review: reviewer judges design as approve | reject
+          review: reviewer judges design accepts approve rejects reject
         until review is approve
         if review is approve then
           polish: author writes design
-          deliver design
+          ship: author delivers design
           finish
 
-One command audits it. No proof is written and no property is named in the file. The numbers are lines of the
-experiment's file: 138 is `draft`, 139 `review`, 142 `polish`, 143 `deliver` and 144 `finish`.
+One command audits it. No proof is written and no property is named in the file. Four of the ten lines of the
+report, with the line number, step and result of each event:
 
     late_polish
-      not satisfied  what is delivered was approved as it stands: lines [138, 139, 142, 143, 144]
-      not satisfied  nobody judges what they wrote: lines [138, 139, 142, 143, 144]
-      not satisfied  every run ends by finishing or giving up: lines [138, 139, 138, 139, 138, 139]
+      NOT satisfied   L1 nobody judges a document that they wrote (same party: author = reviewer)
+          28 draft; 29 review = reject; 28 draft; 29 review = reject; 28 draft; 29 review = approve; 32 polish; ...
+      NOT satisfied   L10 nothing is delivered before somebody accepted it as it stands
+          28 draft; 29 review = approve; 32 polish; 33 ship; 34 finish
+      does not apply  L9 after a standard changes, nothing written before is judged against it
+      NOT satisfied   every run ends by finishing or giving up
+          28 draft; 29 review = reject; 28 draft; 29 review = reject; 28 draft; 29 review = reject; 27 limit reached
 
-The first fails because the design is changed after its approval. The second fails because the file does not
-say that author and reviewer are different parties. The third fails because three rejections lead past the
-last step. Another command exports the same workflow, in this state, to Spec Kit and TLA+.
+The first fails because the file does not say that author and reviewer are different parties. The second fails
+because the design is changed after its approval. The last fails because three rejections lead past the last
+step. Another command exports the same workflow, in this state, to Spec Kit and TLA+.
+
+There are three verdicts. *Satisfied* means that every run satisfies the property. *Not satisfied* comes with a
+run that breaks it. *Does not apply* means that no run contains what the property speaks about, so that a pass
+that says nothing does not look like a pass.
 
 What does not elaborate is what the language cannot express. The experiment marks each of these at the
-author's word: a role that is not declared, a result that the step does not declare, a loop without a maximum.
+author's word: a role, document or step that is not declared, a result that the step does not declare, a loop
+without a maximum or with the maximum 0, a role that is kept apart from itself.
 
 ### The formal object
 
 A workflow is one value of one Lean type. It holds no text that a check depends on.
 
-- **Declarations**: roles, pairs of roles that must be different parties, documents, and which of them exist
-  before the run with the role that supplied them.
-- **Steps**, each with the line where the author wrote it. *Write* a document. *Judge* a document against a
-  standard, with declared results. *Answer* with declared results, which covers a check by a program, a decision
-  by a person and any other question. *Deliver*. *Finish*. *Give up*.
-- **Structure**: sequence, choice on the latest result of an earlier step, loop with a maximum and an exit
-  condition, repetition over a list with a maximum. Structure is kept, because Spec Kit is structured and a
-  graph would have to be turned back into blocks. Parallel branches come later, with their cost stated.
+- **Declarations**: roles, pairs of roles that must be different parties, documents, the documents that exist
+  before the run with the role that supplied them, and the goals (documents that a finished run has delivered).
+- **Steps**, each with the line where the author wrote it.
+  - *Write* a document.
+  - *Judge* a document, against a standard if there is one. The author declares which results accept and which
+    reject. No check reads the word or its position. A judgement can be declared an appeal from an earlier one.
+  - *Answer* with declared results. This covers a check by a program, a decision by a person and any other
+    question.
+  - *Deliver* a document, by a role.
+  - *Finish* and *give up*. Each ends the whole run wherever it stands.
+- **Structure**:
+  - sequence;
+  - choice on a condition over the latest results of earlier steps, with "and", "or" and "not";
+  - a loop with a maximum and an exit condition. Ending at the maximum is an event of its own;
+  - repetition over a list with a maximum. Each item has documents of its own. It is elaborated into one copy of
+    the body for each item, behind the question whether there is another item, so it needs no meaning of its own.
 - **References are typed.** A reference to a role, document, step or result is an index into the declarations,
-  so an object with a dangling reference does not exist. The experiment still uses plain numbers here. Names
-  are kept only to print them.
+  so an object with a dangling reference does not exist. The experiment still uses plain numbers here, and its
+  front end does the checking. Names are kept only to print them.
 - **Instructions for whoever performs a step** are text. The type marks them as text that no check reads, and
   the back ends pass them on.
 - **How a step is performed** (which program, model or person stands for a role) is a separate binding for each
   back end. The same workflow can then run elsewhere, and the type is not shaped by Spec Kit.
 
+Structure is kept, because Spec Kit is structured and a graph would have to be turned back into blocks.
+
+**Later, for step 5 of the plan:**
+
+- *A workflow inside a workflow.* It is a value, so it is included by inlining with its roles and documents
+  replaced. Its finish and give up then end only the included part and become a result that the caller can test.
+  The audit covers the whole. The research extensions use this most.
+- *Parallel branches*, with the measured cost in the report. The meaning is every interleaving of the events.
+
 ### What a run is
 
-A state is the rest of the work, the latest result of each step, and which party stands behind each role. A
-step adds an event: its kind, role, document and result. Three choices are left open, and the check covers all
-of them:
+A run is a sequence of events. A state is the rest of the work, the latest results that the rest can still
+read, and which party stands behind each role. An event has its step, kind, role, document and result, and
+whether the result accepts or rejects. Every position of a run is an event: moves that are not events are
+skipped, and this is proved [run: `start_quiet`, `step_quiet`]. Three choices are left open, and the check
+covers all of them:
 
-- each step returns any of its declared results;
+- each step returns any of its declared results, which includes how many items a list has;
 - the same party may stand behind two roles unless the workflow declares them apart;
 - a loop runs any number of rounds up to its maximum that its exit condition allows.
 
-Versions need no numbers. "Approved as it stands" means that no write of the document came after the approval.
+Versions need no numbers. "Accepted as it stands" means that no write of the document came after the acceptance.
 
-**The assumption**, stated in each report: a step that starts returns one of its declared results. If a step
-crashes, the run stops early. A property that says something never happens still holds for the part that ran.
-A property that says something does happen, such as "every run ends", does not cover that case.
+**Two assumptions** are printed with each report.
+
+1. *A step that starts returns one of its declared results.* If a step crashes, the run stops early. A property
+   that says something never happens still holds for the part that ran. A property that says something does
+   happen, such as "every run ends", does not cover that case.
+2. *A role is one party for the whole run.* If a new party takes over a role in each round, a party could write
+   in one round and judge in the next, and the audit would not see it. Whoever binds the roles has to keep to it.
 
 ### The property language and the library
 
 A property is a formula of linear temporal logic over these events. Its atoms are event patterns: "a judgement
-of document *d* with result *r* by whoever stands behind role *p*". Formulas do not use "next", so they do not
-depend on how many silent steps lie between two events. A property says "every run" or "some run".
+of document *d* that accepts, by whoever stands behind role *p*". "Next" means the next event. A property says
+"every run", or "some run", which is the failure of "every run satisfies not P". For "some run" a pass can show
+the run. A failure has none to show, and the report names the line that is never reached.
 
-A **library entry** has a name, a sentence that says what it means, and a function from any workflow to such a
-formula. The function reads its parameters from the declarations: every role, every document, the standard that
-a judgement names. So an entry applies to a workflow that is written later, and an entry that is added later
-applies to the workflows that exist.
+A **library entry** has a name, a sentence that says what it means, a formula that says when it applies, and a
+function from any workflow to such formulas. The function reads its parameters from the declarations: every
+role, every document, every judgement with its standard. So an entry applies to a workflow that is written later,
+and an entry that is added later applies to the workflows that exist.
 
 - *A new workflow* costs no proof and no change to the library.
 - *A new entry* costs its formula and no proof, because the two theorems cover every formula. What must be
-  reviewed is whether the formula says what the sentence says. Each entry therefore ships with a small workflow
-  that satisfies it and one that does not.
+  reviewed is whether the formula says what the sentence says. Each entry therefore ships with small workflows
+  that satisfy it, break it, and fall outside it, and one of them has more than one reviewer.
 - *A new kind of step* costs work: the type, its meaning, the one proof that steps make progress, and each back
   end change.
 
-A few entries are about the text of the workflow and not its runs, such as "every step can be reached" (some
-run) or "every judgement names a standard" (a decidable statement about the object). The report shows them in
-the same table.
+A few entries are about the text of the workflow and not its runs, such as "every judgement names a standard" (a
+decidable statement about the object). The report shows them in the same table.
 
 **Is anything useful left out?** Properties about time in hours, about probabilities, about what a document
 says, and nested branching ("from every point some continuation...") are outside. The first three are not data
-that a workflow declares. The last was needed by two of the nine data-flow faults and by none of the laws.
+that a workflow declares. The last was needed by two of the nine data-flow faults and by none of the formulas
+below. Counting is possible for small fixed numbers only ("at least two acceptances").
 
 ### The laws as the first content
 
-The [laws of the agent workflows](workflow-laws.md) are candidates. This table is a first reading; the formulas
-are fixed when an entry is added.
+The [laws of the agent workflows](workflow-laws.md) are the candidates. The entries marked [run] exist in
+`Exp/Library.lean` and gave the expected verdicts. The formulas are fixed when an entry is added to the tool.
 
 | Law | In the library |
 |---|---|
-| L1 nobody judges their own work, L2 separate reviewer | For every role and document: whoever writes it never judges it |
-| L8 every attempt counts, L12 a verdict binds | After a rejection, no approval and no delivery before a new write |
-| L9 the standard is fixed before the work | The standard that a judgement names is not written after the work starts, nor by its author |
-| L10 the burden is on the claimant | No delivery before an approval |
-| L11 a verdict covers what was examined | After every write, no delivery before an approval |
-| L16 bad news is reported | A run that finishes has delivered its declared goals; every other run gives up openly |
-| L17 admitting failure | Partly: from each loop that can reach its limit there is a way to give up. Whether it costs less is not a property of runs. |
+| L1 nobody judges their own work | [run] After a party writes a document, that party never judges it. Writing includes supplying it before the run. |
+| L2 separate reviewer | Partly [run]: after a party judges a document, that party never writes it. Who chooses and briefs the reviewer is outside. |
+| L9 the standard is fixed before the work | Partly [run]: after a standard changes, no judgement against it before the document is written again. That the author of the work does not write its standard is a second entry. |
+| L10 the burden is on the claimant | [run] After every write, no delivery before somebody accepts the document as it stands |
+| L11 a verdict covers what was examined | [run] After a role accepted a document and the document or its standard changes, no delivery before that role accepts it again |
+| L12 a verdict binds | [run] After a rejection, no delivery before a change or an acceptance in a declared appeal from that judgement. Another reviewer's acceptance does not count, and neither does the same reviewer's acceptance of unchanged work. |
+| L16 bad news is reported | Partly [run]: a run that finishes has delivered every goal. Every other run gives up openly ("every run ends" [run]). |
+| L17 admitting failure | Partly [run]: after a loop ends at its limit, no finish before an acceptance. Whether giving up costs less is not a property of runs. |
 | L3 the reviewer examines the whole, L4 no hearsay | Partly: a judgement names the document itself. What the reviewer reads is outside. |
-| L5 every entry shows its maker, L7 append-only, L18 only the registry writes | Hold in the model by construction. In a real run they are a property of the back end, see below. |
+| L8 every attempt counts, L5 every entry shows its maker, L7 append-only, L18 only the registry writes | Hold in the model by construction. In a real run they are a property of the back end, see below. |
 | L13 no self-granted power, L15 exceptions | Need steps that grant and waive. Added to the type when a workflow needs them. |
 | L6 no back channels, L14 nobody above the laws | Not properties of a workflow's runs. The report says so. |
 
@@ -418,14 +485,19 @@ anything silently.
 
 | In the workflow | In the file | What the export report says |
 |---|---|---|
-| Write, judge, answer | `gate`, `prompt` or strict `shell`, by the binding of the role; declared results become the options | |
+| Judge, answer, by a person | `gate`; the declared results become its options, and `on_reject` is always `skip`, because the default stops the run | |
+| Write, judge, answer, by a program or an agent | `prompt` or strict `shell`, followed by a check that fails the run if the answer is not a declared result | An undeclared answer ends the run as `failed` |
 | Choice | `if`, with a condition that the exporter builds from typed references | |
 | Loop with a maximum | `do-while` with `max_iterations`. The exporter always writes the maximum. | Spec Kit ends a loop at its limit without an error. The workflow's own next step decides what happens. |
-| Repetition over a list | `fan-out` with one worker, after a step that checks the length | |
-| Finish, give up | A last `shell` step that sets the outcome. Giving up is not reported as completed. | |
+| Repetition over a list | The copies, one after the other, each inside an `if`. `fan-out` is not used, because it hides the results of the items. | The size of the file grows with the maximum |
+| Give up | A `shell` step that records the outcome and fails, which ends the run where it stands | Spec Kit shows `failed`, as for a crash. The recorded outcome tells them apart. |
+| Finish | The end of the file. Where it stands earlier, everything after it is put behind an `if`. | |
 | Role | A label in the step id and message | Spec Kit does not check who answers |
 | Roles kept apart | Nothing | Spec Kit does not enforce it. The verdict assumes it. |
 | Version of a document | A digest that the step records, when the binding names a file | Without a file, versions are not recorded |
+
+Failing in place to give up, and the check after an answer, were tried in the engine [run:
+`spec-kit/early-end.yml`]. The guard after an early finish, and the copies, were not.
 
 What Spec Kit cannot enforce, a clerk can: a program that is given the workflow, accepts only a move that the
 workflow allows next, and records who made it. This repository has a clerk for two uses. Generating it from any
@@ -448,9 +520,9 @@ Three ways were compared.
 
 **Chosen: the third, with the second when the exporter changes.** For Spec Kit, an export is replayed in the real
 engine. Simulated performers give the answers of chosen runs of the workflow, and the engine's event sequence
-must equal the run. The chosen runs take each result of each step at least once, each loop to its limit, and
-each breaking run in the audit. Loops are replayed with a small maximum, and the declared maximum is compared in
-the file. For TLA+, TLC must give the same verdict as Lean for each pair where it finishes.
+must equal the run. The chosen runs take each result of each step at least once, each loop to its limit, each
+early end, and each breaking run in the audit. Loops are replayed with a small maximum, and the declared maximum
+is compared in the file. For TLA+, TLC must give the same verdict as Lean for each pair where it finishes.
 
 **What stays trusted:**
 
@@ -472,24 +544,30 @@ If a check does not finish, the report says "not finished" for that pair. It giv
 - **The draft on `work/typed-workflows`.** Its conditions, commands and environments are strings, each property is
   proved for each definition, and its exporter imports every program's proof. Its cases stay useful as tests.
 - **A property as a precondition of elaboration.** It would make the tool a gate, against requirement 6.
+- **A property language without "next".** It was in the first version, to make formulas independent of moves that
+  are no events. The review showed that this fails for "until". Now every position is an event, and "next" is safe.
 
 ### Limits and risks
 
 - Lasso is young and pinned to Lean 4.36.0. The tool follows its toolchain in a package of its own, apart from the
   Mathlib projects. If Lasso is abandoned, its Apache-2.0 source is kept in a fork, or TLC remains as the checker
   without the proof.
-- The number of ways in which roles can be the same party grows fast. It is small for the two to five roles that
-  these workflows have. Only roles that a property compares need to be varied.
+- The number of ways in which roles can be the same party grows fast: 2, 5, 15 and 52 for two to five roles. Only
+  roles that a property compares need to be varied, and that saving needs its own proof.
+- A list is copied for each item, so the object and the Spec Kit file grow with the maximum.
 - Parallel branches multiply the states. They are added only with their measured cost in the report.
 - The verdict is about the workflow and not about the work. A reviewer who approves without reading satisfies
   every entry.
 
 ### The thin version
 
-One Lean package with the type, the language, two entries (L1 and L11), the audit command and the two exporters.
-Two workflows, `design_review` and `late_polish`. It is finished when the report is right for the four pairs, both
-workflows run in Spec Kit with the replay, TLC agrees on the four pairs, and a third entry is added and asked
-without a change to either workflow.
+One Lean package with the type, the language, two entries (L10 and L12), the audit command and the two
+exporters. Two workflows: `design_review` (a review loop that ends by delivering or by giving up) and
+`panel_or`, in which two reviewers judge and one acceptance is enough, against the other's rejection. The second
+ends early and breaks L12, not L10. It is finished when the report is right for the four pairs, both workflows run
+in Spec Kit with the replay, TLC agrees on the four pairs, and a third entry (L1) is added and asked without a
+change to either workflow. The other workflows of `Exp/Cases.lean` become its tests, because a workflow with one
+reviewer and no early end would have passed with the faults that the review found.
 
 ## Relation to existing work
 
