@@ -154,6 +154,17 @@ class OpenUnitsCutTest(unittest.TestCase):
         self.assertIn('id = "T001"\n    order = 3\n    prerequisites = ["T002", "T003", "T004"]', tasks)
         self.assertIn("- `pick` is not cut: ", (self.feature / "records/v1.md").read_text())
 
+    def test_a_section_with_one_more_statement_is_cut_again_for_that_statement_only(self) -> None:
+        self.cut("--write")
+        record = self.feature / "records/v1.md"
+        record.write_text(record.read_text().replace("theorem half_double", "theorem double_one : double 1 = 2\ntheorem half_double"))
+        (self.root / "fields.toml").write_text(
+            'imports = ["LeanCategories.Doubling.Basic"]\nfolder = "LeanCategories/Doubling/More"\n')
+        made = self.cut("--fields", "fields.toml", "--write")
+        self.assertEqual(made["units"], {"T005": "double_one"})
+        self.assertEqual(made["left out"]["double_mono"], "This statement has a record already, T003.")
+        self.assertNotIn("`double_mono` is not cut", record.read_text())
+
     def test_a_proof_of_the_unit_passes_the_check_of_the_record_and_a_gap_does_not(self) -> None:
         self.cut("--write")
         record = (self.feature / "records/units/T002.md").read_text()

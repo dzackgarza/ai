@@ -69,12 +69,9 @@ from open_units_check import ANEW, MAIN_FAILS, UNRECORDED, Unit, branch, generat
 REPOSITORY = os.environ.get("OPENMATH_UNITS_REPOSITORY", "dzackgarza/lean-categories")
 PROJECT = REPOSITORY.split("/")[1]
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "openmath-units" / PROJECT
-# Finished files that wait for this lane, on the branch work/unit-proofs. A commit and not the branch,
-# because the agents of the project can push to a branch.
 PROOFS = "d2bbe145222ce6aed1b45f0890ec3cd668dc37ca"
 RECORDS = "unit-records"
-SAVED_FROM = "c7b864b9"  # the commit of main that they were written on
-# The order in which writers are tried. All six returned correct units when they were first tried.
+SAVED_FROM = "c7b864b9"
 MODELS = (
     "deepseek/deepseek-v4.1-flash",
     "z-ai/glm-5.4",
@@ -85,13 +82,13 @@ MODELS = (
 )
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
 CHECK_BATCH, REVIEW_BATCH = 8, 4
-REVIEW_TEXT = 80_000  # characters of record and change in one message to a reviewer; a longer unit goes alone
-CHECKS = 8  # runs at the same time; the other workflows of the account need runners too
+REVIEW_TEXT = 80_000
+CHECKS = 8
 TRIES = 2
 NOT_STARTED_AFTER = 900
-JOB_ENDS_WITHIN = 1800  # a chat can be idle while its own background job runs; the end of the job starts it again
-LOST_AFTER = 75 * 60  # a command of an agent ends within an hour; a longer silence means that the machine lost its result
-SILENT_AFTER = 3 * 3600  # an agent that runs longer than this is replaced
+JOB_ENDS_WITHIN = 1800
+LOST_AFTER = 75 * 60
+SILENT_AFTER = 3 * 3600
 RETRY_BROKEN_RUN = 3600
 
 WORKSPACE = """```sh
@@ -106,19 +103,10 @@ cd .scratch/units/{slot}
 
 FETCH = "cd ~/repo && git fetch -q origin main '+refs/heads/unit/*:refs/remotes/origin/unit/*'"
 
-# How a workspace is made in each repository.
 SETTINGS = {
     "dzackgarza/lean-categories": {
-        "slots": 4,  # workspaces at the same time; all projects share one small disk
+        "slots": 4,
         "fetch": FETCH,
-        # The recipes of the repository run the shared checks from ~/ai-review-ci. The check run clones their
-        # main, and an older copy here refused units that the check run accepts. Its environment holds the
-        # linters; without them the checks call npx, which this machine does not have.
-        # `ready` in `base` holds the pins whose packages are complete. The manifest alone does not show that: when
-        # the pins moved on a full disk, it was new and Mathlib was missing, and the agents began to compile it.
-        # The cache needs 8 GB for a new Mathlib, and the other projects' agents stop when the disk is full.
-        # Lean writes a compiled module as a new file and never into the old one, so a workspace links the
-        # compiled modules of `base` and copies only the small files that Lake writes in place.
         "prepare": r"""git -C ~/ai-review-ci pull -q --ff-only origin main && uv sync -q --frozen --no-dev --project ~/ai-review-ci
 git sparse-checkout set --no-cone '/*' '!/build-timings/' '!/site/' '!/results/' '!/corpus/'
 git checkout -qf --detach origin/main && git clean -qfd
@@ -132,10 +120,7 @@ END""",
     "dzackgarza/ai": {
         "slots": 2,
         "merged": "spec-kit/workflows/formal/manifest.json",
-        # The project is not connected to the repository; everybody can read it.
         "fetch": "git -C ~/repo remote get-url origin >/dev/null 2>&1 || git -C ~/repo remote add origin https://github.com/dzackgarza/ai.git\n" + FETCH,
-        # The machine's own Lean is older than the one that this repository names, and its disk has no place
-        # for one more. Another project has installed it, readable for all projects.
         "prepare": r"""git checkout -qf --detach origin/main && git clean -qfd
 scripts/units-setup.sh
 lean=$(sed 's/:/---/; s,/,--,' spec-kit/workflows/formal/lean-toolchain) && mkdir -p ~/.local/bin
@@ -253,7 +238,6 @@ class GitHub:
     def refresh(self) -> dict[str, Unit]:
         if not (self.clone / ".git").is_dir():
             self.clone.parent.mkdir(parents=True, exist_ok=True)
-            # The history has gigabytes of build records; only the task lists are needed here.
             run("git", "-c", "credential.helper=!gh auth git-credential", "clone", "-q", "--filter=blob:none",
                 "--sparse", "--single-branch", self.url, str(self.clone))
             self.git("sparse-checkout", "set", "specs")
@@ -296,7 +280,7 @@ class GitHub:
         sha = self.git("commit-tree", self.git("write-tree", env=index), *(["-p", held] if held else []), env=who,
                        stdin="Record what happened to the units [skip ci]\n")
         self.git("push", "-q", "--no-verify", "origin", f"{sha}:refs/heads/{RECORDS}")
-        self.git("update-ref", tip, sha)  # the clone follows one branch, so a push does not move this name
+        self.git("update-ref", tip, sha)
 
     def saved_files(self, unit: Unit) -> dict[str, str]:
         """The finished files of the unit on the branch of saved proofs, on the text that main has now."""
@@ -343,14 +327,12 @@ class GitHub:
         self.git("read-tree", base, env=index)
         for path, text in files.items():
             blob = self.git("hash-object", "-w", "--stdin", stdin=text)
-            # The text of a file doesn't say whether it can be run. Without its mode a script on main stops being one.
             there = self.git("ls-files", "--format=%(objectmode)", "--", path, env=index)
             mode = there or ("100755" if text.startswith("#!") else "100644")
             self.git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}", env=index)
         tree = self.git("write-tree", env=index)
         if tree == self.git("rev-parse", f"{base}^{{tree}}"):
             raise Failed("the files are the same as on main")
-        # Without a date the commit of the same files on the same main is the same commit.
         when = self.git("show", "-s", "--format=%cI", base)
         who = {f"GIT_{role}_{what}": value for role in ("AUTHOR", "COMMITTER") for what, value in
                (("NAME", BOT[0]), ("EMAIL", BOT[1]), ("DATE", when))}
@@ -384,7 +366,6 @@ class GitHub:
             request = one["display_title"].split()[-1]
             if request not in requests or one["status"] != "completed":
                 continue
-            # A run of another branch would answer with that branch's workflow, which any agent can write.
             if one["head_branch"] != "main" or one["event"] != "workflow_dispatch":
                 continue
             held = json.loads(run("gh", "api", f"{self.api}/actions/runs/{one['id']}/artifacts"))["artifacts"]
@@ -434,7 +415,6 @@ class OpenMath:
     def states(self) -> dict[str, str]:
         rows = json.loads(self.cli("status", "--json"))
         rows = [row for row in rows if row["project_name"] == self.project]
-        # A full machine keeps the chat whose start it refused, and could still start it later.
         self.refused = [row["ref"]["session"] for row in rows if lost(row, time.time()) and row["last_seq"] == 0]
         return {row["ref"]["session"]: "Silent" if lost(row, time.time()) else row["state"] for row in rows}
 
@@ -470,27 +450,26 @@ class OpenMath:
 
 
 class Lane:
-    land_batch = 16  # units in one landing run
+    land_batch = 16
 
     def __init__(self, github, agents, state: dict, now: float, save=lambda: None):
         self.github, self.agents, self.now, self.save = github, agents, now, save
         self.held: dict[str, dict] = state.setdefault("units", {})
         self.runs: dict[str, dict] = state.setdefault("runs", {})
-        self.answered: dict[str, str] = state.setdefault("answered", {})  # the last reply read from each chat
-        self.unfinished: dict[str, tuple] = state.setdefault("unfinished", {})  # a last reply without an answer, and when it was first seen
-        self.events: list[dict] = state.setdefault("events", [])  # what the branch of records does not have yet
-        self.idle: list[str] = state.setdefault("idle", [])  # chats that answered and still hold a place on the machine
-        self.done: list[str] | None = state.get("done")  # units that were on main at the last step
+        self.answered: dict[str, str] = state.setdefault("answered", {})
+        self.unfinished: dict[str, tuple] = state.setdefault("unfinished", {})
+        self.events: list[dict] = state.setdefault("events", [])
+        self.idle: list[str] = state.setdefault("idle", [])
+        self.done: list[str] | None = state.get("done")
         self.keep_done = lambda: state.update(done=self.done)
-        self.tip = state.get("records")  # the last commit of this program on the branch of records
+        self.tip = state.get("records")
         self.keep_tip = lambda: state.update(records=self.tip)
-        self.main_fails: dict = state.setdefault("main_fails", {})  # the open report that main fails its own checks
+        self.main_fails: dict = state.setdefault("main_fails", {})
         self.units: dict[str, Unit] = {}
         self.said: list[str] = []
-        self.full = False  # no place for another agent was left in this step
-        self.read: dict[str, dict] = {}  # the transcripts of the review chats that this step has read
+        self.full = False
+        self.read: dict[str, dict] = {}
 
-    # ---- helpers
 
     def say(self, text: str) -> None:
         self.said.append(text)
@@ -503,7 +482,7 @@ class Lane:
         entry = self.held.setdefault(task, {"failures": {}, "writers": [], "reviews": []})
         entry.update(state=state, since=self.now, **facts)
         self.note(task, state, **{"sha": entry.get("sha"), **facts})
-        self.save()  # a pass that is killed must not forget a chat or a run that it started
+        self.save()
         self.say(f"{task}: {state}" + (f": {facts['why']}" if facts.get("why") else ""))
 
     def note(self, task: str, what: str, **facts) -> None:
@@ -521,18 +500,17 @@ class Lane:
         for task in tasks:
             try:
                 act(task)
-            except NoPlace as refused:  # each refused start leaves an empty chat behind, so the others wait for the next step
+            except NoPlace as refused:
                 self.full = True
                 self.say(f"The machine has no place for another agent now: {str(refused)[-300:]}")
                 return
             except (Failed, ValueError, KeyError) as error:
                 self.say(f"{task}: {act.__name__}: {error}")
 
-    # ---- one step
 
     def step(self, only: list[str] | None = None) -> None:
         self.units = self.github.refresh()
-        if self.done is None:  # a lost state: the branch of records still says what was reported
+        if self.done is None:
             self.done = [t for t, u in self.units.items() if u.done and '"what": "on main' in
                          (self.github.show(f"refs/remotes/origin/{RECORDS}:{t}.jsonl") or "")]
             self.keep_done()
@@ -552,7 +530,6 @@ class Lane:
         def adopt(task: str) -> None:
             entry, unit = self.held.get(task), self.units[task]
             if entry is None and task in branches:
-                # The message of the commit is a claim of whoever pushed it, so the writer stays unknown.
                 self.github.put(task, branches[task])
                 self.move(task, "candidate", sha=branches[task], writer=None, writers=[UNRECORDED])
             elif entry is None:
@@ -569,7 +546,7 @@ class Lane:
         self.each(self.of("writing"), lambda task: self.collect(task, states))
         for chat in {self.held[t]["review"]["chat"] for t in self.of("reviewing")}:
             self.each([chat], lambda chat: self.verdicts(chat, states))
-        self.each(list(self.idle), self.stop_chat)  # the machine runs a limited number of agents
+        self.each(list(self.idle), self.stop_chat)
         self.each([None], lambda _: self.agents.end_refused())
         self.start_runs()
         self.start_reviews()
@@ -619,7 +596,6 @@ class Lane:
             self.each([task], lambda task: self.on_main(task, "This program did not land it.", "This program had no work on the unit."))
             self.say(f"{task}: on main, and this program did not land it")
 
-    # ---- the workflow runs
 
     def read_runs(self) -> None:
         answers = self.github.results(set(self.runs))
@@ -632,7 +608,7 @@ class Lane:
                 self.say(f"The run {request} ended without results.")
             broken = [got["output"] for got in (answer or {}).values() if got["status"] == MAIN_FAILS]
             if broken:
-                self.runs[request]["broken"] = True  # waits before the next try, as for a run without results
+                self.runs[request]["broken"] = True
                 self.report_main(broken[0])
             elif action == "land" and answer:
                 self.main_fails.clear()
@@ -642,7 +618,7 @@ class Lane:
                     continue
                 got = (answer or {}).get(task) or {"status": "waits"}
                 if got["status"] == "failed" and got.get("sha", entry["sha"]) == entry["sha"]:
-                    moved = got["output"].startswith("The change does not apply")  # not the writer's failure
+                    moved = got["output"].startswith("The change does not apply")
                     self.fail(task, got["output"], None if moved else entry["writer"])
                 elif got["status"] == "passed" and got.get("sha") == entry["sha"]:
                     self.move(task, "passed")
@@ -684,12 +660,11 @@ class Lane:
 
     def start_runs(self) -> None:
         def blocked(action: str) -> bool:
-            # The same broken run again and again would use up the runners and show nothing new.
             return sum(1 for one in self.runs.values() if one["action"] == action and one.get("broken")) >= 2
 
         def start(action: str, tasks: list[str], state: str) -> None:
             if action == "land":
-                self.put_records()  # the landing reads the reviews there
+                self.put_records()
             request = self.github.start(action, tasks)
             self.runs[request] = {"action": action, "tasks": tasks, "since": self.now}
             for task in tasks:
@@ -705,14 +680,12 @@ class Lane:
         except Failed as error:
             self.say(f"No run was started: {error}")
 
-    # ---- the agents
 
     def ready_reply(self, chat: str, since: float, states: dict[str, str]) -> str | None:
         """The last message of a chat whose turn is over; None while it runs."""
         state = states.get(chat, "gone")
         if state == "Idle":
             reply = self.agents.reply(chat)
-            # Just after a message, a chat can still be idle with its answer to the message before.
             if digest(reply) != self.answered.get(chat):
                 last, since_when = self.unfinished.get(chat, (None, self.now))
                 if not last_json(reply) and (last != digest(reply) or self.now - since_when < JOB_ENDS_WITHIN):
@@ -726,7 +699,7 @@ class Lane:
                 return None
         if state in ("Idle", "gone", "Waiting", "Silent") or self.now - since > SILENT_AFTER:
             if state != "gone" and chat not in self.idle:
-                self.idle.append(chat)  # another agent gets the unit, so this one ends
+                self.idle.append(chat)
             raise TimeoutError(f"The chat ended as {state} without an answer.")
         return None
 
@@ -742,18 +715,16 @@ class Lane:
         if reply is None:
             return
         said = last_json(reply).get(task) or {}
-        # Every model that worked on the text is a writer, also when another one finished it.
         entry["writers"] = sorted({*entry["writers"], entry["writer"], *self.agents.transcript(entry["chat"])["models"]})
         self.note(task, "answer of the writer", model=entry["writer"], writers=entry["writers"], chat=entry["chat"], text=reply)
         report, status = str(said.get("report") or reply[-2000:]), said.get("status")
         wanted = [p for p in unit.paths if not p.endswith("tasks.md")]
         files = {p: self.agents.file(f".scratch/units/{entry['slot']}/{p}") for p in wanted}
-        # What Git itself holds as the commit that the block of the message has checked out there.
         base = self.agents.file(f".git/worktrees/{entry['slot']}/HEAD") or "of an unreadable HEAD"
         missing = [p for p, text in files.items() if text is None]
         problem = f"The workspace does not have {', '.join(missing)}." if missing else None
         entry["reviews"] = []
-        try:  # also when the unit is not complete, because the next try starts from this branch
+        try:
             entry["sha"] = self.github.push(unit, {p: t for p, t in files.items() if t is not None},
                                              entry["writer"], base.strip())
         except Failed as error:
@@ -763,8 +734,6 @@ class Lane:
             entry["failures"][entry["writer"]] = TRIES
             self.fail(task, f"{entry['writer']} reports that the text of the record is false or does not compile:\n{report}")
         elif status == "incomplete":
-            # The report is a result. The same agent is not asked again, because pressing it for a success
-            # teaches it to report one; another model starts from its files and its report.
             entry["failures"][entry["writer"]] = TRIES
             self.fail(task, f"{entry['writer']} reports that the unit is not complete:\n{report}")
         elif status != "complete" or problem:
@@ -835,11 +804,10 @@ class Lane:
             shown = unread(one, self.github.change(entry["sha"]))
             if one.get("verdict") == "accept" and not shown:
                 entry["reviews"].append(review)
-                # Of two different models at least one is not the writer that nobody recorded.
                 self.move(task, "accepted" if len(entry["reviews"]) >= reviewers_needed(entry["writers"]) else "passed")
             elif one.get("verdict") == "reject" and findings:
                 self.fail(task, f"The reviewer {review['model']} found:\n- " + "\n- ".join(findings), entry["writer"])
-            else:  # a review without a usable verdict decides nothing
+            else:
                 useless(task, shown if one.get("verdict") == "accept" else "The review has no verdict on this unit.")
 
     def least_busy(self, models: list[str]) -> str:
@@ -853,7 +821,6 @@ class Lane:
             fresh = [m for m in MODELS if m not in barred]
             if not fresh:
                 raise Failed("no model is left that did not write the unit; read the last messages of the review chats")
-            # At random among the least busy ones, so that nobody knows before who will review a unit.
             model, commits = self.least_busy(random.sample(fresh, len(fresh))), {t: self.held[t]["sha"] for t in tasks}
             chat = self.agents.new(self.review_text(commits), model)
             for task in tasks:
@@ -862,7 +829,6 @@ class Lane:
         for task in self.of("passed"):
             wrote = self.held[task]["writers"]
             if len({*MODELS} - {*wrote}) < reviewers_needed(wrote):
-                # Files that every model has worked on have no reader left who did not write them.
                 self.note(task, ANEW)
                 self.move(task, "failed", sha=None, writer=None, chat=None, writers=[], reviews=[], refused=[], output="",
                           why="Every model worked on these files, so one of them writes the unit anew from its record.")
@@ -883,10 +849,18 @@ class Lane:
                 size += own
         self.each(batches, start)
 
+    def reopen(self, task: str) -> None:
+        """A parked unit waits for another text of its record, and nobody has to say that the text has come."""
+        entry = self.held[task]
+        now = digest(self.github.show(f"origin/main:{self.units[task].record}") or "")
+        if entry.setdefault("record", now) != now:
+            entry.update(failures={}, disputes={})
+            self.move(task, "failed", output="The text of the record on main has changed since. Read it again.", record=None)
+
     def start_writers(self, open_units: list[str]) -> None:
+        self.each(self.of("parked"), self.reopen)
         used = {self.held[t]["slot"] for t in self.of("writing")}
         free = [f"lane-{n}" for n in range(1, SETTINGS["slots"] + 1) if f"lane-{n}" not in used]
-        # A file with a line of its own for each source: Git merges the lines of two units, so they need not wait.
         merged = {SETTINGS.get("merged")}
         taken = {p for t, e in self.held.items() if e["state"] not in ("failed", "parked")
                  for p in self.units[t].paths} - merged
@@ -925,10 +899,10 @@ class Lane:
             f"The unit {task} of specs/{unit.feature} did not come out: "
             f"{'two models report that the text of its record is false or does not compile' if reports else 'every model failed twice on it'}.\n\n"
             f"The record `{unit.record}` needs a repair: a statement that compiles and is true, a stronger hint, or a split "
-            f"into smaller units. After the repair is on main, `openmath_units.py retry {task}` gives it to the agents again.\n\n"
+            f"into smaller units. When the repair is on main, the next step gives it to the agents again.\n\n"
             f"The last output:\n\n~~~text\n{entry.get('output', '')[-4000:]}\n~~~\n\n{reports}\n\n"
             "Written by `scripts/openmath_units.py` of dzackgarza/ai.\n")
-        self.move(task, "parked", issue=self.github.issue(f"The record of the unit {task} needs a repair: {unit.title}", body))
+        self.move(task, "parked", record=digest(self.github.show(f"origin/main:{unit.record}") or ""), issue=self.github.issue(f"The record of the unit {task} needs a repair: {unit.title}", body))
 
 
 def follow(lane: Callable[[], Lane], tasks: list[str], pause: float = 60) -> None:
@@ -974,7 +948,6 @@ def main() -> None:
         elif args.action == "retry":
             for task in args.tasks:
                 state["units"][task].update(state="failed", failures={}, disputes={})
-            # Whoever repaired the workflow need not wait for the hour that a broken run holds the next one back.
             state["runs"] = {r: one for r, one in state.get("runs", {}).items() if not one.get("broken")}
             save()
         else:

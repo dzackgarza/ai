@@ -149,7 +149,7 @@ class OpenMathUnitsTest(unittest.TestCase):
             program.Lane(self.github, agents, self.state, self.now).step()
             self.state = json.loads(json.dumps(self.state))
             if not self.state["units"] and "- [ ]" not in self.main("show", "main:specs/005-facts/tasks.md"):
-                return  # a further step finds nothing to do
+                return
 
     def main(self, *args: str) -> str:
         return subprocess.run(["git", *args], cwd=self.folder / "origin.git", check=True, capture_output=True, text=True).stdout
@@ -170,7 +170,7 @@ class OpenMathUnitsTest(unittest.TestCase):
     def lane(self, agents: Agents, land_batch: int) -> program.Lane:
         self.now += 1000
         lane = program.Lane(self.github, agents, self.state, self.now)
-        lane.land_batch = land_batch  # of this lane only: the cases of this file run side by side in one process
+        lane.land_batch = land_batch
         return lane
 
     def test_one_call_lands_every_accepted_unit_although_a_landing_takes_only_one(self) -> None:
@@ -246,6 +246,23 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.assertEqual(len(self.github.issues), 1)
         self.assertIn("counterexample", self.github.issues[0][1])
 
+    def test_a_parked_unit_starts_again_when_its_record_is_repaired_on_main(self) -> None:
+        def writes(model: str, task: str, turn: int) -> tuple[str, str]:
+            repaired = "Repaired." in self.main("show", "main:specs/005-facts/records/units/T1.md")
+            return ("complete", "rfl") if repaired or task != "005/T1" else ("false-statement", "sorry")
+
+        agents = Agents(writes, accepts)
+        self.steps(agents, 12)
+        self.assertEqual(self.state["units"]["005/T1"]["state"], "parked")
+        clone = self.folder / "repair"
+        subprocess.run(["git", "clone", "-q", str(self.folder / "origin.git"), str(clone)], check=True)
+        record = clone / "specs/005-facts/records/units/T1.md"
+        record.write_text(record.read_text() + "\nRepaired.\n")
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "repair"], cwd=clone, check=True)
+        subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], cwd=clone, check=True)
+        self.steps(agents, 16)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+
     def test_saved_files_and_existing_branches_need_no_writer(self) -> None:
         def git(*args: str) -> None:
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
@@ -267,7 +284,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         agents = Agents(proves, accepts)
         self.steps(agents, 14)
         readers = {model for model, text in agents.sent if "## The unit 005/T1," in text}
-        self.assertEqual(len(readers), 2)  # the commit names a writer, and nobody saw that model write it
+        self.assertEqual(len(readers), 2)
         self.assertEqual(self.checked(), ["T1", "T2", "T3"])
         self.assertEqual([t for _, t in agents.sent if "Write the unit 005/T1" in t or "Write the unit 005/T3" in t], [])
 
@@ -300,7 +317,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         lane = program.Lane(self.github, agents, self.state, 0.0)
         chat = agents.new("Write the unit 005/T1 [ -d .scratch/units/lane-1 ]", FIRST)
         busy = {"state": "Busy", "last_at_ms": 0}
-        self.assertFalse(program.lost(busy, 3600))  # a command may take an hour
+        self.assertFalse(program.lost(busy, 3600))
         self.assertTrue(program.lost(busy, program.LOST_AFTER + 1))
         self.assertFalse(program.lost({**busy, "state": "Idle"}, program.LOST_AFTER + 1))
         with self.assertRaises(TimeoutError):
@@ -314,7 +331,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         answer = agents.chats[chat]["reply"]
         agents.chats[chat]["reply"] = "The check runs in the background; I read its result when it ends."
         self.assertIsNone(lane.ready_reply(chat, 0.0, agents.states()))
-        self.assertEqual(lane.idle, [])  # stopping the chat would end the job
+        self.assertEqual(lane.idle, [])
         agents.chats[chat]["reply"] = answer
         self.assertEqual(lane.ready_reply(chat, 0.0, agents.states()), answer)
         agents.chats[chat]["reply"] = "I stop here."
@@ -371,8 +388,8 @@ class OpenMathUnitsTest(unittest.TestCase):
         writer = agents.new("Write the unit 005/T3 [ -d .scratch/units/lane-9 ]", SECOND)
         agents.chats[writer]["reply"] = '```json\n{"005/T3": {"verdict": "accept", "findings": []}}\n```'
         for review in (
-            {**entry["review"]},  # the reviewer refused
-            {**entry["review"], "chat": writer, "model": SECOND},  # an acceptance in a chat with another question
+            {**entry["review"]},
+            {**entry["review"], "chat": writer, "model": SECOND},
             {**entry["review"], "commits": {"005/T3": "0" * 40}},
         ):
             state = json.loads(json.dumps(self.state))
@@ -410,10 +427,10 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.until(agents, "005/T3", "reviewing")
         self.assertNotIn("005/T2", self.state["units"])
         self.put_on_main("T3")
-        self.put_on_main("T2")  # nobody has worked on this one
+        self.put_on_main("T2")
         self.steps(agents, 2)
         self.assertEqual(sorted(title.split()[2] for title, _ in self.github.issues), ["005/T2", "005/T3"])
-        del self.state["done"]  # the records still say that both were reported
+        del self.state["done"]
         self.steps(agents, 1)
         self.assertEqual(len(self.github.issues), 2)
 
@@ -422,7 +439,6 @@ class OpenMathUnitsTest(unittest.TestCase):
         entry = self.until(agents, "005/T3", "reviewing")
         request = self.github.start("land", ["005/T3"])
         self.assertIn("no review of this commit", self.github.runs[request]["005/T3"]["output"])
-        # A forged record passes the run, because agents can write that branch. The program sees the result on main.
         answer = "```json\n" + json.dumps({"005/T3": accepts(THIRD, "005/T3")}) + "\n```"
         self.github.record([{"unit": "005/T3", "what": "answer of the reviewer", "sha": entry["sha"], "model": THIRD, "text": answer}])
         self.github.start("land", ["005/T3"])
@@ -479,7 +495,6 @@ class OpenMathUnitsTest(unittest.TestCase):
         marks = github.push(unit, {".gitattributes": "made.yml linguist-generated\n"}, "x")
         github.git("push", "-q", "origin", f"{marks}:refs/heads/main")
         unit = github.refresh()["005/T1"]
-        # The commit marks a file of its own as generated too, and only main can do that.
         sha = github.push(unit, {"made.yml": "long\n" * 9, "own.lean": "theorem own : True := trivial\n",
                                  ".gitattributes": "made.yml linguist-generated\nown.lean linguist-generated\n"}, "x")
         lane = program.Lane(github, Agents(proves, accepts), {}, 0.0)

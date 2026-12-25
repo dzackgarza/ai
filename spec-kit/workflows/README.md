@@ -1870,6 +1870,33 @@ branches. So no text that a writer can reach decides anything:
 - Each attempt, refusal and verdict is one line of `NUMBER/TASK.jsonl` on the branch
   `unit-records`, and each commit that was tried stays under `refs/attempts/`.
 
+What the machine and Git force on `openmath_units.py`:
+
+- All projects of OpenMath share one small disk and a limited number of running agents, so `slots`
+  is low, a chat that answered is stopped, and after a refused start the other units wait for the
+  next pass: each refused start leaves an empty chat, which the machine could still start later.
+- The recipes run the shared checks from `~/ai-review-ci`. The check run clones their main, and an
+  older copy refused units that the check run accepts. Its environment holds the linters, which the
+  machine itself does not have.
+- `ready` in the workspace `base` holds the pins whose packages are complete. The manifest alone
+  does not show that: when the pins moved on a full disk it was new, Mathlib was missing, and the
+  agents began to compile it.
+- Lean writes a compiled module as a new file and never into the old one, so a workspace links the
+  compiled modules of `base` and copies only the small files that Lake writes in place.
+- For this repository the machine's own Lean is too old and there is no place for one more, so the
+  workspaces use the one that another project installed, readable for all.
+- The clone of lean-categories takes the task lists only, because the history has gigabytes of
+  build records. It has a name of its own for a pushed tip, because it follows one branch.
+- A commit has the date of its parent, so the same files on the same main are the same commit. A
+  file keeps its mode, because a script without it cannot run.
+- Results count from runs of main only, because an agent can write the workflow of another branch.
+  An unknown branch of a unit has an unknown writer, because its message is a claim.
+- A chat can be idle while its own background job runs, and the end of the job starts it again. So
+  a last reply without an answer waits `JOB_ENDS_WITHIN`, and a longer silence than `LOST_AFTER`
+  means that the machine lost the result of a command.
+- A run that broke twice is not started a third time at once, because it would use the runners and
+  show nothing new.
+
 A failing unit never holds the others: each unit has its own branch, its own
 state and its own entry in the results. The agents of the units do not read the
 rest of this runbook, because their message is their whole assignment.
@@ -1877,7 +1904,10 @@ rest of this runbook, because their message is their whole assignment.
     python3 scripts/openmath_units.py status          where each unit is, and its last failure
     python3 scripts/openmath_units.py step [TASK...]  one pass now, over these units or all
     python3 scripts/openmath_units.py run [TASK...]   passes until no test or landing run is under way
-    python3 scripts/openmath_units.py retry [TASK...] start a parked unit again after its record is repaired, and forget broken runs
+    python3 scripts/openmath_units.py retry [TASK...] start a parked unit again with the same record, and forget broken runs
+
+A parked unit starts again by itself when the text of its record changes on main, because whoever
+repairs the record does not run this program.
 
 `run` lasts as long as its test and landing runs. An agent that starts it through the shell of
 chat-on-steroids keeps it in the foreground of its session and declares that session persistent

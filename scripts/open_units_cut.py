@@ -16,7 +16,7 @@ Without --write nothing changes, and the result is printed. A statement is left 
 
 - Lean does not accept it on the current main with the current pins, for example because it names a declaration
   that is neither on main nor in a record of the feature;
-- it is on main already;
+- it is on main already, or a unit that is still open has it. So a section can be cut again after it got more statements;
 - its value is a choice: a definition without a body whose type can have two different values. The program never
   makes that choice. It is made in the section, or in the fields, and then the statement is cut;
 - it uses a statement that is left out.
@@ -41,6 +41,7 @@ from pathlib import Path
 from open_units_check import FENCE, read_units, wanted_text
 
 GAP = "-- to prove"
+HAS_RECORD = "This statement has a record already,"
 KEYWORD = r"(?:theorem|lemma|def|abbrev|structure|class|inductive|instance)"
 MODIFIER = r"(?:@\[[^\]]*\]\s*|noncomputable\s+|protected\s+|private\s+)*"
 START = re.compile(rf"^(?:{MODIFIER}{KEYWORD}\b|/--)", re.MULTILINE)
@@ -274,14 +275,23 @@ def declared_in(space: str, name: str) -> str:
     return ""
 
 
-def judge(ctx: dict, every: list[Declaration]) -> list[Declaration]:
+def words(text: str) -> str:
+    """The Lean text without comments, gaps and line breaks."""
+    return " ".join(re.sub(r"/--.*?-/|--[^\n]*", "", text.replace(GAP, ""), flags=re.DOTALL).split())
+
+
+def judge(ctx: dict, every: list[Declaration], known: dict[str, tuple[str, str]]) -> list[Declaration]:
     """Leave out what cannot be cut, and what rests on it, until nothing more goes."""
+    held = [(task, words(text)) for task, text in known.values() if f"\nnamespace {ctx['namespace']}\n" in text]
     for d in every:
+        has = next((task for task, text in held if f"{words(d.text)} " in text), "")
+        if has:
+            d.reason = f"{HAS_RECORD} {has}."
+            continue
         path = d.name and declared_in(ctx["namespace"], d.name)
         if not path:
             continue
-        words = lambda t: " ".join(re.sub(r"/--.*?-/|--[^\n]*", "", t, flags=re.DOTALL).split())
-        short, own = d.name.rpartition(".")[2], words(d.text.replace(GAP, "")).removesuffix(" := by")
+        short, own = d.name.rpartition(".")[2], words(d.text).removesuffix(" := by")
         if words(own.replace(d.name, short, 1)) in words(lean(["git", "show", f"HEAD:{path}"])[1]):
             d.reason = f"This statement is on main already, in {path}."
             continue
@@ -458,7 +468,7 @@ def cut(record: Path, owner: str, fields: dict, limit: int, write: bool) -> dict
         status, output = lean(["lake", "build", "-q", *ctx["imports"]])
         if status:
             sys.exit(f"The imports of the statements do not build:\n{output[-3000:]}")
-        chosen = judge(ctx, every)
+        chosen = judge(ctx, every, known)
         return lay_out(record, owner, fields, limit, write, ctx, section, shared, folder, known, every, chosen, made)
     finally:
         for path in made:
@@ -579,6 +589,7 @@ def write_all(record, owner, files, records, blocks, ids, left, folder, target) 
     said += "Where the text above puts a statement of a unit into another file, the file of the unit has it. "
     said += f"The units import `{target}`; what this task adds and what uses a unit goes into `{own}`, which imports the files of the units.\n" if own != target else \
         f"This task writes `{target}`, which imports these files, with the examples and with what stands below.\n"
+    left = {k: r for k, r in left.items() if not r.startswith(HAS_RECORD)}
     said += "".join(f"\n- `{k}` is not cut: {r}" for k, r in left.items()) + ("\n" if left else "")
     text = record.read_text()
     old = task_section(text, owner)
