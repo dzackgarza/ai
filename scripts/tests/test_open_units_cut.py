@@ -174,6 +174,14 @@ class OpenUnitsCutTest(unittest.TestCase):
         self.assertIn("value_one", made["units"].values())
         self.assertEqual(self.run_in("git", "status", "--short", "-uall"), "?? fields.toml\n")
 
+    def test_a_block_inside_a_list_is_cut_like_one_at_the_margin(self) -> None:
+        made = self.cut()
+        record = self.feature / "records/v1.md"
+        head, block, tail = record.read_text().partition(MILESTONE.partition("New file")[2].partition("### Accept")[0].strip())
+        inside = "\n".join(f"   {line}" if line else line for line in block.split("\n"))
+        record.write_text(head + inside + tail)
+        self.assertEqual(self.cut(), made)
+
     def test_a_later_section_builds_on_the_units_of_an_earlier_one(self) -> None:
         self.cut("--write")
         record, tasks = self.feature / "records/v1.md", self.feature / "tasks.md"

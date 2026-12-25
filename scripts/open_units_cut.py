@@ -115,6 +115,11 @@ def task_section(record: str, task: str) -> str:
     return found[0] if found else sys.exit(f"The record has no section {task}.")
 
 
+def flush(section: str) -> str:
+    """The section with the blocks that stand inside a list moved to the left margin."""
+    return re.sub(r"(?ms)^(?P<by> +)(`{3,})[\w-]*\n.*?^(?P=by)\2[ \t]*$", lambda m: re.sub(rf"(?m)^{m['by']}", "", m[0]), section)
+
+
 def plain(section: str) -> str:
     return FENCE.sub("", section)
 
@@ -421,7 +426,7 @@ def open_files(feature: str) -> dict[str, tuple[str, str]]:
 
 def cut(record: Path, owner: str, fields: dict, limit: int, write: bool) -> dict:
     feature = record.parent.parent
-    section = task_section(record.read_text(), owner)
+    section = flush(task_section(record.read_text(), owner))
     source, shared = section, ""
     here = "```lean" in section and not re.search(r"The (?:sub)?section \"[^\"]*\" of the interface", section)
     if not here and (feature / "interface.md").is_file():
