@@ -49,16 +49,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
-RECORDS = "origin/unit-records"  # what happened to each unit, one line for each event
+RECORDS = "origin/unit-records"
 UNRECORDED = "an unrecorded agent"
-ANEW = "written anew from the record"  # the entry of a unit whose earlier files are left behind
-MAIN_FAILS = "main fails"  # the gate fails without any unit too
+ANEW = "written anew from the record"
+MAIN_FAILS = "main fails"
 AVOIDS_KERNEL = re.compile(
     r"\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern|opaque|csimp|skipKernelTC|run_tac|run_cmd|"
     r"run_meta|by_elab|elab|elab_rules|initialize|builtin_initialize|simproc|dsimproc|IO|sorryAx|ofReduceBool|"
     r"trustCompiler|bv_decide)\b|#eval|\+native\b"
 )
-# Asks Lean which axioms the compiled module rests on, because a name such as `sorryAx` can be hidden from a search.
 AXIOMS = """import Lean
 import {module}
 open Lean Elab Command
@@ -105,14 +104,14 @@ class Unit:
 
 
 def git(*args: str, check: bool = True, **kw) -> subprocess.CompletedProcess:
-    got = subprocess.run(["git", *args], capture_output=True, text=True, check=False, **kw)
+    """Run git. It writes a path as the task list has it, also when a letter is not in ASCII."""
+    got = subprocess.run(["git", "-c", "core.quotepath=off", *args], capture_output=True, text=True, check=False, **kw)
     if check and got.returncode:
         sys.exit(f"git {' '.join(args)}: {got.stderr.strip()}")
     return got
 
 
 def section(record: str, name: str) -> str:
-    # A heading inside a fenced block belongs to the text of the block.
     held = FENCE.sub(lambda m: re.sub(r"[^\n]", "x", m[0]), record)
     start = re.search(rf"^## {name}\s*$", held, re.MULTILINE)
     if not start:
@@ -134,12 +133,11 @@ def read_units(root: Path) -> dict[str, Unit]:
             if block.startswith("### "):
                 found = re.search(r"^Paths: (.*)$", block, re.MULTILINE)
                 named = [p.strip(" `") for p in found[1].split(",")] if found else []
-                paths = tuple(p for p in named if p != f"specs/{feature}/tasks.md")  # the landing ticks the unit there
+                paths = tuple(p for p in named if p != f"specs/{feature}/tasks.md")
                 continue
             head = re.match(r"- \[([ xX])\] (T\d+\w*)", block)
             agent = re.search(r"Agent: (open-standard|open-high)\b", block)
             record = tasks.parent / "records" / "units" / f"{head[2]}.md" if head else None
-            # Nothing here decides a unit whose result is a judgement.
             if not head or not agent or not record.is_file() or "Role: review." in block:
                 continue
             wanted = re.search(r"^\s*prerequisites = (\[.*?\])\s*$", block, re.MULTILINE)
@@ -155,9 +153,6 @@ def read_units(root: Path) -> dict[str, Unit]:
 
 def branch(task: str) -> str:
     return f"unit/{task}"
-
-
-# ---- the text of the record ------------------------------------------------------------
 
 
 def wanted_text(record: str, before: dict[str, str]) -> dict[str, str] | None:
@@ -203,7 +198,7 @@ def wanted_text(record: str, before: dict[str, str]) -> dict[str, str] | None:
 
 def first_difference(want: str, got: str, gap: str) -> str | None:
     """Where `got` leaves the stated text, except for proofs at the gaps and private theorems."""
-    pieces: list[tuple[str, str]] = []  # the text, and what may start the text before it
+    pieces: list[tuple[str, str]] = []
     closed, proof, term = r"\s*(private\s|$)", r"\s*:=", ""
     before = closed
     for paragraph in re.split(r"\n[ \t]*\n", want.strip("\n")):
@@ -212,7 +207,7 @@ def first_difference(want: str, got: str, gap: str) -> str | None:
             part = part.strip("\n") if n == 0 else part.strip()
             opens = n < len(parts) - 1
             starts = term
-            if opens:  # `:= by` before a gap may become `:=` and a term
+            if opens:
                 starts = proof if re.search(r":=\s*by\s*$", part) else term
                 part = re.sub(r"\s*(:=)?\s*\bby\s*$", "", part).rstrip()
             if part:
@@ -225,7 +220,6 @@ def first_difference(want: str, got: str, gap: str) -> str | None:
         bare = LEAN_COMMENT.sub("", added)
         return bool(COMMAND.search(bare)) or not re.match(start, bare)
 
-    # A short piece, such as a closing bracket, can also occur inside a proof, so every place is tried.
     reached, seen, todo = (0, 0), set(), [(0, 0)]
     while todo:
         n, at = state = todo.pop()
@@ -249,9 +243,6 @@ def first_difference(want: str, got: str, gap: str) -> str | None:
     if place < 0:
         return f"The stated text is missing or changed:\n{pieces[n][0][:1500]}"
     return f"This is not in the record, and it is not a private theorem:\n{got[at:place].strip()[:1500]}"
-
-
-# ---- the tests of one unit --------------------------------------------------------------
 
 
 def run(command: str) -> tuple[int, str]:
@@ -283,8 +274,7 @@ def record_commands(record: str) -> list[str]:
         if file and block:
             Path(file[1]).parent.mkdir(parents=True, exist_ok=True)
             Path(file[1]).write_text(block[3])
-        for command in re.findall(r"`((?:just test-file|python3 -m) [^`]+)`", text):
-            commands.append(command)
+        commands += re.findall(r"`((?:just test-file|python3 -m) [^`]+)`", text)
     return commands
 
 
@@ -347,16 +337,19 @@ def axiom_failure(path: str) -> str | None:
 
 def unchecked_line(patch: str, record: str) -> str | None:
     stated = {line.strip() for line in record.splitlines()}
-    # A unit that changes a program is told in its section "Change" which of these to use.
     change = record.partition("\n## Change\n")[2].partition("\n## ")[0]
     named = {word for code in re.findall(r"`([^`\n]+)`", change) for word in AVOIDS_KERNEL.findall(code)}
     lean = False
     for line in patch.splitlines():
         if line.startswith("+++ "):
             lean = line.endswith(".lean")
-        elif lean and line.startswith("+") and line[1:].strip() not in stated:
-            if set(AVOIDS_KERNEL.findall(line[1:].split("--")[0])) - named:
-                return line[1:]
+        elif (
+            lean
+            and line.startswith("+")
+            and line[1:].strip() not in stated
+            and set(AVOIDS_KERNEL.findall(line[1:].split("--")[0])) - named
+        ):
+            return line[1:]
     return None
 
 
@@ -369,14 +362,10 @@ def in_order(units: dict[str, Unit], names: list[str]) -> list[Unit]:
     while left:
         waiting = {(u.feature, u.task.split("/")[1]) for u in left}
         ready = [u for u in left if not any((u.feature, p) in waiting for p in u.prerequisites)]
-        # Units that wait for each other come last. Their own build fails, and the other units go on.
         ready = ready or left
         chosen += ready
         left = [u for u in left if u not in ready]
     return chosen
-
-
-# ---- the two commands --------------------------------------------------------------------
 
 
 def commit(unit: Unit, review: dict | None) -> None:
@@ -443,9 +432,8 @@ def land(chosen: list[Unit], reviews: dict, gate: str) -> dict:
         return results
     git("reset", "-q", "--hard", base)
     why = refusal()
-    if why:  # no unit can answer for this
+    if why:
         return results | {unit.task: {**results[unit.task], "status": MAIN_FAILS, "output": why} for unit in passed}
-    # A unit of the batch breaks the gate; alone, each unit answers for itself.
     before: frozenset[str] = frozenset()
     for unit in passed:
         base = git("rev-parse", "HEAD").stdout.strip()
@@ -538,7 +526,6 @@ def recorded_review(unit: Unit) -> dict:
     change = reviewed_change(sha) if sha else ""
     answers = [(e["model"], last_json(e["text"]).get(unit.task) or {})
                for e in events if e["what"] == "answer of the reviewer" and e.get("sha") == sha]
-    # Whoever worked on the files before the unit was written anew has no part in this commit.
     anew = max((n for n, e in enumerate(events) if e["what"] == ANEW), default=0)
     return {"sha": sha, "writers": sorted({w for e in events[anew:] for w in e.get("writers", [])}),
             "reviewers": sorted({m for m, a in answers if a.get("verdict") == "accept" and not unread(a, change)}),
@@ -605,7 +592,7 @@ def main() -> None:
     parser.add_argument("tasks", nargs="*", metavar="TASK", help="NUMBER/TASK, such as 005/T693")
     parser.add_argument("--gate", help="the repository's complete check")
     parser.add_argument("--base", help="the commit of main that the landing started from")
-    args = parser.parse_intermixed_args()  # Python 3.12 takes no TASK after an option otherwise
+    args = parser.parse_intermixed_args()
     if git("status", "--porcelain", "--untracked-files=no").stdout:
         sys.exit("The checkout has changes; run this in a clean one.")
     units = read_units(Path("."))

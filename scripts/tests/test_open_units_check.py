@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from open_units_check import last_json, unchecked_line
 
-os.environ["GIT_CONFIG_GLOBAL"] = os.devnull  # the commit hooks of this machine are not under test
+os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 PROGRAM = Path(__file__).resolve().parents[1] / "open_units_check.py"
 
 TASK = """### Unit {n}: {task}
@@ -127,6 +127,20 @@ class OpenUnitsCheckTest(unittest.TestCase):
             self.assertEqual(self.program("check", "005/T1")["005/T1"]["status"], "passed", text)
             self.git("reset", "-q", "--hard", "HEAD~1")
 
+    def test_check_accepts_a_file_name_with_a_letter_outside_ascii(self) -> None:
+        for path in ("tasks.md", "records/units/T1.md"):
+            text = self.root / "specs/005-facts" / path
+            text.write_text(text.read_text().replace("Fact1.lean", "Fact₁.lean"))
+        self.git("commit", "-qam", "another name")
+        self.git("switch", "-q", "--detach", "main")
+        (self.root / "Fact₁.lean").write_text(PROVED.format(n=1, proof="rfl"))
+        self.git("add", ".")
+        self.git("commit", "-qm", "T1")
+        self.git("update-ref", "refs/remotes/origin/unit/005/T1", "HEAD")
+        self.git("switch", "-q", "main")
+        got = self.program("check", "005/T1")["005/T1"]
+        self.assertEqual(got["status"], "passed", got)
+
     def test_check_refuses_what_differs_from_the_record(self) -> None:
         proved = PROVED.format(n=1, proof="rfl")
         self.refused(proved.replace("a = a :=", "a = a ∨ True :="), "not in the record")
@@ -156,7 +170,7 @@ class OpenUnitsCheckTest(unittest.TestCase):
         text = json.dumps(whole)
         for block in (text, text[:-1], text[:-2], text.replace("}]}, ", "}], ")):
             self.assertEqual(last_json(f"Read.\n```json\n{block}\n```\n"), whole)
-        self.assertNotIn("005/T716", last_json(f"```json\n{text[:-30]}\n```"))  # cut in the middle of its text
+        self.assertNotIn("005/T716", last_json(f"```json\n{text[:-30]}\n```"))
         lean = "The line is now:\n\n```lean\n  rfl\n```\n\nThe commands exit 0.\n\n"
         self.assertEqual(last_json(f"{lean}```json\n{text}\n```"), whole)
         self.assertEqual(last_json(lean), {})
