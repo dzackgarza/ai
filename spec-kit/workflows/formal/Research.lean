@@ -382,6 +382,10 @@ def packet (root : String) : IO Json := do
   let roots := bound.roots
   let policy ← policyAt scope.root stage
   let bounds ← record (← field contract "bounds") "bounds"
+  let shelf := s!"{campaign}/packets/{scope.scope}"
+  IO.FS.createDirAll shelf
+  let turn ← IO.FS.Handle.mk s!"{shelf}/{stage}.lock" .append
+  turn.lock
   let budget ← allowance scope.root campaign scope.scope stage bounds
   demand (get budget "available" == .bool true) s!"The {stage} iteration exceeds its authorized bound"
   let role ← string (← field policy "role") "role"
@@ -488,6 +492,7 @@ def packet (root : String) : IO Json := do
     ("receipt_context", fetch policy "receipt_context" "integrity-only")]
   let manifestDigest ← valueDigest manifest
   saveNew (directory ++ "/manifest.json") (manifest.setObjVal! "digest" (.str manifestDigest))
+  turn.unlock
   saveNew s!"{campaign}/assignments/{id}.json" inputs
   let decisions ← array (← field policy "decisions") "decisions"
   saveNew (directory ++ "/result-template.json") (Json.mkObj [
