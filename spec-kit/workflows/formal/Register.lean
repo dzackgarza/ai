@@ -381,12 +381,25 @@ def wrote (writers : List String) (model : String) : Bool :=
   let short := plain ((model.splitOn "/").getLastD "")
   writers.any fun name => !short.isEmpty && ((plain name).splitOn short).length > 1
 
-/-- The commits of a contribution are those that name one of its runs. The clerk reads them from GitHub. -/
+/-- The commits up to a revision that name one of the runs, the oldest first. -/
+def commitsNaming (git : List String) (runs : List String) (revision : String) : IO (List String) := do
+  let log ← done "git" (git ++ ["log", dashes ++ "reverse",
+    dashes ++ "format=%H %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)", revision])
+  return (lines log).filterMap fun line => match line.splitOn " " with
+    | [commit, run] => if runs.contains run then some commit else none
+    | _ => none
+
+/-- What GitHub holds of the work. Documents name no revision: the clerk takes the default branch, and `base` is the
+state before the first commit of their runs, so that a rule that the run changed is no standard for it. -/
 def observed (desk : Desk) (subject : Json) : IO Json := do
   let repository := text (get subject "repository")
-  let some revision := (get subject "revision").getStr?.toOption | return .null
+  let documents := (rows (get subject "policies")).isEmpty && get subject "phase" != .str "contribution"
+  let runs := (rows (get subject "runs")).map text
+  let some asked := (get subject "revision").getStr?.toOption <|> (if documents then some "HEAD" else none) | return .null
   let git ← mirror desk.home desk.source repository
-  fetched git repository revision
+  fetched git repository asked
+  let revision ← if documents then done "git" (git ++ ["rev-parse", "FETCH_HEAD"]) else pure asked
+  let revision := strip revision
   let commits ← match get subject "commits" with
     | .arr listed => do
       for commit in listed.toList.map text do
@@ -394,23 +407,18 @@ def observed (desk : Desk) (subject : Json) : IO Json := do
           s!"Commit {commit} is not in the history of {revision}."
       pure (listed.toList.map text)
     | _ => do
-      let runs := (rows (get subject "runs")).map text
-      let log ← done "git" (git ++ ["log", dashes ++ "reverse",
-        dashes ++ "format=%H %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)", revision])
-      let named := (lines log).filterMap fun line => match line.splitOn " " with
-        | [commit, run] => if runs.contains run then some commit else none
-        | _ => none
-      demand (!named.isEmpty) (s!"No commit up to {revision} names one of the runs {", ".intercalate runs} in its "
+      let named ← commitsNaming git runs revision
+      demand (documents || !named.isEmpty) (s!"No commit up to {revision} names one of the runs {", ".intercalate runs} in its "
         ++ "Spec-Kit-Run trailer. A review reads the commits of the work; commit through the workflow first.")
       pure named
-  let credits ← done "git" (git ++ ["show", dashes ++ "no-patch",
+  let credits ← if commits.isEmpty then pure "" else done "git" (git ++ ["show", dashes ++ "no-patch",
     dashes ++ "format=%(trailers:key=Co-Authored-By,valueonly)"] ++ commits)
   let base ← match commits.head? with
     | some first => do pure (strip (← done "git" (git ++ ["rev-parse", first ++ "^"])))
     | none => pure revision
   let others := (lines (← done "git" (git ++ ["rev-list", s!"{base}..{revision}"]))).filter fun found => !commits.contains found
   return Json.mkObj [("base", .str base), ("commits", toJson commits), ("others", toJson others),
-    ("writers", toJson ((if commits.isEmpty then [] else lines credits).map writer).eraseDups)]
+    ("writers", toJson ((lines credits).map writer).eraseDups)]
 
 def present (desk : Desk) (subject : Json) (path : String) : IO Bool := do
   if !(entries (get subject "files")).isEmpty then

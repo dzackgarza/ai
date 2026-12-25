@@ -422,7 +422,7 @@ the reviewer as well: a gate or a result under a new name, declared to state not
 
 [Forms.lean](../spec-kit/workflows/formal/Forms.lean) holds the forms. It also shows that a workflow can
 keep every law at once. The build refuses a gate that rests on a form until a program takes that form
-(`Form.taken`). The clerk takes the forms for the review of a contribution, a product design and a research candidate.
+(`Form.taken`). The clerk takes the forms for the review of a contribution, a product design, a specification and a research candidate.
 
 ### Records that agents write
 
@@ -433,7 +433,7 @@ nothing relies on may stay files; they are named as notes and no step reads them
 | File or value | Written by, and read by | What has to replace it |
 | --- | --- | --- |
 | The result typed at `speckit-flow advance`, kept in `state.json` and `log.jsonl` of the run | The agent that did the step. Every later step, `bind`, and the runs that wait for this one read it. | A result that states a fact is computed by the step that observes the fact. A result that only chooses a route stays a submission, entered with its submitter. Both logs are kept by the registry. |
-| `spec-review-N.md` and the verdict typed after them (`owner-sdd` before the implementation, `decompose`) | The author copies the reviewer's answer. The next gate reads it. | The [register](review-register.md), as for the review of a contribution. |
+| The report of a review and the verdict typed after it (plan and analysis in `owner-sdd`, `decompose`) | The author copies the reviewer's answer. The next gate reads it. | The [register](review-register.md), as for the review of a contribution. |
 | `supervise.md`, `settle.md` (`drive-agent`) | The supervisor. The next session and the settlement read them. | Commits come from git, turns and stops from the worker engine's own log, and review results from the reviewer as above. The supervisor's opinion is a submission in its own name. |
 | `verdict.json`, `receipt.json` of a review request | The review program copies them from the entry of the register. Before a gate relies on them, the program compares them with the entry. | Nothing. They are copies. |
 | Checkboxes of `tasks.md` | The worker, for its own unit. `bind` reads them to choose the next unit, and other repositories read them as a finished prerequisite. In `research-task` the author ticks after the review. | The step that ran the unit's acceptance, or the entry of the accepting review, sets the box. A tick in an agent's change is refused. |

@@ -7,6 +7,7 @@ of the directory in CLERK_FIXTURE. The published program has no such choice. `ju
 import base64
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -76,8 +77,20 @@ def publish(place, address, body):
         "updated_at": "2026-01-01T00:00:00Z"}))
 
 
+def published(place, workspace):
+    """Give the GitHub of the test the present commit of the workspace as the default branch of its repository."""
+    remote = subprocess.run(["git", "remote", "get-url", "--push", "origin"], cwd=workspace, check=True,
+        capture_output=True, text=True).stdout.strip()
+    bare = Path(place) / "github" / re.search(r"([\w.-]+/[\w.-]+?)(?:\.git)?$", remote)[1]
+    if not bare.exists():
+        subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(bare)], check=True)
+    subprocess.run(["git", "push", "-q", "--force", "--no-verify", str(bare), "HEAD:refs/heads/main"], cwd=workspace, check=True)
+
+
 def design(place, workspace, run, env, verdict="aligned", text="# Design\n\nThe fixture has one reader.\n"):
-    """Request the review of the design of a run and return what the command of the author prints."""
+    """Request the review of the documents of a run and return what the command of the author prints. A text replaces
+    the design first."""
+    published(place, workspace)
     path = Path(workspace) / ".specify/workflows/runs" / run / "product-design.md"
     if text is not None:
         path.write_text(text)

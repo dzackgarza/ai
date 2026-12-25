@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import os
 import shutil
@@ -31,7 +32,7 @@ class ReviewRegisterTests(unittest.TestCase):
         cls.seed = home / "seed"
         clerk_fixture.establish(cls.seed)
         bare = cls.seed / "github/dzackgarza/project"
-        subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
+        subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", bare], check=True)
         cls.git("init", "-q", "-b", "main")
         (cls.work / "a.txt").write_text("old\n")
         (cls.work / "specs/001").mkdir(parents=True)
@@ -119,6 +120,16 @@ class ReviewRegisterTests(unittest.TestCase):
         self.refused(self.request(runs=["run-2"]), "No commit up to")
         self.refused(self.request(repository="other/project"), "")
         self.assertEqual(clerk_fixture.entries(self.place), [])
+
+    def test_documents_are_judged_by_the_rules_before_their_run(self):
+        text = "The reader sees a.txt.\n"
+        subject = self.subject(phase="spec", revision=None, files={"spec.md": hashlib.sha256(text.encode()).hexdigest()})
+        for number, runs in enumerate((["run-1"], ["run-2"]), 1):
+            form = {"subject": {**subject, "runs": runs}, "files": {"spec.md": text}}
+            self.filed(clerk_fixture.file(self.place, "worker", "request", form), number)
+        changed, untouched = (entry["facts"] for entry in clerk_fixture.entries(self.place))
+        self.assertEqual((changed["base"], changed["commits"]), (self.git("rev-parse", "main^"), [self.revision]))
+        self.assertEqual((untouched["base"], untouched["commits"]), (self.revision, []))
 
     def test_the_outcome_follows_from_the_answer(self):
         self.filed(self.request(), 1)
