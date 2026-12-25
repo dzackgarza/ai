@@ -1,5 +1,7 @@
 """openmath_units.py from an open unit to main, with real Git, the real checker and agents with fixed answers."""
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -180,6 +182,29 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.assertEqual({self.state["units"][t]["state"] for t in ("005/T1", "005/T3")}, {"accepted"})
         program.follow(lambda: self.lane(agents, 1), [], pause=0)
         self.assertLessEqual({"T1", "T3"}, set(self.checked()))
+
+    def test_a_run_goes_on_after_the_service_refused_a_request(self) -> None:
+        agents = Agents(proves, accepts)
+        for _ in range(5):
+            self.lane(agents, 0).step()
+        refusals = [program.Failed("limit_exceeded"), program.Failed("limit_exceeded")]
+
+        def lane() -> program.Lane:
+            if refusals:
+                raise refusals.pop()
+            return self.lane(agents, 1)
+
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            program.follow(lane, [], pause=0)
+        self.assertLessEqual({"T1", "T3"}, set(self.checked()))
+        self.assertEqual(printed.getvalue().count("limit_exceeded"), 2)
+
+    def test_a_run_ends_with_the_failure_that_comes_every_time(self) -> None:
+        def lane() -> program.Lane:
+            raise program.Failed("no sign-in")
+
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(program.Failed, "no sign-in"):
+            program.follow(lane, [], pause=0)
 
     def test_a_failure_goes_back_with_its_output_and_then_to_another_model(self) -> None:
         def writes(model: str, task: str, turn: int) -> tuple[str, str]:

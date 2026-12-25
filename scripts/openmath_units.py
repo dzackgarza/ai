@@ -89,6 +89,7 @@ NOT_STARTED_AFTER = 900
 JOB_ENDS_WITHIN = 1800
 LOST_AFTER = 75 * 60
 SILENT_AFTER = 3 * 3600
+REFUSALS = 5
 RETRY_BROKEN_RUN = 3600
 
 WORKSPACE = """```sh
@@ -910,15 +911,27 @@ def follow(lane: Callable[[], Lane], tasks: list[str], pause: float = 60) -> Non
 
     One landing run takes a limited number of units and the next starts after it, so a single step leaves
     accepted units behind. The agents that write or review are not waited for: the next call takes their answers.
+
+    A step that a service refuses is printed and taken again after a pause, because the state holds what the step
+    had done. When the step fails `REFUSALS` times in a row, the last failure ends the call.
     """
+    refused = 0
     while True:
-        one = lane()
-        one.step(tasks)
-        active = {request for request, held in one.runs.items() if not held.get("broken")}
-        if not active:
-            return
-        ends = time.time() + SILENT_AFTER
-        while time.time() < ends and not one.github.results(active):
+        try:
+            one = lane()
+            one.step(tasks)
+            refused = 0
+            active = {request for request, held in one.runs.items() if not held.get("broken")}
+            if not active:
+                return
+            ends = time.time() + SILENT_AFTER
+            while time.time() < ends and not one.github.results(active):
+                time.sleep(pause)
+        except Failed as error:
+            refused += 1
+            if refused == REFUSALS:
+                raise
+            print(f"The step failed and is taken again: {error}", flush=True)
             time.sleep(pause)
 
 
