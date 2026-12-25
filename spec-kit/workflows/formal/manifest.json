@@ -187,7 +187,7 @@
     "coordinate-workstream.yml":
       "02bfa7bd39e4e2eccd5c38173fad8b8297daf63b460620202bb42032d813ad8e",
     "decompose.yml":
-      "3248df4f1e71468374f082b8fb2b485b09d9826ddfe5ca43e85a7efa875983e7",
+      "c53db4678389836731333abd4473496254134de47aeeca8116341ad225ca39bc",
     "disk-repair.yml":
       "88d84746d5ee7a8c2314b49203d4244b19104ddbd8a40fb7edf9a8ccc905685e",
     "drive-agent.yml":
@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "58035d75d79a7bc15d8315e9130a7a9f3e8a85aca93e3f63a289c809c4128502",
+      "379d87817c84464f895958993f123760e02f522b57f044359350b972a81bfe44",
     "research-plan.yml":
       "22bf2fc6ffc02481807a90adc332745fdbb317aa2d76ab4ad945905113e92c3c",
     "research-task.yml":
@@ -219,7 +219,7 @@
   },
   "sections": {
     "spec-kit/workflows/formal/Table.lean":
-      "92a875fa9d05be195ce1c7b65494e6b31e1a3f1205e0cf75f17da0bf6cf1d7d1",
+      "3fd6160ec111ca2ce518457a4be8f59d6e085beaa88faade27fa40b346e63949",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
       "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "13007995c0af1fa5a63ebbf45afe13d418a3badb859b6e98e15104e43ae53bda",
+      "aa0eee77290a1517bb5e3dc2d30790c4072a40f937c8a8b00928ed5bc895c3a6",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -257,7 +257,7 @@
     "Definitions/CoordinateWorkstream.lean":
       "f4416961fc8eaacad70ec693b2618c43bddde90db8e687e1afc48a6a6dfb2dce",
     "Definitions/Decompose.lean":
-      "084983f0d28f90e82792cf0d00802e6e20a1197f3417fdf8b03693d38b0370ed",
+      "b6d3c9db5a5e7b42daec202b5e6a78e04ed18cb7434c63578215bcbc30e89b28",
     "Definitions/DiskRepair.lean":
       "d2b360575b6aab812100db598ce6cd9988a47bbcc7614cc5efc8275a0b0364e8",
     "Definitions/DriveAgent.lean":
@@ -269,7 +269,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "8f66b6e1a6d83bd850a8dccf4350e37bd494fd50bd5fd2071e1c924ff391237a",
+      "e73a55e48d39b3f40d3fb0226b2b0ba96b69fce868109f690b39a88040b545b7",
     "Definitions/ResearchPlan.lean":
       "90e99a933c605d48144758ea1297f1efe201748c59e573b80bba421e2e9705a8",
     "Definitions/ResearchTask.lean":
@@ -373,7 +373,7 @@
     "Flow.lean":
       "8fe4030db7b089e53bd7e8f1b96de2b4c6fcb637af55143f00d506b13d54d0e2",
     "FlowFixture.lean":
-      "b4184693fcba40b6db574d55c2b3a95e5742f82a142eb003555cf8cad2437a61",
+      "25782d11c6e307f4fe6620bc58d627167ec6992982d9f52835adba99884f92dc",
     "FlowProof.lean":
       "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Forms.lean":
@@ -417,7 +417,7 @@
     "Obligations.lean":
       "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
     "Observe.lean":
-      "acd1c79e99989a424075e555793134565fe178c91eb6db02d3f930c16bfaec64",
+      "ab8a764179ca3ae91b9358173f5f4cab908f5189b440442da253917f047e4011",
     "Observed.lean":
       "672082ab769c5d085064df46c7bf86c80d925d79725e01b2b8b999f0000b53d8",
     "Occurrence.lean":
@@ -453,7 +453,7 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "8e591c57e8526cf5a1e57534fc5dc354368db5883fd64a9ff3dc030c4570fb0f",
+      "69a5676ac7d2d338a7a281a6bde7ad8f5a54311d5957192d26bf70ca23a58747",
     "RegisterDesk.lean":
       "22526b4918e03ac597f7c32f2a762efd87fc33183936ad57b77548e3897e103d",
     "Regression.lean":
@@ -479,7 +479,7 @@
     "SpeckitStart.lean":
       "6949715ef87b6bddeb4b3a93361b04d98bd66bc66d0fcd39cf2392ec6830ebd8",
     "Stage.lean":
-      "c91fb5474c2a8de50d7651bef2112b7283f88395b52bcb2689aee3b87148988f",
+      "0d4a2d310b582f6454df08e0ba543abe9ef3972a7c1bda0326528438ed3bd4f2",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
