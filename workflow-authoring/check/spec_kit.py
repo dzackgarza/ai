@@ -120,7 +120,7 @@ def check(export, pool):
     document = yaml.safe_load((export / "workflow.yml").read_text())
     expected = json.loads((export / "runs.json").read_text())
     wrong = []
-    maxima = {s["id"]: s["max_iterations"] for s in every_step(document["steps"]) if s["type"] == "do-while"}
+    maxima = {s["id"]: s.get("max_iterations") for s in every_step(document["steps"]) if s["type"] == "do-while"}
     if maxima != expected["maxima"]:
         wrong.append(f"the maxima are {maxima}, and in the workflow {expected['maxima']}")
     for step in every_step(document["steps"]):

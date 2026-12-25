@@ -52,5 +52,15 @@ def L12 : Entry where
     let appealed := anyOf ((w.appeals.filter (·.2 == j)).map fun a => said a.1 .accepts)
     onceAfter (said j .rejects) (notBefore (.or (wrote d) appealed) (delivered d))
 
-def library : List Entry := [L10, L12]
+/-- Whoever wrote a document once, under any role, does not judge it later in the run. -/
+def L1 : Entry where
+  law := "L1"
+  name := "nobody judges a document that they wrote"
+  applies w := w.docs.filterMap fun d =>
+    if (w.judgesOf d).isEmpty then none else some (.eventually (ev {kind := .judge, doc := some d}))
+  says w := w.docs.flatMap fun d => if (w.judgesOf d).isEmpty then [] else (List.finRange w.decls.roles.length).map fun r =>
+    onceAfter (ev {kind := .write, person := some r, doc := some d})
+      (.always (.not (ev {kind := .judge, person := some r, doc := some d})))
+
+def library : List Entry := [L1, L10, L12]
 end WorkflowTool

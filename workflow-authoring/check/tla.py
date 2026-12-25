@@ -11,6 +11,13 @@ import json, pathlib, subprocess, sys, tempfile
 MEANS = {0: "holds", 12: "broken"}
 
 
+def words(question, answer):
+    """The answer in the words of the report. For X_applies, TLC looks for a run that X speaks about."""
+    if question.endswith("_applies"):
+        return {"holds": "does not apply", "broken": "applies"}.get(answer, answer)
+    return {"holds": "satisfied", "broken": "NOT satisfied"}.get(answer, answer)
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
@@ -28,8 +35,8 @@ def main():
                 print(p.stdout + p.stderr)
             code = 2 if got is None else 0 if got == expected else 1
             worst = max(worst, code)
-            print(f"{['agrees', 'DIFFERS', 'NO ANSWER'][code]:9} {export.name} {question}: "
-                  f"workflow tool {expected}, TLC {got or p.returncode}")
+            print(f"{['agrees', 'DIFFERS', 'NO ANSWER'][code]:9} {export.name} {question.removesuffix('_applies')}: "
+                  f"workflow tool \"{words(question, expected)}\", TLC \"{words(question, got or f'exit code {p.returncode}')}\"")
     sys.exit(worst)
 
 
