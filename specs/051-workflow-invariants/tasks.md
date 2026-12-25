@@ -564,7 +564,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the order of the units and the reasons for a refusal. Role: review. Agent: open-high. Proves: review of SpeckitOrder.lean. Full text: [records/units/T043.md](records/units/T043.md)."
+    description = "Find the missing invariants of the order of the units and the reasons for a refusal. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of SpeckitOrder.lean. Full text: [records/units/T043.md](records/units/T043.md)."
     acceptance = "```console\n$ just check-review speckitorder unnamed\n```"
 
 ### Unit 44: T044
@@ -577,7 +577,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the common reads of a run. Role: review. Agent: open-high. Proves: review of SpeckitBase.lean. Full text: [records/units/T044.md](records/units/T044.md)."
+    description = "Find the missing invariants of the common reads of a run. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of SpeckitBase.lean. Full text: [records/units/T044.md](records/units/T044.md)."
     acceptance = "```console\n$ just check-review speckitbase unnamed\n```"
 
 ### Unit 45: T045
@@ -590,7 +590,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the reviews of research work. Role: review. Agent: open-high. Proves: review of ResearchReview.lean. Full text: [records/units/T045.md](records/units/T045.md)."
+    description = "Find the missing invariants of the reviews of research work. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of ResearchReview.lean. Full text: [records/units/T045.md](records/units/T045.md)."
     acceptance = "```console\n$ just check-review researchreview unnamed\n```"
 
 ### Unit 46: T046
@@ -603,7 +603,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the research tasks and their premises. Role: review. Agent: open-high. Proves: review of Research.lean. Full text: [records/units/T046.md](records/units/T046.md)."
+    description = "Find the missing invariants of the research tasks and their premises. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Research.lean. Full text: [records/units/T046.md](records/units/T046.md)."
     acceptance = "```console\n$ just check-review research unnamed\n```"
 
 ### Unit 47: T047
@@ -616,7 +616,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the checks of a formal proof. Role: review. Agent: open-high. Proves: review of Proof.lean. Full text: [records/units/T047.md](records/units/T047.md)."
+    description = "Find the missing invariants of the checks of a formal proof. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Proof.lean. Full text: [records/units/T047.md](records/units/T047.md)."
     acceptance = "```console\n$ just check-review proof unnamed\n```"
 
 ### Unit 48: T048
@@ -629,7 +629,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the reading of a task list. Role: review. Agent: open-high. Proves: review of Tasks.lean. Full text: [records/units/T048.md](records/units/T048.md)."
+    description = "Find the missing invariants of the reading of a task list. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Tasks.lean. Full text: [records/units/T048.md](records/units/T048.md)."
     acceptance = "```console\n$ just check-review tasks unnamed\n```"
 
 ### Unit 49: T049
@@ -642,7 +642,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the schemas of the records. Role: review. Agent: open-high. Proves: review of Contract.lean. Full text: [records/units/T049.md](records/units/T049.md)."
+    description = "Find the missing invariants of the schemas of the records. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Contract.lean. Full text: [records/units/T049.md](records/units/T049.md)."
     acceptance = "```console\n$ just check-review contract unnamed\n```"
 
 ### Unit 50: T050
@@ -655,7 +655,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the results that a worker returns. Role: review. Agent: open-high. Proves: review of Returns.lean. Full text: [records/units/T050.md](records/units/T050.md)."
+    description = "Find the missing invariants of the results that a worker returns. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Returns.lean. Full text: [records/units/T050.md](records/units/T050.md)."
     acceptance = "```console\n$ just check-review returns unnamed\n```"
 
 ### Unit 51: T051
@@ -668,7 +668,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the cycle of the orchestrator. Role: review. Agent: open-high. Proves: review of Driver.lean. Full text: [records/units/T051.md](records/units/T051.md)."
+    description = "Find the missing invariants of the cycle of the orchestrator. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Driver.lean. Full text: [records/units/T051.md](records/units/T051.md)."
     acceptance = "```console\n$ just check-review driver unnamed\n```"
 
 ### Unit 52: T052
@@ -681,7 +681,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the choice of chats for work. Role: review. Agent: open-high. Proves: review of Orchestrator.lean. Full text: [records/units/T052.md](records/units/T052.md)."
+    description = "Find the missing invariants of the choice of chats for work. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Orchestrator.lean. Full text: [records/units/T052.md](records/units/T052.md)."
     acceptance = "```console\n$ just check-review orchestrator unnamed\n```"
 
 ### Unit 53: T053
@@ -694,7 +694,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the observations that a cycle collects. Role: review. Agent: open-high. Proves: review of Collect.lean. Full text: [records/units/T053.md](records/units/T053.md)."
+    description = "Find the missing invariants of the observations that a cycle collects. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Collect.lean. Full text: [records/units/T053.md](records/units/T053.md)."
     acceptance = "```console\n$ just check-review collect unnamed\n```"
 
 ### Unit 54: T054
@@ -707,7 +707,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the messages to a chat and their proof of delivery. Role: review. Agent: open-high. Proves: review of Dispatch.lean. Full text: [records/units/T054.md](records/units/T054.md)."
+    description = "Find the missing invariants of the messages to a chat and their proof of delivery. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Dispatch.lean. Full text: [records/units/T054.md](records/units/T054.md)."
     acceptance = "```console\n$ just check-review dispatch unnamed\n```"
 
 ### Unit 55: T055
@@ -720,7 +720,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the removal of old sessions and workspaces. Role: review. Agent: open-high. Proves: review of Reap.lean. Full text: [records/units/T055.md](records/units/T055.md)."
+    description = "Find the missing invariants of the removal of old sessions and workspaces. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Reap.lean. Full text: [records/units/T055.md](records/units/T055.md)."
     acceptance = "```console\n$ just check-review reap unnamed\n```"
 
 ### Unit 56: T056
@@ -733,7 +733,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the workflow that coordinates several repositories. Role: review. Agent: open-high. Proves: review of Coordinate.lean. Full text: [records/units/T056.md](records/units/T056.md)."
+    description = "Find the missing invariants of the workflow that coordinates several repositories. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Coordinate.lean. Full text: [records/units/T056.md](records/units/T056.md)."
     acceptance = "```console\n$ just check-review coordinate unnamed\n```"
 
 ### Unit 57: T057
@@ -746,7 +746,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the hourly cycle of a repository's issues. Role: review. Agent: open-high. Proves: review of Hourly.lean. Full text: [records/units/T057.md](records/units/T057.md)."
+    description = "Find the missing invariants of the hourly cycle of a repository's issues. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Hourly.lean. Full text: [records/units/T057.md](records/units/T057.md)."
     acceptance = "```console\n$ just check-review hourly unnamed\n```"
 
 ### Unit 58: T058
@@ -759,7 +759,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the installation of the programs on a machine. Role: review. Agent: open-high. Proves: review of Install.lean. Full text: [records/units/T058.md](records/units/T058.md)."
+    description = "Find the missing invariants of the installation of the programs on a machine. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Install.lean. Full text: [records/units/T058.md](records/units/T058.md)."
     acceptance = "```console\n$ just check-review install unnamed\n```"
 
 ### Unit 59: T059
@@ -772,7 +772,7 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the limits of disk space. Role: review. Agent: open-high. Proves: review of Disk.lean. Full text: [records/units/T059.md](records/units/T059.md)."
+    description = "Find the missing invariants of the limits of disk space. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Disk.lean. Full text: [records/units/T059.md](records/units/T059.md)."
     acceptance = "```console\n$ just check-review disk unnamed\n```"
 
 ### Unit 60: T060
@@ -785,6 +785,6 @@ Budget: 3h
     requirements = ["R1"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
-    description = "Find the missing invariants of the generator of the workflow definitions and proofs. Role: review. Agent: open-high. Proves: review of Generate.lean. Full text: [records/units/T060.md](records/units/T060.md)."
+    description = "Find the missing invariants of the generator of the workflow definitions and proofs. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Generate.lean. Full text: [records/units/T060.md](records/units/T060.md)."
     acceptance = "```console\n$ just check-review generate unnamed\n```"
 <!-- itree-task-document:v1:end -->
