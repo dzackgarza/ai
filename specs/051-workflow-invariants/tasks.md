@@ -103,7 +103,7 @@ Budget: 2h
 Paths: specs/051-workflow-invariants/reviews/decide.tsv, specs/051-workflow-invariants/tasks.md
 Budget: 4h
 
-- [ ] T008 id = "T008"
+- [x] T008 id = "T008"
     order = 7
     prerequisites = []
     requirements = ["R1"]
