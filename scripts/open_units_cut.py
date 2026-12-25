@@ -522,7 +522,7 @@ def lay_out(record, owner, fields, limit, write, ctx, section, shared, folder, k
         files[f"{folder}/Basic.lean"] = lean_file(ctx, ctx["fixed"] + parts(basic), about + "The definitions, without the statements about them.", basic, says)
     records, blocks, title_of = {}, [], {}
     for d in units:
-        own = [d] + [c for c in chosen if home[c.key] == d.key and c is not d]
+        own = [c for c in chosen if home[c.key] == d.key]
         needs = {n for c in own for n in c.facts["used"] | c.rests if home[n] not in ("Basic", d.key)}
         needs = {home[n] for n in needs}
         if any(n not in ids for n in needs):

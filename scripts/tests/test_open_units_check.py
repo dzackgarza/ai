@@ -141,6 +141,23 @@ class OpenUnitsCheckTest(unittest.TestCase):
         got = self.program("check", "005/T1")["005/T1"]
         self.assertEqual(got["status"], "passed", got)
 
+    def test_a_table_of_a_review_unit_passes_by_the_command_of_its_record(self) -> None:
+        feature = self.root / "specs/005-facts"
+        text = (feature / "tasks.md").read_text()
+        (feature / "tasks.md").write_text(text.replace("Fact1.lean", "found.tsv").replace("Agent: open-high", "Role: review. Agent: open-high", 1))
+        (feature / "records/units/T1.md").write_text(
+            "# T1: Review the facts\n\n## Write\n\nWrite `found.tsv`, one row for each fact.\n\n## Check\n\n```sh\ngrep -q fact found.tsv\n```\n")
+        self.git("commit", "-qam", "a review")
+        for row, status in (("fact1\tnone\n", "passed"), ("nothing\n", "failed")):
+            self.git("switch", "-q", "--detach", "main")
+            (self.root / "found.tsv").write_text(row)
+            self.git("add", ".")
+            self.git("commit", "-qm", "T1")
+            self.git("update-ref", "refs/remotes/origin/unit/005/T1", "HEAD")
+            self.git("switch", "-q", "main")
+            self.assertEqual(self.program("check", "005/T1")["005/T1"]["status"], status)
+            self.git("reset", "-q", "--hard", "HEAD~1" if status == "passed" else "HEAD")
+
     def test_check_refuses_what_differs_from_the_record(self) -> None:
         proved = PROVED.format(n=1, proof="rfl")
         self.refused(proved.replace("a = a :=", "a = a ∨ True :="), "not in the record")

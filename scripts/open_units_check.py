@@ -138,7 +138,7 @@ def read_units(root: Path) -> dict[str, Unit]:
             head = re.match(r"- \[([ xX])\] (T\d+\w*)", block)
             agent = re.search(r"Agent: (open-standard|open-high)\b", block)
             record = tasks.parent / "records" / "units" / f"{head[2]}.md" if head else None
-            if not head or not agent or not record.is_file() or "Role: review." in block:
+            if not head or not agent or not record.is_file():
                 continue
             wanted = re.search(r"^\s*prerequisites = (\[.*?\])\s*$", block, re.MULTILINE)
             title = record.read_text().split("\n", 1)[0].lstrip("# ").split(": ", 1)[-1].strip()
