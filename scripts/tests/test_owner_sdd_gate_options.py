@@ -114,7 +114,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
     def test_convergence_reaches_audit_gate_without_codex_cli(self):
         self.reach_audit_gate()
 
-    def test_the_gates_of_design_and_specification_read_only_the_register(self):
+    def test_the_gates_of_design_specification_and_plan_read_only_the_register(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
         self.addCleanup(shutil.rmtree, place)
         register = place / "c"
@@ -176,6 +176,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         specification = self.workspace / "specs/001-fixture/spec.md"
         specification.parent.mkdir(parents=True)
         specification.write_text("The fixture has one reader.\n")
+        (specification.parent / "plan.md").write_text("One unit.\n")
         for arguments in (("add", "specs"), ("commit", "-q", "--no-verify", "-m", "Specify")):
             subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
         (directory / "feature").write_text("specs/001-fixture\n")
@@ -191,9 +192,18 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         specification.write_text("The fixture has two readers.\n")
         self.assertIn("no review of the present documents", advance("aligned").stderr)
         specification.write_text("The fixture has one reader.\n")
-        aligned = advance("aligned")
-        self.assertEqual(aligned.returncode, 0, aligned.stdout + aligned.stderr)
-        self.assertNotIn("review-specification", json.loads(aligned.stdout)["current_step_id"])
+        aligned = advance("aligned_replan")
+        self.assertEqual(json.loads(aligned.stdout)["current_step_id"].split(":")[-1], "plan", aligned.stderr)
+
+        retained = advance("retained")
+        self.assertEqual(json.loads(retained.stdout)["current_step_id"].split(":")[-1], "review-plan", retained.stderr)
+        self.assertIn("no review of the present documents", advance("approve").stderr)
+        filed = clerk_fixture.design(register, self.workspace, run, env, text=None)
+        self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned", filed.stderr)
+        subject = [entry["subject"] for entry in clerk_fixture.entries(register) if "subject" in entry][-1]
+        self.assertEqual((subject["phase"], sorted(subject["files"])), ("plan", ["plan.md", "product-design.md", "spec.md"]))
+        approved = advance("approve")
+        self.assertEqual(json.loads(approved.stdout)["current_step_id"], "git-push-plan", approved.stderr)
 
     def test_the_contribution_gate_reads_only_the_register(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
@@ -313,9 +323,9 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.exhausted_run_requires_linked_successor("mathematical-monograph", "author", "skills_read")
 
     def exhausted_run_requires_linked_successor(self, workflow, *preamble):
+        """Two rounds exhaust the loop like ten, and each answer costs seconds."""
         identity = f"repair a {workflow} manuscript"
         self.commission(identity, workflow)
-        # Two rounds exhaust the loop like ten, and each answer costs seconds.
         source, definitions = REPOSITORY / "spec-kit/workflows", self.workspace / "definitions"
         (definitions / "formal").mkdir(parents=True)
         for file in (*source.glob("*"), *source.glob("formal/*")):
