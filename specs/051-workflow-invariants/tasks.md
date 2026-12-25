@@ -311,7 +311,7 @@ Budget: 2h
 Paths: scripts/tests/test_check_workflow_release.py, scripts/check_workflow_release.py, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T024 id = "T024"
+- [x] T024 id = "T024"
     order = 23
     prerequisites = []
     requirements = ["R1"]
