@@ -290,6 +290,8 @@ def main : List String → IO UInt32
     IO.println (← read intakeRecord ((run : System.FilePath) / "intake.json")).compress
   | ["observe", run] => reported "observe" (observed run)
   | ["prepare-review", run, request] => reported "prepare-review" (prepare run request)
+  | ["diagnosis", run] => reported "diagnosis" do
+    IO.println (← read Contract.diagnosis ((run : System.FilePath) / "diagnosis.json")).compress
   | ["verify", run] => reported "verify" (verify run)
   | ["invalidate", run] => reported "invalidate" (invalidate run)
   | ["sealed", path] => reported "sealed" (discard <| intact path)

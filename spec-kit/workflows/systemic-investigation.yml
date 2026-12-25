@@ -125,8 +125,8 @@ steps:
               case, and first write causal-record.json with the observable premises, the causal explanations still live, the
               predictions or discriminating operations, the actual discriminating observations, the eliminations and their
               counterevidence, the supported conclusion and the owning structural boundary. Choose diagnosis-only when the
-              supported conclusion and owner are complete without repair authorization: write diagnosis.json with that conclusion,
-              owner and evidence locators, and make no product edit. Choose counterevidence when new evidence falsifies the
+              supported conclusion and owner are complete without repair authorization: write diagnosis.json with the fields
+              conclusion and owner, each as in claim.json and owner.json, and evidence, a list of locators, and make no product edit. Choose counterevidence when new evidence falsifies the
               current account or owner: write counterevidence.json with its locator; the same run returns to isolation. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-isolate; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a discriminating observation.
               The program judges the records after this choice. When mechanical or predicate-unsettled differs from its
               result, the run returns to this gate; the step evaluate-predicate printed the kind that the records have.
@@ -245,6 +245,13 @@ steps:
               - id: diagnosis-delivery-not-done-failure
                 type: shell
                 run: printf '%s\n' 'The step diagnosis-delivery was answered with not_done; a successor run takes the work up' >&2; exit 1
+          - id: diagnosis-record
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              RUN_ID: '{{ context.run_id }}'
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation diagnosis ".specify/workflows/runs/$RUN_ID"'
       - id: commission-repair
         type: if
         condition: '{{ (steps.isolate-root-cause.output.choice == ''mechanical'' and steps.evaluate-predicate.output.data.kind != ''predicate-unsettled'') or (steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.evaluate-predicate.output.data.kind == ''predicate-unsettled'' and steps.assess-causal.output.data.kind == ''accepted-independent-assessment'') }}'
