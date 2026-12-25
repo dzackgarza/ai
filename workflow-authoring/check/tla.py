@@ -5,7 +5,7 @@ usage: tla.py TLA2TOOLS_JAR EXPORT...      EXPORT is a directory that `workflow 
 
 The exit code is 0 if every answer agrees, 1 if one differs, and 2 if TLC could not answer.
 """
-import json, pathlib, subprocess, sys, tempfile
+import json, pathlib, shutil, subprocess, sys, tempfile
 
 # TLC's own exit codes: 0 no error found, 12 a safety property is violated.
 MEANS = {0: "holds", 12: "broken"}
@@ -25,11 +25,10 @@ def main():
     for export in map(pathlib.Path, sys.argv[2:]):
         tla = export.resolve() / "tla"
         for question, expected in sorted(json.loads((tla / "expected.json").read_text()).items()):
-            with tempfile.TemporaryDirectory() as meta:
-                p = subprocess.run(
-                    ["java", "-cp", jar, "tlc2.TLC", "-noGenerateSpecTE", "-metadir", meta,
-                     "-config", f"{question}.cfg", export.resolve().name],
-                    cwd=tla, capture_output=True, text=True)
+            with tempfile.TemporaryDirectory() as work:  # TLC writes beside its input
+                work = shutil.copytree(tla, pathlib.Path(work) / "tla")
+                p = subprocess.run(["java", "-cp", jar, "tlc2.TLC", "-config", f"{question}.cfg", export.resolve().name],
+                                   cwd=work, capture_output=True, text=True)
             got = MEANS.get(p.returncode)
             if got is None:
                 print(p.stdout + p.stderr)

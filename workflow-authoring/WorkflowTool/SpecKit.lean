@@ -99,7 +99,10 @@ def event (s : b.workflow.decls.StepRef) : List Y :=
     let main := match b.performer s with
       | .person => [.map [("id", .str id), ("type", .str "gate"), ("message", .str (plain (task b s))),
           ("options", .list (results.map .str)), ("on_reject", .str "skip"), ("verdict_input", .str id)]]
-      | .program p => [strict id runProgram [("PROGRAM", .str (plain p)), ("RESULTS", .str (" ".intercalate results))]
+      | .program p => [strict id runProgram ([("PROGRAM", .str (plain p)), ("RESULTS", .str (" ".intercalate results)),
+          -- one program can perform several steps, so it is told which one this is
+          ("WORKFLOW_STEP", .str (plain (b.workflow.decls.steps.get s).name))] ++
+          (((b.workflow.decls.act s).doc.bind b.file).map fun f => ("WORKFLOW_DOCUMENT", Y.str (plain f))).toList)
           [("output_format", .str "json")]]
       | .agent i m =>
           let ask := task b s ++ if results.length > 1 then

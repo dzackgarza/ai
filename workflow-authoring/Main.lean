@@ -17,7 +17,9 @@ unsafe def load (path : System.FilePath) : IO (Array Workflow × Array Binding) 
   let ctx := Parser.mkInputContext text path.toString
   let (header, state, messages) ← Parser.parseHeader ctx
   let (env, messages) ← Elab.processHeader header {} messages ctx (leakEnv := true)
-  let s ← Elab.IO.processCommands ctx state (Elab.Command.mkState env messages {})
+  -- a list becomes one copy of its body for each item, which nests deeper and takes longer than Lean allows by default
+  let opts : Options := maxHeartbeats.set (maxRecDepth.set {} 100000) 0
+  let s ← Elab.IO.processCommands ctx state (Elab.Command.mkState env messages opts)
   let messages := s.commandState.messages
   for m in messages.toList do IO.eprint (← m.toString)
   if messages.hasErrors then throw <| IO.userError s!"{path} does not elaborate"

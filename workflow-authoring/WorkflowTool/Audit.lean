@@ -13,13 +13,16 @@ def someRun (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Nat
   | .empty _ => none
 
 def Workflow.roleRefs (w : Workflow) : List w.decls.Role := List.finRange w.decls.roles.length
-/-- The same workflow with every role a party of its own. -/
-def Workflow.allApart (w : Workflow) : Workflow :=
+/-- Every pair of roles once. -/
+def Workflow.pairs (w : Workflow) : List (w.decls.Role × w.decls.Role) :=
+  w.roleRefs.flatMap fun a => (w.roleRefs.filter (· < a)).map (a, ·)
+/-- The same workflow with every role a party of its own, except that the roles of `but` may be the same party. -/
+def Workflow.allApart (w : Workflow) (but : Option (w.decls.Role × w.decls.Role) := none) : Workflow :=
   {w with
-    apart := w.roleRefs.flatMap fun a => (w.roleRefs.filter (· < a)).map (a, ·)
+    apart := w.pairs.filter fun p => some p != but
     distinct := by
-      intro p h; simp only [List.mem_flatMap, List.mem_map, List.mem_filter] at h
-      obtain ⟨a, _, b, ⟨_, hb⟩, rfl⟩ := h
+      intro p h; simp only [Workflow.pairs, List.mem_flatMap, List.mem_map, List.mem_filter] at h
+      obtain ⟨⟨a, _, b, ⟨_, hb⟩, rfl⟩, _⟩ := h
       intro e; simp at e; subst e; simp at hb}
 
 inductive Verdict (w : Workflow)
@@ -29,13 +32,17 @@ inductive Verdict (w : Workflow)
   /-- The time for the question was over. This says nothing about the workflow. -/
   | notFinished
 
-/-- Asks first with all roles apart, so that a report names equal parties only where they matter. -/
+/-- Asks with all roles apart, then with each pair in turn as the same party, so that a report names equal parties only
+where they matter. -/
 def breaking (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Nat)) :=
   match ask w φ with
   | .empty _ => none
-  | .nonEmpty run _ => match ask w.allApart φ with
-    | .nonEmpty run _ => some run
-    | .empty _ => some run
+  | .nonEmpty run _ =>
+    let pairs := w.pairs.filter fun (a, b) => !w.apart.contains (a, b) && !w.apart.contains (b, a)
+    let tries : List (Unit → Option (List (State w.decls × Nat))) :=
+      (fun _ => match ask w.allApart φ with | .nonEmpty run _ => some run | .empty _ => none)
+      :: pairs.map fun p _ => match ask (w.allApart (some p)) φ with | .nonEmpty run _ => some run | .empty _ => none
+    some ((tries.findSome? (· ())).getD run)
 
 def Entry.verdict (e : Entry) (w : Workflow) : Verdict w :=
   if (e.applies w).all fun φ => (someRun w φ).isNone then .doesNotApply else match (e.says w).findSome? (breaking w) with

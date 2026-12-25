@@ -202,7 +202,7 @@ A second line, and }} too."
 
 spec_kit mixed_team where
   writer is agent "claude" model "some {{ model }}"
-  tester is program "test -n \"{{ x }}\" && echo pass || echo fail"
+  tester is program "test \"{{ x }}$WORKFLOW_STEP\" = '{{ x }}tests' && test -f \"$WORKFLOW_DOCUMENT\" && echo pass || echo fail"
   reader is agent "codex"
   owner is person
   report in "out dir/it's a {{ report }}.md"
