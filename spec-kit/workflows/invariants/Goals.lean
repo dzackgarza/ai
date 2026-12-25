@@ -437,4 +437,76 @@ def R_034 : Prop :=
     (Collect.has record field = true → record.getObjVal? field = .ok (absent record field)) ∧
     (Collect.has record field = false → absent record field = .str "")
 
+/-- A value that counts as false adds no characters to a command, and any other value adds its shown text. -/
+def R_005 : Prop :=
+  Decide.word .null = "" ∧ Decide.word (.bool false) = "" ∧ Decide.word (.str "") = "" ∧ Decide.word (.arr #[]) = "" ∧
+    (∀ held, held.isEmpty = true → Decide.word (.obj held) = "") ∧ (∀ held, held.mantissa = 0 → Decide.word (.num held) = "") ∧
+    ∀ value : Json, truthy value = true → Decide.word value = Decide.shown value
+
+/-- With no stopped run, the decisions stay as they are: no monitor decision is added and none is removed. -/
+def R_031 : Prop :=
+  ∀ decisions : List (String × Json), Decide.supervised [] decisions = decisions
+
+/-- A chat counts as bound to an agent exactly when its reference names a team, a project and a session, each as text that is
+not blank, and the session is that chat. -/
+def R_018 : Prop :=
+  ∀ row : Json, Decide.bound row = true ↔
+    (∀ field ∈ ["team", "project", "session"], ∃ name : String, get (get row "ref") field = .str name ∧ Orchestrator.located (.str name) = true) ∧
+      (get (get row "ref") "session" == get row "chat") = true
+
+/-- A session name is not empty and holds only ASCII letters, ASCII digits, `_`, `.` and `-`. -/
+def R_019 : Prop :=
+  ∀ chat : String, Decide.sessionName chat = true ↔ chat ≠ "" ∧ ∀ c ∈ chat.toList,
+    ('a' ≤ c ∧ c ≤ 'z') ∨ ('A' ≤ c ∧ c ≤ 'Z') ∨ ('0' ≤ c ∧ c ≤ '9') ∨ c = '_' ∨ c = '.' ∨ c = '-'
+
+/-- A new producer is sent with a number one above the count of the deliveries that the record holds for its key. -/
+def R_025 : Prop :=
+  ∀ (need repository answers attempts : Json) (lanes : List Json) (cycle : String),
+    (∀ lane ∈ lanes, (get lane "work_unit" == get (get need "claim") "identity") = false) →
+    truthy (get (get need "claim") "recursive") = false →
+    (∀ lane ∈ lanes, truthy (get lane "holder") = true → get lane "presence" = .str "idle") →
+    let decision := Decide.producer need lanes repository answers attempts cycle
+    get decision "kind" = .str "send" ∧
+    get decision "attempt" = toJson
+      ((rows (get attempts s!"{shown (get need "repository")}:{shown (get (get need "claim") "identity")}")).length + 1)
+
+/-- The text of a monitor decision names every stopped run with its property, project, workflow, unit, state and step, and the
+decision goes to the repository that holds the workflows. -/
+def R_030 : Prop :=
+  ∀ stopped : List Json,
+    get (Decide.monitorNeed stopped) "key" = .str Cycle.supervision ∧ get (Decide.monitorNeed stopped) "kind" = .str "work" ∧
+    get (Decide.monitorNeed stopped) "repository" = .str "dzackgarza/ai" ∧ get (Decide.monitorNeed stopped) "checkout" = .str "." ∧
+    ∀ hold ∈ stopped, ∃ before after, get (Decide.monitorNeed stopped) "work" = .str (before ++
+      s!"{shown (get hold "property")}: {shown (get hold "project")} run {shown (get hold "run")} ({shown (get hold "workflow")}, {shown (get hold "unit")}, {shown (get hold "state")} at {shown (get hold "step")})" ++ after)
+
+/-- The watched part of a record tells a field that is `null` from one that is text and from one that is absent or neither. -/
+def R_033 : Prop :=
+  ∀ (record : Json) (field : Supervision.Field),
+    (Decide.projection record field = some none ↔ record.getObjVal? field.key = .ok .null) ∧
+    ∀ value : String, Decide.projection record field = some (some value) ↔ record.getObjVal? field.key = .ok (.str value)
+
+/-- An act that the fresh look at the provider lets through has the chats that the plan was made for: the same sessions for a new
+one, and for every other act exactly one chat with the reference of the need. -/
+def R_035 : Prop :=
+  ∀ (need observed native : Json) (fleet : List Json) (limited : Bool) (expected : String),
+    Decide.effectEnabled need observed fleet native limited expected = true →
+    let chats := fleet.filter fun row => get (get row "repository") "repository" == get need "repository"
+    let sessions := chats.map fun row => get (get row "ref") "session"
+    (get need "kind" = .str "new" →
+      (∀ session ∈ sessions, (rows (get need "sessions")).contains session = true) ∧
+        ∀ session ∈ rows (get need "sessions"), sessions.contains session = true) ∧
+    (get need "kind" ≠ .str "new" →
+      truthy (get need "ref") = true ∧ (get (get need "ref") "session" == get need "chat") = true ∧
+        ∃ chat, (chats.filter fun row => get row "ref" == get need "ref") = [chat])
+
+/-- Whatever the facts say, each need that a repository adds to the order names that repository. The hypothesis on the lanes
+holds for every record that the JSON reader makes. -/
+def R_028 : Prop :=
+  ∀ (observed answers attempts : Json) (run : System.FilePath) (maintained chosen : Bool) (order : Decide.Ordering)
+      (name : String) (repository : Json),
+    (∀ lane ∈ rows (get observed "lanes"), ∀ held, lane = .obj held → held.WF) →
+    ∃ placed : List Json, (∀ need ∈ placed, get need "repository" = .str name) ∧
+      (Decide.orderRepository observed answers attempts run maintained chosen order name repository).needs =
+        (placed.foldl Decide.place order).needs
+
 end OpenMath.Goals
