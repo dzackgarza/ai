@@ -3,6 +3,7 @@ import Concluded
 import RegisterDesk
 import Stage
 import Decide
+import Driver
 import Tasks
 import Receiving
 import Research
@@ -284,5 +285,42 @@ below the definitions. -/
 def W7_063 : Prop :=
   ∀ (trivial : Bool) (paths : List String), Stage.ownPaths trivial paths = true ↔
     trivial = true ∨ paths ≠ [] ∧ ∀ path ∈ paths, path.startsWith "spec-kit/workflows/" = true
+
+/-- A wake over an empty snapshot, or over allocations that do not name exactly the repositories of the snapshot, is
+refused. When it finds nothing to do, each repository was observed and its allocation is not outstanding. -/
+def W5_063a : Prop :=
+  ∀ snapshot allocations : Json,
+    ((entries snapshot = [] ∨ (entries snapshot).map (·.1) ≠ (entries allocations).map (·.1)) →
+      Driver.actionable snapshot allocations = .error "incomplete fleet snapshot or allocation coverage") ∧
+    (Driver.actionable snapshot allocations = .ok false →
+      ∀ entry ∈ entries allocations, ∃ lanes, (get snapshot entry.1).getObjVal? "lanes" = .ok lanes ∧
+        Driver.outstanding entry.2 lanes = false)
+
+/-- A lane that its owner paused becomes a wait for the owner, whatever the other answers say. A review without a
+separate author is reconciled first. -/
+def W5_051a : Prop :=
+  ∀ (lane answers repository : Json) (cycle : String) (free : Bool),
+    get lane "state" = .str "blocked" → (get lane "presence" == .str "busy") = false →
+    truthy (get (get answers s!"{text (get lane "key")}:pause") "value") = true →
+    (get lane "workflow" == .str "review" &&
+      (!truthy (get lane "author") || get lane "holder" == get lane "author")) = false →
+    get (laneNeed lane answers repository cycle free) "kind" = .str "wait" ∧
+      get (get (laneNeed lane answers repository cycle free) "wait") "kind" = .str "owner_pause"
+
+/-- An accepted account has exactly one checked result for each command that the plan decided, and the host work names
+exactly the decided work. -/
+def W5_015a : Prop :=
+  ∀ (input : Json) (accepted : List Cycle.Decision × List Cycle.Return × Json), Cycle.collect input = .ok accepted →
+    let decided (kinds : List String) := ((entries (get (get input "plan") "decisions")).filter
+      fun (_, d) => kinds.contains (text (get d "kind"))).map Prod.fst
+    let results := (rows (get (get input "checked") "executed") ++ rows (get (get input "checked") "failed")).map
+      fun row => text (get row "id")
+    results.Nodup ∧ (∀ key, key ∈ results ↔ key ∈ decided ["new", "send", "start"]) ∧
+      ∀ key, key ∈ (entries (get input "work")).map Prod.fst ↔ key ∈ decided ["work"]
+
+/-- In an accepted account no two lanes share a key. -/
+def W5_086a : Prop :=
+  ∀ (input : Json) (accepted : List Cycle.Decision × List Cycle.Return × Json), Cycle.collect input = .ok accepted →
+    ((rows (get (get input "facts") "lanes")).map fun lane => text (get lane "key")).Nodup
 
 end OpenMath.Goals
