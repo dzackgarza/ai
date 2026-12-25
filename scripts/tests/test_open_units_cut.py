@@ -192,6 +192,41 @@ class OpenUnitsCutTest(unittest.TestCase):
         self.assertIn("value_one", made["units"].values())
         self.assertEqual(self.run_in("git", "status", "--short", "-uall"), "?? fields.toml\n")
 
+    def test_the_file_of_a_statement_without_a_name_stays_when_the_section_is_cut_again(self) -> None:
+        record = self.feature / "records/v1.md"
+        record.write_text(record.read_text().replace("theorem half_double", "instance : Nonempty (Fin (double 1))\ntheorem half_double"))
+        self.cut("--write")
+        path = next(p for p in (self.feature / "records/units").glob("*.md") if "Nonempty" in p.read_text())
+        text = path.read_text().partition("```lean\n")[2].partition("```")[0].replace("by\n  -- to prove", "⟨⟨0, by decide⟩⟩")
+        done = self.root / path.read_text().partition("Create `")[2].partition("`")[0]
+        done.write_text(text)
+        tasks = self.feature / "tasks.md"
+        tasks.write_text(tasks.read_text().replace(f"- [ ] {path.stem} ", f"- [x] {path.stem} "))
+        self.run_in("git", "add", ".")
+        self.run_in("git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "unit")
+        (self.root / "fields.toml").write_text(
+            'imports = ["LeanCategories.Doubling.Basic"]\nfolder = "LeanCategories/Doubling"\n')
+        self.assertEqual(self.cut("--fields", "fields.toml")["units"], {})
+        self.assertEqual(done.read_text(), text)
+
+    def test_an_open_field_inside_braces_is_a_gap(self) -> None:
+        record = self.feature / "records/v1.md"
+        record.write_text(record.read_text().replace("theorem half_double",
+            "def small : { n : Nat // n < double 1 } := id\n    { val := 0\n      property := _\n    }\ntheorem half_double"))
+        self.assertIn("small", self.cut()["units"].values())
+
+    def test_a_local_instance_of_the_section_stands_before_each_statement(self) -> None:
+        start = self.root / "LeanCategories/Start.lean"
+        start.write_text(start.read_text() + "class Unit' (α : Type) where\n  one : α\n@[reducible] def unitOfNat : Unit' Nat := ⟨1⟩\n")
+        record = self.feature / "records/v1.md"
+        record.write_text(record.read_text().replace("importing `LeanCategories.Start`.", "importing `LeanCategories.Start`. "
+            "Use `attribute [local instance] unitOfNat`.").replace("theorem half_double", "theorem double_unit : double Unit'.one = 2\ntheorem half_double"))
+        made = self.cut()
+        self.assertIn("double_unit", made["units"].values())
+        self.assertIn("\nattribute [local instance] unitOfNat\n", made["files"]["LeanCategories/Doubling/DoubleUnit.lean"])
+        (self.root / "fields.toml").write_text("attributes = []\n")
+        self.assertIn("Lean does not accept", self.cut("--fields", "fields.toml")["left out"]["double_unit"])
+
     def test_a_block_inside_a_list_is_cut_like_one_at_the_margin(self) -> None:
         made = self.cut()
         record = self.feature / "records/v1.md"

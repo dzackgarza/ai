@@ -21,7 +21,8 @@ Without --write nothing changes, and the result is printed. A statement is left 
   makes that choice. It is made in the section, or in the fields, and then the statement is cut;
 - it uses a statement that is left out.
 
-The fields are TOML: `folder` (for a section whose file has the units of another one), `imports`, `open`, `universe`, `variable`, `namespace`, `agent`, `budget`, `about` (the text of
+The fields are TOML: `folder` (for a section whose file has the units of another one), `imports`, `open`, `universe`, `variable`, `attributes` (the local attributes that stand before
+the statements, as in `attribute [local instance] name`), `namespace`, `agent`, `budget`, `about` (the text of
 the module), `noncomputable` (the names of the definitions that the section puts into a noncomputable section), and
 the tables `says` (the sentence for a statement), `hints`, `body` and `leave` (the reason why the program leaves out a
 statement that it could cut), each by name. The table `reads`
@@ -44,6 +45,7 @@ from open_units_check import FENCE, read_units, wanted_text
 
 GAP = "-- to prove"
 HAS_RECORD = "This statement has a record already,"
+ON_MAIN = "This statement is on main already, in"
 KEYWORD = r"(?:theorem|lemma|def|abbrev|structure|class|inductive|instance)"
 MODIFIER = r"(?:@\[[^\]]*\]\s*|noncomputable\s+|protected\s+|private\s+)*"
 START = re.compile(rf"^(?:{MODIFIER}{KEYWORD}\b|/--)", re.MULTILINE)
@@ -162,8 +164,8 @@ def declarations(section: str) -> list[Declaration]:
         if not head or (head[2] and head[2] in names):
             continue
         names.add(head[2])
-        hint = " ".join(re.findall(r"(?<!/)--[ \t]*(.*)", text))
-        bare = OPEN_FIELD.sub(f":= by\n    {GAP}", text)
+        hint = " ".join(re.findall(r"(?<!/)--[ \t]*(?!to prove$)(.*)", text, re.MULTILINE))
+        bare = "\n".join(OPEN_FIELD.sub(f":= by\n{' ' * (len(l) - len(l.lstrip()) + 2)}{GAP}", l) for l in text.split("\n"))
         opened = GAP in bare
         bare = "\n".join(l for l in re.sub(rf"[ \t]*(?<!/)--(?! to prove$)[^\n]*", "", bare, flags=re.MULTILINE).split("\n") if l.strip())
         bare = re.sub(r"(?<=\S)[ \t]{2,}(?=\S)", " ", bare)
@@ -186,7 +188,9 @@ def context(record: str, section: str, fields: dict) -> dict:
     space = (own or re.findall(r"namespace `([\w.]+)`", said) or [""])[0]
     names = [n for m in re.findall(r"`open ([^`]+)`", said) for n in m.split()]
     levels = [n for m in re.findall(r"`universe ([^`]+)`", said) for n in m.split()]
+    local = re.findall(r"`(attribute \[local [^`]+)`", write)
     return {
+        "attributes": fields.get("attributes", [*dict.fromkeys(local)]),
         "namespace": fields.get("namespace") or space or sys.exit("The section names no namespace."),
         "imports": fields.get("imports") or [f for m in dict.fromkeys(modules) if m != space for f in module_of(m)],
         "open": fields.get("open") or " ".join(dict.fromkeys(names)),
@@ -225,6 +229,7 @@ def sentences(section: str, name: str) -> str:
 def preamble(ctx: dict) -> str:
     lines = [f"universe {ctx['universe']}"] if ctx["universe"] else []
     lines += [f"open {ctx['open']}"] if ctx["open"] else []
+    lines += ctx["attributes"]
     lines += [f"variable {ctx['variable']}"] if ctx["variable"] else []
     return "\n\n".join(lines)
 
@@ -295,7 +300,7 @@ def judge(ctx: dict, every: list[Declaration], known: dict[str, tuple[str, str]]
             continue
         short, own = d.name.rpartition(".")[2], words(d.text).removesuffix(" := by")
         if words(own.replace(d.name, short, 1)) in words(lean(["git", "show", f"HEAD:{path}"])[1]):
-            d.reason = f"This statement is on main already, in {path}."
+            d.reason = f"{ON_MAIN} {path}."
             continue
         d.reason = f"`{d.name}` is on main already, in {path}, with another text. A unit writes a new file and cannot change it."
         for e in every:
@@ -533,6 +538,9 @@ def lay_out(record, owner, fields, limit, write, ctx, section, shared, folder, k
             continue
         imports = ([module("Basic")] if basic else ctx["fixed"]) + parts(own) + [module(n) for n in sorted(needs, key=order.get)]
         path = f"{folder}/{file[d.key]}.lean"
+        if Path(path).is_file() and Path(path) not in made:
+            d.reason = f"{ON_MAIN} {path}."
+            continue
         files[path] = lean_file(ctx, imports, about + (says[d.key] or f"The statement `{d.key}`."), own, says)
         earlier = {task_of[m] for c in own for m in c.facts["modules"] if m in task_of}
         waits = sorted(earlier | {ids[n] for n in needs})
@@ -597,7 +605,7 @@ def write_all(record, owner, files, records, blocks, ids, left, folder, target) 
     said += "Where the text above puts a statement of a unit into another file, the file of the unit has it. "
     said += f"The units import `{target}`; what this task adds and what uses a unit goes into `{own}`, which imports the files of the units.\n" if own != target else \
         f"This task writes `{target}`, which imports these files, with the examples and with what stands below.\n"
-    left = {k: r for k, r in left.items() if not r.startswith(HAS_RECORD)}
+    left = {k: r for k, r in left.items() if not r.startswith((HAS_RECORD, ON_MAIN))}
     said += "".join(f"\n- `{k}` is not cut: {r}" for k, r in left.items()) + ("\n" if left else "")
     text = record.read_text()
     old = task_section(text, owner)
