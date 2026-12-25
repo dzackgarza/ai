@@ -7,6 +7,35 @@ def workflow : Workflow := {
   name := "Autonomous Spec Kit work unit",
   version := "8.0.0",
   description := "Product design, independent design and specification review, evidence-based execution and verified delivery",
+  promises := [
+    {
+      says := "Unless the owner authorized a plan only: after the last task the work converged, then the audit gate took `aligned`, then the delivery gate took `delivered`.",
+      about := ["authorization", "converge", "audit-contribution", "deliver"],
+      claim := .any (.chose "authorization" "plan_only")
+        (.every (.chose "converge" "converged") [
+          .chose "audit-contribution" "aligned",
+          .chose "deliver" "delivered",
+          .since "converge" "execute",
+          .since "audit-contribution" "converge",
+          .since "deliver" "audit-contribution",
+          .since "observe-delivery" "deliver"])
+    },
+    {
+      says := "A plan that was written has the answer `approve` of its review gate after its last version.",
+      about := ["review-plan"],
+      claim := .any (.no (.entered "prepare-plan"))
+        (.all (.chose "review-plan" "approve") (.since "review-plan" "plan"))
+    },
+    {
+      says := "The review gate of a written specification took an answer after its last version, and the answer is not `repair`.",
+      about := ["review-product-design", "review-specification"],
+      claim := .any (.no (.entered "product-development"))
+        (.every (.no (.chose "review-specification" "repair")) [
+          .since "review-specification" "specify",
+          .since "review-specification" "revise-spec",
+          .since "review-specification" "plan-repair"])
+    }
+  ],
   inputs := [
     .required "work_unit" "Stable owning issue, feature path or authorized assignment identity",
     .optional "feature_directory",

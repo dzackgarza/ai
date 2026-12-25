@@ -8,6 +8,19 @@ def workflow : Workflow := {
   version := "2.0.0",
   description := "Develop the assigned mathematical subject for its intended reader, check the complete manuscript and obtain independent mathematical reading before delivery.",
   prose := true,
+  promises := [
+    {
+      says := "The last text converged against its sources, then the review gate took `aligned`, then the delivery gate took `delivered`.",
+      about := ["check-monograph", "independent-review", "deliver"],
+      claim := .every (.chose "check-monograph" "converged") [
+        .chose "independent-review" "aligned",
+        .chose "deliver" "delivered",
+        .since "check-monograph" "develop-subject",
+        .since "independent-review" "check-monograph",
+        .since "deliver" "independent-review",
+        .since "observe-delivery" "deliver"]
+    }
+  ],
   inputs := [
     .required "work_unit" "Stable owning issue, document path or authorized assignment identity",
     .optional "block_reason",

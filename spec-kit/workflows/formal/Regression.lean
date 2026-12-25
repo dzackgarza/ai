@@ -8,6 +8,7 @@ import FlowProof
 import Obligations
 import Replay
 import Completion
+import Definitions.WorkflowDesign
 open OpenMath
 def ex : Workflow := {Definitions.Review.workflow with
   inputs := Definitions.Review.workflow.inputs ++ [.optional "judge_result"]}
@@ -60,7 +61,6 @@ def main : IO Unit := do
   unless Laws.fresh found [] (fun _ => true) == found && (Laws.fresh found [] (fun _ => false)).isEmpty
       && (Laws.fresh found (found.map (·.text) |>.filterMap Laws.Row.read) (fun _ => true)).isEmpty do
     throw (IO.userError "the list of breaches takes a new one, or refuses an old one")
-  -- A row leaves the list only when the workflow itself no longer has the way to pass.
   let asks (g : Gate) (rest : List Instruction) : Workflow := {ex with steps := .gate "c" g :: rest}
   let claimed : Gate := {
     verdict := "judge_result", first := "done", brief := .text "Do it."
@@ -98,7 +98,6 @@ def main : IO Unit := do
       ("a review dropped", false, declared { gate with review := some {} }, declared gate)] do
     unless (← IO.ofExcept (kept before after)) == wanted do
       throw (IO.userError s!"the list of breaches decides wrongly on {label}")
-  -- The step that observes a result runs after it on every path.
   let asked := asks {checked with alternatives := ["stuck"], conduct := {
     outcomes := [.shown "done" "check", .setback "stuck"] }}
   let onDone := condition! "{{ steps.c.output.choice == 'done' }}"
@@ -120,6 +119,13 @@ def main : IO Unit := do
   let bypass := {ex with required := [("", ["issue-verdict"])], steps := [
     .branch "conditional" (condition! "{{ inputs.request == 'abc' }}") ex.steps []]}
   if bypass.mandates then throw (IO.userError "optional verdict was accepted")
+  let design := Definitions.WorkflowDesign.workflow
+  unless design.promised do throw (IO.userError "a promise that holds was refused")
+  let stale := {design with steps := design.steps ++ [step "implement" "true"]}
+  if stale.promised then throw (IO.userError "an evaluation before the last change was accepted")
+  let some broken := design.promises.head? | throw (IO.userError "the design workflow promises nothing")
+  unless ((broken.counterexample stale.code).splitOn "steps.evaluate.output.choice = complete").length == 2 do
+    throw (IO.userError "the counterexample does not name the old answer")
   let blocked := r#"[{"actor":"a","action":"claim","revision":0},
     {"actor":"a","action":"block","revision":1,"step":"ground","reason":"busy"},"#
   expect true (blocked ++ r#"{"actor":"a","revision":2,"action":"unblock","step":"ground","evidence":"released"},

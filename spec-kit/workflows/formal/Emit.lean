@@ -239,6 +239,8 @@ def compileWorkflows (shared : List (String × Workflow)) (ext : List (String ×
     IO.ofExcept w.validate
     IO.ofExcept (checkWorkflowFlow w)
     unless w.mandates do throw (IO.userError s!"{w.id} permits a mandatory step to be skipped")
+    if let some broken := w.promises.find? (!·.kept w.code) then
+      throw (IO.userError s!"{w.id} can complete a run in which this does not hold: {broken.says} {broken.counterexample w.code}")
   let native := shared.map Prod.snd
   let routes := native.flatMap fun w => w.recovery.map fun step => (w.id, step)
   let research := (native.filter (·.research)).map (·.id)

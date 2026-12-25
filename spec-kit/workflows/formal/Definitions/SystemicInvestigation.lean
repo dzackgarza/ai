@@ -7,6 +7,18 @@ def workflow : Workflow := {
   name := "Systemic investigation, causal admission and owner commission",
   version := "1.1.1",
   description := "Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.",
+  promises := [
+    {
+      says := "Since the last pass began, either a diagnosis was delivered, or a repair was sealed, verified by its gate and checked by the program.",
+      about := ["commission-repair"],
+      claim := .any
+        (.every (.chose "isolate-root-cause" "diagnosis-only") [.since "diagnosis-delivery" "authority"])
+        (.every (.chose "verify-enforcement" "verified") [
+          .since "seal-commission" "authority",
+          .since "verify-enforcement" "seal-commission",
+          .since "check-delivery" "verify-enforcement"])
+    }
+  ],
   inputs := [
     .required "work_unit" "Normalized work unit, set by speckit-flow start --workflow systemic-investigation WORK_UNIT",
     .optional "supersedes",

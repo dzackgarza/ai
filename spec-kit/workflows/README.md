@@ -2993,7 +2993,7 @@ remains to be proved. Use the following locations when changing behavior.
 
 | Change | Authoritative source | Required check |
 | --- | --- | --- |
-| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version and required paths. Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
+| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version, required paths and `promises`: what a completed run guarantees. Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
 | Repository, milestone, feature, task, correction, amendment | [Ordered.lean](formal/Ordered.lean) | Preserve the accepted prefix, all original duties, dependency order and exclusive assignment. |
 | Producer, original consumer, recovery and effect eligibility | [Recovery.lean](formal/Recovery.lean) | Recheck the occurrence and authorization at the effect. Prove chain descent and return to the consumer. |
 | Bind, stage, commit, release and recovery of one unit | [UnitLife.lean](formal/UnitLife.lean) | `Stage.observe` reads the state, `UnitLife.decide` decides and `Stage.performWrites` writes in the listed order. A command holds no guard of its own, because the theorems in [UnitLifeProof.lean](formal/UnitLifeProof.lean) speak only about `decide`: every state has a permitted action, every refusal names one, and a step that stopped after any of its writes can be repeated. |
@@ -3217,6 +3217,18 @@ advancing control moves.
 The [mandatory step proof](formal/Obligations.lean)
 requires every successful path through a checked branch to visit its
 designated gates. The generator rejects a definition that permits a bypass.
+
+The `promises` of a definition state what holds at the end of every run that
+completes, whatever the agents answer. An answer stays recorded when a later
+pass skips its gate, so an old approval can stand beside newer work. A promise
+therefore says which step came after the last run of which other step. The
+generator follows every path of the definition, with each loop taken until
+nothing new can appear, and rejects a definition that can end without its
+promise; the message names the answers at such an end. The
+[theorem `conclusion`](formal/Paths.lean) proves that no run of the engine's
+model escapes this search. The search speaks about the order of steps and the
+recorded answers. It doesn't say that an answer is true, and no program
+compares a real run with the model yet.
 Child admission, binding and export use the same parent assignment check.
 Earlier requests that failed at binding because they refer back to their own
 statement remain failed receipts. They receive no publication credit. Every

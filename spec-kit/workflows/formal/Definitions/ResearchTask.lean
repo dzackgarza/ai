@@ -11,6 +11,32 @@ def workflow : Workflow := {
     ("mathematical-task-route", ["read-mathematical-task", "bind-lean-proof", "guard-commission-scout", "check-scout", "check-falsification", "solve-mathematical-task", "verify-proof-publication", "complete-mathematical-task", "verify-mathematical-completion"])
   ],
   research := true,
+  promises := [
+    {
+      says := "On the mathematical route the program accepted the last submitted proof before it was published, and checked the completion after the last claim of it.",
+      about := ["mathematical-task-route", "solve-mathematical-task", "check-lean-result"],
+      claim := .any (.no (.entered "mathematical-task-route"))
+        (.every (.printed "check-lean-result" "accepted" "true") [
+          .since "check-lean-result" "solve-mathematical-task",
+          .since "publish-mathematical-proof" "check-lean-result",
+          .since "verify-completion-proof" "complete-mathematical-task"])
+    },
+    {
+      says := "On the other route a separate review accepted the last submitted result, and it was delivered after that verdict.",
+      about := ["mathematical-task-route", "read-task", "execute-task", "check-task-authority", "review-result", "deliver-task"],
+      claim := .any (.entered "mathematical-task-route")
+        (.every (.printed "review-result" "verdict" "accepted") [
+          .since "review-result" "execute-task",
+          .since "deliver-task" "review-result"])
+    },
+    {
+      says := "On the other route the program verified the publication after the last delivery.",
+      about := ["mathematical-task-route", "read-task", "execute-task", "deliver-task", "verify-publication"],
+      claim := .any (.entered "mathematical-task-route")
+        (.every (.printed "verify-publication" "verified" "true") [
+          .since "verify-publication" "deliver-task"])
+    }
+  ],
   inputs := [
     .required "work_unit",
     .optional "supersedes",

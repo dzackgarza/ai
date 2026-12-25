@@ -1,4 +1,5 @@
 import Observed
+import Paths
 import Forms
 import Lean.Data.Json
 import Lean.Elab.Term
@@ -84,6 +85,9 @@ structure Workflow where
   inputs : List Input
   steps : List Instruction
   required : List (String × List String) := []
+  /-- What holds at the end of every run that this workflow completes, whatever the agents answer. A
+  definition that can end without it is refused. -/
+  promises : List Paths.Promise := []
   research : Bool := false
   prose : Bool := false
 
@@ -139,6 +143,8 @@ mutual
 end
 
 def Workflow.code (w : Workflow) := Instruction.block w.steps
+
+def Workflow.promised (w : Workflow) : Bool := w.promises.all (·.kept w.code)
 
 private def record (id kind : String) (fields : List (String × Json)) : Json :=
   Json.mkObj (("id", toJson id) :: ("type", toJson kind) :: fields)

@@ -7,6 +7,16 @@ def workflow : Workflow := {
   name := "Design and improve a recurring workflow",
   version := "1.6.0",
   description := "Ground a workflow intervention in recorded cases and check delivery against its agreed scope.",
+  promises := [
+    {
+      says := "The last evaluation accepted the design, and it took place after the last diagnosis and the last change.",
+      about := ["plan", "implement", "evaluate"],
+      claim := .every (.chose "evaluate" "complete") [
+        .since "evaluate" "diagnose",
+        .since "evaluate" "implement",
+        .since "evaluate" "bind"]
+    }
+  ],
   inputs := [
     .required "work_unit",
     .optional "supersedes",

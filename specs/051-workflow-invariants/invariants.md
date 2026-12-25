@@ -16,8 +16,8 @@ the method.
 | --- | --- | --- | --- | --- |
 | proved | A theorem states the whole entry about a function that the running program calls | 84 | 0 | 1 |
 | open | false: a counterexample is given | 159 | 0 | 15 |
-| open | not-stated: no theorem and no known counterexample | 529 | 40 | 8 |
-| open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | 0 | 9 |
+| open | not-stated: no theorem and no known counterexample | 523 | 40 | 8 |
+| open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 36 | 0 | 9 |
 | open | part proved: a theorem about a running function covers only a part of the entry | 30 | 0 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
 | **Total** | | **907** | **40** | **37** |

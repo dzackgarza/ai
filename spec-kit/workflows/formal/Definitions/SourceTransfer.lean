@@ -8,6 +8,19 @@ def workflow : Workflow := {
   version := "2.0.0",
   description := "Carry out the authorized transformation of supplied writing, then compare complete source and destination in both directions before independent review and delivery.",
   prose := true,
+  promises := [
+    {
+      says := "The last text converged against its source, then the review gate took `aligned`, then the delivery gate took `delivered`.",
+      about := ["compare-source", "independent-review", "deliver"],
+      claim := .every (.chose "compare-source" "converged") [
+        .chose "independent-review" "aligned",
+        .chose "deliver" "delivered",
+        .since "compare-source" "transfer",
+        .since "independent-review" "compare-source",
+        .since "deliver" "independent-review",
+        .since "observe-delivery" "deliver"]
+    }
+  ],
   inputs := [
     .required "work_unit" "Stable owning issue, document path or authorized assignment identity",
     .optional "block_reason",

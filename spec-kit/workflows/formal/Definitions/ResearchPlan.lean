@@ -11,6 +11,27 @@ def workflow : Workflow := {
     ("mathematical-statement-route", ["bind-lean-statement", "formalize-statement", "check-lean-statement", "check-premises", "await-statement-review", "review-statement", "verify-statement-publication", "record-proof-assignment"])
   ],
   research := true,
+  promises := [
+    {
+      says := "On the mathematical route a separate review accepted the last Lean statement, and the program verified the publication that followed.",
+      about := ["mathematical-statement-route", "review-statement"],
+      claim := .any (.no (.entered "mathematical-statement-route"))
+        (.every (.printed "review-statement" "verdict" "accepted") [
+          .since "review-statement" "formalize-statement",
+          .since "publish-statement" "review-statement",
+          .since "verify-statement-publication" "publish-statement"])
+    },
+    {
+      says := "On the other route a separate review accepted the last plan, and the program verified the publication that followed.",
+      about := ["mathematical-statement-route", "review-plan", "publish-plan", "verify-plan-publication"],
+      claim := .any (.entered "mathematical-statement-route")
+        (.every (.printed "review-plan" "verdict" "accepted") [
+          .printed "verify-plan-publication" "verified" "true",
+          .since "review-plan" "prepare-tasks",
+          .since "publish-plan" "review-plan",
+          .since "verify-plan-publication" "publish-plan"])
+    }
+  ],
   inputs := [
     .required "work_unit",
     .optional "supersedes",

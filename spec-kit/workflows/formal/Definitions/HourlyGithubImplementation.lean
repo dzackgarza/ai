@@ -7,6 +7,18 @@ def workflow : Workflow := {
   name := "Complete one GitHub issue",
   version := "1.0.1",
   description := "Recover, select, execute, verify and settle one complete implementation delivery across repositories",
+  promises := [
+    {
+      says := "The issue selected last was bound, prepared, executed, verified by the program and cleaned up, in this order.",
+      about := ["select", "bind", "prepare", "execute", "verify-publication", "cleanup"],
+      claim := .every (.printed "verify-publication" "verified" "true") [
+        .since "bind" "select",
+        .since "prepare" "bind",
+        .since "execute" "prepare",
+        .since "verify-publication" "execute",
+        .since "cleanup" "verify-publication"]
+    }
+  ],
   inputs := [
     .required "work_unit" "Unique scheduled implementation assignment identity",
     .optional "supersedes",

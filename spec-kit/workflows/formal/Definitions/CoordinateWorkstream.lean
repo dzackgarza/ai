@@ -7,6 +7,17 @@ def workflow : Workflow := {
   name := "Coordinate a durable workstream",
   version := "1.8.0",
   description := "Recover authorized work, organize and direct it through its existing owners, and verify the requested result",
+  promises := [
+    {
+      says := "The outcome was verified, checked by the program and entered in the portfolio, each after the last look at the capacity.",
+      about := ["check-capacity", "verify", "check-fulfilled", "portfolio-exit"],
+      claim := .every (.chose "verify" "fulfilled") [
+        .printed "check-fulfilled" "established" "true",
+        .since "verify" "check-capacity",
+        .since "check-fulfilled" "verify",
+        .since "portfolio-exit" "check-fulfilled"]
+    }
+  ],
   inputs := [
     .required "work_unit" "Stable identity of this authorized coordination assignment",
     .optional "supersedes",

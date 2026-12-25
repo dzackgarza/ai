@@ -7,6 +7,15 @@ def workflow : Workflow := {
   name := "Decomposition of a task that did not land",
   version := "1.2.0",
   description := "A fresh planner diagnoses why one unit of an implementing run did not land and replaces it with independently committable subtasks whose acceptances together yield the original acceptance; the unit is a task unit of a task list, or the whole work of a run on a route without a task list, whose subtasks form a new task list",
+  promises := [
+    {
+      says := "The review gate took `accepted` after the last split, and the tasks were written after that review, unless the split found a flaw in the plan.",
+      about := ["review-decomposition", "plan-decomposition"],
+      claim := .every (.chose "review-decomposition" "accepted") [
+        .since "review-decomposition" "plan-decomposition",
+        .any (.chose "plan-decomposition" "planning_flaw") (.since "write-tasks" "review-decomposition")]
+    }
+  ],
   inputs := [
     .required "work_unit" "Identity of the decomposition, set by speckit-flow from the implementing run and its task IDs",
     .required "parent_run" "Run ID of the implementing owner-sdd run that waits at await-decomposition",
