@@ -279,7 +279,11 @@ def record_commands(record: str) -> list[str]:
 
 
 def failure(unit: Unit, ref: str) -> str | None:
-    """Put the unit's change on the current commit and test it. None when it passes."""
+    """Put the unit's change on the current commit and test it. None when it passes.
+
+    Main keeps its own side of a conflict in a file that `.gitattributes` gives to the merge driver `generated`:
+    two units that were written side by side both change such a file, and the commands of the record write it again.
+    """
     record = Path(unit.record).read_text()
     changed = git("diff", "--name-only", f"{ref}^", ref).stdout.split()
     tasks = f"specs/{unit.feature}/tasks.md"
@@ -291,7 +295,7 @@ def failure(unit: Unit, ref: str) -> str | None:
         return "The branch changes no file of the unit."
     before = {p: Path(p).read_text() for p in own if Path(p).is_file()}
     patch = git("diff", "--binary", f"{ref}^", ref, "--", *own).stdout
-    applied = git("apply", "--3way", "--index", "-", input=patch, check=False)
+    applied = git("-c", "merge.generated.driver=true", "apply", "--3way", "--index", "-", input=patch, check=False)
     if applied.returncode:
         return "The change does not apply to the current main:\n" + applied.stderr
     gap = re.search(r"Replace each comment `([^`]+)`", record)
@@ -318,6 +322,9 @@ def failure(unit: Unit, ref: str) -> str | None:
         found = path.endswith(".lean") and Path("lakefile.toml").is_file() and Path(path).is_file() and axiom_failure(path)
         if found:
             return found
+    written = [p for p in generated(ref) if p in own and Path(p).is_file()]
+    if written:
+        git("add", "--", *written)
     left = git("diff", "--name-only").stdout.split()
     if left:
         return "The checks changed tracked files: " + ", ".join(left)

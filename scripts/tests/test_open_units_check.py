@@ -210,6 +210,30 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertIn("- [ ] T3 ", (self.root / "specs/005-facts/tasks.md").read_text())
         self.assertIn("Written by A, reviewed by B.", self.git("log", "-1", "--format=%B"))
 
+    def test_land_writes_a_generated_file_again_when_main_changed_it_meanwhile(self) -> None:
+        feature = self.root / "specs/005-facts"
+        (self.root / ".gitattributes").write_text("/names linguist-generated merge=generated\n")
+        (self.root / "names").write_text("")
+        with (self.root / "justfile").open("a") as recipes:
+            recipes.write("\ngenerate:\n    ls Fact*.lean > names\n")
+        tasks = feature / "tasks.md"
+        tasks.write_text(tasks.read_text().replace(".lean`", ".lean`, `names`"))
+        for record in (feature / "records/units").iterdir():
+            record.write_text(record.read_text().replace("```sh\n", "```sh\njust generate\n"))
+        self.git("add", ".")
+        self.git("commit", "-qm", "a generated file")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for n in (1, 3):
+            self.review(f"005/T{n}", self.unit(n, names=f"Fact{n}.lean\n"), ["A"], ("B", "accept"))
+        (self.root / "Fact0.lean").write_text("/-- Another change of main. -/\n")
+        (self.root / "names").write_text("Fact0.lean\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "main moves")
+        for n in (1, 3):
+            landed = self.land(f"005/T{n}")[f"005/T{n}"]
+            self.assertEqual(landed["status"], "passed", landed)
+        self.assertEqual(self.git("show", "HEAD:names"), "Fact0.lean\nFact1.lean\nFact3.lean")
+
     def test_land_refuses_a_missing_own_or_outdated_review(self) -> None:
         sha = self.unit(1)
         self.assertIn("no review", self.land("005/T1")["005/T1"]["output"])
