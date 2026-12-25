@@ -2,6 +2,9 @@ import SpeckitMain
 import Stage
 import Decide
 import Tasks
+import Receiving
+import Occurrence
+import Coordinate
 
 /-!
 The statements that remain to be proved about the running program.
@@ -70,5 +73,141 @@ def W1_084a : Prop :=
     Tasks.sorted kind nodes edges = .ok () → (∃ node ∈ nodes, complete node = false) →
       ∃ node, complete node = false ∧ (node ∈ nodes ∨ ∃ edge ∈ edges, edge.1 = node) ∧
         ∀ edge ∈ edges, edge.2 = node → complete edge.1 = true
+
+/-- A return that the check of its phase accepts plans the number of units that this phase starts: one for the
+opening and the introduction (`one-unit`), at most two for the pilots (`pilot-units`). -/
+def W4_073 : Prop :=
+  ∀ (limit : Nat) (stage : String) (decision next : Json) (items : List Json) (subject : Json),
+    (refusal (Receiving.received (Receiving.step "one-unit") limit stage decision next items subject) = none →
+      items.length = 1) ∧
+    (refusal (Receiving.received (Receiving.step "pilot-units") limit stage decision next items subject) = none →
+      items.length ≤ 2)
+
+/-- A concept design that is accepted and commissions a definition is a candidate. -/
+def W4_105 : Prop :=
+  ∀ (receiver : Option Receiving.Step) (limit : Nat) (decision next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received receiver limit "concept" decision next items subject) = none →
+      items ≠ [] → decision = .str "candidate"
+
+/-- The refusal of a design run names another run when this one is complete, and names its resumption otherwise. -/
+def W6_024 : Prop :=
+  ∀ (state : Json) (reason : String), Coordinate.undelivered state = some reason →
+    (get state "status" = .str "completed" →
+      reason = "The design run is complete and delivered no workflow that its evaluation accepted. " ++
+        "Start another design run and name it after `Design: ` in work.md") ∧
+    (get state "status" ≠ .str "completed" →
+      reason = "Resume the design run through its delivery decision: its last evaluation has to be complete")
+
+/-- A design run is usable only when it is complete, its workflow is installed, and its evaluation accepted it. -/
+def W6_025 : Prop :=
+  ∀ state : Json, Coordinate.undelivered state = none →
+    get state "status" = .str "completed" ∧
+      get (get (get state "step_results") "installed") "status" = .str "completed" ∧
+      get (get (get (get state "step_results") "evaluate") "output") "choice" = .str "complete"
+
+/-- An incident that is neither the recorded one nor a part of it never settles the predicate. -/
+def W6_060 : Prop :=
+  ∀ (seen settings stated holder : Json),
+    get (Investigation.observe seen settings stated holder) "kind" ≠ .str "predicate-unsettled" →
+      ∃ rest : List Char, (text (get seen "incident")).toList = "dzackgarza/ai#141".toList ++ rest ∧
+        ∀ next ∈ rest.head?, next.isDigit = false
+
+/-- A worker of a known operation whose session ended with neither a result nor a blocker has given the operation up. -/
+def W6_076 : Prop :=
+  ∀ seen : Json,
+    get (get (get seen "occurrence") "operation") "kind" = .str "initial-implementation" →
+      get (get seen "turn") "result" = .null → get (get seen "turn") "blocker" = .null →
+        get (get seen "turn") "state" = .str "ended" →
+          get (Occurrence.initial seen) "kind" = .str "reclaim-exhausted"
+
+/-- The field holds a text that is not blank. -/
+def written (value : Json) (key : String) : Prop :=
+  ∃ words, get value key = .str words ∧ blank words = false
+
+/-- No two items hold one scope_id. -/
+def distinct (items : List Json) : Prop :=
+  items.Pairwise fun a b => ∀ id, get a "scope_id" = .str id → get b "scope_id" ≠ .str id
+
+/-- Each item of an accepted plan of lanes has the task that its lane starts with. -/
+def W4_027 : Prop :=
+  ∀ (limit : Nat) (stage : String) (decision next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received (Receiving.step "lanes") limit stage decision next items subject) = none →
+      ∀ item ∈ items, written item "task"
+
+/-- An accepted plan of lanes keeps within the bound and names each lane once, so each of its items is explored. -/
+def W4_028 : Prop :=
+  ∀ (limit : Nat) (stage : String) (decision next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received (Receiving.step "lanes") limit stage decision next items subject) = none →
+      items.length ≤ limit ∧ distinct items
+
+/-- An accepted return of a lane either ends the lane or commissions one exploration with its question and subject. -/
+def W4_030 : Prop :=
+  ∀ (limit : Nat) (stage : String) (decision next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received (Receiving.step "successor") limit stage decision next items subject) = none →
+      (items = [] ∧ next = .str "none") ∨
+        ∃ item, items = [item] ∧ next = .str "explore" ∧ get item "action" = .str "explore" ∧ written item "task" ∧
+          Receiving.object (get item "subject") = true
+
+/-- An assessment that decides to continue names an action, whatever its receiver. -/
+def W4_032 : Prop :=
+  ∀ (receiver : String) (limit : Nat) (next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received (Receiving.step receiver) limit "saturation" (.str "continue") next items subject)
+        = none →
+      next ≠ .null ∧ ∀ word ∈ ["", "stop", "none", "close"], next ≠ .str word
+
+/-- An accepted design of examinations holds only reviews and reconstructions, at least one review, and for each
+review the four answers that its reviewer works with. -/
+def W4_033 : Prop :=
+  ∀ (limit : Nat) (stage : String) (decision next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received (Receiving.step "examinations") limit stage decision next items subject) = none →
+      (∀ item ∈ items, get item "action" = .str "review" ∨ get item "action" = .str "reconstruct") ∧
+      (∃ item ∈ items, get item "action" = .str "review") ∧
+      ∀ item ∈ items, get item "action" = .str "review" → ∀ question ∈ ["mathematical_hinge", "relevant_hypotheses",
+        "discriminating_construction", "outcome_interpretation"], written (get item "constraints") question
+
+/-- An accepted design of examinations has at most one reconstruction, and it is given no candidate proof, formal
+proof, construction or other material beyond the statement and its background. -/
+def W4_034 : Prop :=
+  ∀ (limit : Nat) (stage : String) (decision next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received (Receiving.step "examinations") limit stage decision next items subject) = none →
+      (items.filter fun item => get item "action" == .str "reconstruct").length ≤ 1 ∧
+      ∀ item ∈ items, get item "action" = .str "reconstruct" → ∀ material ∈ rows (get item "materials"),
+        ∃ kind ∈ ["target", "statement", "definition", "background", "source", "control"],
+          get material "kind" = .str kind
+
+/-- The items of each accepted return have different scope_ids, whatever step receives them. -/
+def W4_052 : Prop :=
+  ∀ (receiver : String) (limit : Nat) (stage : String) (decision next : Json) (items : List Json) (subject : Json),
+    refusal (Receiving.received (Receiving.step receiver) limit stage decision next items subject) = none →
+      distinct items
+
+/-- While a usage meter of the provider is full, the plan starts nothing and sends nothing: each decision is a wait
+or work that the cycle does itself. -/
+def W5_029 : Prop :=
+  ∀ (needs : List Json) (observed : Json) (expected : List (String × String)),
+    truthy (get observed "limited") = true → ∀ pair ∈ assign needs observed expected,
+      get pair.2 "kind" = .str "wait" ∨ get pair.2 "kind" = .str "work"
+
+/-- The provider's usage counts as full exactly when the meter shows no row, or a row at 100 percent or more. -/
+def W5_028 : Prop :=
+  ∀ fleet allocations meter agents : Json,
+    Wire.get (Collect.observe fleet allocations meter agents) "limited" = .bool true ↔
+      rows (get meter "rows") = [] ∨
+        ∃ row ∈ rows (get meter "rows"), ∃ used : JsonNumber, get row "pct_used" = .num used ∧
+          100 * (10 ^ used.exponent : Nat) ≤ used.mantissa
+
+/-- A session whose contract, holder, parent or place is unknown, or whose holder is not the contract's, is
+preserved: its work is not handed to another. -/
+def W6_074 : Prop :=
+  (∀ seen : Json,
+    (get seen "persisted" = .null ∨ get seen "holder" = .null ∨ get seen "parent" = .null ∨
+      get (get (get seen "persisted") "contract") "kind" ≠ .str "initial-implementation" ∨
+      ∃ holder, get seen "holder" = .str holder ∧
+        get (get (get seen "persisted") "contract") "holder" ≠ .str holder) →
+        get (Occurrence.persistedDecision seen) "kind" = .str "preserve-unknown-owner") ∧
+  ∀ seen : Json,
+    (get seen "occurrence" = .null ∨
+      get (get (get seen "occurrence") "operation") "kind" ≠ .str "initial-implementation") →
+        get (Occurrence.initial seen) "kind" = .str "preserve-unknown-owner"
 
 end OpenMath.Goals
