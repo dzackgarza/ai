@@ -3,6 +3,7 @@
 This document states the goal, the owner's requirements, the plan, the research and the proposed design.
 The failures that motivate the work are described in the issue on
 verifying all Spec Kit workflows, [dzackgarza/ai#158](https://github.com/dzackgarza/ai/issues/158).
+The work is tracked in [dzackgarza/ai#218](https://github.com/dzackgarza/ai/issues/218).
 
 ## Goal
 
