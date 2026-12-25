@@ -22,7 +22,7 @@ The current directory holds everything that you need:
 - When `revision` is null, the agent states that it changed no file. There is no
   contribution, and `before/` and `after/` are the default branch as it stands. Judge
   whether the request asked for something that is not there.
-- `earlier/`: every earlier request and review of these runs, also a review
+- `earlier/`: every earlier request and review of this contribution, also a review
   that did not finish, as the clerk filed it. Assess again each holding finding
   of an earlier review, and answer each one under `earlier` with the `number`
   of its review and its `id`. It is settled only when a file in `after/` shows

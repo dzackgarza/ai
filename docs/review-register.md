@@ -68,7 +68,7 @@ register.
 ## Ask for a review
 
 ```sh
-speckit-flow review RUN_ID                                    # a contribution
+speckit-flow review RUN_ID                                    # a contribution, or a product design at its gate
 speckit-flow start --workflow review --request DIR review:DIR # a frozen research request
 ```
 
@@ -84,8 +84,12 @@ Then repeat the first command. It reads the filed review.
 
 The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same
-runs. It gets no message from the author. The clerk and the reviewer read GitHub
-without a credential, so the repository must be public and the commits pushed.
+kind of the same runs. For a product design it gets the text of the design in
+place of the commits, because a design is a file of the run and not of the
+repository. No commit credits a writer of the design, so the clerk cannot tell
+when a reviewer is the model that wrote it. The reviewer
+gets no message from the author. The clerk and the reviewer read GitHub without
+a credential, so the repository must be public and the commits pushed.
 
 `review-request` calls `/usr/local/bin/review-chat NUMBER` as the reader. This is a program of
 root that takes the number and nothing else. It sends the filed request, with the prompt from

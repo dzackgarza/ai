@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import clerk_fixture
 from intake_fixture import observe_route
 from pathlib import Path
 
@@ -330,10 +331,19 @@ class TaskBoundCommitTest(unittest.TestCase):
 
     def flow(self, *args):
         observe_route(self.workspace, args)
+        program = ["speckit-flow"]
+        env = self.env
+        if args[0] == "advance" and args[-1] == "accepted":
+            register = Path(tempfile.mkdtemp(prefix="c-"))
+            self.addCleanup(shutil.rmtree, register)
+            env = {**env, **clerk_fixture.establish(register / "c")}
+            filed = clerk_fixture.design(register / "c", self.workspace, args[1], self.env)
+            self.assertEqual(filed.returncode, 0, filed.stderr)
+            program = [clerk_fixture.BINARY, "speckit"]
         result = subprocess.run(
-            ["speckit-flow", *args],
+            [*program, *args],
             cwd=self.workspace,
-            env=self.env,
+            env=env,
             capture_output=True,
             text=True,
             timeout=120,
