@@ -350,7 +350,7 @@ Budget: 2h
 Paths: spec-kit/extensions/mathematical-research/scripts/check_contracts.py, spec-kit/workflows/formal/Research.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T027 id = "T027"
+- [x] T027 id = "T027"
     order = 26
     prerequisites = []
     requirements = ["R1"]

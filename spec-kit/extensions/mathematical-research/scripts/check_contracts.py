@@ -118,6 +118,15 @@ class ArtifactContracts(unittest.TestCase):
         with self.assertRaises(ContractError):
             self.packet("sources", {"iteration": 1})
 
+    def test_packets_made_at_the_same_time_share_one_bound(self) -> None:
+        env = {**os.environ, **self.env, "MR_STAGE": "sources", "MR_SCOPE_ID": "exercise", "MR_INPUT_JSON": "{}"}
+        running = [subprocess.Popen([str(FLOW), "research", "packet", str(ROOT)], env=env, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=True) for _ in range(8)]
+        refused = [stderr for process in running for _, stderr in [process.communicate(timeout=120)] if process.returncode]
+        self.assertEqual(len(refused), 6)
+        self.assertTrue(all("exceeds its authorized bound" in stderr for stderr in refused), refused)
+        self.assertEqual(len(list(self.campaign.glob("packets/exercise/sources-*/manifest.json"))), 2)
+
     def test_director_context_and_child_ancestry_survive_dispatch(self) -> None:
         packet = self.packet("seeds", {"subject": {"statement": str(self.statement)}})
         manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
