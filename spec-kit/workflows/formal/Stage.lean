@@ -1940,6 +1940,9 @@ structure Pushing where
 
 def conflictRecord (run : String) : System.FilePath := runs / run / "merge-conflict.json"
 
+/-- What `next` shows as `unpublished_unit` while a finished unit waits for its milestone. -/
+def unpublishedRecord (run : String) : System.FilePath := runs / run / "unpublished-unit.json"
+
 def replacementRecord (run : String) : System.FilePath := runs / run / "replacement.json"
 
 def replacingNow (record : Json) (head : String) : IO Publish.Replacing := do
@@ -2059,7 +2062,15 @@ def followUnit (run step : String) (seen : Pushing) (extra : Array (String × Op
     s!"correction follows them.\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n") seen.inside none extra
 
 def performMove (run step : String) (seen : Pushing) (extra : Array (String × Option String)) : Publish.Move → IO Unit
-  | .hold => IO.println (dumps (Json.mkObj [("held", seen.held)]))
+  | .hold => do
+    let url := ((extra.toList.lookup "SPECKIT_GIT_REMOTE_URL").getD none).getD ""
+    let place := match ← Owners.store url run seen.head with
+      | .ok _ => ("kept_at", Json.str s!"{Owners.waiting run} on the push remote, commit {seen.head}")
+      | .error reason => ("only_in_this_checkout", Json.str (s!"Commit {seen.head} is on no remote, so removing this "
+          ++ s!"checkout loses finished work: {reason}"))
+    let held := seen.held.mergeObj (Json.mkObj [("on_main", .bool false), place])
+    IO.FS.writeFile (unpublishedRecord run) (dumps held ++ "\n")
+    IO.println (dumps (Json.mkObj [("held", held)]))
   | .restore => restoreReplaced run seen.replacement seen.head
   | .record => recordReplacement run seen.replacement seen.head
   | .replace => replaceUnit run seen extra
@@ -2339,6 +2350,8 @@ def execute (operation : String) : IO Unit := do
   if !(← ancestor revision "FETCH_HEAD") then
     throw (IO.userError s!"git merge-base --is-ancestor {revision} FETCH_HEAD returned exit status 1")
   IO.FS.removeFile attempt
+  removeIfPresent (unpublishedRecord run)
+  Owners.unstore url run
   IO.println (dumps (Json.mkObj [("published", .str revision)]))
 
 def operations : List String :=

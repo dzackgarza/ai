@@ -361,8 +361,14 @@ boxes checked, or `HEAD` plus the bound unit's section. The commit carries
 `Spec-Kit-Tasks:` and appends the unit, its tasks and its SHA to `units.jsonl`.
 When the unit completes its milestone, or the run's assignment ends, the graph
 pushes. Otherwise the push step reports the milestone and the units that it
-waits for, and pushes nothing. The graph then returns to `execute` for the next
-unit. The agent receives
+waits for, and pushes nothing to main. A finished unit must not depend on one
+checkout, because a container can disappear before the milestone ends. So the
+step keeps the commits on the branch `held-units/RUN_ID` of the push remote.
+Until the milestone is published, the output of the run holds
+`unpublished_unit` with that place (`kept_at`), or `only_in_this_checkout` when
+the remote did not take the branch. The step that publishes the milestone
+removes the branch. The graph then returns to `execute` for the next unit. The
+agent receives
 the results of the checks assigned to that boundary. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its

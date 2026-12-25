@@ -1650,6 +1650,13 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertNotEqual(first, planned)
         self.assertEqual(hosted(), planned)
 
+        def kept():
+            return self.git("--git-dir", str(self.hosted), "for-each-ref", "--format=%(objectname)", "refs/heads/held-units/" + run.name)
+
+        self.assertFalse(state["unpublished_unit"]["on_main"])
+        self.assertIn(first, state["unpublished_unit"]["kept_at"])
+        self.assertEqual(kept(), first)
+
         result, state = land("T002", "use.txt", "use\n", "executed")
         self.assertEqual(state["current_step_id"], "git-push-execute", state)
         self.assertEqual(hosted(), planned)
@@ -1661,6 +1668,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(hosted(), self.git("rev-parse", "HEAD"))
         self.assertEqual(self.git("rev-parse", "HEAD^"), first)
         self.assertEqual(self.git("show", "HEAD:lint/a.txt"), "normalized")
+        self.assertEqual(kept(), "")
+        self.assertNotIn("unpublished_unit", state)
 
     def test_milestone_push_waits_in_a_run_started_on_its_issue(self):
         feature = "specs/016-issue-milestone"

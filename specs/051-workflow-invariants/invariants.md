@@ -15,8 +15,8 @@ the method.
 | Mark | Reason | Program entries | General entries | Law entries |
 | --- | --- | --- | --- | --- |
 | proved | A theorem states the whole entry about a function that the running program calls | 84 | 0 | 1 |
-| open | false: a counterexample is given | 160 | 0 | 15 |
-| open | not-stated: no theorem and no known counterexample | 528 | 40 | 8 |
+| open | false: a counterexample is given | 159 | 0 | 15 |
+| open | not-stated: no theorem and no known counterexample | 529 | 40 | 8 |
 | open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | 0 | 9 |
 | open | part proved: a theorem about a running function covers only a part of the entry | 30 | 0 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
@@ -37,7 +37,7 @@ Entries that serve each law. An entry can serve several.
 | L7 | 8 | 0 | 0 |
 | L8 | 12 | 1 | 1 |
 | L9 | 12 | 0 | 2 |
-| L10 | 61 | 7 | 19 |
+| L10 | 61 | 7 | 18 |
 | L11 | 26 | 0 | 9 |
 | L12 | 14 | 3 | 2 |
 | L13 | 21 | 3 | 3 |

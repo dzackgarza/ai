@@ -423,7 +423,7 @@
     "Ordered.lean":
       "2c4d6604443e62a46c5b9a8fd17830d48f329612942efca0bf59ebd69768af56",
     "Owners.lean":
-      "e8c78d6159e8c70b5895aa6fdda8347b3d59ae62a5142b8ddd9fc06bd833a382",
+      "2c3354f7235219679644a439dd86c939480585957583dc7f287b4583d0f18630",
     "Ownership.lean":
       "48dd8fbfdee3a2a277bd014dbf53af424e2e08358cb02e9e72e850c709937252",
     "OwnershipProof.lean":
@@ -471,9 +471,9 @@
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "8099d20c142279c250bf9472119fb9e46a45f9525376d08aacddbd248eb0081b",
+      "6da91baac0adb3b12592c6ea44526d95866faa5388435efc8b4c62d4740b2432",
     "Stage.lean":
-      "3d1447966658492cbc68d73dd3df38a1d1c634d8c21dfc1b3b644bea74375e69",
+      "f1afb42903a33083820983e6030483dd7e2b13229d00a1f79a367ea20cb69191",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":

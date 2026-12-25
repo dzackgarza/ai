@@ -146,6 +146,20 @@ def drop (url run : String) : IO Unit := do
   if let .unknown reason ← change url s!"{run} ended" ended then
     IO.eprintln s!"Run {run} ended, and its entry in the table of owners stays until it lapses: {reason}"
 
+/-- A finished unit stays off main until its milestone is complete. Its commits are on this branch of the push
+remote meanwhile, so that they outlive the checkout that made them. -/
+def waiting (run : String) : String := s!"refs/heads/held-units/{run}"
+
+def store (url run commit : String) : IO (Except String Unit) := do
+  return (← git ["push", "--quiet", "--no-verify", "--force", url, s!"{commit}:{waiting run}"]).map fun _ => ()
+
+/-- The commits are on main now. -/
+def unstore (url run : String) : IO Unit := do
+  let .ok listed ← git ["ls-remote", url, waiting run] | return
+  if listed.isEmpty then return
+  if let .error reason ← git ["push", "--quiet", "--no-verify", url, s!":{waiting run}"] then
+    IO.eprintln s!"The commits of {run} are on main, and the branch {waiting run} that kept them is no longer needed: {reason}"
+
 def fresh : IO String := do
   let bytes ← IO.getRandomBytes 4
   return String.join (bytes.toList.map fun byte =>

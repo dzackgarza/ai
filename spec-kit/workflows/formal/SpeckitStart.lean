@@ -241,6 +241,9 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
     state := state.mergeObj (Json.mkObj [("block", Json.mkObj [("reason", .str reason)])])
   let turn ← turnOf run state inputs
   let place := if turn.status == .asked then occurrence gate else text (get state "current_step_id")
+  if ← Stage.isFile (Stage.unpublishedRecord run) then
+    if let .ok kept := Json.parse (← IO.FS.readFile (Stage.unpublishedRecord run)) then
+      state := state.mergeObj (Json.mkObj [("unpublished_unit", kept)])
   let commands := (Turn.offers turn).map (turnCommand run place workflow inputs)
   state := state.mergeObj (Json.mkObj (commands.map fun (name, words) => (name, toJson words)))
   if let some (_, words) := commands.head? then
