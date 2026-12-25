@@ -318,13 +318,11 @@ L10	source-transfer	compare-source	converged	breach
 L10	source-transfer	deliver	delivered	unjudged	observe-delivery
 L11	source-transfer	independent-review	review	unjudged	git-push-independent-review
 L10	statement-construction	construct	published	unjudged	verify-construction
-L1	systemic-investigation	diagnosis-delivery	delivered	breach	
 L2	systemic-investigation	await-causal-review	review	breach	
 L3	systemic-investigation	await-causal-review	review	unjudged	assess-causal
 L5	systemic-investigation	intake	recorded	breach	
 L5	systemic-investigation	isolate-root-cause	mechanical	breach	
 L5	systemic-investigation	isolate-root-cause	diagnosis-only	breach	
-L5	systemic-investigation	diagnosis-delivery	delivered	breach	
 L5	systemic-investigation	commission-owner	sealed	breach	
 L5	systemic-investigation	verify-enforcement	verified	breach	
 L6	systemic-investigation	await-causal-review	review	unjudged	
@@ -333,7 +331,7 @@ L9	systemic-investigation	await-causal-review	review	breach
 L10	systemic-investigation	intake	recorded	breach	
 L10	systemic-investigation	intake	prepare_focused	unjudged	
 L10	systemic-investigation	isolate-root-cause	prepare_focused	unjudged	
-L10	systemic-investigation	diagnosis-delivery	delivered	breach	
+L10	systemic-investigation	diagnosis-delivery	delivered	unjudged	diagnosis-record
 L10	systemic-investigation	commission-owner	sealed	breach	
 L10	systemic-investigation	verify-enforcement	verified	breach	
 L11	systemic-investigation	await-causal-review	review	unjudged	assess-causal

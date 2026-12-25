@@ -111,8 +111,8 @@ def workflow : Workflow := {
               "case, and first write causal-record.json with the observable premises, the causal explanations still live, the\n" ++
               "predictions or discriminating operations, the actual discriminating observations, the eliminations and their\n" ++
               "counterevidence, the supported conclusion and the owning structural boundary. Choose diagnosis-only when the\n" ++
-              "supported conclusion and owner are complete without repair authorization: write diagnosis.json with that conclusion,\n" ++
-              "owner and evidence locators, and make no product edit. Choose counterevidence when new evidence falsifies the\n" ++
+              "supported conclusion and owner are complete without repair authorization: write diagnosis.json with the fields\n" ++
+              "conclusion and owner, each as in claim.json and owner.json, and evidence, a list of locators, and make no product edit. Choose counterevidence when new evidence falsifies the\n" ++
               "current account or owner: write counterevidence.json with its locator; the same run returns to isolation. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-isolate; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a discriminating observation.\n" ++
               "The program judges the records after this choice. When mechanical or predicate-unsettled differs from its\n" ++
               "result, the run returns to this gate; the step evaluate-predicate printed the kind that the records have.\n" ++
@@ -194,11 +194,18 @@ def workflow : Workflow := {
           verdict := "diagnosis_result",
           first := "delivered",
           conduct := {
-            outcomes := [.approved "delivered"],
+            outcomes := [.shown "delivered" "diagnosis-record"],
             uses := ["diagnosis.json"] },
           brief := .text ("Deliver the supported causal conclusion and structural owner recorded in diagnosis.json for\n" ++
               "{{ inputs.work_unit }}. This diagnosis-only assignment authorizes no repair and no product edit. Choose delivered\n" ++
               "only when the conclusion, owner and evidence locators are complete in this run's directory.")
+        },
+        .shell "diagnosis-record" {
+          json := true,
+          env := [
+            ("RUN_ID", "{{ context.run_id }}")
+          ],
+          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation diagnosis \".specify/workflows/runs/$RUN_ID\""
         }
       ] [],
       .branch "commission-repair" (condition! "{{ (steps.isolate-root-cause.output.choice == 'mechanical' and steps.evaluate-predicate.output.data.kind != 'predicate-unsettled') or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.evaluate-predicate.output.data.kind == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'accepted-independent-assessment') }}") [
