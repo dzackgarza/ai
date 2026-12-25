@@ -22,7 +22,9 @@ Without --write nothing changes, and the result is printed. A statement is left 
 - it uses a statement that is left out.
 
 The fields are TOML: `folder` (for a section whose file has the units of another one), `imports`, `open`, `universe`, `variable`, `namespace`, `agent`, `budget`, `about` (the text of
-the module), and the tables `says` (the sentence for a statement), `hints` and `body`, each by name. The table `reads`
+the module), `noncomputable` (the names of the definitions that the section puts into a noncomputable section), and
+the tables `says` (the sentence for a statement), `hints`, `body` and `leave` (the reason why the program leaves out a
+statement that it could cut), each by name. The table `reads`
 has, for the names that start with a key, what the section's abbreviations stand for, such as
 `value = { E = "rankedIntegers" }` where the section says "write `E` for it". What the fields do not give is read from the text of the section.
 """
@@ -283,7 +285,7 @@ def words(text: str) -> str:
 def judge(ctx: dict, every: list[Declaration], known: dict[str, tuple[str, str]]) -> list[Declaration]:
     """Leave out what cannot be cut, and what rests on it, until nothing more goes."""
     held = [(task, words(text)) for task, text in known.values() if f"\nnamespace {ctx['namespace']}\n" in text]
-    for d in every:
+    for d in (d for d in every if not d.reason):
         has = next((task for task, text in held if f"{words(d.text)} " in text), "")
         if has:
             d.reason = f"{HAS_RECORD} {has}."
@@ -455,6 +457,9 @@ def cut(record: Path, owner: str, fields: dict, limit: int, write: bool) -> dict
             body = fields["body"][d.key].strip()
             d.text = re.sub(rf" := by\n  {GAP}$", "", d.text) + (" " if body.startswith(("where", "|")) else " :=\n  " if "\n" in body else " := ") + body
             d.open = GAP in body
+        if d.key in fields.get("noncomputable", []):
+            d.text = re.sub(rf"(?m)^(?={KEYWORD}\b)", "noncomputable ", d.text, count=1)
+        d.reason = fields.get("leave", {}).get(d.key, "")
     before = [p for t in re.findall(r"the file of (T\d+)", plain(section)) for p in known_of(record, t, known)]
     units = {p.removesuffix(".lean").replace("/", ".") for p in known}
     ctx["parts"] = [*dict.fromkeys([p.removesuffix(".lean").replace("/", ".") for p in before if not p.endswith("/Basic.lean")]

@@ -178,10 +178,13 @@ class OpenUnitsCutTest(unittest.TestCase):
             self.assertEqual((got.returncode == 0, "accepted" in got.stdout), (accepted, accepted), got.stdout + got.stderr)
 
     def test_a_value_given_in_the_fields_is_cut_and_nothing_is_written_without_write(self) -> None:
-        (self.root / "fields.toml").write_text('[reads]\nvalue = { D = "double" }\n[body]\npick = "0"\n')
+        (self.root / "fields.toml").write_text(
+            'noncomputable = ["pick"]\n[reads]\nvalue = { D = "double" }\n[body]\npick = "0"\n[leave]\ndouble_zero = "It is a test."\n')
         made = self.cut("--fields", "fields.toml")
         self.assertIn("pick", made["definitions"])
         self.assertIn("pick_small", made["units"].values())
+        self.assertIn("\nnoncomputable def pick (n", made["files"]["LeanCategories/Doubling/Basic.lean"])
+        self.assertEqual(made["left out"]["double_zero"], "It is a test.")
         self.assertIn("value_one", made["units"].values())
         self.assertEqual(self.run_in("git", "status", "--short", "-uall"), "?? fields.toml\n")
 
