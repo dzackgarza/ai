@@ -219,7 +219,7 @@
   },
   "sections": {
     "spec-kit/workflows/formal/Table.lean":
-      "dfa7e7d086eac20cdd4c7de57bef91abf09f46975af9247cc885c2dfc72e18f0",
+      "3e8707f6e257d66a4552b90422c03e651dc03fcef5130d919a4d4d2cc2fde318",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
       "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -243,7 +243,7 @@
     "Contract.lean":
       "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Contribution.lean":
-      "391a24bf3a28ff7c354464e1b431cb1432832ec33fd40ecdddb72d7941cd7ed1",
+      "e891723086df1eb9ab0eee11cd1ce602240e965dd5d0b72a83574c24d5340e95",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -449,7 +449,7 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "3660559e417004bebef7cd7b16c5604d37c9c50a60b7d916aad0673e91e8d15c",
+      "851a87eed620d6071689af2e8a8fde31b59da039d9367dfe662d6f5c9c1284de",
     "RegisterDesk.lean":
       "246b5e207a924ecd8dac2fb628df1ffc946adf0b82bd2b4cb2314e66b501b241",
     "Regression.lean":
@@ -469,7 +469,7 @@
     "SpeckitLanes.lean":
       "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
-      "558241017d40ea5e5ab497df5df69bb5fcb8cf974012c20f34b263d10867614f",
+      "e8018171173f28c5fd68468a798988a6540d0f11aeb104bbf2455fb16de9b069",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
