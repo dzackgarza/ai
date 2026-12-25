@@ -14,18 +14,23 @@ open OpenMath.Proof (refused)
 
 def gates : List String := ["audit-contribution", "independent-review"]
 
-/-- A gate that accepts documents, with the results that need an aligned review and the result that
-returns the documents to their author. -/
+/-- A gate that accepts documents, with the results that need an aligned review, the result that returns the
+documents to their author, and the gate after its loop where the author can go on with open findings. -/
 structure Documents where
   gate : String
   phase : String
   accepts : List String
   returns : String
+  closes : Option String := none
 
 def documents : List Documents := [
-  ⟨"review-product-design", "design", ["accepted"], "redesign"⟩,
-  ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair"⟩,
-  ⟨"review-plan", "plan", ["approve"], "repair"⟩]
+  ⟨"review-product-design", "design", ["accepted"], "redesign", none⟩,
+  ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair", none⟩,
+  ⟨"review-plan", "plan", ["approve"], "repair", none⟩,
+  ⟨"analyze", "analysis", ["consistent"], "repair", some "analysis-not-converged"⟩]
+
+def kindAt (gate : String) : Option Documents :=
+  documents.find? fun kind => kind.gate == gate || kind.closes == some gate
 
 /-- The reviews after which the author can close a loop of documents that no review accepted. -/
 def rounds : Nat := 3
@@ -66,8 +71,9 @@ def ownWords (run design : String) : IO Unit := do
       refused (s!"product-design.md repeats a line of request.md: \"{(words.take 40).toString}\". The reviewed text leaves "
         ++ "this host, and request.md can hold private words of the owner. State the goal in your own words.")
 
-/-- The documents of a review: the design of the run and, after the design, each text of its feature. A
-name in the request has no directory, so `a/b.md` becomes `a__b.md`. -/
+/-- The documents of a review: the design of the run and, after the design, each text of its feature. The list of
+findings that hold nothing, `debt.md`, is written after a review, so it is none of them. A name in the request
+has no directory, so `a/b.md` becomes `a__b.md`. -/
 def filesOf (run phase : String) (feature : Option String) : IO (List (String × String)) := do
   let design := Stage.runs / run / "product-design.md"
   let mut found : List (String × String) := []
@@ -79,7 +85,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
     if let some directory := feature then
       let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
         directory ++ "/*.md"])
-      for name in names.eraseDups do
+      for name in names.eraseDups.filter (· != directory ++ "/debt.md") do
         let some path := Stage.after (directory ++ "/") name | continue
         if ← Stage.isFile name then found := found ++ [(path.replace "/" "__", ← IO.FS.readFile name)]
   if found.isEmpty then
@@ -89,7 +95,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
 /-- The review that the pending gate of the run asks for. -/
 def phaseOf (run : String) : IO String := do
   let gate := text (get (← Stage.stateOf run) "current_step_id")
-  return ((documents.find? fun kind => (gate.splitOn ":").contains kind.gate).map (·.phase)).getD "contribution"
+  return (((gate.splitOn ":").findSome? kindAt).map (·.phase)).getD "contribution"
 
 structure Asked where
   subject : Json
@@ -188,6 +194,16 @@ def requireDocuments (run : String) (kind : Documents) (result : String) : IO Un
     if filed < rounds then
       refused (s!"The register has {filed} finished reviews of this kind for the run. not_converged needs {rounds}. "
         ++ s!"Select {kind.returns}, or request a review with speckit-flow review {run}.")
+
+/-- Going on with open findings needs the reviews that show them, or an aligned review after the last correction. -/
+def requireClosed (run : String) (kind : Documents) : IO Unit := do
+  let standing ← standingDocuments (← documentsAsked run kind.phase).subject
+  if (standing.map fun (_, answer) => get answer "outcome") == some (.str "aligned") then return
+  let filed ← verdictsOn run kind.phase
+  if filed < rounds then
+    refused (s!"The register has {filed} finished reviews of this kind for the run and no aligned review of the present "
+      ++ s!"documents. Request it with speckit-flow review {run}, correct its holding findings and request it again. "
+      ++ s!"continue needs an aligned review or {rounds} finished ones.")
 
 def report (run : String) (entry answer : Json) : Json :=
   let aligned := get answer "outcome" == .str "aligned"
