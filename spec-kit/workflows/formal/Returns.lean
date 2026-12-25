@@ -59,6 +59,11 @@ def sinceDelivery (delivered entry : Json) : Json :=
   else if get delivered "step" == get entry "step" && get delivered "updated" == get entry "updated" then .str "unchanged"
   else .str "changed"
 
+/-- The last record of a run names another repository, checkout or work unit than its lane now. -/
+def reassigned (prior entry : Json) (repository checkout : String) : Bool :=
+  truthy prior && (get prior "repository" != .str repository || get prior "checkout" != .str checkout
+    || get prior "work_unit" != get entry "work_unit")
+
 def inspect (cycle : String) : IO Json := do
   let runs : System.FilePath := ".specify/workflows/runs"
   let root := runs / cycle
@@ -115,8 +120,7 @@ def inspect (cycle : String) : IO Json := do
       && get note.2 "checkout" == .str checkout && get note.2 "work_unit" == get entry "work_unit").map (·.2)
     let records := (history.filter (·.1 == run)).map (·.2)
     let prior := records.head?.getD .null
-    if truthy prior && (get prior "repository" != .str repository || get prior "checkout" != .str checkout
-        || get prior "work_unit" != get entry "work_unit") then
+    if reassigned prior entry repository checkout then
       refused ("Changed assignment for " ++ run)
     let stated := get prior "delivered_state"
     let delivered := if truthy prior && truthy (get prior "delivery") && !truthy stated then
