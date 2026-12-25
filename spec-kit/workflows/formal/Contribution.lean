@@ -132,6 +132,21 @@ def definition (run : String) : IO (List (String × String)) := do
   if blank questions then refused s!"Run {run} did not record the questions of the laws. They are the standard of the review."
   return before ++ [("after.yml", ← IO.FS.readFile place), ("standard.md", questions ++ "\n"), ("breaches.tsv", "\n".intercalate listed ++ "\n"), ("design.json", plan.pretty ++ "\n")]
 
+/-- A run that starts at the analysis writes no specification, plan, checklist and tasks, and no reviewer reads them
+before the analysis. Only the author says that these documents are current, so the reviewer of the analysis gets this
+statement with them. -/
+def startAtAnalysis (run : String) : IO (List (String × String)) := do
+  let results := get (← Stage.stateOf run) "step_results"
+  if get (get (get results "intake") "output") "choice" != .str "analyze" then return []
+  let place := Stage.runs / run / "intake.json"
+  let seen ← if ← Stage.isFile place then IO.ofExcept (Json.parse (← IO.FS.readFile place)) else pure Json.null
+  let lines := ["specification", "plan", "checklist", "tasks", "evidence"].map fun key =>
+    s!"- {key}: {Stage.filled (text (get seen key)) |>.getD "not recorded"}"
+  let content := "# Start at the analysis\n\nThis run wrote none of the stages before the analysis and had none of them reviewed. "
+    ++ "Its author stated at the start what was present:\n\n" ++ "\n".intercalate lines ++ "\n"
+  ownWords run "run-start.md" content
+  return [("run-start.md", content)]
+
 /-- The documents of a review: the design of the run and, after the design, each text of its feature, and before these the division of
 a unit when that is reviewed. The list of
 findings that hold nothing, `debt.md`, is written after a review, so it is none of them. A name in the request
@@ -144,6 +159,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
     let content ← IO.FS.readFile design
     ownWords run "product-design.md" content
     found := found ++ [("product-design.md", content)]
+  if phase == "analysis" then found := found ++ (← startAtAnalysis run)
   if phase != "design" then
     if let some directory := feature then
       let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
