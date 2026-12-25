@@ -59,9 +59,9 @@ jobs:
             targets: >-
               test_returned_units.ReturnedUnitTest.test_returned_unit_precedes_unfinished_units
               test_returned_units.ReturnedUnitTest.test_review_return_finishes_an_exact_assignment
-              test_returned_units.ReturnedUnitTest.test_planning_revision_releases_a_bound_unit_the_planner_replaced
-              test_returned_units.ReturnedUnitTest.test_planning_revision_rebinds_a_corrected_record
-              test_returned_units.ReturnedUnitTest.test_refused_commit_of_a_corrected_record_is_released
+              test_released_units.ReleasedUnitTest.test_planning_revision_releases_a_bound_unit_the_planner_replaced
+              test_released_units.ReleasedUnitTest.test_planning_revision_rebinds_a_corrected_record
+              test_released_units.ReleasedUnitTest.test_refused_commit_of_a_corrected_record_is_released
               test_task_bound_commits.TaskBoundCommitTest.test_bind_after_consumed_decomposition
               test_returned_units.ReturnedUnitTest.test_task_scoped_commission_binds_returned_unit
               test_task_bound_commits.TaskBoundCommitTest.test_blocked_exact_assignment_cannot_rebind_to_a_later_unit

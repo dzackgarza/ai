@@ -633,3 +633,13 @@ class TaskFixture(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
         return run, bound, unit
+
+    def reach_execute_after(self, run, verdicts):
+        for verdict in verdicts:
+            result, state = self.flow("next", run.name)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            result, state = self.flow(
+                "advance", run.name, state["occurrence_id"], verdict
+            )
+            self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
