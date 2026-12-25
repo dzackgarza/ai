@@ -216,6 +216,9 @@ def Promise.kept (p : Promise) (program : Code) : Bool :=
   let watched := (p.watched program).eraseDups
   (p.ends program).any (·.all fun v => p.claim.holds fun f => ((place watched f).bind (v[·]?)).getD false)
 
+/-- The search without the further facts that the program tests is short and often decides already. -/
+def Promise.held (p : Promise) (program : Code) : Bool := { p with about := [] }.kept program || p.kept program
+
 /-- The facts at an end that breaks the promise, for the message to the author. -/
 def Promise.counterexample (p : Promise) (program : Code) : String :=
   let watched := (p.watched program).eraseDups
@@ -599,7 +602,7 @@ theorem ends_of_replay {receipts : List Receipt} {s : Run} {out : Env} (log : Li
 
 /-- A promise that the analysis accepts holds at the end of every run that ends without a halt: for all
 answers at the gates, all output of the programs and all inputs. -/
-theorem conclusion {program : Code} {p : Promise} (accepted : p.kept program = true) {env out : Env}
+theorem kept_concludes {program : Code} {p : Promise} (accepted : p.kept program = true) {env out : Env}
     {receipts : List Receipt} (fresh : ∀ key, key.startsWith "inputs." = false → env key = "")
     (ran : replay (start program env) receipts = some (.active ⟨[], out⟩)) (good : out "$failed" = "") :
     p.claim.holds (·.holds out (steps receipts)) = true := by
@@ -636,5 +639,14 @@ theorem conclusion {program : Code} {p : Promise} (accepted : p.kept program = t
         simp only [Claim.holds, ic fun f h => inside f (List.mem_append_left _ h),
           id fun f h => inside f (List.mem_append_right _ h)]
     simpa [same p.claim fun _ h => h] using all
+
+/-- A claim that the generator accepted holds at the end of each run that ends without a halt. -/
+theorem conclusion {program : Code} {p : Promise} (accepted : p.held program = true) {env out : Env}
+    {receipts : List Receipt} (fresh : ∀ key, key.startsWith "inputs." = false → env key = "")
+    (ran : replay (start program env) receipts = some (.active ⟨[], out⟩)) (good : out "$failed" = "") :
+    p.claim.holds (·.holds out (steps receipts)) = true := by
+  rcases Bool.or_eq_true _ _ ▸ accepted with short | long
+  · exact kept_concludes short fresh ran good
+  · exact kept_concludes long fresh ran good
 
 end OpenMath.Paths

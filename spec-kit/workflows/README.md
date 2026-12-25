@@ -3229,6 +3229,14 @@ promise; the message names the answers at such an end. The
 model escapes this search. The search speaks about the order of steps and the
 recorded answers. It doesn't say that an answer is true, and no program
 compares a real run with the model yet.
+
+A loop has a largest number of passes, and the engine goes on after the last
+one although the condition of the loop still holds. The next step then works
+as if the loop had reached its goal. So the generator adds a promise for each
+loop: a completed run did not go on in this way. Put a halt after the loop for
+the case that its condition still holds. When a gate after the loop decides
+how the work goes on, name the loop and the gate in `decided`.
+
 Child admission, binding and export use the same parent assignment check.
 Earlier requests that failed at binding because they refer back to their own
 statement remain failed receipts. They receive no publication credit. Every

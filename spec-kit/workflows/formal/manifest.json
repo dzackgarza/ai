@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "a5c468a81f8a1b769424e251cd6bbebc12cab89345e41e4be40a1cac48750f06",
+      "76c6f2f1a9297ccb78bce55972c392c5527d6f7af34b5703c3434871f8d15afd",
     "research-plan.yml":
       "87835b84b9a23f0e8216c149401de12993c625b676237f9b6ab1ca54f9601eea",
     "research-task.yml":
@@ -211,7 +211,7 @@
     "statement-construction.yml":
       "7ae60481642ebf866d70384fbf4e9a524f48ab6bd8be5503b410541e66135536",
     "systemic-investigation.yml":
-      "babf1e4c5f8ec8ba30f04d1cf07d749a7caacb65a3c9976a142d7538b10bf538",
+      "18be7289ce5440fe607afb393f77414f02f66abc7c5a706623194723ba01e67f",
     "workflow-design.yml":
       "3d06aca2f083577e7c597c95959d26676e2e02a0253807d7bdb4099949662bfb",
     "writing.yml":
@@ -219,7 +219,7 @@
   },
   "sections": {
     "spec-kit/workflows/formal/Table.lean":
-      "dfa7e7d086eac20cdd4c7de57bef91abf09f46975af9247cc885c2dfc72e18f0",
+      "d9c2519bd1f718e8fec13a4417435b7d4daad97157be553db8f7384f5a0dd2a6",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
       "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -227,7 +227,7 @@
     "Assurance.lean":
       "f4bca51d665d4b8cc01c14278d8e8f5533c0b9c10926ffa23f24945c35c1b984",
     "Author.lean":
-      "50198f56a0384ffa7a94f8e823ba783d772024c3968116db828d4b895e1080f1",
+      "7c544ff1d2bbb283537156b5585a9138cb926b05ff529c04c6c6e763a492433c",
     "Breaches.lean":
       "5a3f28ec4c5c057f8d8678aae6d5bb914d31b44e5f2739779ac9de5c4cbe10ae",
     "Clerk.lean":
@@ -267,7 +267,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "758a4d9e2dd8fe44cbdee57846f25af2f561c437610cb991d4b7520814982870",
+      "8c2b6d9de945b5b2874adb2c14309bc5f46a6b2c175ffeb5bc69da5d00e41ac0",
     "Definitions/ResearchPlan.lean":
       "d3c434e44d2c1d6829b1b7452cd92ef4d82f6e2f2b424d3b348af9b1598afa2a",
     "Definitions/ResearchTask.lean":
@@ -279,7 +279,7 @@
     "Definitions/StatementConstruction.lean":
       "807dbe43b0fc969bdce366806480c73bd5ef97f569969d8010016ad992e7a573",
     "Definitions/SystemicInvestigation.lean":
-      "7f86a350d57f610983a0c42eb94e2b9388669b5c782f2f5921eb2174bb9d2e5e",
+      "c37eab89cd134522bbd51607b259fbdcd36b4dc7b818fdb17d50642c69d25d82",
     "Definitions/WorkflowDesign.lean":
       "32a905533cbe39e6d8b6cd5e0d95cdb761c7b483586ebb3154f22a70cff37acd",
     "Definitions/Writing.lean":
@@ -295,7 +295,7 @@
     "Driver.lean":
       "d10dd77c384543800b8e90066c1c482ce776c2fcc154aa93eaa6d0bd26672028",
     "Emit.lean":
-      "6fc94038c3bfe739944afbaffc181018fc71644816f3d1f002713b105d13c403",
+      "680646ea3ac1244a38f921b8fb061cd76db60925864bf9af689c3651e802a692",
     "Evidence.lean":
       "b24fb723b90a05f15a1b3d9f88165399624e3a30e797abbab7c6819c6afcba6d",
     "Execution.lean":
@@ -429,7 +429,7 @@
     "OwnershipProof.lean":
       "ed5a75a7d8c133f662105bd25de790be2075bcccca07d1b9fb86a2e6f1568f83",
     "Paths.lean":
-      "1cdd845a7c3babf41a90431c61b9262777229a06a1415a4213664b34d32694ab",
+      "3a3897a352c2097622598c04a45162eb4d434d12caeba745396ba1a512ee2e14",
     "Program.lean":
       "1a99e3131ab37e9fd4ac332e8ed20b24487cb9660dafaeab04cee5c4dbede4f7",
     "Progress.lean":
@@ -453,7 +453,7 @@
     "RegisterDesk.lean":
       "246b5e207a924ecd8dac2fb628df1ffc946adf0b82bd2b4cb2314e66b501b241",
     "Regression.lean":
-      "d9b48c8fd6f4772ba71dd5ed4e0d13aa866f7e91ab546d420d6dcdcbf8dfd34c",
+      "1a89e7269fcc94c9b6ee39db54872685e8009e3b8ca13b8d70434380e8a6ddd0",
     "Replay.lean":
       "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
     "Research.lean":

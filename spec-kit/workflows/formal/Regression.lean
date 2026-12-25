@@ -126,6 +126,17 @@ def main : IO Unit := do
   let some broken := design.promises.head? | throw (IO.userError "the design workflow promises nothing")
   unless ((broken.counterexample stale.code).splitOn "steps.evaluate.output.choice = complete").length == 2 do
     throw (IO.userError "the counterexample does not name the old answer")
+  let asking := condition! "{{ steps.g.output.choice == 'again' }}"
+  let passes : List Instruction := [.loop "l" asking 3 [
+    .gate "g" {claimed with alternatives := ["again"], conduct := { outcomes := [.claim "done", .route "again"] }}]]
+  if {ex with steps := passes}.promised then throw (IO.userError "a loop that ran out was accepted as finished")
+  unless {ex with steps := passes ++ [Instruction.branch "b" asking [.halt "h" "ran out"] []]}.promised do
+    throw (IO.userError "a loop with a halt after its last pass was refused")
+  let judged := passes ++ [Instruction.branch "b" asking [
+    .gate "ruling" {claimed with verdict := "ruling_result"}] []]
+  if {ex with steps := judged}.promised then throw (IO.userError "an undeclared decision was accepted")
+  unless {ex with steps := judged, decided := [("l", "ruling")]}.promised do
+    throw (IO.userError "a declared decision after the last pass was refused")
   let blocked := r#"[{"actor":"a","action":"claim","revision":0},
     {"actor":"a","action":"block","revision":1,"step":"ground","reason":"busy"},"#
   expect true (blocked ++ r#"{"actor":"a","revision":2,"action":"unblock","step":"ground","evidence":"released"},

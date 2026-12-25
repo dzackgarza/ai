@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.OwnerSdd
 def workflow : Workflow := {
   id := "owner-sdd",
   name := "Autonomous Spec Kit work unit",
-  version := "8.0.0",
+  version := "8.1.0",
   description := "Product design, independent design and specification review, evidence-based execution and verified delivery",
   promises := [
     {
@@ -36,6 +36,7 @@ def workflow : Workflow := {
           .since "review-specification" "plan-repair"])
     }
   ],
+  decided := [("analysis-loop", "analysis-not-converged")],
   inputs := [
     .required "work_unit" "Stable owning issue, feature path or authorized assignment identity",
     .optional "feature_directory",
@@ -116,6 +117,9 @@ def workflow : Workflow := {
           }
         ] []
       ],
+      .branch "reproduce-not-settled" (condition! "{{ steps.reproduce.output.choice == 'prepare_focused' }}") [
+        .halt "reproduce-not-complete-failure" "The last pass still asked for a prepared environment; the defect is neither reproduced nor shown to be repaired" false true
+      ] [],
       .branch "witness-if-red" (condition! "{{ steps.reproduce.output.choice == 'red_verified' or steps.reproduce.output.choice == 'red_committed' }}") [
         .shell "witness-regression" {
           json := true,
@@ -559,6 +563,9 @@ def workflow : Workflow := {
             ]
           ] []
         ],
+        .branch "units-not-settled" (condition! "{{ steps.execute.output.choice == 'prepare_focused' or steps.execute.output.choice == 'task_done' or (steps.execute.output.choice == 'task_too_large' and steps.await-decomposition.output.choice == 'decomposed') }}") [
+          .halt "units-not-complete-failure" "The last pass still left work of this run open; the finished units stay and a successor run takes the rest up" false true
+        ] [],
         .shell "guard-commission-converge" {
           json := true,
           timeout := some 120,

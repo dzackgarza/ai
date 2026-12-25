@@ -88,6 +88,9 @@ structure Workflow where
   /-- What holds at the end of every run that this workflow completes, whatever the agents answer. A
   definition that can end without it is refused. -/
   promises : List Paths.Promise := []
+  /-- A loop whose passes can run out, with the gate after it that then decides how the work goes on. After
+  any other loop a run completes only when the condition of the loop no longer holds. -/
+  decided : List (String × String) := []
   research : Bool := false
   prose : Bool := false
 
@@ -144,7 +147,55 @@ end
 
 def Workflow.code (w : Workflow) := Instruction.block w.steps
 
-def Workflow.promised (w : Workflow) : Bool := w.promises.all (·.kept w.code)
+def Guard.claim : Guard → Paths.Claim
+  | .eq key value => .fact (.is key value)
+  | .neg g => .no g.claim
+  | .both g h => .all g.claim h.claim
+  | .either g h => .any g.claim h.claim
+
+/-- The steps whose results a guard reads. -/
+def Guard.steps : Guard → List String
+  | .eq key _ => match key.splitOn "." with
+    | "steps" :: step :: _ => [step]
+    | _ => []
+  | .neg g => g.steps
+  | .both g h | .either g h => g.steps ++ h.steps
+
+mutual
+  /-- The first step that takes place in every pass. -/
+  def Instruction.opening : Instruction → Option String
+    | .gate k _ | .shell k _ => some k
+    | .loop _ _ _ body => openingOf body
+    | _ => none
+
+  def Instruction.openingOf : List Instruction → Option String
+    | [] => none
+    | h :: t => h.opening.or (openingOf t)
+end
+
+mutual
+  /-- The engine goes on after the last pass of a loop although its condition still holds. So each loop has
+  the promise that a completed run did not go on in this way. -/
+  def Instruction.settled (decided : List (String × String)) : Instruction → List Paths.Promise
+    | .loop k g _ body =>
+      let first := (openingOf body).getD ""
+      let decision := (decided.filter (·.1 == k)).map fun (_, judge) => Paths.Claim.since judge first
+      { says := s!"The loop {k} did not end by its last pass with its condition still true."
+        about := g.tree.steps.eraseDups
+        claim := decision.foldl .any (.any (.no (.since first "")) (.no g.tree.claim)) } :: settledOf decided body
+    | .branch _ _ yes no => settledOf decided yes ++ settledOf decided no
+    | _ => []
+
+  def Instruction.settledOf (decided : List (String × String)) : List Instruction → List Paths.Promise
+    | [] => []
+    | h :: t => h.settled decided ++ settledOf decided t
+end
+
+/-- What the author states and what holds for the loops of every workflow. -/
+def Workflow.guarantees (w : Workflow) : List Paths.Promise :=
+  w.promises ++ Instruction.settledOf w.decided w.steps
+
+def Workflow.promised (w : Workflow) : Bool := w.guarantees.all (·.held w.code)
 
 private def record (id kind : String) (fields : List (String × Json)) : Json :=
   Json.mkObj (("id", toJson id) :: ("type", toJson kind) :: fields)

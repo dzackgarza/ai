@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: systemic-investigation
   name: Systemic investigation, causal admission and owner commission
-  version: 1.1.1
+  version: 1.2.0
   description: Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.
 requires:
   speckit_version: '>=1.4.4'
@@ -73,6 +73,13 @@ steps:
     type: do-while
     condition: '{{ steps.intake.output.choice == ''prepare_focused'' }}'
     max_iterations: 1000
+  - id: intake-not-settled
+    type: if
+    condition: '{{ steps.intake.output.choice == ''prepare_focused'' }}'
+    then:
+      - id: intake-not-complete-failure
+        type: shell
+        run: printf '%s\n' 'The last pass still asked for a prepared environment; the intake is not recorded' >&2; exit 1
   - id: bind-intake
     type: shell
     strict: true
@@ -151,6 +158,13 @@ steps:
         type: do-while
         condition: '{{ steps.isolate-root-cause.output.choice == ''prepare_focused'' }}'
         max_iterations: 1000
+      - id: isolation-not-settled
+        type: if
+        condition: '{{ steps.isolate-root-cause.output.choice == ''prepare_focused'' }}'
+        then:
+          - id: isolation-not-complete-failure
+            type: shell
+            run: printf '%s\n' 'The last pass still asked for a prepared environment; the root cause is not isolated' >&2; exit 1
       - id: evaluate-observations
         type: if
         condition: '{{ steps.isolate-root-cause.output.choice != ''counterevidence'' }}'

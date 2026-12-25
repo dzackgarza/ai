@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.SystemicInvestigation
 def workflow : Workflow := {
   id := "systemic-investigation",
   name := "Systemic investigation, causal admission and owner commission",
-  version := "1.1.1",
+  version := "1.2.0",
   description := "Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.",
   promises := [
     {
@@ -56,6 +56,9 @@ def workflow : Workflow := {
         }
       ] []
     ],
+    .branch "intake-not-settled" (condition! "{{ steps.intake.output.choice == 'prepare_focused' }}") [
+      .halt "intake-not-complete-failure" "The last pass still asked for a prepared environment; the intake is not recorded" false true
+    ] [],
     .shell "bind-intake" {
       json := true,
       timeout := some 120,
@@ -129,6 +132,9 @@ def workflow : Workflow := {
           }
         ] []
       ],
+      .branch "isolation-not-settled" (condition! "{{ steps.isolate-root-cause.output.choice == 'prepare_focused' }}") [
+        .halt "isolation-not-complete-failure" "The last pass still asked for a prepared environment; the root cause is not isolated" false true
+      ] [],
       .branch "evaluate-observations" (condition! "{{ steps.isolate-root-cause.output.choice != 'counterevidence' }}") [
         .shell "evaluate-predicate" {
           json := true,
