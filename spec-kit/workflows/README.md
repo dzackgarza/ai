@@ -974,11 +974,15 @@ Return a defective plan to its planning owner for correction.
 ## Artifact analysis and delivery
 
 `owner-sdd` owns both loops. The `analysis-loop` runs at most three analyses.
-The `analyze` gate message states the full first analysis, the later checks of
-the repair, which findings hold the loop open, the `debt.md` ledger, the rule
-for findings whose remedy is an open task, and owner decisions. After a third
-analysis that still holds the loop open, the `analysis-not-converged` gate
-assigns each open finding its owner and the run continues. The `delivery-loop`
+`speckit-flow review RUN_ID` at the gate `analyze` hands the design, where the run
+has one, and each text of the feature directory to the clerk, without `debt.md`.
+A reviewer that the author does not brief judges them together with
+[document.md](clerk/document.md) and [analysis.md](clerk/analysis.md). What the
+[design review](#product-design-review) says about `request.md` holds here too.
+`repair` needs no review. `consistent` needs an aligned review of the present
+texts. After a third `repair` the gate `analysis-not-converged` assigns each open
+finding its owner and the run continues; `continue` needs an aligned review of
+the present texts or three finished analyses of this run in the register. The `delivery-loop`
 runs execute, converge, audit-contribution and deliver; a finding at any of
 the last three returns to execution, and `delivery-not-complete` fails the run
 after 10 passes without verified delivery. The gate messages state the
@@ -2173,9 +2177,8 @@ does not edit the reviewed text or publish its annotations.
 ## Review findings
 
 These rules govern each independent review of the general graphs: the product
-design review, the specification review, the plan review, the contribution audit of
-`owner-sdd` and the independent reading of the three prose workflows. The artifact analysis
-has the equivalent rules in [Artifact analysis and delivery](#artifact-analysis-and-delivery).
+design review, the specification review, the plan review, the artifact analysis, the contribution
+audit of `owner-sdd` and the independent reading of the three prose workflows.
 
 **One complete report.** Apply follow-up limits only to a valid, complete prior
 review. For transfers, `SOURCE014` of
@@ -2267,8 +2270,8 @@ a contribution review needs no row: it stays in the filed review. A debt finding
 never starts a review: a changed `debt.md` leaves the accepted plan of its
 feature valid ([Binding an assignment](#binding-an-assignment)).
 
-**The end of the loop.** The design, specification and plan reviews of
-`owner-sdd` have at most three rounds. When the third report still has a
+**The end of the loop.** The reviews of design, specification, plan and the
+documents together in `owner-sdd` have at most three rounds. When the third report still has a
 holding finding, the author gives each open finding its owner, records the
 owners in `review-not-converged.md` in the run directory and selects
 `not_converged`. The review of a contribution has no such limit and no such
@@ -2281,10 +2284,11 @@ exit: an adverse review ends in a correction that is reviewed again, or in
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
-artifact analysis and decomposition. The review of a contribution goes through
-the [clerk](#contribution-review), and so do the reviews of a
+the review of a decomposition. The review of a contribution goes through the
+[clerk](#contribution-review), and so do the reviews of a
 [product design](#product-design-review), a
-[specification](#specification-review) and a [plan](#plan-review).
+[specification](#specification-review), a [plan](#plan-review) and the
+[analysis of a feature's documents](#artifact-analysis-and-delivery).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2365,8 +2369,8 @@ The register, its key and its users are described in
 
 ### Independent execution
 
-This procedure governs the reviews that an agent still starts itself:
-artifact analysis and decomposition.
+This procedure governs the reviews that an agent still starts itself, such as
+the review of a decomposition.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's

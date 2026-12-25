@@ -333,7 +333,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         observe_route(self.workspace, args)
         program = ["speckit-flow"]
         env = self.env
-        if args[0] == "advance" and args[-1] in ("accepted", "aligned", "aligned_replan", "approve"):
+        if args[0] == "advance" and args[-1] in ("accepted", "aligned", "aligned_replan", "approve", "consistent"):
             register = Path(tempfile.mkdtemp(prefix="c-"))
             self.addCleanup(shutil.rmtree, register)
             env = {**env, **clerk_fixture.establish(register / "c")}
@@ -2922,11 +2922,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, state = self.flow("start", "specs/001-fixture")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([row["run"] for row in self.owners()], [state["run_id"]])
-        reviews = state["review_gates"]["you_start_the_reviewer"]
-        by_clerk = state["review_gates"]["the_clerk_has_it_reviewed"]
-        self.assertLessEqual({"review-product-design", "review-specification", "review-plan"}, set(by_clerk["gates"]))
-        self.assertFalse(set(by_clerk["gates"]) & set(reviews["gates"]))
-        rules = {gate: kind["rule"] for kind in (reviews, by_clerk) for gate in kind["gates"]}
+        self.assertEqual(list(state["review_gates"]), ["the_clerk_has_it_reviewed"])
+        reviews = state["review_gates"]["the_clerk_has_it_reviewed"]
+        self.assertLessEqual(
+            {"review-product-design", "review-specification", "review-plan", "analyze"}, set(reviews["gates"]))
+        rules = dict.fromkeys(reviews["gates"], reviews["rule"])
         taken, shown = self.flow("next", state["run_id"], "--holder", "other-session")
         self.assertEqual(taken.returncode, 0, taken.stderr)
         self.assertEqual(shown["review_gates"], state["review_gates"])
@@ -2946,6 +2946,46 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertNotIn("execute", record["step_results"])
         self.assertEqual(self.owners(), [])
         self.assertNotIn("deliver", record["step_results"])
+
+    def test_the_analysis_of_the_documents_ends_only_on_filed_reviews(self):
+        run = self.native_run("specs/001-fixture", analyze_result="")
+        place = Path(tempfile.mkdtemp(prefix="c-"))
+        self.addCleanup(shutil.rmtree, place)
+        register = place / "c"
+        env = {**self.env, **clerk_fixture.establish(register)}
+
+        def advance(gate, result):
+            state = json.loads(clerk_fixture.flow(register, self.workspace, env, "next", run.name).stdout)
+            self.assertIn(gate, state["gate"]["step_id"].split(":"), state)
+            return clerk_fixture.flow(register, self.workspace, env, "advance", run.name, state["occurrence_id"], result)
+
+        def reviewed(verdict):
+            filed = clerk_fixture.design(register, self.workspace, run.name, env, verdict, text=None)
+            self.assertEqual(filed.returncode, 0, filed.stderr)
+            return json.loads(filed.stdout)["outcome"]
+
+        self.assertIn("no review of the present documents", advance("analyze", "consistent").stderr)
+        text = self.workspace / "specs/001-fixture/spec.md"
+        for number in range(1, 4):
+            if number < 3:
+                self.assertEqual(reviewed("tasks_appended"), "adverse")
+                self.assertIn("was adverse", advance("analyze", "consistent").stderr)
+            returned = advance("analyze", "repair")
+            self.assertEqual(returned.returncode, 0, returned.stdout + returned.stderr)
+            text.write_text(text.read_text() + f"\nCorrection {number}.\n")
+            self.git("add", str(text))
+            (run / "commit-message.txt").write_text("Correct the specification\n")
+            repaired = advance("repair-artifacts", "repaired")
+            self.assertEqual(repaired.returncode, 0, repaired.stdout + repaired.stderr)
+        self.assertIn("2 finished reviews", advance("analysis-not-converged", "continue").stderr)
+        self.assertEqual(reviewed("aligned"), "aligned")
+        subject = [entry["subject"] for entry in clerk_fixture.entries(register) if "subject" in entry][-1]
+        self.assertEqual(subject["phase"], "analysis")
+        self.assertIn("tasks.md", subject["files"])
+        (text.parent / "debt.md").write_text("| F9 | A term used two ways |\n")
+        closed = advance("analysis-not-converged", "continue")
+        self.assertEqual(closed.returncode, 0, closed.stdout + closed.stderr)
+        self.assertNotIn("analysis-not-converged", json.loads(closed.stdout)["current_step_id"])
 
     def test_plan_only_run_outside_native_git_ends_with_its_plan_on_main(self):
         feature = "specs/001-fixture"
