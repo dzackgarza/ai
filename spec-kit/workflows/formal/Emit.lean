@@ -195,7 +195,9 @@ private def entry (w : Workflow) : Lean.Json :=
     ("document", w.document), ("parameters", Lean.toJson w.parameters),
     ("inputOrder", Lean.toJson (w.inputs.map Input.key)),
     ("research", Lean.toJson w.research), ("prose", Lean.toJson w.prose),
-    ("guarded", Lean.toJson w.guarded), ("recovery", Lean.toJson w.recovery),
+    ("guarded", Lean.toJson w.guarded),
+    ("clerkReviews", Lean.toJson (w.reviews true)), ("sessionReviews", Lean.toJson (w.reviews false)),
+    ("recovery", Lean.toJson w.recovery),
     ("exhaustion", Lean.toJson w.exhaustion), ("steps", Lean.toJson w.code.ids),
     ("cost", Lean.toJson w.code.cost)]
 

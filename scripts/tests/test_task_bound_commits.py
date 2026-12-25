@@ -2901,7 +2901,14 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, state = self.flow("start", "specs/001-fixture")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([row["run"] for row in self.owners()], [state["run_id"]])
+        reviews = state["review_gates"]["you_start_the_reviewer"]
+        self.assertLessEqual({"review-product-design", "review-specification", "review-plan"}, set(reviews["gates"]))
+        taken, shown = self.flow("next", state["run_id"], "--holder", "other-session")
+        self.assertEqual(taken.returncode, 0, taken.stderr)
+        self.assertEqual(shown["review_gates"], state["review_gates"])
         for verdict in (TO_EXECUTE[0], "plan_only", *TO_EXECUTE[2:]):
+            at_review = state["gate"]["step_id"].split(":")[-1] in reviews["gates"]
+            self.assertEqual(at_review, state.get("reviewer") == reviews["rule"], state)
             self.assertNotIn("execute", state["gate"]["step_id"].split(":"), state)
             result, state = self.flow(
                 "advance", state["run_id"], state["occurrence_id"], verdict

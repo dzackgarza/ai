@@ -81,6 +81,7 @@ class UnitOwnersTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual([row["run"] for row in self.table()], [state["run_id"]])
         self.assertTrue((self.first / ".specify/workflows/runs" / state["run_id"]).is_dir())
+        self.assertEqual(state["review_gates"]["the_clerk_has_it_reviewed"]["gates"], ["await-causal-review"])
         code, _, err = self.start(self.second)
         self.assertNotEqual(code, 0)
         self.assertIn(state["run_id"], err)

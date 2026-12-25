@@ -197,6 +197,15 @@ def Workflow.guarded (w : Workflow) : List String :=
     | .gate k g => if g.guarded then some k else none
     | _ => none
 
+/-- The gates whose result rests on a review: those where the clerk briefs the reviewer, or those where the
+session that holds the run starts one. -/
+def Workflow.reviews (w : Workflow) (clerk : Bool) : List String :=
+  w.nodes.filterMap fun s => match s with
+    | .gate k g => match g.conduct.review with
+      | some review => if (review.briefs == .clerk) == clerk then some k else none
+      | none => none
+    | _ => none
+
 def Workflow.recovery (w : Workflow) : List String :=
   w.nodes.filterMap fun s => match s with
     | .gate k g => if g.recovery then some k else none
