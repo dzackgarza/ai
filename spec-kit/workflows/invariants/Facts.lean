@@ -1,5 +1,6 @@
 import Decide
 import Shell
+import Author
 
 /-!
 Proved facts that several proofs in `Invariants/` need. A record is a `Json` value made by
@@ -277,5 +278,37 @@ theorem arguments (values : List String) : Shell.words (Decide.join values) = so
   · rw [joined values none]; simp [Function.comp_def]
 
 end
+
+private theorem listed {α : Type} [ToJson α] [FromJson α] (one : ∀ x : α, (fromJson? (toJson x) : Except String α) = .ok x)
+    (values : List α) : (fromJson? (toJson values) : Except String (List α)) = .ok values := by
+  have each (values : List α) : List.mapM (m := Except String) fromJson? (values.map toJson) = .ok values := by
+    induction values with
+    | nil => rfl
+    | cons value values step => simp [one, step]; rfl
+  show Except.map Array.toList (Array.mapM fromJson? (Array.map toJson values.toArray)) = .ok values
+  rw [Array.mapM_eq_mapM_toList]
+  simp only [Array.toList_map, each]
+  rfl
+
+/-- The last step of a run reads back the guarantees that its definition carries, so a record that it accepts shows each one. -/
+theorem concluded {guarantees : List Paths.Promise} {promises : List Concluded.Said} {state : Json} {log : List Json}
+    (read : Concluded.parsed (Concluded.carried guarantees) = .ok promises)
+    (accepted : Concluded.judged promises state log = .ok ()) {promise : Paths.Promise} (member : promise ∈ guarantees) :
+    promise.claim.holds (Concluded.shows state log) = true := by
+  have all : Concluded.parsed (Concluded.carried guarantees) = .ok (guarantees.map fun p => ⟨p.says, p.claim⟩) := by
+    unfold Concluded.parsed Concluded.carried
+    simp only [Wire.rows]
+    clear read member
+    induction guarantees with
+    | nil => rfl
+    | cons first rest step =>
+      rw [List.map_cons, List.mapM_cons, step]
+      have words : (fromJson? (toJson (Concluded.written first.claim)) : Except String (List (List String))) =
+          .ok (Concluded.written first.claim) := listed (fun line => listed (fun _ : String => rfl) line) _
+      simp only [words, Concluded.read_written, bind, Except.bind]
+      rfl
+  rw [all] at read
+  cases read
+  exact Concluded.kept accepted (List.mem_map_of_mem member)
 
 end OpenMath.Facts

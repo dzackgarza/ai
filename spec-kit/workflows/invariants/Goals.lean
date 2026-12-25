@@ -10,6 +10,14 @@ import Research
 import Occurrence
 import Coordinate
 import Shell
+import Definitions.CoordinateWorkstream
+import Definitions.HourlyGithubImplementation
+import Definitions.MathematicalMonograph
+import Definitions.OwnerSdd
+import Definitions.SourceTransfer
+import Definitions.SystemicInvestigation
+import Definitions.WorkflowDesign
+import Definitions.Writing
 
 /-!
 The statements that remain to be proved about the running program.
@@ -553,5 +561,84 @@ def R_043 : Prop :=
     (∀ run, arguments ≠ ["decide", run]) → (∀ run, arguments ≠ ["attempts", run]) →
       (∀ run key, arguments ≠ ["confirm-effect", run, key]) → (∀ run key, arguments ≠ ["check-effect", run, key]) →
         Decide.main arguments = Collect.main arguments
+
+/-- By the log of a run, the step `a` took place, and the step `b` has not taken place after it. -/
+def later (log : List Json) (a b : String) : Prop :=
+  a ∈ (log.filterMap Concluded.passed).reverse.takeWhile (· != b)
+
+/-- The last answer at a gate, as the record of the run holds it. -/
+def answer (state : Json) (gate : String) : String := Concluded.recorded state ("steps." ++ gate ++ ".output.choice")
+
+/-- The last value that a program printed under a name, as the record of the run holds it. -/
+def output (state : Json) (step name : String) : String :=
+  Concluded.recorded state ("steps." ++ step ++ ".output.data." ++ name)
+
+/-- A coordination run ends only when the outcome was verified, checked and entered in the portfolio after the last look at the
+capacity. The last step of the workflow refuses every other record. -/
+def W6_021 : Prop :=
+  ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+    Concluded.parsed (Concluded.carried Definitions.CoordinateWorkstream.workflow.guarantees) = .ok promises →
+      Concluded.judged promises state log = .ok () →
+        answer state "verify" = "fulfilled" ∧ output state "check-fulfilled" "established" = "true" ∧
+          later log "verify" "check-capacity" ∧ later log "check-fulfilled" "verify" ∧
+          later log "portfolio-exit" "check-fulfilled"
+
+/-- An hourly run ends only when the issue selected last was bound, prepared, executed, verified and cleaned up, in this order. -/
+def W6_039 : Prop :=
+  ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+    Concluded.parsed (Concluded.carried Definitions.HourlyGithubImplementation.workflow.guarantees) = .ok promises →
+      Concluded.judged promises state log = .ok () →
+        output state "verify-publication" "verified" = "true" ∧ later log "bind" "select" ∧ later log "prepare" "bind" ∧ later log "execute" "prepare" ∧
+          later log "verify-publication" "execute" ∧ later log "cleanup" "verify-publication"
+
+/-- An investigation ends only when its last pass, which begins with `authority`, delivered a diagnosis that was asked for, or
+sealed a repair, verified it and checked its delivery. -/
+def W6_001 : Prop :=
+  ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+    Concluded.parsed (Concluded.carried Definitions.SystemicInvestigation.workflow.guarantees) = .ok promises →
+      Concluded.judged promises state log = .ok () →
+        (answer state "isolate-root-cause" = "diagnosis-only" ∧ later log "diagnosis-delivery" "authority") ∨
+          (answer state "verify-enforcement" = "verified" ∧ later log "seal-commission" "authority" ∧
+            later log "verify-enforcement" "seal-commission" ∧ later log "check-delivery" "verify-enforcement")
+
+/-- A design run ends only with the answer `complete` at the evaluation, given after the last diagnosis and the last change. -/
+def W6_011 : Prop :=
+  ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+    Concluded.parsed (Concluded.carried Definitions.WorkflowDesign.workflow.guarantees) = .ok promises →
+      Concluded.judged promises state log = .ok () →
+        answer state "evaluate" = "complete" ∧ later log "evaluate" "diagnose" ∧ later log "evaluate" "implement" ∧
+          later log "evaluate" "bind"
+
+/-- The last step refuses a design run whose last evaluation is not `complete`, however many passes it took. -/
+def W6_012 : Prop :=
+  ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+    Concluded.parsed (Concluded.carried Definitions.WorkflowDesign.workflow.guarantees) = .ok promises →
+      answer state "evaluate" ≠ "complete" →
+        ∃ why, Concluded.judged promises state log = .error why
+
+/-- A run of `owner-sdd` that was not a plan only ends only when the work converged after the last task, the audit then took
+`aligned`, the delivery then took `delivered`, and the program then found the delivery. -/
+def W1_093 : Prop :=
+  ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+    Concluded.parsed (Concluded.carried Definitions.OwnerSdd.workflow.guarantees) = .ok promises →
+      Concluded.judged promises state log = .ok () →
+        answer state "authorization" = "plan_only" ∨
+          (answer state "converge" = "converged" ∧ answer state "audit-contribution" = "aligned" ∧
+            answer state "deliver" = "delivered" ∧ later log "converge" "execute" ∧
+            later log "audit-contribution" "converge" ∧ later log "deliver" "audit-contribution" ∧
+              later log "observe-delivery" "deliver")
+
+/-- A run of the workflow whose text is written by the step `write` and compared by the step `compare` ends only when the last
+text converged, the review of it took `aligned`, and the delivery after it took `delivered`. -/
+def W4_087 : Prop :=
+  ∀ row ∈ [(Definitions.MathematicalMonograph.workflow, "develop-subject", "check-monograph"),
+      (Definitions.SourceTransfer.workflow, "transfer", "compare-source"), (Definitions.Writing.workflow, "write", "compare")],
+    ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+      Concluded.parsed (Concluded.carried row.1.guarantees) = .ok promises →
+        Concluded.judged promises state log = .ok () →
+          answer state row.2.2 = "converged" ∧ answer state "independent-review" = "aligned" ∧
+            answer state "deliver" = "delivered" ∧ later log row.2.2 row.2.1 ∧
+              later log "independent-review" row.2.2 ∧ later log "deliver" "independent-review" ∧
+                later log "observe-delivery" "deliver"
 
 end OpenMath.Goals
