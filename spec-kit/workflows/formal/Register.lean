@@ -511,6 +511,12 @@ def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   append desk register [("form", .str "request"), ("subject", subject), ("facts", facts),
     ("earlier", .arr (earlier.map (get · "number")).toArray)]
 
+/-- Two reviewers whose hours overlap are not known to be independent. The chats of the service share one machine,
+so each could read the files of the other there. -/
+def apart (one other : Json) : Bool :=
+  let hour := fun (review : Json) key => text (get review key)
+  hour one "ended" <= hour other "started" || hour other "ended" <= hour one "started"
+
 def review (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   demand ((entries form).all fun field => ["request", "reviewer", "answer", "unfinished"].contains field.1)
     "A review form holds request, reviewer and answer, or request and unfinished."
@@ -529,6 +535,8 @@ def review (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
     s!"{model} already reviewed request {(get form "request").compress}. The next review is by another model."
   demand (!wrote ((rows (get (get asked "facts") "writers")).map text) model)
     s!"The commits of request {(get form "request").compress} credit {model}. A writer does not review the work."
+  demand (((reviewsOf register asked).map (get · "reviewer")).all (apart reviewer))
+    s!"{model} worked while another reviewer worked on request {(get form "request").compress}. Reviews follow one another."
   let (answer, outcome, remaining) ← answered desk register asked (get form "answer")
   append desk register [("form", .str "review"), ("request", get form "request"), ("reviewer", reviewer),
     ("answer", answer), ("outcome", .str (if outcome == .aligned then "aligned" else "adverse")),
