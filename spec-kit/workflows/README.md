@@ -893,39 +893,22 @@ not do.
 - `redesign` needs no review. `accepted` needs an aligned review of the present
   text. `not_converged` needs three finished reviews of this run in the register.
 
-### Specification reviewer prompt
+### Specification review
 
-Use the following prompt with only the repository, run ID and relevant artifact
-paths substituted, and no summary or conclusions. The reviewer is a fresh
-non-author agent, inspects the sources independently and returns a written result.
-The coordinator retains the result in the private run directory and submits its
-verdict unchanged.
+`speckit-flow review RUN_ID` at the gate `review-specification` hands the design
+and each text of the feature directory to the clerk. A reviewer that the author
+does not brief judges them with [document.md](clerk/document.md) and
+[spec.md](clerk/spec.md). What the [design review](#product-design-review) says
+about `request.md` holds here too.
 
-```text
-You are the independent specification reviewer for REPOSITORY, run RUN_ID.
-Read the owner's full recorded request and starting revision first:
-REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
-Read the applicable pre-change authority, actual accepted design and its
-independent review, then the actual candidate specification or repair contract
-and any proposed governing-rule changes. Reconstruct the user goal and walk
-the specified behavior as its actual user or caller (the owner, for a screen
-only the owner uses), checking the concrete
-outcome against the request, accepted design and real prior art. A spec must
-not replace the requested result with a weaker or later result, an unrelated
-prerequisite, an unnecessary step, a novel convention without justification,
-or an incidental limitation of the implementation. Check the normative
-requirements, user stories, acceptance scenarios and negative obligations;
-ensure they prove the expected user-visible behavior, not an internal flag.
-No new material design decision can be accepted without the independent
-design review. Check any changed constitution or policy against pre-change
-authority and the request: it cannot authorize its own deviation.
-Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
-it: one complete report, a source for each finding, the two score questions,
-and the findings table. Return repair only when the table has a holding
-finding. If the spec is sound but changed governing behavior invalidates
-existing feature plan/tasks/acceptance, return aligned_replan; otherwise
-return aligned. Read only; do not edit or advance the run.
-```
+- The rules that the reviewer uses are those of the repository before the first
+  commit of this run. A rule that the run changed is shown as a part of the work.
+- `repair` needs no review. `aligned` and `aligned_replan` need an aligned review
+  of the present text. `not_converged` needs three finished reviews of this run
+  in the register.
+- The author chooses between `aligned` and `aligned_replan`: the second one makes
+  an existing plan again, because the reviewer judges the specification and not
+  what was derived from an earlier one.
 
 The design/specification loop ends with an accepted design and an aligned
 specification, or at the third review of a kind under
@@ -2316,9 +2299,10 @@ exit: an adverse review ends in a correction that is reviewed again, or in
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
-specification, plan review, artifact analysis and decomposition. The review of a
-contribution goes through the [clerk](#contribution-review), and so does the
-[review of a product design](#product-design-review).
+plan review, artifact analysis and decomposition. The review of a contribution
+goes through the [clerk](#contribution-review), and so do the reviews of a
+[product design](#product-design-review) and a
+[specification](#specification-review).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2399,8 +2383,8 @@ The register, its key and its users are described in
 
 ### Independent execution
 
-This procedure governs the reviews that an agent still starts itself:
-specification, plan, artifact analysis and decomposition.
+This procedure governs the reviews that an agent still starts itself: plan,
+artifact analysis and decomposition.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's

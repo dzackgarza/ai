@@ -114,7 +114,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
     def test_convergence_reaches_audit_gate_without_codex_cli(self):
         self.reach_audit_gate()
 
-    def test_the_design_gate_reads_only_the_register(self):
+    def test_the_gates_of_design_and_specification_read_only_the_register(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
         self.addCleanup(shutil.rmtree, place)
         register = place / "c"
@@ -172,6 +172,28 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         accepted = advance("accepted")
         self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
         self.assertNotIn("review-product-design", json.loads(accepted.stdout)["current_step_id"])
+
+        specification = self.workspace / "specs/001-fixture/spec.md"
+        specification.parent.mkdir(parents=True)
+        specification.write_text("The fixture has one reader.\n")
+        for arguments in (("add", "specs"), ("commit", "-q", "--no-verify", "-m", "Specify")):
+            subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+        (directory / "feature").write_text("specs/001-fixture\n")
+        retained = advance("retained")
+        self.assertEqual(json.loads(retained.stdout)["current_step_id"].split(":")[-1], "review-specification", retained.stderr)
+        for result in ("aligned", "aligned_replan"):
+            self.assertIn("no review of the present documents", advance(result).stderr)
+        self.assertIn("0 finished reviews", advance("not_converged").stderr)
+        filed = clerk_fixture.design(register, self.workspace, run, env, text=None)
+        self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned", filed.stderr)
+        self.assertEqual([entry["subject"]["phase"] for entry in clerk_fixture.entries(register) if "subject" in entry],
+            ["design"] * 3 + ["spec"])
+        specification.write_text("The fixture has two readers.\n")
+        self.assertIn("no review of the present documents", advance("aligned").stderr)
+        specification.write_text("The fixture has one reader.\n")
+        aligned = advance("aligned")
+        self.assertEqual(aligned.returncode, 0, aligned.stdout + aligned.stderr)
+        self.assertNotIn("review-specification", json.loads(aligned.stdout)["current_step_id"])
 
     def test_the_contribution_gate_reads_only_the_register(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
