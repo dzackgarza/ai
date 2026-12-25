@@ -425,6 +425,9 @@ def dispatch (arguments : List String) : IO Unit := do
   if command == "review" then
     IO.println (indented 0 (← Contribution.review (args.position 0)))
     return
+  if command == "publish-review" then
+    Contribution.publishDefinition (args.position 0)
+    return
   let project : System.FilePath := ".specify"
   if !["lanes", "reclaim", "allocate"].contains command then
     if !(← project.isDir) then refused "Run from the root of an initialized Spec Kit project."

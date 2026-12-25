@@ -364,7 +364,7 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 | L13 | A run keeps its workflow and its bound task. | Select the route and the exemptions oneself. |
 | L16 | None | Say nothing. No step asks what is missing or doubtful. |
 | L6 | A reviewer from the register gets only the request, the commits and the earlier reviews. | Settle a question in messages that the run record does not contain. |
-| L14 | `workflow-design` closes only on a filed review of the installed definition by the clerk's reviewer. | No accepted work is checked a second time. Change a definition without a `workflow-design` run: the build then compares only the list of breaches. |
+| L14 | `workflow-design` closes only on a filed review of the installed definition by the clerk's reviewer. | No accepted work is checked a second time. Change a definition without a `workflow-design` run: the build then compares the list of breaches and takes the definition off `judged.tsv`. |
 | L5 | An entry of the register names the user that filed it, which `sudo` tells the clerk. | Everywhere else the submitter is not recorded. |
 
 ### The breaches, computed

@@ -1,3 +1,4 @@
+import Judged
 import RegisterDesk
 import SpeckitBase
 import Design
@@ -95,6 +96,10 @@ def division (run : String) : IO (List (String × String)) := do
 /-- The checkout whose workflow definitions every run on this host uses. -/
 def library : IO String := do return (← Design.home) ++ "/ai"
 
+/-- The definition that the run installed. -/
+def definitionName (run : String) : IO String := do
+  return text (get (get (get (get (get (← Stage.stateOf run) "step_results") "installed") "output") "data") "name")
+
 /-- A definition as it stands in that checkout and as it stood when the work began, the questions of the laws as
 the run read them before the plan, the rows that the build computes for the definition from the conduct
 that its author declared, and what the author's plan says of the bound decision. The run records each of them from a
@@ -102,7 +107,7 @@ program, so its author states nothing here. The plan and the feature stay out: t
 def definition (run : String) : IO (List (String × String)) := do
   let state ← Stage.stateOf run
   let data := fun step => get (get (get (get state "step_results") step) "output") "data"
-  let name := text (get (data "installed") "name")
+  let name ← definitionName run
   let place ← Design.definitionOf name
   if name.isEmpty || !(← Stage.isFile place) then refused s!"Run {run} has no installed definition. The review reads it."
   let root ← library
@@ -212,10 +217,47 @@ def standing (asked : Json) : IO (Option (Json × Json)) := do
     | _, _ => continue
   return none
 
+def judgedPages : String := "spec-kit/workflows/definition-reviews"
+
+/-- The reviews of definitions that the pages of a directory hold. A page is the request and its reviews, each with
+the signature of the clerk, so a page that anybody else wrote or changed is refused. -/
+def judgements (directory : System.FilePath) : IO (List Laws.Judgement) := do
+  if !(← directory.isDir) then return []
+  let trust ← Clerk.trusted.get
+  let names := ((← directory.readDir).toList.map (·.fileName)).mergeSort fun a b => !Decidable.decide (b < a)
+  names.mapM fun (name : String) => do
+    let entries ← (rows (← Orchestrator.load (directory / name))).mapM fun page => do
+      try Clerk.opened trust page catch problem => refused s!"{directory / name} is no review: {problem}"
+    let request := entries.headD .null
+    let subject := get request "subject"
+    let outcome := (Clerk.reviewOf entries request).map (get · "outcome")
+    if get subject "phase" != .str "definition" || outcome != some (.str "aligned") then
+      refused s!"{directory / name} holds no accepted review of a workflow definition."
+    let read := fun file => text (get (get subject "files") file)
+    return { text := read "after.yml", rows := read "breaches.tsv", number := Clerk.natural (get request "number") }
+
 def standingDocuments (asked : Json) : IO (Option (Json × Json)) := do
   let register ← Clerk.entriesOf (← Clerk.trusted.get)
   let some entry := Clerk.requestOf register asked | return none
   return (Clerk.reviewOf register entry).map ((entry, ·))
+
+/-- Copies the accepted review of the definition of this run, as the clerk signed it, to the place where the build
+reads it. -/
+def publishDefinition (run : String) : IO Unit := do
+  let asked ← documentsAsked run "definition"
+  let accepted := (← standingDocuments asked.subject).filter fun (_, answer) => get answer "outcome" == .str "aligned"
+  let some (request, answer) := accepted
+    | refused "The register has no accepted review of the present definition. 'speckit-flow review' asks for one."
+  let entries := (← Clerk.trusted.get).register / "entries"
+  let pages ← (get request "number" :: rows (get answer "reviews")).mapM fun number => do
+    let path := (entries / Clerk.entryName (Clerk.natural number)).toString
+    return Clerk.carried (← IO.FS.readFile path) (← IO.FS.readFile (path ++ ".asc"))
+  let directory : System.FilePath := (← library) ++ "/" ++ judgedPages
+  IO.FS.createDirAll directory
+  let place := directory / s!"{← definitionName run}.json"
+  IO.FS.writeFile place ((toJson pages).pretty ++ "\n")
+  discard <| judgements directory
+  IO.println place
 
 def reportDocuments (run : String) (kind : Documents) (entry answer : Json) : Json :=
   let words := if get answer "outcome" == .str "aligned" then " or ".intercalate kind.accepts else kind.returns

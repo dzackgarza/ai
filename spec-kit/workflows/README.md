@@ -679,8 +679,14 @@ or its rows changed after the review. `revise` needs no review.
 
 The review comes after the delivery, so a poor definition can be in use until the
 next pass. A review before the installation needs the change on a branch, and the
-workflow has no step for that yet. Nor does an accepted review take an
-`unjudged` row off the list: the build has no access to the register.
+workflow has no step for that yet.
+
+`speckit-flow publish-review RUN_ID` copies the accepted review, with the signatures of the clerk,
+to `definition-reviews/NAME.json` in `$HOME/ai`; commit it there. The build has no access to the
+register, so it reads these copies. It checks each signature and lists in [judged.tsv](judged.tsv)
+every definition whose text and rows are still those that the review read. A change of either takes
+the definition off that list, so the list never says that a changed text was judged. A `unjudged` row
+stays in `breaches.tsv`: an entry in `judged.tsv` is the answer to it.
 
 ## Coordination
 
