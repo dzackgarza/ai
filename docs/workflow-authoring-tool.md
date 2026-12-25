@@ -322,7 +322,38 @@ workflows here have none. The research extensions do, so step 5 of the plan need
 
 ### Sizes in the tool
 
-@SIZES@
+Wall time of `workflow audit` for all three entries, with four processor cores. The entries are answered at the same
+time, and each has 60 seconds unless `--seconds` says otherwise.
+
+| Case | Time | Result |
+|---|---|---|
+| A list of 10, 30, 60 items, each with a review loop of 3 | 2.3 s, 8.7 s, 55 s | answered |
+| A list of 100 such items | 105 s | all three "not finished" |
+| A list of 10 items with a loop of 20 | 6.4 s | answered |
+| A list of 30 items with a loop of 100 | 64 s | answered, only just within the limit |
+| A list of 60 items with a loop of 100 | 80 s | all three "not finished" |
+| A list of 3 items with a loop of 100, of 1000 | 4.5 s, 3.9 s | answered |
+| A loop of 1000, then a loop of 10 around a loop of 1000 | 15 s | answered |
+
+One to six seconds of this are the start and the elaboration of the file; for 60 items it is about twenty.
+
+What grows is the audit, and the list is what makes it grow. The computing time of L1 alone is 0.03 s, 1.4 s and 20 s for 10, 30 and
+60 items, which is about the fourth power of the number of items. Each item brings its own document and so its own
+questions, each question goes through the copies of all items, and each situation carries what is remembered about all
+of them. The maximum of the loop costs much less than the list: from 3 to 100 rounds, the time for 30 items grows by a
+factor of 23, and from 3 to 1000 rounds the time for 3 items stays under half a second. The list of replay runs does
+not grow in this way (63 runs for 30 items, 123 for 60).
+
+The engines are slower than the audit on long lists. One run of 30 items, 128 events, takes Spec Kit 16 s. The longest
+run of 60 items did not end within 100 s. TLC did not answer every question on 30 items within 100 s.
+
+Compared with the workflow files in this repository: the largest `max_iterations` is 1000 (in `owner-sdd` and
+`systemic-investigation`), the largest nesting is 1000 inside 10, and all other limits are between 3 and 100. The
+literal lists have 2 and 4 items. These sizes are answered. The other lists, in the research extension, get their items
+while the workflow runs, so the files don't say how long they become. An author has to declare a maximum. A maximum of
+tens of items with a long loop inside, or of 100 items with any loop, is outside what the tool audits in its time limit today.
+A list is audited as separate copies although its items are alike, so a proof that a few copies stand for all of them would remove this
+limit. That is not part of the thin version.
 
 ## Design
 

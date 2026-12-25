@@ -237,7 +237,7 @@ The properties, in detail:
 ## Size
 
 The time grows with the number of results that a workflow has to remember, not much with the maximum of a loop. The
-measured times are in the [design document](../docs/workflow-authoring-tool.md#what-large-limits-cost). A `for_each`
+measured times are in the [design document](../docs/workflow-authoring-tool.md#sizes-in-the-tool). A `for_each`
 becomes one copy of its body for each item, so it is what makes an export large: with tens of items, Spec Kit itself
 becomes slow.
 
