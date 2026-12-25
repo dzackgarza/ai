@@ -42,6 +42,42 @@ for model in ["fixture/one", "fixture/two"]:
 """
 
 
+ATTENDANT = """#!/usr/bin/env python3
+import pathlib, sys
+sys.path.insert(0, HERE)
+import clerk_fixture
+clerk_fixture.prepare(pathlib.Path(__file__).parent, pathlib.Path.cwd(), sys.argv[1])
+"""
+
+
+def attend(place):
+    """Let the steps that read a filed review again file it first, for a run that a test starts with typed results."""
+    attendant = Path(place) / "attendant"
+    attendant.write_text(ATTENDANT.replace("HERE", repr(str(Path(__file__).parent))))
+    attendant.chmod(0o755)
+
+
+def definitions(place):
+    """The workflow definitions beside a program that reads the register of the test, and the environment for both."""
+    source = FORMAL.parent
+    place = Path(place)
+    (place / "definitions/formal/.lake/build/bin").mkdir(parents=True)
+    (place / "bin").mkdir()
+    for path in source.iterdir():
+        if path.suffix == ".yml":
+            (place / "definitions" / path.name).write_bytes(path.read_bytes())
+        elif path != FORMAL:
+            (place / "definitions" / path.name).symlink_to(path)
+    for path in FORMAL.iterdir():
+        if path.name != ".lake":
+            (place / "definitions/formal" / path.name).symlink_to(path)
+    (place / "definitions/formal/.lake/build/bin/flow").symlink_to(BINARY)
+    program = place / "bin/speckit-flow"
+    program.write_text(f'#!/bin/sh\nSPECKIT_DEFINITIONS="{place}/definitions" exec "{BINARY}" speckit "$@"\n')
+    program.chmod(0o755)
+    return place / "definitions", place / "bin"
+
+
 def establish(place):
     """Make the register under `place` and return the environment that selects it."""
     place = Path(place)
@@ -87,18 +123,28 @@ def published(place, workspace):
     subprocess.run(["git", "push", "-q", "--force", "--no-verify", str(bare), "HEAD:refs/heads/main"], cwd=workspace, check=True)
 
 
-def design(place, workspace, run, env, verdict="aligned", text="# Design\n\nThe fixture has one reader.\n"):
-    """Request the review of the documents of a run and return what the command of the author prints. A text replaces
-    the design first."""
+DESIGN = "# Design\n\nThe fixture has one reader.\n"
+
+
+def prepare(place, workspace, run, verdict="aligned", text=None):
+    """Publish the workspace and set the answer of the reviewer on the documents of a run. A text replaces the design."""
     published(place, workspace)
     path = Path(workspace) / ".specify/workflows/runs" / run / "product-design.md"
     divided = path.with_name("decomposition.md").is_file()
+    if text is None and not path.is_file() and (Path(place) / "attendant").is_file():
+        text = DESIGN
     if text is not None and not divided:
         path.write_text(text)
     status = "met" if verdict == "aligned" else "unmet"
     read = "decomposition.md" if divided else "product-design.md" if path.is_file() else "spec.md"
     requirement = {"requirement": "One reader", "source": "issue", "status": status, "path": read}
     answer(place, answer={"verdict": verdict, "findings": [], "requirements": [requirement]})
+
+
+def design(place, workspace, run, env, verdict="aligned", text=DESIGN):
+    """Request the review of the documents of a run and return what the command of the author prints. A text replaces
+    the design first."""
+    prepare(place, workspace, run, verdict, text)
     return flow(place, workspace, env, "review", run)
 
 

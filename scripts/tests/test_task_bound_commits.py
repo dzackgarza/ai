@@ -184,7 +184,7 @@ class TaskBoundCommitTest(TaskFixture):
         frozen_dir = self.workspace / "frozen-workflow"
         frozen_dir.mkdir()
         (frozen_dir / "git-stage.py").symlink_to(HELPER)
-        (frozen_dir / "formal").symlink_to(HELPER.parent / "formal")
+        (frozen_dir / "formal").symlink_to(self.definitions / "formal")
         frozen = frozen_dir / "owner-sdd.yml"
         frozen.write_text(yaml.safe_dump(definition))
         issue = "dzackgarza/fixture#1"

@@ -163,12 +163,17 @@ class TaskFixture(unittest.TestCase):
         )
         transport.chmod(0o755)
         self.hosted = hosted
-        self.registers = {}
+        self.register = Path(tempfile.mkdtemp(prefix="c-")) / "c"
+        self.addCleanup(shutil.rmtree, self.register.parent)
+        register = clerk_fixture.establish(self.register)
+        clerk_fixture.attend(self.register)
+        self.definitions, programs = clerk_fixture.definitions(self.register)
         self.env = {
             **os.environ,
+            **register,
             "GIT_SSH_COMMAND": str(transport),
             "SPECIFY_INIT_DIR": str(self.workspace),
-            "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
+            "PATH": f"{programs}:{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
             "GIT_COMMITTER_NAME": "fixture",
@@ -323,26 +328,15 @@ class TaskFixture(unittest.TestCase):
 
     def flow(self, *args):
         observe_route(self.workspace, args)
-        program = ["speckit-flow"]
-        env = self.env
-        if args[0] == "advance" and args[1] in self.registers:
-            env = {**env, "CLERK_FIXTURE": str(self.registers[args[1]])}
-            program = [clerk_fixture.BINARY, "speckit"]
         if args[0] == "advance" and args[-1] in ("accepted", "aligned", "aligned_replan", "approve", "consistent"):
-            register = Path(tempfile.mkdtemp(prefix="c-"))
-            self.addCleanup(shutil.rmtree, register)
-            env = {**env, **clerk_fixture.establish(register / "c")}
-            if (self.workspace / ".specify/workflows/runs" / args[1] / "decomposition.md").is_file():
-                self.registers[args[1]] = register / "c"
             filed = clerk_fixture.design(
-                register / "c", self.workspace, args[1], self.env, **({} if args[-1] == "accepted" else {"text": None})
+                self.register, self.workspace, args[1], self.env, **({} if args[-1] == "accepted" else {"text": None})
             )
             self.assertEqual(filed.returncode, 0, filed.stderr)
-            program = [clerk_fixture.BINARY, "speckit"]
         result = subprocess.run(
-            [*program, *args],
+            ["speckit-flow", *args],
             cwd=self.workspace,
-            env=env,
+            env=self.env,
             capture_output=True,
             text=True,
             timeout=120,
@@ -423,7 +417,11 @@ class TaskFixture(unittest.TestCase):
                 "specify",
                 "workflow",
                 "run",
-                str(repository / "spec-kit/workflows/owner-sdd.yml"),
+                str(
+                    self.definitions / "owner-sdd.yml"
+                    if repository == REPOSITORY
+                    else repository / "spec-kit/workflows/owner-sdd.yml"
+                ),
                 "--json",
                 *[arg for k, v in inputs.items() for arg in ("--input", f"{k}={v}")],
             ],

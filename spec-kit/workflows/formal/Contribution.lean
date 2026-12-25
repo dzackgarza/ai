@@ -17,24 +17,28 @@ open OpenMath.Proof (refused)
 def gates : List String := ["audit-contribution", "independent-review"]
 
 /-- A gate that accepts documents, with the results that need an aligned review, the result that returns the
-documents to their author, and the gate after its loop where the author can go on with open findings. -/
+documents to their author, the gate after its loop where the author can go on with open findings, and the step after
+the loop that reads the filed review again. -/
 structure Documents where
   gate : String
   phase : String
   accepts : List String
   returns : String
   closes : Option String := none
+  confirms : Option String := none
 
 def documents : List Documents := [
-  ⟨"review-product-design", "design", ["accepted"], "redesign", none⟩,
-  ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair", none⟩,
-  ⟨"review-plan", "plan", ["approve"], "repair", none⟩,
-  ⟨"analyze", "analysis", ["consistent"], "repair", some "analysis-not-converged"⟩,
-  ⟨"review-decomposition", "decomposition", ["accepted"], "repair", none⟩,
-  ⟨"evaluate", "definition", ["complete"], "revise", none⟩]
+  ⟨"review-product-design", "design", ["accepted"], "redesign", none, some "confirm-design-review"⟩,
+  ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair", none, some "confirm-specification-review"⟩,
+  ⟨"review-plan", "plan", ["approve"], "repair", none, some "confirm-plan-review"⟩,
+  ⟨"analyze", "analysis", ["consistent"], "repair", some "analysis-not-converged",
+    some "confirm-analysis-review"⟩,
+  ⟨"review-decomposition", "decomposition", ["accepted"], "repair", none,
+    some "confirm-decomposition-review"⟩,
+  ⟨"evaluate", "definition", ["complete"], "revise", none, none⟩]
 
 def kindAt (gate : String) : Option Documents :=
-  documents.find? fun kind => kind.gate == gate || kind.closes == some gate
+  documents.find? fun kind => kind.gate == gate || kind.closes == some gate || kind.confirms == some gate
 
 /-- The reviews after which the author can close a loop of documents that no review accepted. -/
 def rounds : Nat := 3
@@ -280,10 +284,21 @@ def verdictsOn (run phase : String) : IO Nat := do
     && get (get entry "subject") "phase" == .str phase && (rows (get (get entry "subject") "runs")).contains (.str run)
     && (Clerk.reviewOf register entry).isSome).length
 
+/-- The newest finished review of the same documents for the same work. The gate for the design comes before the run
+has a feature, and a later request names that feature in its authority, so the authority is left out here. -/
+def standingText (asked : Json) : IO (Option (Json × Json)) := do
+  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  return register.reverse.findSome? fun entry =>
+    let subject := get entry "subject"
+    if get entry "form" == .str "request" && settled subject == settled asked
+        && get subject "files" == get asked "files" then (Clerk.reviewOf register entry).map ((entry, ·))
+    else none
+
 /-- What a result of a gate for documents needs. The result that returns them needs nothing. -/
-def requireDocuments (run : String) (kind : Documents) (result : String) : IO Unit := do
+def requireDocuments (run : String) (kind : Documents) (result : String)
+    (standing : Json → IO (Option (Json × Json)) := standingDocuments) : IO Unit := do
   if kind.accepts.contains result then
-    let some (entry, answer) ← standingDocuments (← documentsAsked run kind.phase).subject
+    let some (entry, answer) ← standing (← documentsAsked run kind.phase).subject
       | refused (s!"The register has no review of the present documents. Request it with speckit-flow review {run}. "
           ++ s!"{kind.returns} and block need no review.")
     if get answer "outcome" != .str "aligned" then
@@ -296,14 +311,40 @@ def requireDocuments (run : String) (kind : Documents) (result : String) : IO Un
         ++ s!"Select {kind.returns}, or request a review with speckit-flow review {run}.")
 
 /-- Going on with open findings needs the reviews that show them, or an aligned review after the last correction. -/
-def requireClosed (run : String) (kind : Documents) : IO Unit := do
-  let standing ← standingDocuments (← documentsAsked run kind.phase).subject
-  if (standing.map fun (_, answer) => get answer "outcome") == some (.str "aligned") then return
+def requireClosed (run : String) (kind : Documents)
+    (standing : Json → IO (Option (Json × Json)) := standingDocuments) : IO Unit := do
+  let found ← standing (← documentsAsked run kind.phase).subject
+  if (found.map fun (_, answer) => get answer "outcome") == some (.str "aligned") then return
   let filed ← verdictsOn run kind.phase
   if filed < rounds then
     refused (s!"The register has {filed} finished reviews of this kind for the run and no aligned review of the present "
       ++ s!"documents. Request it with speckit-flow review {run}, correct its holding findings and request it again. "
       ++ s!"continue needs an aligned review or {rounds} finished ones.")
+
+/-- The documents that this run passed at its gate are still the text that the filed review read, and HEAD holds that
+text. The gate asked for the review before the run went on; here the loop has ended, and the next step reads the
+documents. At a refusal the run stands at the step `kind.confirms`, so `speckit-flow review` asks for a review of the
+present text. -/
+def confirmed (run : String) (kind : Documents) : IO Json := do
+  let state ← Stage.stateOf run
+  let choice := fun (step : String) =>
+    Stage.filled (text (get (get (get (get state "step_results") step) "output") "choice"))
+  let some chosen := choice kind.gate | refused s!"Run {run} has not passed {kind.gate}."
+  let closed := kind.closes.bind choice
+  try
+    if chosen == kind.returns && closed.isSome then requireClosed run kind standingText
+    else requireDocuments run kind chosen standingText
+  catch problem => refused (s!"{problem}\nThe run has passed the gate, so no result can be selected here. Restore the "
+    ++ s!"text that the review accepted, or request the review of the present text with speckit-flow review {run}. "
+    ++ s!"Then run speckit-flow resume {run}.")
+  if !["design", "decomposition"].contains kind.phase then
+    if let some directory := (← Stage.runContext run state).feature then
+      let changed := (Stage.outputLines (← Stage.git ["status", "--porcelain", "--untracked-files=all", "--", directory ++ "/*.md"])).filter
+        fun line => !line.endsWith (directory ++ "/debt.md")
+      if !changed.isEmpty then
+        refused ("HEAD does not hold the reviewed text of these documents. Commit the corrected text, or restore the committed text, and request its "
+          ++ s!"review with speckit-flow review {run}, then run speckit-flow resume {run}.\n" ++ "\n".intercalate changed)
+  return Json.mkObj [("gate", .str kind.gate), ("choice", .str (closed.getD chosen))]
 
 /-- The tasks are written from the division that a review accepted. -/
 def requireDivision (run : String) : IO Unit := do

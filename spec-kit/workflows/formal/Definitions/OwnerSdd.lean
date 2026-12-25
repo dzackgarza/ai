@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.OwnerSdd
 def workflow : Workflow := {
   id := "owner-sdd",
   name := "Autonomous Spec Kit work unit",
-  version := "9.0.0",
+  version := "9.1.0",
   description := "Product design, independent design and specification review, evidence-based execution and verified delivery",
   promises := [
     {
@@ -192,7 +192,12 @@ def workflow : Workflow := {
             outcomes := [.judged "accepted" .approval Forms.contribution, .setback "redesign", .overruled "not_converged"],
             writes := ["debt.md", "review-not-converged.md"],
             uses := ["product-design.md"],
-            review := some { briefs := .clerk, attempts := .clerk, recorded := true } },
+            review := some {
+              briefs := .clerk,
+              examined := some "confirm-design-review",
+              bound := some "confirm-design-review",
+              attempts := .clerk,
+              recorded := true } },
           brief := .text ("Work unit: {{ inputs.work_unit }}. Request the review of product-design.md with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program computes the subject from this run, the clerk files the request and signs it, and a reviewer that you do not brief reads the design, the published authority and the repository. The command waits and prints the filed answer; run it again when your shell stops first. Select accepted only when the reviewer's form contribution-review is filed as aligned: the program reads the register and refuses the word otherwise. Select redesign for an adverse review or for any gap that you know yourself; it needs no review and is as acceptable as accepted. Then correct the holding findings, or answer a wrong finding with the text or the evidence that settles it. A changed product-design.md takes a new review, which sees the earlier ones; when the design did not change after the review that accepted it, submit accepted again. The rules of Review findings in ~/ai/spec-kit/workflows/README.md govern this gate. Correct a debt finding now when a short edit closes it, and record each other debt finding as one row of debt.md. When the third finished review of this run still has a holding finding, request no fourth: give each open finding its owner (a correction in place, a requirement of the specification, a row of debt.md, or a decision that only the owner can make, recorded at the owning issue), record the owners in review-not-converged.md in the run directory, and submit not_converged; the program counts the filed reviews. Use the explicit dependency block only when the clerk or its reviewer cannot be reached.")
         },
         .branch "formalize-reviewed-design" (condition! "{{ steps.review-product-design.output.choice == 'accepted' or steps.review-product-design.output.choice == 'not_converged' }}") [
@@ -295,14 +300,50 @@ def workflow : Workflow := {
                 .setback "repair", .overruled "not_converged"],
               writes := ["debt.md", "review-not-converged.md"],
               uses := ["product-design.md"],
-              review := some { briefs := .clerk, attempts := .clerk, recorded := true } },
-            brief := .text ("Work unit: {{ inputs.work_unit }}. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program computes the subject from this run, the clerk files the request and signs it, and a reviewer that you do not brief reads product-design.md and the documents of the feature, the published authority and the repository as it was before this run. The command waits and prints the filed answer; run it again when your shell stops first. Select aligned or aligned_replan only when the reviewer's form contribution-review is filed as aligned: the program reads the register and refuses the word otherwise. Select repair for an adverse review or for any gap that you know yourself; it needs no review and is as acceptable as aligned. Then correct the holding findings, or answer a wrong finding with the text or the evidence that settles it. A changed document takes a new review, which sees the earlier ones. The rules of Review findings in ~/ai/spec-kit/workflows/README.md govern this gate. Select aligned_replan instead of aligned when the specification is sound but the existing plan, tasks or acceptance are stale because governing behavior changed during this run; it forces downstream replanning, also for resumed routes. Correct a debt finding now when a short edit closes it, and record each other debt finding as one row of debt.md. When the third finished review of this run still has a holding finding, request no fourth: give each open finding its owner (a correction in place, a row of debt.md, or a decision that only the owner can make, recorded at the owning issue), record the owners in review-not-converged.md in the run directory, and submit not_converged; the program counts the filed reviews. Do not advance to planning or implementation on repair. Use the explicit dependency block only when the clerk or its reviewer cannot be reached.")
+              review := some {
+                briefs := .clerk,
+                examined := some "confirm-specification-review",
+                bound := some "confirm-specification-review",
+                attempts := .clerk,
+                recorded := true } },
+            brief := .text ("Work unit: {{ inputs.work_unit }}. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program computes the subject from this run, the clerk files the request and signs it, and a reviewer that you do not brief reads product-design.md and the documents of the feature, the published authority and the repository as it was before this run. The command waits and prints the filed answer; run it again when your shell stops first. Select aligned or aligned_replan only when the reviewer's form contribution-review is filed as aligned: the program reads the register and refuses the word otherwise. Select repair for an adverse review or for any gap that you know yourself; it needs no review and is as acceptable as aligned. Then correct the holding findings, or answer a wrong finding with the text or the evidence that settles it. A changed document takes a new review, which sees the earlier ones. The rules of Review findings in ~/ai/spec-kit/workflows/README.md govern this gate. Select aligned_replan instead of aligned when the specification is sound but the existing plan, tasks or acceptance are stale because governing behavior changed during this run; it forces downstream replanning, also for resumed routes. Correct a debt finding now when a short edit closes it, and record each other debt finding as one row of debt.md. When the third finished review of this run still has a holding finding, request no fourth: give each open finding its owner (a correction in place, a row of debt.md, or a decision that only the owner can make, recorded at the owning issue), record the owners in review-not-converged.md in the run directory, and submit not_converged; the program counts the filed reviews. Stage the documents that you corrected and give their commit message first, as Native Git checkpoints in ~/ai/spec-kit/workflows/README.md describes: the next step commits them, and the run stands still while HEAD lacks the reviewed text. Do not advance to planning or implementation on repair. Use the explicit dependency block only when the clerk or its reviewer cannot be reached.")
           }
         ] []
       ],
       .branch "design-not-complete" (condition! "{{ (steps.review-product-design.output.choice != 'accepted' and steps.review-product-design.output.choice != 'not_converged') or (steps.review-specification.output.choice != 'aligned' and steps.review-specification.output.choice != 'aligned_replan' and steps.review-specification.output.choice != 'not_converged') }}") [
         .halt "design-not-complete-failure" "Product design or specification review did not converge; no planning or implementation is authorized" false true
-      ] []
+      ] [],
+      .branch "git-after-specification-corrections" (condition! "{{ steps.review-specification.output.choice == 'not_converged' }}") [
+        .shell "git-commit-specification-corrections" {
+          json := true,
+          env := [
+            ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
+            ("SPECKIT_GIT_STEP", "git-commit-specification-corrections")
+          ],
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
+        },
+        .shell "git-push-specification-corrections" {
+          json := true,
+          timeout := some 3600,
+          env := [
+            ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
+            ("SPECKIT_GIT_STEP", "git-push-specification-corrections")
+          ],
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
+        }
+      ] [],
+      .shell "confirm-design-review" {
+        json := true,
+        timeout := some 300,
+        env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe reviewed review-product-design"
+      },
+      .shell "confirm-specification-review" {
+        json := true,
+        timeout := some 300,
+        env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe reviewed review-specification"
+      }
     ] [],
     .branch "prepare-plan" (condition! "{{ steps.intake.output.choice == 'feature' or steps.intake.output.choice == 'revise' or ((steps.intake.output.choice == 'feature' or steps.intake.output.choice == 'revise' or steps.intake.output.choice == 'analyze') and steps.review-specification.output.choice == 'aligned_replan') }}") [
       .loop "plan-review-loop" (condition! "{{ steps.review-plan.output.choice == 'repair' }}") 3 [
@@ -320,7 +361,12 @@ def workflow : Workflow := {
           conduct := {
             outcomes := [.judged "approve" .approval Forms.contribution, .setback "repair"],
             uses := ["product-design.md"],
-            review := some { briefs := .clerk, attempts := .clerk, recorded := true } },
+            review := some {
+              briefs := .clerk,
+              examined := some "confirm-plan-review",
+              bound := some "confirm-plan-review",
+              attempts := .clerk,
+              recorded := true } },
           brief := .text ("Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program computes the subject from this run, the clerk files the request and signs it, and a reviewer that you do not brief reads product-design.md where the run has one, the plan and the documents of its feature, the published authority and the repository as it was before this run. The command waits and prints the filed answer; run it again when your shell stops first. Select approve only when the reviewer's form contribution-review is filed as aligned: the program reads the register and refuses the word otherwise. Select repair for an adverse review or for any gap that you know yourself; it needs no review and is as acceptable as approve. Then correct the holding findings, or answer a wrong finding with the text or the evidence that settles it. A changed document takes a new review, which sees the earlier ones. The rules of Review findings in ~/ai/spec-kit/workflows/README.md govern this gate. On the third repair, record the owners under Review findings. Task generation requires approval.")
         }
       ],
@@ -346,6 +392,12 @@ def workflow : Workflow := {
           run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] [],
+      .shell "confirm-plan-review" {
+        json := true,
+        timeout := some 300,
+        env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe reviewed review-plan"
+      },
       .branch "retained-plan" (condition! "{{ steps.plan.output.choice == 'retained' }}") [
         .shell "observe-retained-plan" {
           json := true,
@@ -418,7 +470,12 @@ def workflow : Workflow := {
             outcomes := [.judged "consistent" .approval Forms.contribution, .setback "repair"],
             writes := ["debt.md"],
             uses := ["product-design.md"],
-            review := some { briefs := .clerk, attempts := .clerk, recorded := true } },
+            review := some {
+              briefs := .clerk,
+              examined := some "confirm-analysis-review",
+              bound := some "confirm-analysis-review",
+              attempts := .clerk,
+              recorded := true } },
           brief := .text ("Work unit: {{ inputs.work_unit }}. If the work unit is not a feature path, record its repository-relative directory in the feature file in this run. You wrote these artifacts, so you do not analyze them. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program computes the subject from this run, the clerk files the request and signs it, and a reviewer that you do not brief reads product-design.md where the run has one, all documents of the feature with their task list, the published authority and the repository as it was before this run. The command waits and prints the filed answer; run it again when your shell stops first. Select consistent only when the reviewer's form contribution-review is filed as aligned: the program reads the register and refuses the word otherwise. Select repair for an adverse review or for any gap that you know yourself; it needs no review and is as acceptable as consistent. Then correct the holding findings, or answer a wrong finding with the text or the evidence that settles it; remove unnecessary machinery while preserving the original requirements. A changed document takes a new review, which sees the earlier ones. Correct a finding that does not hold when a short edit closes it before you select repair; record each other one as one row of debt.md in the feature directory, which is no reviewed document. A finding that only the owner can decide goes to the owning issue. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency.")
         },
         .branch "repair-if-needed" (condition! "{{ steps.analyze.output.choice == 'repair' }}") [
@@ -456,9 +513,32 @@ def workflow : Workflow := {
           conduct := {
             outcomes := [.overruled "continue"],
             writes := ["debt.md"] },
-          brief := .text ("Work unit: {{ inputs.work_unit }}. You selected repair three times. The program accepts continue when the register holds an aligned review of the present documents or three finished reviews of this kind for the run; request the next one with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The runbook rule for reviews that do not converge applies to findings that are still open: you decide how the work continues, and you continue the run. Record in the run directory the number of findings of each analysis and the cause of the missing convergence. Give each open finding its owner: a correction in place, an open task of the task list, a row of debt.md in the feature directory, or a decision that only the owner can make, recorded at the owning issue. Correct any impossible order in planning before continuing. Submit continue only when no open finding is without an owner. Use speckit-flow block only for an unmet external dependency.")
+          brief := .text ("Work unit: {{ inputs.work_unit }}. You selected repair three times. The program accepts continue when the register holds an aligned review of the present documents or three finished reviews of this kind for the run; request the next one with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The runbook rule for reviews that do not converge applies to findings that are still open: you decide how the work continues, and you continue the run. Record in the run directory the number of findings of each analysis and the cause of the missing convergence. Give each open finding its owner: a correction in place, an open task of the task list, a row of debt.md in the feature directory, or a decision that only the owner can make, recorded at the owning issue. Correct any impossible order in planning before continuing. Stage the documents that you corrected and give their commit message first, as Native Git checkpoints in ~/ai/spec-kit/workflows/README.md describes: the next step commits them, and the run stands still while HEAD lacks the reviewed text. Submit continue only when no open finding is without an owner. Use speckit-flow block only for an unmet external dependency.")
+        },
+        .shell "git-commit-analysis-corrections" {
+          json := true,
+          env := [
+            ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
+            ("SPECKIT_GIT_STEP", "git-commit-analysis-corrections")
+          ],
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
+        },
+        .shell "git-push-analysis-corrections" {
+          json := true,
+          timeout := some 3600,
+          env := [
+            ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
+            ("SPECKIT_GIT_STEP", "git-push-analysis-corrections")
+          ],
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] [],
+      .shell "confirm-analysis-review" {
+        json := true,
+        timeout := some 300,
+        env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe reviewed analyze"
+      },
       .shell "validate-tasks" {
         json := true,
         env := [

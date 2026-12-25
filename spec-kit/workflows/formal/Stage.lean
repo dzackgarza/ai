@@ -2264,10 +2264,12 @@ def requestPlatformPush (run remote url revision attached : String) (extra : Arr
 def checkpointSteps : List String :=
   ["execute", "write", "transfer", "develop-subject", "independent-review", "audit-contribution"]
 
-def validatingSteps : List String := ["git-commit-tasks", "git-commit-repair-artifacts", "git-commit-write-tasks"]
+def validatingSteps : List String := ["git-commit-tasks", "git-commit-repair-artifacts",
+   "git-commit-analysis-corrections", "git-commit-write-tasks"]
 
 def planningSteps : List String :=
-  ["specify", "revise-spec", "plan", "plan-repair", "checklist", "tasks", "repair-artifacts"]
+  ["specify", "revise-spec", "plan", "plan-repair", "checklist", "tasks", "repair-artifacts",
+   "specification-corrections", "analysis-corrections"]
 
 def suffix (step : String) : String :=
   let commit := (after "git-commit-" step).getD step

@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.Decompose
 def workflow : Workflow := {
   id := "decompose",
   name := "Decomposition of a task that did not land",
-  version := "1.3.0",
+  version := "1.4.0",
   description := "A fresh planner diagnoses why one unit of an implementing run did not land and replaces it with independently committable subtasks whose acceptances together yield the original acceptance; the unit is a task unit of a task list, or the whole work of a run on a route without a task list, whose subtasks form a new task list",
   promises := [
     {
@@ -46,13 +46,24 @@ def workflow : Workflow := {
         conduct := {
           outcomes := [.judged "accepted" .approval Forms.contribution, .setback "repair"],
           uses := ["decomposition.md"],
-          review := some { briefs := .clerk, attempts := .clerk, recorded := true } },
+          review := some {
+            briefs := .clerk,
+            examined := some "confirm-decomposition-review",
+            bound := some "confirm-decomposition-review",
+            attempts := .clerk,
+            recorded := true } },
         brief := .text ("Unit {{ inputs.task_ids }} of {{ inputs.feature_directory }}/tasks.md, or, when no task IDs are bound, the whole work of run {{ inputs.parent_run }}. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program computes the subject from this run, the clerk files the request and signs it, and a reviewer that you do not brief reads decomposition.md, the implementer's report on the unit, the documents of the feature, the published authority and the repository. The review covers the planner's result whichever it is: for decomposed, the diagnosis, each subtask and the composition argument; for planning_flaw, whether the evidence shows that the acceptance cannot stand. The command waits and prints the filed answer; run it again when your shell stops first. Select accepted only when the reviewer's form contribution-review is filed as aligned: the program reads the register and refuses the word otherwise. Select repair for an adverse review or for any gap that you know of yourself; it needs no review and returns the run to planning. A third repair ends this run without a decomposition, and a successor takes the unit up. Use speckit-flow block when the command reports that the reviewer cannot run.")
       }
     ],
     .branch "decomposition-not-complete" (condition! "{{ steps.review-decomposition.output.choice != 'accepted' }}") [
       .halt "decomposition-not-complete-failure" "The decomposition did not pass independent review; the implementing run stays stopped" false true
     ] [],
+    .shell "confirm-decomposition-review" {
+      json := true,
+      timeout := some 300,
+      env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+      run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe reviewed review-decomposition"
+    },
     .branch "apply-decomposition" (condition! "{{ steps.plan-decomposition.output.choice == 'decomposed' }}") [
       .gate "write-tasks" {
         verdict := "write_tasks_result",

@@ -119,6 +119,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, place)
         register = place / "c"
         env = {**os.environ, **clerk_fixture.establish(register), "SPECIFY_INIT_DIR": str(self.workspace)}
+        env["SPECKIT_DEFINITIONS"] = str(clerk_fixture.definitions(register)[0])
 
         def flow(*arguments):
             return clerk_fixture.flow(register, self.workspace, env, *arguments)
@@ -193,7 +194,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("no review of the present documents", advance("aligned").stderr)
         specification.write_text("The fixture has one reader.\n")
         aligned = advance("aligned_replan")
-        self.assertEqual(json.loads(aligned.stdout)["current_step_id"].split(":")[-1], "plan", aligned.stderr)
+        self.assertEqual(json.loads(aligned.stdout)["current_step_id"].split(":")[-1], "plan", aligned.stdout)
 
         retained = advance("retained")
         self.assertEqual(json.loads(retained.stdout)["current_step_id"].split(":")[-1], "review-plan", retained.stderr)
@@ -526,8 +527,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
         def advance(route):
             return subprocess.run(
-                [REPOSITORY / "scripts/speckit-flow", "advance", state["run_id"], state["occurrence_id"], route],
-                cwd=self.workspace, capture_output=True, text=True, timeout=30,
+                ["speckit-flow", "advance", state["run_id"], state["occurrence_id"], route],
+                cwd=self.workspace, env=self.environment(), capture_output=True, text=True, timeout=30,
             )
 
         self.assertIn("Record the intake observations", advance("source").stderr)
@@ -711,27 +712,30 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         (directory / "invalidation.json").unlink(missing_ok=True)
         return investigation
 
-    def flow(self, *args, env=None):
-        merged = {**os.environ, **(env or {})}
-        merged["PATH"] = f"{REPOSITORY / 'scripts'}:{merged.get('PATH', '')}"
+    def environment(self, env=None):
+        if not hasattr(self, "programs"):
+            place = Path(tempfile.mkdtemp(prefix="c-"))
+            self.addCleanup(shutil.rmtree, place)
+            self.register = place / "c"
+            clerk_fixture.establish(self.register)
+            _, self.programs = clerk_fixture.definitions(self.register)
+        merged = {**os.environ, **(env or {}), "CLERK_FIXTURE": str(self.register)}
+        merged["PATH"] = f"{self.programs}:{REPOSITORY / 'scripts'}:{merged.get('PATH', '')}"
         merged.pop("GIT_INDEX_FILE", None)
         merged.pop("SPECKIT_GIT_RUN", None)
         merged.pop("SPECKIT_GIT_STEP", None)
         merged.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
+        return merged
+
+    def flow(self, *args, env=None):
+        merged = self.environment(env)
         observe_route(self.workspace, args)
-        program = ["speckit-flow"]
         divided = self.workspace / ".specify/workflows/runs" / args[1] / "decomposition.md" if len(args) > 1 else None
-        if args[0] == "advance" and args[-1] in ("accepted", "written") and divided.is_file():
-            if args[-1] == "accepted":
-                self.register = Path(tempfile.mkdtemp(prefix="c-"))
-                self.addCleanup(shutil.rmtree, self.register)
-                clerk_fixture.establish(self.register / "c")
-                filed = clerk_fixture.design(self.register / "c", self.workspace, args[1], merged)
-                self.assertEqual(filed.returncode, 0, filed.stderr)
-            merged["CLERK_FIXTURE"] = str(self.register / "c")
-            program = [clerk_fixture.BINARY, "speckit"]
+        if args[0] == "advance" and args[-1] == "accepted" and divided.is_file():
+            filed = clerk_fixture.design(self.register, self.workspace, args[1], merged)
+            self.assertEqual(filed.returncode, 0, filed.stderr)
         result = subprocess.run(
-            [*program, *args],
+            ["speckit-flow", *args],
             cwd=self.workspace,
             env=merged,
             capture_output=True,

@@ -2,6 +2,16 @@ import Program
 
 open Lean
 
+/-- A run that a test starts with typed results has passed its gates without a review. Where the test put an
+`attendant`, that program prepares the documents and the fixture files the review that the step looks for. -/
+def attended (place : System.FilePath) (gate : String) : IO Unit := do
+  let attendant := place / "attendant"
+  let some run ← IO.getEnv "SPECKIT_GIT_RUN" | return
+  let some kind := OpenMath.Contribution.documents.find? (·.gate == gate) | return
+  if !(← attendant.pathExists) then return
+  discard <| IO.Process.run { cmd := attendant.toString, args := #[run] }
+  discard <| OpenMath.Contribution.reviewDocuments run kind
+
 /-- The same program with a register, a key and a reviewer of a test. It is not a default target, and no
 workflow step names it. `clerk` and `review` stand in for the two users of the review host. -/
 def main (arguments : List String) : IO UInt32 := do
@@ -25,4 +35,7 @@ def main (arguments : List String) : IO UInt32 := do
   | ["judged", pages, name, file] =>
     IO.print (← OpenMath.Generate.judgedText pages [(name, file)])
     return 0
+  | ["observe", "reviewed", gate] =>
+    attended place gate
+    OpenMath.Flow.run arguments
   | _ => OpenMath.Flow.run arguments
