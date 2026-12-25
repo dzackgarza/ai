@@ -1,1 +1,4 @@
 {"unit": "051/T008", "at": "2026-12-25T01:36:42Z", "what": "writing", "slot": "lane-1", "writer": "deepseek/deepseek-v4.1-flash", "chat": "chat-bd849f80b4"}
+{"unit": "051/T008", "at": "2026-12-25T02:22:57Z", "what": "answer of the writer", "model": "deepseek/deepseek-v4.1-flash", "writers": ["deepseek/deepseek-v4.1-flash"], "chat": "chat-bd849f80b4", "text": "Wrote `specs/051-workflow-invariants/reviews/decide.tsv` in `lane-1`: 59 rows covering all 40 `def`s, 43 new properties. Both `just check-review decide` and `just test-commit` exited 0.\n\n```json\n{\"051/T008\": {\"status\": \"complete\", \"report\": \"\"}}\n```\n"}
+{"unit": "051/T008", "at": "2026-12-25T02:22:57Z", "what": "candidate", "sha": "14d686907b8830ad0865d945a6d85fa85f063c5d"}
+{"unit": "051/T008", "at": "2026-12-25T02:22:57Z", "what": "checking", "sha": "14d686907b8830ad0865d945a6d85fa85f063c5d", "run": "check-1798165479100"}
