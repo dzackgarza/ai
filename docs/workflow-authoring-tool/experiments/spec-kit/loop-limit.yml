@@ -1,0 +1,28 @@
+schema_version: "1.0"
+workflow: {id: probe-loop, name: Probe loop, version: 1.0.0, author: probe, description: throwaway}
+inputs:
+  good: {type: string, default: "never"}
+steps:
+  - id: attempts
+    type: do-while
+    max_iterations: 3
+    condition: "{{ steps.judge.output.data.verdict != 'approve' }}"
+    steps:
+      - id: write
+        type: shell
+        run: "echo write >> trace; printf '{\"n\":1}'"
+        output_format: json
+      - id: judge
+        type: shell
+        strict: true
+        env: {GOOD: "{{ inputs.good }}"}
+        run: 'echo judge >> trace; n=$(grep -c judge trace); if [ "$n" = "$GOOD" ]; then v=approve; else v=reject; fi; printf "{\"verdict\":\"%s\"}" $v'
+        output_format: json
+  - id: settle
+    type: switch
+    expression: "{{ steps.judge.output.data.verdict }}"
+    cases:
+      approve:
+        - {id: deliver, type: shell, run: "echo deliver >> trace"}
+    default:
+      - {id: giveup, type: shell, run: "echo giveup >> trace"}

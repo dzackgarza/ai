@@ -1,7 +1,7 @@
 # A tool for authoring checked workflows
 
-This document states the goal, the owner's requirements and the plan. The research and the design are
-added to it as they are finished. The failures that motivate the work are described in the issue on
+This document states the goal, the owner's requirements, the plan, the research and the proposed design.
+The failures that motivate the work are described in the issue on
 verifying all Spec Kit workflows, [dzackgarza/ai#158](https://github.com/dzackgarza/ai/issues/158).
 
 ## Goal
@@ -37,8 +37,9 @@ Status: decided by the owner on December 25, 2026, and paraphrased here. An agen
 5. **Theorems come first, as a library.** Properties are stated once, over any workflow of the language,
    and ship with the tool. The library grows over time. No entry is written for one workflow.
 6. **No proof per workflow.** The author of a workflow never proves anything. For any workflow one asks
-   which library properties hold and sees the answer. Seeing that a property fails is a normal, useful
-   result, and it is never a reason to refuse the workflow.
+   which library properties hold and sees the answer. The tool audits and is not a gate: a workflow that
+   fails properties is reported on and exported like any other, and what to do about it is its author's
+   decision.
 7. **Loops are bounded.** The language has no unbounded loop.
 8. **The check covers only what the workflow owns.** It never reasons about data or behaviour outside
    what the author declares.
@@ -92,19 +93,402 @@ these, with evidence.
 - A result about an emitted file says something about the workflow only if the back end preserves meaning.
   The design states how that is secured and what stays trusted.
 
-## Open questions for the research
+## Research
 
-- **Petri nets and process algebras.** Whether a bounded workflow with declared results is a workflow net,
-  or a small extension of one, whose soundness is a known decidable property. What the pi-calculus, CSP,
-  the workflow patterns catalogue, YAWL and the semantics of BPMN add.
-- **Logic and time.** Which of the event calculus, TLA+, and linear and branching temporal logic states
-  the library's properties best over finite runs.
-- **Graphs and sets.** What acyclic graphs with constraint graphs give for control flow and data flow, and
-  whether the language describes one run or several that share resources at the same time.
-- Which existing language, checker and property collection to reuse.
-- Which properties need an external checker, and which Lean decides by itself on a finite state space.
-- What large declared maximums cost: files on `main` declare up to 1000 iterations.
-- Whether the [laws of the agent workflows](workflow-laws.md) are the right first content of the library.
+Status: finished on December 25, 2026, for the questions that the plan asks. The marks say what a claim
+rests on.
+
+- **[run]** An experiment that was run for this document. The code is in
+  [experiments](workflow-authoring-tool/experiments/README.md). The times are from one 4-core Linux
+  container and show orders of magnitude.
+- **[code]** Read in the source of the tool at the commit that is named.
+- **[paper]** Read in the paper or page that is linked, through a tool that returns a summary of it. Check
+  the wording at the source before you rely on a detail.
+- **[inferred]** A conclusion from the above that no source states.
+
+### Result
+
+No tool that was found does the whole job, and each part of the job exists somewhere. So the design adapts
+existing parts.
+
+| Need | Exists in | Missing there |
+|---|---|---|
+| A proved, automatic check of any property on any finite system, inside Lean | [Lasso](https://github.com/verse-lab/Lasso) | Any notion of a workflow |
+| A library of named properties with parameters | Dwyer's patterns, Declare, the compliance patterns of Elgammal and others | A checker with a proof, versions of a document, output to other tools |
+| Roles and separation of duty | The literature on workflow satisfiability and the resource patterns | Loops with limits together with versions, and a maintained tool |
+| Control flow with a decidable correctness notion | Workflow nets, BPMN analyzers | Roles, versions, properties other than soundness |
+| An independent checker for the output | TLA+ with TLC | A typed source for authors, and other outputs |
+| Execution | Spec Kit | Roles, versions, any check of what a run guarantees |
+
+What has to be written is the workflow type and its meaning, the authors' language, the library, and the
+back ends.
+
+### The hypothesis on workflow nets
+
+*Is a bounded workflow with declared results a workflow net whose soundness is already decidable?* Its
+control flow is one, and that does not give the library.
+
+- Soundness asks whether every run can still finish, ends cleanly, and uses every task. It is decidable for
+  plain workflow nets and undecidable once reset or inhibitor arcs are added [paper:
+  [van der Aalst and others 2011](https://scispace.com/pdf/soundness-of-workflow-nets-classification-decidability-and-57tz9ytseq.pdf)].
+  For plain nets it is EXPSPACE-complete, and polynomial for free-choice nets [paper:
+  [2201.05588](https://arxiv.org/pdf/2201.05588)].
+- The proposed language has structured blocks and a maximum on every loop. A workflow in it can always
+  finish, because every step makes a natural number smaller. This is proved once for all workflows [run:
+  `step_lt` in `Exp/Model.lean`]. So most of what soundness checks holds by construction. What remains is
+  the question whether each step can be reached, which one library entry answers.
+- The properties that motivate this work say who did what to which version of a document. A plain token
+  carries no such data. Colored nets carry it and then need the same exploration of states as any other
+  finite model [inferred].
+
+### Petri nets, process algebras, BPMN and YAWL
+
+| Candidate | Formal object | Decided automatically, and cost | Maintained tools, Lean included | Cannot express what these workflows need | Reuse |
+|---|---|---|---|---|---|
+| Workflow nets | Petri net with one source and one sink | Soundness, see above | [pm4py](https://github.com/process-intelligence-solutions/pm4py) has the Woflan check (AGPL-3) [code, `4129361`]. In Lean, [petri-nets-lean4](https://github.com/franck44/petri-nets-lean4) verifies a coverability algorithm, and [CSLib](https://github.com/leanprover/cslib) has basic weighted nets [code]. No Lean formalization of workflow nets or soundness was found. | Roles, versions, results of a step | The idea of soundness, as library entries |
+| Nets with data | Workflow net whose tasks read, write and destroy data | Nine data-flow faults, such as missing, lost and redundant data, stated in CTL and LTL [paper: [Trčka, van der Aalst, Sidorova](https://www.vdaalst.com/publications/p514.pdf)] | CPN Tools in the paper | Roles, versions | The nine faults, as library entries |
+| pi-calculus | Processes that exchange names | Bisimulation in principle; the paper gives no checker [paper: [Puhlmann and Weske](https://scispace.com/pdf/using-the-p-calculus-for-formalizing-workflow-patterns-56timncidc.pdf)] | None for workflows | Data, roles. Its strength, links that change at run time, is not needed: a workflow declares its parties. | Nothing |
+| CSP | Processes that synchronize on events | Refinement with FDR, exponential in the number of users [paper: [RZ3726](https://dominoweb.draco.res.ibm.com/reports/rz3726.pdf); [Wong and Gibbons](https://www.cs.ox.ac.uk/publications/publication2131-abstract.html)] | FDR | A library as data: each specification is another process | The view of a run as a sequence of events |
+| Message sequence charts | Global choreography projected to each agent | Deadlock freedom by construction [paper: [ZipperGen 2604.17612](https://arxiv.org/pdf/2604.17612)] | [zippergen](https://github.com/zippergen-io/zippergen) [code, `349e0c0`] | A property library, versions | Nothing now. It is the reference if parties ever run without a common engine. |
+| BPMN | Token game on a diagram | Safeness and soundness by exploration. 17 parallel branches took 790 ms [paper: [BPMN Analyzer 2.0](https://ceur-ws.org/Vol-3758/paper-11.pdf); [2311.05243](https://arxiv.org/pdf/2311.05243v3)] | BPMN Analyzer 2.0. [fbpmn](https://github.com/pascalpoizat/fbpmn) translates BPMN to TLA+ for TLC [code, `a43a26c`]. | Lanes name roles, but the analyzers ignore them. Versions. | The shape of fbpmn's TLA+ output: one generic module and one data module for each model |
+| YAWL and the workflow patterns | Nets with the catalogued patterns; newYAWL has a colored-net semantics [paper: [p397](https://www.vdaalst.com/publications/p397.pdf)] | Soundness for parts of it | The patterns are a catalogue, not a tool | Versions | The resource patterns, as a checklist for roles: direct and role-based allocation, separation of duties, case handling, retain familiar [paper: [p250](https://www.vdaalst.com/publications/p250.pdf)] |
+
+### Event calculus, TLA+ and temporal logics
+
+| Candidate | States the library's properties | Decided automatically, and cost | Tools | Verdict |
+|---|---|---|---|---|
+| Event calculus | Facts that events start and end. The workflow paper uses it to run and query workflows in Prolog, not to verify them [paper: [Cicekli](https://scispace.com/pdf/formalizing-workflows-using-the-event-calculus-4lf6txb0ch.pdf)] | Queries on given events | None in Lean found | Not used. "Approved since the last hand-in" is the only pattern of it that the laws need, and temporal logic states it. |
+| LTL over finite runs | "Before", "since" and "never again" directly. [LTLf](https://www.diag.uniroma1.it/~degiacomo/papers/2013/IJCAI13dv.pdf) is PSPACE-complete in the formula [paper]. The formulas here are small. | Linear in the product of the workflow's states and the formula's automaton [inferred, and matches the measurements] | [Lasso](https://github.com/verse-lab/Lasso): LTL, checked by a program that is proved correct in Lean [code, `221eed6f`] | **Chosen** |
+| CTL | Adds "from here, some continuation" | Linear in the model and the formula [paper: p514 above] | No verified checker in Lean found | Not needed. Of the nine data-flow faults, two need nested branching. All other known entries are "every run" or "some run", and "some run satisfies P" is the failure of "every run satisfies not P" [inferred]. |
+| TLA+ | Anything about states and steps | TLC explores all states | TLC, Apalache and TLAPS, all with activity in December 2026 | An output and a second checker, see below |
+| LeanLTL | Finite and infinite traces in one logic [paper: [2507.01780](https://arxiv.org/html/2507.01780v1)] | No checker | [LeanLTL](https://github.com/UCSCFormalMethods/LeanLTL) | Not used |
+
+**Property collections.** Dwyer and others give patterns (absence, existence, precedence, response) and
+scopes [paper: [ICSE 1999](https://scispace.com/pdf/property-specification-patterns-for-finite-state-54kiobhf1o.pdf)].
+Declare gives constraints over tasks, translated to LTLf [paper:
+[BPM 2014](https://www.diag.uniroma1.it/~degiacomo/papers/2014/BPM14.pdf)]. Elgammal and others add resource
+patterns, such as *performed by* and *segregated from*, and check with SPIN [paper:
+[compliance patterns](https://scispace.com/pdf/formalizing-and-appling-compliance-patterns-for-business-5aknl5w4s5.pdf)].
+That collection is the model for this library: named entries whose parameters are the names in the workflow,
+each translated to a formula.
+
+### Graphs and constraints
+
+- **Acyclic graphs with constraint graphs.** One primary source with this shape was found: Arpinar and others
+  1999, a workflow as a control-flow graph, a data-flow graph and constraint graphs [paper:
+  [text](https://open.metu.edu.tr/bitstream/handle/11511/38640/10.1023a1008758612291.pdf), last part not read].
+  It is a scheduler that locks or revalidates constraints while instances interleave. It verifies nothing in
+  advance, and the author declares which activity preserves which constraint. An acyclic graph also cannot
+  hold a review loop without unrolling it.
+- **Who may do what.** Whether people can be assigned to steps under constraints such as "a different person"
+  is the workflow satisfiability problem. It is NP-hard and fixed-parameter tractable in the number of steps
+  [paper: [1205.0852](https://arxiv.org/pdf/1205.0852), [1904.07234](https://arxiv.org/pdf/1904.07234)]. An
+  audit asks the opposite question: does the property hold for every assignment that the workflow permits?
+  The model answers it by trying every way in which roles may be the same party [run].
+
+**One run or several.** The language describes one run. Papers on several instances exist, and their
+decidable cases have no usable tool [paper: [CEUR 3167-6](https://ceur-ws.org/Vol-3167/paper6.pdf),
+[2112.14994](https://arxiv.org/pdf/2112.14994)]. Three cases need more than one run:
+
+1. *Another run changes something shared.* The author declares the document as shared. The model then lets an
+   outsider change it between any two steps. This covers any number of other runs of any workflow, because it
+   assumes nothing about them. It can report a failure that the real other workflows never cause.
+2. *A property names two runs*, such as "two runs never both deliver the same document". It is checked on two
+   copies side by side. It says nothing about three.
+3. *Fairness and starvation between runs* belong to the engine that schedules them. They stay with the
+   allocator's own TLA+ model.
+
+The first version contains none of the three. They extend the type and change no library entry [inferred].
+
+### Lean languages and tools for agent workflows
+
+| Tool | What it does | Why it is not the tool |
+|---|---|---|
+| [Veil 2](https://github.com/verse-lab/veil) [code, `d7f140a`] | Transition systems in Lean, model checking, temporal checks through Lasso, SMT proofs | Its commands work on one module at a time. A library here has to be a function of the workflow as a value. Its use of Lasso is the precedent. |
+| [Lean4Agent](https://github.com/RickySkywalker/Lean4Agent) [code, `e6a78cb`; paper: [2606.06523](https://arxiv.org/pdf/2606.06523)] | YAML workflow to a typed graph in Lean, with structural checks | YAML is the source. No roles, no temporal library, no TLA+ or Spec Kit output. |
+| [AgentProof](https://github.com/NordicAgents/AgentProof) [code, `784d66b`; paper: [2603.20356](https://arxiv.org/html/2603.20356)] | Extracts graphs from agent frameworks, checks structure and seven temporal forms | Not mechanically proved. No roles, versions or loop limits. |
+| [AgentVerify](https://www.preprints.org/manuscript/202604.1029) [paper] | 23 LTL templates for agents | No roles, and no public code was found |
+| [AgentRun](https://github.com/Parcha-ai/agentrun) [code, `5509713`] | Lean semantics of a workflow engine. Work inside a step is an unknown that the theorems quantify over. A corpus runs through the model and the real interpreter. | One engine's semantics, no property library. Both ideas are reused. |
+| [Strata](https://github.com/strata-org/Strata) [code, `aea4281`] | A framework for defining languages in Lean | Useful for several interoperating languages. Lean's own syntax extension is enough for one [run: `Exp/Language.lean`]. |
+| [spock](https://github.com/leostera/spock) [code, `11cc5f3`], P, Quint, Alloy, Dafny | Specification languages with checkers | No common object in Lean, no roles, no Spec Kit output |
+
+### Spec Kit's data structure
+
+Read in the fork that runs the workflows, [dzackgarza/spec-kit](https://github.com/dzackgarza/spec-kit) at
+`f8845882`, under `src/specify_cli/workflows/` [code]. The fork differs from upstream in the executor, the
+expression language and the shell step, and the differences were not reviewed, so claims hold for the fork.
+
+- **A definition** is a mapping with `schema_version`, `workflow` (id, name, version, author, description,
+  default integration and model), `requires`, typed `inputs`, `outputs` and a list of `steps`. A step has an
+  `id`, a `type` and the fields of that type.
+- **Step types**: `command`, `shell`, `prompt`, `gate`, `if`, `switch`, `while`, `do-while`, `fan-out`,
+  `fan-in`, `workflow`, `init`, `slot`. The definitions in this repository use `shell`, `if`, `gate` and
+  `do-while` only.
+- **A run** is a saved tree of steps with the phases ready, children, outputs, blocked and done. One function
+  makes every transition and saves before it reports. The outcomes are completed, paused, failed and aborted.
+- **There is no field for a role, a document or a version.** A gate records the option that was chosen and not
+  who chose it. The files of a run carry no signature.
+- **A loop that reaches `max_iterations` ends as completed.** In the probe a loop whose review never approved
+  ran three times, the run went on and its status was `completed` [run]. The default limit is 10.
+- **Expressions fail silently.** An unknown path is `None`, and a comparison of things that cannot be compared
+  is false. So a misspelled step or result in a condition selects a branch without an error.
+- `execute` does not validate the definition by itself.
+
+The last three are properties of the target that the source language has to make impossible to hit by
+accident. They are also why Spec Kit's YAML is an output and not the formal object.
+
+### Is TLA+ enough?
+
+**For checking, yes.** Seven laws were written once in one generic module and checked on three workflows that
+are given as data. TLC reports the two faulty workflows with a run each [run: `tla/Workflow.tla`]. The whole
+proposed property language can also be passed to TLC as data, with one evaluator, and gave the right verdict
+for all nine pairs of three workflows and three properties [run: `tla/Properties.tla`]. The cost is like
+Lasso's: two nested loops of 1000 are 2,003,000 states in 11 seconds.
+
+**As the authoring tool, no**, for these reasons.
+
+- TLA+ is untyped. A misspelled role in the data is a value like any other and changes the verdict without an
+  error. The Lean front end marks the misspelled word [run].
+- TLC reports states of the module. The author's line has to be mapped back.
+- TLC writes no other format. Spec Kit output would need a second translator from a second source.
+- That the generic evaluator means what the library says is not proved by TLC.
+
+So TLA+ is a back end, and TLC is a second, independent answer to the same question. It shares no code with
+the checker in Lean.
+
+### Can Lean decide the whole library?
+
+Yes, with one proof for everything. The experiment defines one workflow type and its meaning, and proves two
+theorems, for **every** workflow and **every** property of the property language [run: `Exp/Model.lean`]:
+
+- `ask_holds`: if the check answers "satisfied", every run of the workflow satisfies the property.
+- `ask_fails`: if it answers "not satisfied", the run that it returns is a run of the workflow and breaks the
+  property.
+
+Neither uses `sorry` or an axiom beyond Lean's three standard ones. The report was right for every pair
+tried, with the author's line numbers in the breaking runs.
+
+### What large limits cost
+
+| Case | States explored | Time |
+|---|---|---|
+| One loop of 1000, whole report of three properties | up to 15,025 for each property | under 0.1 s for each |
+| One loop of 20,000 | up to 300,025 | 0.5 to 1.7 s for each |
+| Two nested loops of 1000, the largest in this repository | 4,003,002 | 13 s, 0.7 GB |
+| Two nested loops of 1000 with counters forgotten | 10 | 1 ms |
+| 3, 4, 5, 6 review loops of 3 attempts side by side | 898, 7,170, 57,346, 458,754 | 6 ms, 67 ms, 0.5 s, 7.5 s |
+
+Large limits are affordable without any trick. **Once for every limit**: if the loop's counter is forgotten and
+the loop may stop after any round, the model contains the runs for every limit at once. "Satisfied" there means
+satisfied for every maximum. "Not satisfied" may be false for the declared maximum and has to be checked with
+the counter. This is an optimization for later. It needs its own proof, and "every run ends" cannot use it.
+
+Work that runs side by side is what costs: about eight times more for each branch of this size. No definition in
+this repository uses it today.
+
+## Design
+
+Status: proposed by the agents that did the research. It is to be reviewed before the thin version starts.
+
+It adapts existing parts: Lasso as the checker, the compliance patterns as the shape of the library, fbpmn's
+split into a generic TLA+ module and data, and AgentRun's treatment of work inside a step as an unknown.
+
+### How an author works
+
+The author writes a file. This text was elaborated by the experiment [run: `Exp/Language.lean`]; the words of
+the language can still change.
+
+    workflow late_polish where
+      roles author, reviewer
+      documents design
+      steps
+        at_most 3 times
+          draft: author writes design
+          review: reviewer judges design as approve | reject
+        until review is approve
+        if review is approve then
+          polish: author writes design
+          deliver design
+          finish
+
+One command audits it. No proof is written and no property is named in the file. The numbers are lines of the
+experiment's file: 138 is `draft`, 139 `review`, 142 `polish`, 143 `deliver` and 144 `finish`.
+
+    late_polish
+      not satisfied  what is delivered was approved as it stands: lines [138, 139, 142, 143, 144]
+      not satisfied  nobody judges what they wrote: lines [138, 139, 142, 143, 144]
+      not satisfied  every run ends by finishing or giving up: lines [138, 139, 138, 139, 138, 139]
+
+The first fails because the design is changed after its approval. The second fails because the file does not
+say that author and reviewer are different parties. The third fails because three rejections lead past the
+last step. Another command exports the same workflow, in this state, to Spec Kit and TLA+.
+
+What does not elaborate is what the language cannot express. The experiment marks each of these at the
+author's word: a role that is not declared, a result that the step does not declare, a loop without a maximum.
+
+### The formal object
+
+A workflow is one value of one Lean type. It holds no text that a check depends on.
+
+- **Declarations**: roles, pairs of roles that must be different parties, documents, and which of them exist
+  before the run with the role that supplied them.
+- **Steps**, each with the line where the author wrote it. *Write* a document. *Judge* a document against a
+  standard, with declared results. *Answer* with declared results, which covers a check by a program, a decision
+  by a person and any other question. *Deliver*. *Finish*. *Give up*.
+- **Structure**: sequence, choice on the latest result of an earlier step, loop with a maximum and an exit
+  condition, repetition over a list with a maximum. Structure is kept, because Spec Kit is structured and a
+  graph would have to be turned back into blocks. Parallel branches come later, with their cost stated.
+- **References are typed.** A reference to a role, document, step or result is an index into the declarations,
+  so an object with a dangling reference does not exist. The experiment still uses plain numbers here. Names
+  are kept only to print them.
+- **Instructions for whoever performs a step** are text. The type marks them as text that no check reads, and
+  the back ends pass them on.
+- **How a step is performed** (which program, model or person stands for a role) is a separate binding for each
+  back end. The same workflow can then run elsewhere, and the type is not shaped by Spec Kit.
+
+### What a run is
+
+A state is the rest of the work, the latest result of each step, and which party stands behind each role. A
+step adds an event: its kind, role, document and result. Three choices are left open, and the check covers all
+of them:
+
+- each step returns any of its declared results;
+- the same party may stand behind two roles unless the workflow declares them apart;
+- a loop runs any number of rounds up to its maximum that its exit condition allows.
+
+Versions need no numbers. "Approved as it stands" means that no write of the document came after the approval.
+
+**The assumption**, stated in each report: a step that starts returns one of its declared results. If a step
+crashes, the run stops early. A property that says something never happens still holds for the part that ran.
+A property that says something does happen, such as "every run ends", does not cover that case.
+
+### The property language and the library
+
+A property is a formula of linear temporal logic over these events. Its atoms are event patterns: "a judgement
+of document *d* with result *r* by whoever stands behind role *p*". Formulas do not use "next", so they do not
+depend on how many silent steps lie between two events. A property says "every run" or "some run".
+
+A **library entry** has a name, a sentence that says what it means, and a function from any workflow to such a
+formula. The function reads its parameters from the declarations: every role, every document, the standard that
+a judgement names. So an entry applies to a workflow that is written later, and an entry that is added later
+applies to the workflows that exist.
+
+- *A new workflow* costs no proof and no change to the library.
+- *A new entry* costs its formula and no proof, because the two theorems cover every formula. What must be
+  reviewed is whether the formula says what the sentence says. Each entry therefore ships with a small workflow
+  that satisfies it and one that does not.
+- *A new kind of step* costs work: the type, its meaning, the one proof that steps make progress, and each back
+  end change.
+
+A few entries are about the text of the workflow and not its runs, such as "every step can be reached" (some
+run) or "every judgement names a standard" (a decidable statement about the object). The report shows them in
+the same table.
+
+**Is anything useful left out?** Properties about time in hours, about probabilities, about what a document
+says, and nested branching ("from every point some continuation...") are outside. The first three are not data
+that a workflow declares. The last was needed by two of the nine data-flow faults and by none of the laws.
+
+### The laws as the first content
+
+The [laws of the agent workflows](workflow-laws.md) are candidates. This table is a first reading; the formulas
+are fixed when an entry is added.
+
+| Law | In the library |
+|---|---|
+| L1 nobody judges their own work, L2 separate reviewer | For every role and document: whoever writes it never judges it |
+| L8 every attempt counts, L12 a verdict binds | After a rejection, no approval and no delivery before a new write |
+| L9 the standard is fixed before the work | The standard that a judgement names is not written after the work starts, nor by its author |
+| L10 the burden is on the claimant | No delivery before an approval |
+| L11 a verdict covers what was examined | After every write, no delivery before an approval |
+| L16 bad news is reported | A run that finishes has delivered its declared goals; every other run gives up openly |
+| L17 admitting failure | Partly: from each loop that can reach its limit there is a way to give up. Whether it costs less is not a property of runs. |
+| L3 the reviewer examines the whole, L4 no hearsay | Partly: a judgement names the document itself. What the reviewer reads is outside. |
+| L5 every entry shows its maker, L7 append-only, L18 only the registry writes | Hold in the model by construction. In a real run they are a property of the back end, see below. |
+| L13 no self-granted power, L15 exceptions | Need steps that grant and waive. Added to the type when a workflow needs them. |
+| L6 no back channels, L14 nobody above the laws | Not properties of a workflow's runs. The report says so. |
+
+### What each back end must preserve
+
+A back end maps a workflow to a file. It must preserve this: **the sequences of events that the file allows are
+exactly the runs of the workflow.** What it cannot represent it lists in the export report. It never drops
+anything silently.
+
+**Spec Kit.**
+
+| In the workflow | In the file | What the export report says |
+|---|---|---|
+| Write, judge, answer | `gate`, `prompt` or strict `shell`, by the binding of the role; declared results become the options | |
+| Choice | `if`, with a condition that the exporter builds from typed references | |
+| Loop with a maximum | `do-while` with `max_iterations`. The exporter always writes the maximum. | Spec Kit ends a loop at its limit without an error. The workflow's own next step decides what happens. |
+| Repetition over a list | `fan-out` with one worker, after a step that checks the length | |
+| Finish, give up | A last `shell` step that sets the outcome. Giving up is not reported as completed. | |
+| Role | A label in the step id and message | Spec Kit does not check who answers |
+| Roles kept apart | Nothing | Spec Kit does not enforce it. The verdict assumes it. |
+| Version of a document | A digest that the step records, when the binding names a file | Without a file, versions are not recorded |
+
+What Spec Kit cannot enforce, a clerk can: a program that is given the workflow, accepts only a move that the
+workflow allows next, and records who made it. This repository has a clerk for two uses. Generating it from any
+workflow is a later back end, and the thin version does not include it.
+
+**TLA+.** One generic module says what a run is, one evaluates the property language, and the exporter writes
+only data. A TLA+ file is therefore readable, and the generic modules are reviewed once.
+
+**Others** (a diagram, BPMN, a net for the soundness tools) are further functions from the same object.
+
+### How a back end is trusted
+
+Three ways were compared.
+
+| Way | Gives | Costs |
+|---|---|---|
+| Proof in Lean that the exporter preserves runs | Covers every workflow, but against a Lean model of the target, which itself has to be believed | [chisel](https://github.com/toiroakr/chisel) does this for TypeScript to TLA+ [code, `61f7875`]. For Spec Kit it needs a model of a Python engine that changes. |
+| Tests that run the exporter's output and compare | Finds mapping errors, in the real engine, for the workflows tried | Small. Cedar and AgentRun do this [paper: [2407.01688](https://arxiv.org/pdf/2407.01688)]. |
+| A check of each exported file | Covers exactly the file that will run | Small for one file. It is repeated at each export. |
+
+**Chosen: the third, with the second when the exporter changes.** For Spec Kit, an export is replayed in the real
+engine. Simulated performers give the answers of chosen runs of the workflow, and the engine's event sequence
+must equal the run. The chosen runs take each result of each step at least once, each loop to its limit, and
+each breaking run in the audit. Loops are replayed with a small maximum, and the declared maximum is compared in
+the file. For TLA+, TLC must give the same verdict as Lean for each pair where it finishes.
+
+**What stays trusted:**
+
+- Lean's kernel for the two theorems, and Lean's compiler, because the check runs as compiled code;
+- that the formula of an entry says what its sentence says;
+- that Spec Kit treats the paths that were not replayed like those that were;
+- in a real run, that the performers are who the binding says, wherever no clerk checks it.
+
+If a check does not finish, the report says "not finished" for that pair. It gives no verdict.
+
+### What was considered and not chosen
+
+- **Spec Kit's YAML as the source.** It has no roles or versions, its conditions are strings, and errors in them
+  select a branch silently.
+- **TLA+ as the source.** See [Is TLA+ enough?](#is-tla-enough).
+- **A workflow net as the formal object.** It would lose the block structure that Spec Kit needs and still need
+  data for roles and versions.
+- **Building on Veil.** Its unit is a module with its own commands. Its checker, Lasso, is used directly.
+- **The draft on `work/typed-workflows`.** Its conditions, commands and environments are strings, each property is
+  proved for each definition, and its exporter imports every program's proof. Its cases stay useful as tests.
+- **A property as a precondition of elaboration.** It would make the tool a gate, against requirement 6.
+
+### Limits and risks
+
+- Lasso is young and pinned to Lean 4.36.0. The tool follows its toolchain in a package of its own, apart from the
+  Mathlib projects. If Lasso is abandoned, its Apache-2.0 source is kept in a fork, or TLC remains as the checker
+  without the proof.
+- The number of ways in which roles can be the same party grows fast. It is small for the two to five roles that
+  these workflows have. Only roles that a property compares need to be varied.
+- Parallel branches multiply the states. They are added only with their measured cost in the report.
+- The verdict is about the workflow and not about the work. A reviewer who approves without reading satisfies
+  every entry.
+
+### The thin version
+
+One Lean package with the type, the language, two entries (L1 and L11), the audit command and the two exporters.
+Two workflows, `design_review` and `late_polish`. It is finished when the report is right for the four pairs, both
+workflows run in Spec Kit with the replay, TLC agrees on the four pairs, and a third entry is added and asked
+without a change to either workflow.
 
 ## Relation to existing work
 
