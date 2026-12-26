@@ -51,7 +51,7 @@ a step for each repository, the second also when the first one failed, and then 
 when it had to stop a step that never returned.
 
 The state is one JSON file. When it is lost, the branches on GitHub are tested and reviewed
-again and nothing else changes. OPENMATH_UNITS_REPOSITORY names the repository. The host needs git, a logged-in gh, and a logged-in
+again and nothing else changes. OPENMATH_UNITS_REPOSITORY names the repository. The host needs git, itree, a logged-in gh, and a logged-in
 openmath-status.
 """
 
@@ -247,6 +247,7 @@ class GitHub:
 
     def __init__(self, repository: str, clone: Path):
         self.api, self.url, self.clone = f"repos/{repository}", f"https://github.com/{repository}.git", clone
+        self.proofs, self.saved_from = PROOFS, SAVED_FROM
 
     def git(self, *args: str, stdin: str | None = None, env: dict | None = None) -> str:
         login = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
@@ -306,7 +307,7 @@ class GitHub:
         """The finished files of the unit on the branch of saved proofs, on the text that main has now."""
         root = f"proofs/{self.api.split('/')[-1]}/{unit.feature}/{unit.task.split('/')[1]}/"
         try:
-            names = self.git("ls-tree", "-r", "--name-only", PROOFS, root).splitlines()
+            names = self.git("ls-tree", "-r", "--name-only", self.proofs, root).splitlines()
         except Failed:
             return {}
         files = {}
@@ -314,10 +315,10 @@ class GitHub:
             path = name.removeprefix(root)
             if path not in unit.paths:
                 continue
-            files[path] = self.show(f"{PROOFS}:{name}")
+            files[path] = self.show(f"{self.proofs}:{name}")
             now = self.show(f"origin/main:{path}")
             if now is not None:
-                files[path] = self.merged(now, self.show(f"{SAVED_FROM}:{path}") or "", files[path])
+                files[path] = self.merged(now, self.show(f"{self.saved_from}:{path}") or "", files[path])
         return files
 
     def merged(self, now: str, old: str, new: str) -> str:
@@ -398,9 +399,13 @@ class GitHub:
         return answers
 
     def issue(self, title: str, body: str) -> str:
-        made = run("gh", "api", "-X", "POST", f"{self.api}/issues", "--input", "-",
-                   stdin=json.dumps({"title": title, "body": body}))
-        return json.loads(made)["html_url"]
+        repository = self.api.removeprefix("repos/")
+        parent = {"dzackgarza/lean-categories": 227, "dzackgarza/ai": 16}[repository]
+        created = run("itree", "new", f"{repository}#{parent}", title, "--body", body).decode()
+        match = re.search(rf"^{re.escape(repository)}#(\d+)$", created, re.MULTILINE)
+        if match is None:
+            raise Failed(f"itree did not return the created issue: {created}")
+        return f"https://github.com/{repository}/issues/{match[1]}"
 
     def meet(self, issue: str, commit: str) -> None:
         """Close an issue whose one acceptance requirement `commit` meets, with the box ticked and the commit named."""
@@ -420,7 +425,7 @@ class GitHub:
         query = quote(f'repo:{self.api.removeprefix("repos/")} is:issue in:title "{title}"')
         issue = next((i for i in self.ask("GET", f"search/issues?q={query}")["items"] if i["title"] == title), None)
         if issue is None:
-            return self.ask("POST", f"{self.api}/issues", {"title": title, "body": body})["html_url"] if body else None
+            return self.issue(title, body) if body else None
         change = {}
         if body is None and issue["state"] == "open":
             change = {"state": "closed", "state_reason": "not_planned"}
@@ -599,14 +604,23 @@ class Lane:
 
         def adopt(task: str) -> None:
             entry, unit = self.held.get(task), self.units[task]
+            writer = f"the author of the saved files {self.github.proofs[:8]}"
             if entry is None and task in branches:
                 self.github.put(task, branches[task])
                 self.move(task, "candidate", sha=branches[task], writer=None, writers=[UNRECORDED])
             elif entry is None:
+                if unit.prerequisites:
+                    return
                 files = self.github.saved_files(unit)
                 if files:
-                    writer = f"the author of the saved files {PROOFS[:8]}"
                     self.move(task, "candidate", sha=self.github.push(unit, files, writer), writer=writer, writers=[writer])
+            elif (not unit.prerequisites and entry["state"] in ("candidate", "failed")
+                  and entry.get("writer") == writer and entry.get("sha")
+                  and unit.paths and self.github.git("diff", "--name-only", f"{entry['sha']}^", "origin/main", "--", *unit.paths)):
+                files = self.github.saved_files(unit)
+                if files:
+                    self.move(task, "candidate", sha=self.github.push(unit, files, writer), reviews=[], refused=[],
+                              why="The base of the saved files has changed; check and review the new change.")
             elif entry.get("sha") and branches.get(task) != entry["sha"]:
                 self.note(task, "the branch was changed from outside", found=branches.get(task), restored=entry["sha"])
                 self.github.put(task, entry["sha"])
@@ -747,6 +761,9 @@ class Lane:
         waiting = sorted((t for t in self.of(state) if t in self.units), key=lambda t: -needed[t])
         for unit in in_order(self.units, waiting):
             number = unit.task.split("/")[0]
+            if (state == "candidate" and unit.prerequisites
+                    and self.held[unit.task].get("writer") == f"the author of the saved files {self.github.proofs[:8]}"):
+                continue
             if len(chosen) < size and all(f"{number}/{p}" in chosen for p in unit.prerequisites):
                 chosen.append(unit.task)
         return chosen
@@ -959,6 +976,7 @@ class Lane:
         free = [f"lane-{n}" for n in range(1, SETTINGS["slots"] + 1) if f"lane-{n}" not in used]
         merged = {SETTINGS.get("merged")}
         taken = {p for t, e in self.held.items() if e["state"] not in ("failed", "parked")
+                 and not (e["state"] == "candidate" and self.units[t].prerequisites)
                  for p in self.units[t].paths} - merged
 
         def start(task: str) -> None:

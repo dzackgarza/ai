@@ -45,7 +45,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
@@ -121,14 +121,22 @@ def section(record: str, name: str) -> str:
 
 
 def read_units(root: Path) -> dict[str, Unit]:
-    """Every open unit of the repository, by `FEATURE-NUMBER/TASK`."""
+    """Every unit by `FEATURE-NUMBER/TASK`, with uniquely completed local prerequisites discharged."""
     units = {}
+    qualified: dict[str, list[bool]] = {}
+    owners: dict[str, str] = {}
     for tasks in sorted(root.glob("specs/*/tasks.md")):
         text, feature = tasks.read_text(), tasks.parent.name
         paths: tuple[str, ...] = ()
         blocks = re.split(r"(?m)^(?=### |- \[[ xX]\] )", text)
         issue = re.search(r"issues/(\d+)", text) or re.search(r"issues/(\d+)", (tasks.parent / "spec.md").read_text())
         checked = {m[1] for m in re.finditer(r"^- \[[xX]\] (T\d+\w*)", text, re.MULTILINE)}
+        authority = re.search(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)\b", text.partition("\n")[0])
+        if authority:
+            repo, number = authority.groups()
+            owners[feature] = repo
+            for mark, task in re.findall(r"^- \[([ xX])\] (T\d+\w*)\b", text, re.MULTILINE):
+                qualified.setdefault(f"{repo}#{number}:{task}", []).append(mark.lower() == "x")
         for block in blocks:
             if block.startswith("### "):
                 found = re.search(r"^Paths: (.*)$", block, re.MULTILINE)
@@ -148,7 +156,10 @@ def read_units(root: Path) -> dict[str, Unit]:
                 tuple(p for p in json.loads(wanted[1]) if p not in checked) if wanted else (),
                 paths, issue[1] if issue else "", head[2] in checked, title,
             )
-    return units
+    return {key: replace(unit, prerequisites=tuple(
+        p for p in unit.prerequisites
+        if not (unit.feature in owners and p.startswith(owners[unit.feature] + "#")
+                and qualified.get(p) == [True]))) for key, unit in units.items()}
 
 
 def branch(task: str) -> str:
@@ -461,15 +472,16 @@ def land(chosen: list[Unit], reviews: dict, gate: str) -> dict:
 
 
 def last_json(text: str) -> dict:
-    """The last fenced JSON object of an agent's message.
+    """The last fenced JSON object or a message consisting entirely of a JSON object.
 
     The end of a block in another language looks like the start of one without a language. So each fence is
     tried as a start, because a finished unit with a Lean block in its report was read as not finished."""
-    for block in reversed(re.findall(r"(?=```(?:json)?[ \t]*\n(.*?)\n[ \t]*```)", text, re.DOTALL)):
+    blocks = re.findall(r"(?=```(?:json)?[ \t]*\n(.*?)\n[ \t]*```)", text, re.DOTALL)
+    for block in reversed(blocks or [text]):
         try:
             found = json.loads(block)
         except ValueError:
-            found = entries(block)
+            found = entries(block) if blocks else {}
         if found and isinstance(found, dict):
             return found
     return {}

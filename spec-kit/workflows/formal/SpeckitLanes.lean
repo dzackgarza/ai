@@ -488,7 +488,9 @@ def publishLanes : IO Unit := do
   let root ← indexRoot
   let common ← commonDirectory (some root)
   let mut states : List Json := []
+  let checkout ← IO.FS.realPath (← IO.currentDir)
   for record in ← runRecords ".specify/workflows/runs" do
+    if (← IO.FS.realPath record) != checkout / record then continue
     states := states ++ [← IO.ofExcept (Json.parse (← IO.FS.readFile record))]
   let superseded := states.filterMap fun state => match get (get state "inputs") "supersedes" with
     | .str run => some run
