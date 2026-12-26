@@ -51,7 +51,7 @@ a step for each repository, the second also when the first one failed, and then 
 when it had to stop a step that never returned.
 
 The state is one JSON file. When it is lost, the branches on GitHub are tested and reviewed
-again and nothing else changes. OPENMATH_UNITS_REPOSITORY names the repository. The host needs git, a logged-in gh, and a logged-in
+again and nothing else changes. OPENMATH_UNITS_REPOSITORY names the repository. The host needs git, itree, a logged-in gh, and a logged-in
 openmath-status.
 """
 
@@ -399,9 +399,13 @@ class GitHub:
         return answers
 
     def issue(self, title: str, body: str) -> str:
-        made = run("gh", "api", "-X", "POST", f"{self.api}/issues", "--input", "-",
-                   stdin=json.dumps({"title": title, "body": body}))
-        return json.loads(made)["html_url"]
+        repository = self.api.removeprefix("repos/")
+        parent = {"dzackgarza/lean-categories": 227, "dzackgarza/ai": 16}[repository]
+        created = run("itree", "new", f"{repository}#{parent}", title, "--body", body).decode()
+        match = re.search(rf"^{re.escape(repository)}#(\d+)$", created, re.MULTILINE)
+        if match is None:
+            raise Failed(f"itree did not return the created issue: {created}")
+        return f"https://github.com/{repository}/issues/{match[1]}"
 
     def meet(self, issue: str, commit: str) -> None:
         """Close an issue whose one acceptance requirement `commit` meets, with the box ticked and the commit named."""
@@ -421,7 +425,7 @@ class GitHub:
         query = quote(f'repo:{self.api.removeprefix("repos/")} is:issue in:title "{title}"')
         issue = next((i for i in self.ask("GET", f"search/issues?q={query}")["items"] if i["title"] == title), None)
         if issue is None:
-            return self.ask("POST", f"{self.api}/issues", {"title": title, "body": body})["html_url"] if body else None
+            return self.issue(title, body) if body else None
         change = {}
         if body is None and issue["state"] == "open":
             change = {"state": "closed", "state_reason": "not_planned"}

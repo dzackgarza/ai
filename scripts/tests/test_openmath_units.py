@@ -73,13 +73,16 @@ class Issues(program.GitHub):
         super().__init__("o/r", Path())
         self.issues: list[dict] = []
 
+    def issue(self, title: str, body: str) -> str:
+        number = len(self.issues) + 1
+        url = f"https://github.com/o/r/issues/{number}"
+        self.issues.append({"number": number, "state": "open", "html_url": url, "title": title, "body": body})
+        return url
+
     def ask(self, method: str, path: str, data: dict | None = None) -> dict:
         if method == "GET":
             return {"items": self.issues}
-        if method == "POST":
-            number = len(self.issues) + 1
-            self.issues.append({"number": number, "state": "open", "html_url": f"https://github.com/o/r/issues/{number}"})
-        issue = self.issues[int(path.rsplit("/", 1)[1]) - 1 if method == "PATCH" else -1]
+        issue = self.issues[int(path.rsplit("/", 1)[1]) - 1]
         issue.update(data)
         return issue
 
@@ -686,6 +689,15 @@ class OpenMathUnitsTest(unittest.TestCase):
     def reported(self, issues: Issues) -> str | None:
         program.report(issues, {"o/r": {**self.state, "round": {"began": self.now, "failures": 0}}}, self.now)
         return issues.said()
+
+    def test_issue_producer_routes_new_issues_to_their_existing_grouping(self) -> None:
+        title = "The unit 007/T575 is on main without a proof of its review"
+        body = "Compare the landing commit with the independent review."
+        for repository, parent, number in (("dzackgarza/lean-categories", 227, 286), ("dzackgarza/ai", 16, 216)):
+            github = program.GitHub(repository, self.folder)
+            with unittest.mock.patch.object(program, "run", return_value=f"{repository}#{number}\n".encode()) as command:
+                self.assertEqual(github.issue(title, body), f"https://github.com/{repository}/issues/{number}")
+                command.assert_called_once_with("itree", "new", f"{repository}#{parent}", title, "--body", body)
 
     def test_a_repository_without_an_open_unit_is_reported_and_only_then(self) -> None:
         agents, issues = Agents(proves, accepts), Issues()
