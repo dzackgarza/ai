@@ -342,16 +342,80 @@ class OpenMathUnitsTest(unittest.TestCase):
         saved = self.folder / "work/proofs/r/005-facts/T3/Fact3.lean"
         saved.parent.mkdir(parents=True)
         saved.write_text(PROVED.format(n=3, proof="rfl"))
+        dependent = saved.parent.parent / "T2/Fact2.lean"
+        dependent.parent.mkdir()
+        dependent.write_text(PROVED.format(n=2, proof="rfl"))
         git("add", ".")
         git("commit", "-qm", "saved")
         git("push", "-q", "origin", "unit/005/T1", "work/unit-proofs")
         self.enterContext(unittest.mock.patch.object(program, "PROOFS", self.main("rev-parse", "work/unit-proofs").strip()))
         agents = Agents(proves, accepts)
+        self.steps(agents, 1)
+        self.assertNotIn("005/T2", self.state["units"])
+        self.assertEqual(self.main("for-each-ref", "refs/heads/unit/005/T2"), "")
         self.steps(agents, 14)
         readers = {model for model, text in agents.sent if "## The unit 005/T1," in text}
         self.assertEqual(len(readers), 2)
         self.assertEqual(self.checked(), ["T1", "T2", "T3"])
-        self.assertEqual([t for _, t in agents.sent if "Write the unit 005/T1" in t or "Write the unit 005/T3" in t], [])
+        self.assertEqual([t for _, t in agents.sent if "Write the unit 005/T" in t], [])
+
+    def test_waiting_saved_candidate_does_not_reserve_its_prerequisites_file(self) -> None:
+        agents = Agents(proves, accepts)
+        lane = program.Lane(self.github, agents, {}, 0.0)
+        lane.units = {t: replace(unit, paths=("shared.txt", *unit.paths))
+                      for t, unit in list(self.github.refresh().items())[:2]}
+        lane.held["005/T2"] = {"state": "candidate", "writer": f"the author of the saved files {program.PROOFS[:8]}"}
+        lane.start_writers(list(lane.units))
+        self.assertEqual(lane.held.get("005/T1", {}).get("state"), "writing")
+        lane.held["005/T1"]["state"] = "candidate"
+        self.assertEqual(lane.batch("candidate", 2), ["005/T1"])
+
+    def test_saved_candidate_is_rebuilt_after_its_base_file_changes(self) -> None:
+        work = self.folder / "work"
+        def git(*args: str) -> None:
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                           cwd=work, check=True, capture_output=True)
+        path = work / "Fact2.lean"
+        middle = "unchanged\n" * 10
+        path.write_text("old heading\n" + middle + "old conclusion\n")
+        git("add", ".")
+        git("commit", "-qm", "base")
+        git("remote", "add", "origin", str(self.folder / "origin.git"))
+        git("push", "-q", "origin", "main")
+        base = self.main("rev-parse", "main").strip()
+        git("switch", "-qc", "work/unit-proofs")
+        saved = work / "proofs/r/005-facts/T2/Fact2.lean"
+        saved.parent.mkdir(parents=True)
+        saved.write_text("new heading\n" + middle + "new conclusion\n")
+        git("add", ".")
+        git("commit", "-qm", "saved")
+        git("push", "-q", "origin", "work/unit-proofs")
+        proof = self.main("rev-parse", "work/unit-proofs").strip()
+        self.enterContext(unittest.mock.patch.object(program, "PROOFS", proof))
+        self.enterContext(unittest.mock.patch.object(program, "SAVED_FROM", base))
+        unit = self.github.refresh()["005/T2"]
+        writer = f"the author of the saved files {proof[:8]}"
+        old = self.github.push(unit, self.github.saved_files(unit), writer)
+        lane = self.lane(Agents(proves, accepts), 0)
+        lane.move(unit.task, "failed", sha=old, writer=writer, writers=[writer], failures={writer: 1},
+                  reviews=[{"commits": {unit.task: old}}])
+        git("switch", "-q", "main")
+        path.write_text("new heading\n" + middle + "old conclusion\n")
+        tasks = work / "specs/005-facts/tasks.md"
+        tasks.write_text(tasks.read_text().replace("- [ ] T1", "- [x] T1"))
+        git("commit", "-qam", "prerequisite")
+        git("push", "-q", "origin", "main")
+        self.github.broken = True
+        lane.step([unit.task])
+        new = lane.held[unit.task]["sha"]
+        self.assertNotEqual(old, new)
+        self.assertEqual(self.main("rev-parse", f"{new}^").strip(), self.main("rev-parse", "main").strip())
+        self.assertEqual(self.main("show", f"{new}:Fact2.lean"), self.main("show", f"{old}:Fact2.lean"))
+        self.assertNotIn("+new heading", self.github.change(new))
+        self.assertIn("+new conclusion", self.github.change(new))
+        self.assertEqual(lane.held[unit.task]["failures"], {writer: 1})
+        self.assertEqual(lane.held[unit.task]["reviews"], [])
+        self.assertEqual(self.main("rev-parse", f"refs/attempts/{unit.task}/{old[:12]}").strip(), old)
 
     def test_a_workflow_that_breaks_is_not_started_again_and_again(self) -> None:
         agents = Agents(proves, accepts)

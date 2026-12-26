@@ -599,14 +599,23 @@ class Lane:
 
         def adopt(task: str) -> None:
             entry, unit = self.held.get(task), self.units[task]
+            writer = f"the author of the saved files {PROOFS[:8]}"
             if entry is None and task in branches:
                 self.github.put(task, branches[task])
                 self.move(task, "candidate", sha=branches[task], writer=None, writers=[UNRECORDED])
             elif entry is None:
+                if unit.prerequisites:
+                    return
                 files = self.github.saved_files(unit)
                 if files:
-                    writer = f"the author of the saved files {PROOFS[:8]}"
                     self.move(task, "candidate", sha=self.github.push(unit, files, writer), writer=writer, writers=[writer])
+            elif (not unit.prerequisites and entry["state"] in ("candidate", "failed")
+                  and entry.get("writer") == writer and entry.get("sha")
+                  and unit.paths and self.github.git("diff", "--name-only", f"{entry['sha']}^", "origin/main", "--", *unit.paths)):
+                files = self.github.saved_files(unit)
+                if files:
+                    self.move(task, "candidate", sha=self.github.push(unit, files, writer), reviews=[], refused=[],
+                              why="The base of the saved files has changed; check and review the new change.")
             elif entry.get("sha") and branches.get(task) != entry["sha"]:
                 self.note(task, "the branch was changed from outside", found=branches.get(task), restored=entry["sha"])
                 self.github.put(task, entry["sha"])
@@ -747,6 +756,9 @@ class Lane:
         waiting = sorted((t for t in self.of(state) if t in self.units), key=lambda t: -needed[t])
         for unit in in_order(self.units, waiting):
             number = unit.task.split("/")[0]
+            if (state == "candidate" and unit.prerequisites
+                    and self.held[unit.task].get("writer") == f"the author of the saved files {PROOFS[:8]}"):
+                continue
             if len(chosen) < size and all(f"{number}/{p}" in chosen for p in unit.prerequisites):
                 chosen.append(unit.task)
         return chosen
@@ -959,6 +971,7 @@ class Lane:
         free = [f"lane-{n}" for n in range(1, SETTINGS["slots"] + 1) if f"lane-{n}" not in used]
         merged = {SETTINGS.get("merged")}
         taken = {p for t, e in self.held.items() if e["state"] not in ("failed", "parked")
+                 and not (e["state"] == "candidate" and self.units[t].prerequisites)
                  for p in self.units[t].paths} - merged
 
         def start(task: str) -> None:
