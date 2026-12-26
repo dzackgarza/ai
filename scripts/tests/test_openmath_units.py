@@ -348,7 +348,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         git("add", ".")
         git("commit", "-qm", "saved")
         git("push", "-q", "origin", "unit/005/T1", "work/unit-proofs")
-        self.enterContext(unittest.mock.patch.object(program, "PROOFS", self.main("rev-parse", "work/unit-proofs").strip()))
+        self.github.proofs = self.main("rev-parse", "work/unit-proofs").strip()
         agents = Agents(proves, accepts)
         self.steps(agents, 1)
         self.assertNotIn("005/T2", self.state["units"])
@@ -364,7 +364,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         lane = program.Lane(self.github, agents, {}, 0.0)
         lane.units = {t: replace(unit, paths=("shared.txt", *unit.paths))
                       for t, unit in list(self.github.refresh().items())[:2]}
-        lane.held["005/T2"] = {"state": "candidate", "writer": f"the author of the saved files {program.PROOFS[:8]}"}
+        lane.held["005/T2"] = {"state": "candidate", "writer": f"the author of the saved files {self.github.proofs[:8]}"}
         lane.start_writers(list(lane.units))
         self.assertEqual(lane.held.get("005/T1", {}).get("state"), "writing")
         lane.held["005/T1"]["state"] = "candidate"
@@ -391,8 +391,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         git("commit", "-qm", "saved")
         git("push", "-q", "origin", "work/unit-proofs")
         proof = self.main("rev-parse", "work/unit-proofs").strip()
-        self.enterContext(unittest.mock.patch.object(program, "PROOFS", proof))
-        self.enterContext(unittest.mock.patch.object(program, "SAVED_FROM", base))
+        self.github.proofs, self.github.saved_from = proof, base
         unit = self.github.refresh()["005/T2"]
         writer = f"the author of the saved files {proof[:8]}"
         old = self.github.push(unit, self.github.saved_files(unit), writer)

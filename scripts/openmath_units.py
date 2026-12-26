@@ -247,6 +247,7 @@ class GitHub:
 
     def __init__(self, repository: str, clone: Path):
         self.api, self.url, self.clone = f"repos/{repository}", f"https://github.com/{repository}.git", clone
+        self.proofs, self.saved_from = PROOFS, SAVED_FROM
 
     def git(self, *args: str, stdin: str | None = None, env: dict | None = None) -> str:
         login = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
@@ -306,7 +307,7 @@ class GitHub:
         """The finished files of the unit on the branch of saved proofs, on the text that main has now."""
         root = f"proofs/{self.api.split('/')[-1]}/{unit.feature}/{unit.task.split('/')[1]}/"
         try:
-            names = self.git("ls-tree", "-r", "--name-only", PROOFS, root).splitlines()
+            names = self.git("ls-tree", "-r", "--name-only", self.proofs, root).splitlines()
         except Failed:
             return {}
         files = {}
@@ -314,10 +315,10 @@ class GitHub:
             path = name.removeprefix(root)
             if path not in unit.paths:
                 continue
-            files[path] = self.show(f"{PROOFS}:{name}")
+            files[path] = self.show(f"{self.proofs}:{name}")
             now = self.show(f"origin/main:{path}")
             if now is not None:
-                files[path] = self.merged(now, self.show(f"{SAVED_FROM}:{path}") or "", files[path])
+                files[path] = self.merged(now, self.show(f"{self.saved_from}:{path}") or "", files[path])
         return files
 
     def merged(self, now: str, old: str, new: str) -> str:
@@ -599,7 +600,7 @@ class Lane:
 
         def adopt(task: str) -> None:
             entry, unit = self.held.get(task), self.units[task]
-            writer = f"the author of the saved files {PROOFS[:8]}"
+            writer = f"the author of the saved files {self.github.proofs[:8]}"
             if entry is None and task in branches:
                 self.github.put(task, branches[task])
                 self.move(task, "candidate", sha=branches[task], writer=None, writers=[UNRECORDED])
@@ -757,7 +758,7 @@ class Lane:
         for unit in in_order(self.units, waiting):
             number = unit.task.split("/")[0]
             if (state == "candidate" and unit.prerequisites
-                    and self.held[unit.task].get("writer") == f"the author of the saved files {PROOFS[:8]}"):
+                    and self.held[unit.task].get("writer") == f"the author of the saved files {self.github.proofs[:8]}"):
                 continue
             if len(chosen) < size and all(f"{number}/{p}" in chosen for p in unit.prerequisites):
                 chosen.append(unit.task)
