@@ -1530,6 +1530,10 @@ test-stop-hooks case="":
 test-command-limit case="":
     @timeout --kill-after=5s 60s python3 {{quote(justfile_directory() / "scripts/tests/test_command_limit.py")}} {{if case == "" { "" } else { quote("CommandLimitTest." + case) }}}
 
+[doc("Run the AGY run_command timeout hook test file or one exact case in it.")]
+test-agy-command-timeout case="":
+    @timeout --kill-after=5s 60s python3 {{quote(justfile_directory() / "scripts/tests/test_agy_command_timeout.py")}} {{if case == "" { "" } else { quote("AgyCommandTimeoutTest." + case) }}}
+
 [doc("Push the named local commits onto origin/main from a temporary clean worktree, when uncommitted changes of other agents block a merge in this checkout.")]
 push-commits +commits:
     #!/usr/bin/env bash

@@ -13,6 +13,19 @@ command = shlex.join([uv, "run", "--locked", "--script", str(script)])
 stop_command = shlex.join(["python3", str(script.with_name("unfinished-work.py"))])
 limit_command = f'cat {shlex.quote(str(script.with_name("command-limit.sh")))} > "$CLAUDE_ENV_FILE"'
 narration_command = shlex.join(["python3", str(script.with_name("process-narration.py"))])
+agy_timeout_command = shlex.join(["python3", str(script.with_name("agy-command-timeout.py"))])
+
+
+def write_json_atomic(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile("w", dir=path.parent, delete=False) as output:
+        json.dump(data, output, indent=2, ensure_ascii=False)
+        output.write("\n")
+    if path.exists():
+        shutil.copymode(path, output.name)
+    os.replace(output.name, path)
+
+
 for relative, event, matcher, hook_command in (
     (".claude/settings.json", "PreToolUse", "Bash", command),
     (".codex/hooks.json", "PreToolUse", "Bash|exec_command|shell_command|local_shell|shell", command),
@@ -28,10 +41,18 @@ for relative, event, matcher, hook_command in (
     entry = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command}]}
     if entry not in groups:
         groups.append(entry)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile("w", dir=path.parent, delete=False) as output:
-            json.dump(settings, output, indent=2, ensure_ascii=False)
-            output.write("\n")
-        if path.exists():
-            shutil.copymode(path, output.name)
-        os.replace(output.name, path)
+        write_json_atomic(path, settings)
+
+agy_hooks_path = (Path.home() / ".gemini/config/hooks.json").resolve()
+agy_hooks = json.loads(agy_hooks_path.read_text()) if agy_hooks_path.exists() else {}
+agy_entry = {
+    "PreToolUse": [
+        {
+            "matcher": "run_command",
+            "hooks": [{"type": "command", "command": agy_timeout_command, "timeout": 5}],
+        }
+    ]
+}
+if agy_hooks.get("agy-command-timeout") != agy_entry:
+    agy_hooks["agy-command-timeout"] = agy_entry
+    write_json_atomic(agy_hooks_path, agy_hooks)
