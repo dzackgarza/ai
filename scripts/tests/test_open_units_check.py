@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from open_units_check import last_json, unchecked_line
+from open_units_check import last_json, read_units, unchecked_line
 
 os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 PROGRAM = Path(__file__).resolve().parents[1] / "open_units_check.py"
@@ -195,6 +195,18 @@ class OpenUnitsCheckTest(unittest.TestCase):
     def test_a_bare_writer_reply_preserves_its_unit_result(self) -> None:
         reply = '{"013/T039": {"status": "complete", "report": ""}}\n'
         self.assertEqual(last_json(reply), {"013/T039": {"status": "complete", "report": ""}})
+
+    def test_qualified_prerequisite_waits_only_until_its_own_task_is_done(self) -> None:
+        producer = self.root / "specs/005-facts/tasks.md"
+        consumer = self.root / "specs/007-geometry"
+        (consumer / "records/units").mkdir(parents=True)
+        needs = ["o/r#30:T1", "o/r#30:T3", "other/r#30:T1", "o/r#99:T1"]
+        (consumer / "tasks.md").write_text("https://github.com/o/r/issues/39\n\n" +
+            TASK.format(n=4, task="T4", path="Fact4.lean", needs=json.dumps(needs)))
+        (consumer / "records/units/T4.md").write_text(RECORD.format(n=4, task="T4", path="Fact4.lean"))
+        self.assertEqual(read_units(self.root)["007/T4"].prerequisites, tuple(needs))
+        producer.write_text(producer.read_text().replace("- [ ] T1 ", "- [x] T1 "))
+        self.assertEqual(read_units(self.root)["007/T4"].prerequisites, tuple(needs[1:]))
 
     def test_check_builds_a_unit_on_its_prerequisite(self) -> None:
         self.unit(1), self.unit(2)
