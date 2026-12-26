@@ -192,6 +192,10 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertEqual(last_json(f"{lean}```json\n{text}\n```"), whole)
         self.assertEqual(last_json(lean), {})
 
+    def test_a_bare_writer_reply_preserves_its_unit_result(self) -> None:
+        reply = '{"013/T039": {"status": "complete", "report": ""}}\n'
+        self.assertEqual(last_json(reply), {"013/T039": {"status": "complete", "report": ""}})
+
     def test_check_builds_a_unit_on_its_prerequisite(self) -> None:
         self.unit(1), self.unit(2)
         self.assertEqual(self.program("check", "005/T2")["005/T2"]["status"], "waits")

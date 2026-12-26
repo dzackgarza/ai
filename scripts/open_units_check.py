@@ -461,15 +461,16 @@ def land(chosen: list[Unit], reviews: dict, gate: str) -> dict:
 
 
 def last_json(text: str) -> dict:
-    """The last fenced JSON object of an agent's message.
+    """The last fenced JSON object or a message consisting entirely of a JSON object.
 
     The end of a block in another language looks like the start of one without a language. So each fence is
     tried as a start, because a finished unit with a Lean block in its report was read as not finished."""
-    for block in reversed(re.findall(r"(?=```(?:json)?[ \t]*\n(.*?)\n[ \t]*```)", text, re.DOTALL)):
+    blocks = re.findall(r"(?=```(?:json)?[ \t]*\n(.*?)\n[ \t]*```)", text, re.DOTALL)
+    for block in reversed(blocks or [text]):
         try:
             found = json.loads(block)
         except ValueError:
-            found = entries(block)
+            found = entries(block) if blocks else {}
         if found and isinstance(found, dict):
             return found
     return {}
