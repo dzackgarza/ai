@@ -9,7 +9,7 @@ script = Path(__file__).resolve().with_name("just-privacy.py")
 uv = shutil.which("uv")
 if uv is None:
     raise SystemExit("Install uv before registering the Just hook.")
-command = shlex.join([uv, "run", "--locked", "--script", str(script)])
+command = shlex.join([uv, "run", "--python", "/usr/bin/python3", "--locked", "--script", str(script)])
 stop_command = shlex.join(["python3", str(script.with_name("unfinished-work.py"))])
 limit_command = f'cat {shlex.quote(str(script.with_name("command-limit.sh")))} > "$CLAUDE_ENV_FILE"'
 narration_command = shlex.join(["python3", str(script.with_name("process-narration.py"))])
@@ -39,8 +39,19 @@ for relative, event, matcher, hook_command in (
     settings = json.loads(path.read_text()) if path.exists() else {}
     groups = settings.setdefault("hooks", {}).setdefault(event, [])
     entry = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command}]}
+    previous = groups.copy()
+    if event == "PreToolUse":
+        groups[:] = [
+            group for group in groups
+            if not (
+                group.get("matcher") == matcher
+                and len(group["hooks"]) == 1
+                and group["hooks"][0].get("command", "").endswith("/hooks/just-privacy.py")
+            )
+        ]
     if entry not in groups:
         groups.append(entry)
+    if groups != previous:
         write_json_atomic(path, settings)
 
 agy_hooks_path = (Path.home() / ".gemini/config/hooks.json").resolve()
