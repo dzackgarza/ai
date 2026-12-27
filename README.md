@@ -127,18 +127,34 @@ MCP server starts. `just test-command-limit` runs the tests.
 
 ## How to evolve hooks
 
-Review recurring patterns in the [session database](opencode/skills/reading-transcripts/SKILL.md#stop-hooks).
-Compare the request, the work record, the attempted reply and what happened
-after feedback. Include replies that passed without feedback. A Stop hook
-can match wording. It cannot judge whether the agent did the right thing.
+### Assumptions that led to missed failures
 
-Grow the phrase list as agents use new wording. Add specific phrases for
-recurring misses. For false positives, narrow the match with words from
-the surrounding text. Several precise phrases can cover the observed
-variants without catching unrelated answers.
+**Treating execution errors as the failure sample.** A hook can run successfully
+and interrupt a valid answer or let unfinished work pass. Searching only
+for errors or interventions hides those misses and gives isolated faults
+too much weight. Start with all attempted stops in the interval in the
+[session database](opencode/skills/reading-transcripts/SKILL.md#stop-hooks).
+Compare each request, work record and reply. Group recurring failures
+across independent turns.
 
-Review the feedback separately. If the agent changes the wording but leaves
-the same work undone, check where the prompt sent it. For every hook, follow
+**Assuming read-only operations are permitted.** A policy can cover the
+preparation for an operation. For example, listing stashes prepares for
+their use. Check the [Git policy](opencode/skills/git-guidelines/operations/operations.md)
+before labelling that intervention a mistake.
+
+**Mistaking a shorter phrase list for better accuracy.** A broad phrase such as
+“still open” catches both a browser window and unfinished fixes. Keep the
+words that distinguish them. Add a specific phrase for each recurring
+miss. Judge the change against both missed cases and accepted replies.
+
+**Asking the hook to judge conduct and prescribe a fix.** The same
+unfinished task can mean the agent stopped early or the owner requested
+a pause. The hook can detect wording. The agent must read the governing
+policy and apply it to the request and work record.
+
+**Counting a rewrite as a successful correction.** A reply can drop mention of
+an outstanding check while the check remains undone. Inspect the next
+actions and final reply before changing the feedback. For every hook, follow
 [AGENT024](opencode/skills/writing/agent-audiences/agent-audiences.md#state-the-reason-in-the-policy).
 Report the observation and require the agent to read and apply the governing
 skill or policy. Keep the decision and remedy in that one source.
