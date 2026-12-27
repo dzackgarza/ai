@@ -293,6 +293,29 @@ class StopHookTest(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual(json.loads(result)["decision"], "block")
 
+    def test_hedges_in_prose_and_quoted_examples(self) -> None:
+        for reply, blocked in (
+            ("I haven’t independently verified the cause.", True),
+            ("The [`api`](report.md) is slow. I have not established why `ci` failed.", True),
+            ("The example is `I haven't established the cause.`", False),
+            ("The [`api`](report.md) uses `ci` for each run.", False),
+        ):
+            with self.subTest(reply=reply):
+                output = hook_output("process-narration.py", uuid.uuid4().hex, False, reply + "\n\n[answer]")
+                self.assertEqual(bool(output), blocked)
+
+    def test_a_question_from_a_previous_turn_cannot_trigger_a_match(self) -> None:
+        path = Path(STATE.name) / "earlier.jsonl"
+        request = {"type": "event_msg", "payload": {"type": "user_message", "message": "Did you fix the import?"}}
+        for boundary, blocked in (
+            ("agent_message", True), ("task_started", False), ("task_complete", False), ("turn_aborted", False)
+        ):
+            with self.subTest(boundary=boundary):
+                records = [request, {"type": "event_msg", "payload": {"type": boundary}}]
+                path.write_text("\n".join(map(json.dumps, records)), encoding="utf-8")
+                output = hook_output("unfinished-work.py", uuid.uuid4().hex, False, "No.\n\n[answer]", transcript=path)
+                self.assertEqual(bool(output), blocked)
+
     def test_question_distinguishes_a_correction_from_a_request_for_information(self) -> None:
         path = Path(STATE.name) / "rollout.jsonl"
         for complaint, question, answer in (
