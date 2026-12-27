@@ -853,7 +853,7 @@ inductive Action where
   | checkContributionRules
   | retainRegression | diagnoseFailure | inspectLayout | readGoverningFiles
   | scanMarkdown | readWiki | readIssuesAndDiscussions | readDesignSources | beginWork
-  | installSkills | loadSelectedSkill | reuseContext | useGuidanceOwner
+  | loadProjectSkill | loadSelectedSkill | reuseContext | useGuidanceOwner
   | causeEvent | diagnoseDelay | monitorEvent | useVerifiedResult | reviseAndRepeat
   | setSharedBudget | specifyCaseAndBound | assignLogsAndBuild | delegateWithinBudget
   deriving Lean.ToJson
@@ -1003,7 +1003,7 @@ def tree : Rule → DecisionTree Fact Action
         (.leaf .readGoverningFiles))
       (.leaf .inspectLayout)
   | .skills => .ask .alreadyLoaded (.leaf .reuseContext)
-      (.ask .cliAvailable (.leaf .loadSelectedSkill) (.leaf .installSkills))
+      (.ask .cliAvailable (.leaf .loadSelectedSkill) (.leaf .loadProjectSkill))
   | .memory => .ask .memoryRequested (.leaf .memoryVault)
       (.ask .durableExpectation (.leaf .memoryVault) (.leaf .useGuidanceOwner))
   | .event => .ask .eventStarted
@@ -1563,7 +1563,7 @@ def instruction : Action → String
   | .readIssuesAndDiscussions => "Read the relevant issues and discussions before planning, then recheck repository."
   | .readDesignSources => "Read the governing specification, plan, tasks, contracts and design sources, then recheck repository."
   | .beginWork => "Repository intake is complete."
-  | .installSkills => "Run just install in ~/ai to install skill-cli."
+  | .loadProjectSkill => "Run uv run --directory ~/ai/opencode/scripts/skill --locked skill-cli get NAME --config config.toml and read the returned file once."
   | .loadSelectedSkill => "Run skill-cli get NAME and read the returned file once. The system skill command sends signals."
   | .reuseContext => "Use the skill you already read."
   | .useGuidanceOwner => "Update the owning guidance."
@@ -1965,7 +1965,8 @@ def sourceSection : Occasion → String
   | .request => "scope-and-evidence"
   | .repository => "repository-intake"
   | .skill => "skill-loader"
-  | .install | .command => "packages-and-privileges"
+  | .install => "packages-and-privileges"
+  | .command => "command-privileges"
   | .edit | .delete | .vendorChange => "file-and-history-constraints"
   | .gitUpdate | .concurrentWork | .commit | .hookChange | .issueEdit => "git-delivery"
   | .check | .delegate | .batch | .recurringScan | .timer | .interruptedTurn => "a-shared-constrained-machine"
@@ -2054,7 +2055,6 @@ def eventHints : Occasion → List String
   | .preference => ["Apply the new requirement at its source immediately and preserve the original assignment."]
   | .review => ["Use the review dispositions and the independent acceptance rules for the current contribution."]
   | .inquiry => ["Include inconclusive findings. Keep conclusions within the searched material."]
-  | .command | .install => ["Use uv or bun. Reference secrets by variable through direnv from ~/.envrc."]
   | .edit => ["Check the source of the change. Route build or formalize for implementation and modeling choices."]
   | _ => []
 
@@ -2085,7 +2085,7 @@ def Input.ready (g : Input) (current : List Task) (actions : Actions) (dispatch 
   if selected.operations.contains .correction then
     sources := sources ++ ["docs/operating-constraints.md#scope-and-evidence"]
   if !skills.isEmpty && !g.events.contains .skill then
-    hints := hints ++ ["Check skill for each selection. Use skill-cli get NAME to read it once at the point of use."]
+    hints := hints ++ ["Route skill for each selection at the point of use."]
   let mut result := json% {"actions": $(actionOutput (actions.filter (usefulAction ·.2))), "skills": $skills}
   for item in advice do result := result.setObjVal! item.key item.result
   let active := if request then g.assignment.runs else (current.filterMap (·.run)).eraseDups

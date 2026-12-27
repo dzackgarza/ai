@@ -182,9 +182,11 @@ A policy states its reason, because an agent that has only the order can obey it
 and defeat its purpose. Instructions that delegate a decision point to the policy
 ([[writing/documentation/documentation#one-source-of-truth|`DOC005`]]).
 
-When the agent must decide how to repair a failed command, report what
-the hook observed and point to the policy that governs that decision.
-Keep the remedy and its reasoning there.
+If an installed hook always stops an action, let the hook give feedback
+when it happens. Repeating the ban in a prompt costs space on every task
+and can drift from the check. Keep guidance for choices the hook leaves
+open. When a repair needs judgment, report what the hook observed and
+point to the policy that governs that decision.
 
 When the program owns the decision, as in the
 [Stop exchange](../../../../docs/stop-hook-obligations.md), ask for the

@@ -25,7 +25,4 @@ Keep the whole assignment. Resubmit it when evidence or scope changes and before
 - Verify the result where I use it. Finish known work before stopping. Route `reply` or `report` before responding.
 - Route prior conversations with the `transcript` activity. Read session history only through `memory` against the shared database.
 - Use `skill-cli` for skills. The system `skill` command signals processes.
-
-## Git delivery
-
-Route `commit` with all tasks and changes. Respect the shared checkpoint. Preserve others’ work and history. Destructive Git operations require my literal request. Use `trash` for deletion.
+- Preserve others’ work and history. Include all tasks and changes when routing `commit`.

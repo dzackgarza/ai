@@ -63,23 +63,13 @@ the rest of the session — do not retry the bounded route and then recover from
 
 ## Safe Deletion
 
-| DO | DON’T |
-| --- | --- |
-| `trash <file>` | `rm <file>` |
-| `gio trash <file>` | `rm -rf <dir>` |
-
-`rm` is irreversible.
-Before deleting: “Can this be recovered if I’m wrong?”
+Check which paths the owner authorized and whether the files can be recovered.
+Route `delete` for those paths under the [file and history constraints](../../../../docs/operating-constraints.md#file-and-history-constraints).
 
 ## Destructive Git Operations
 
-Keep work in the working tree or in forward commits. Stashes hide work.
-Never create, list, inspect or manipulate stashes. Listing them prepares for
-later manipulation and violates the same rule.
-
-Never run `git checkout`, `git reset`, `git revert`, `git restore`, or any
-other history/state operation that discards or hides work unless the user literally and
-precisely requested that operation.
+Keep work visible in the working tree or in forward commits. An operation
+that discards or hides work requires the user's literal request for that operation.
 
 If you need to recover an old state:
 
@@ -204,12 +194,13 @@ git add .
 
 ## Hard Constraints
 
+Updates to `main` and `master` must preserve the published history.
+
 | Rule | Forbidden command |
 | --- | --- |
-| Never skip hooks, except for a documentation-only change (`AGENTS.global.md`, *Git delivery*) and to save unfinished work (below) | `--no-verify` |
+| Never skip hooks, except for a [documentation-only change](../../../../docs/operating-constraints.md#git-delivery) and to save unfinished work (below) | `--no-verify` |
 | Never bypass signing | `--no-gpg-sign` |
 | Never amend published commits | `--amend` on pushed commits |
-| Never force push main/master | `git push --force origin main` |
 | Never use interactive flags | `git rebase -i`, `git add -i` |
 | Never `--no-edit` with rebase | not a valid rebase flag |
 

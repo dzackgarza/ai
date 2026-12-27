@@ -366,7 +366,7 @@ Evaluate the revised text again after paraphrasing.
 | --- | --- |
 | [Scope and evidence](#scope-and-evidence) | `request` for each proposed action |
 | [Repository intake](#repository-intake) | `repository`, `skill` for each selected skill |
-| [Packages and privileges](#packages-and-privileges) | `install`, `command` |
+| [Packages](#packages-and-privileges) and [command privileges](#command-privileges) | `install`, `command` |
 | [File changes](#file-and-history-constraints) | `edit`, `delete`, `vendorChange` |
 | [Work obligations](#work-obligations) | `brokenTool`, `externalEvent` |
 | [Git delivery](#git-delivery) | `gitUpdate`, `concurrentWork`, `commit`, `hookChange`, `issueEdit` |
@@ -431,16 +431,19 @@ Before starting work in any repo:
 
 ## Packages and privileges
 
-- **Packages & privileges:** Use `sudo -n` for privileged commands within the assigned task, including system package operations. The host’s sudo rules grant standing approval for commands that run without a password. If authentication is required, give me the exact command for a separate terminal. `!` cannot run interactive `sudo`. Prefer `uvx`/`bunx`. Download or build system tools from source only when neither temporary execution nor a system package exists. Add repo-local dependencies via `uv`/`bun` in the managed venv and commit manifests and lockfiles, including dev and test dependencies.
-- `bun`/`uv` manage packages; `uvx`/`bunx` run one-off tools (`cc-safety-net` blocks `npm`, `pip`, `pip3`).
+Use `uv` or `bun` for project dependencies in the managed environment. Commit manifests and lockfiles, including dev and test dependencies. Prefer `uvx` or `bunx` for one-off tools. Download or build a system tool from source only when neither temporary execution nor a system package is available.
+
+### Command privileges
+
+Use `sudo -n` for privileged commands within the assigned task, including system package operations. The host’s sudo rules grant standing approval for commands that run without a password. If authentication is required, give me the exact command for a separate terminal. `!` cannot run interactive `sudo`.
 
 ## File and history constraints
 
 For a removal, delete the material completely. Keep explanations in Git history and omit references to it from the result, commit and reply.
 
 - **Formatter output is canonical:** re-stage and commit hook rewrites; never amend away, restore, or tune formatter config.
-- Destructive git ops (`checkout --`, `reset --hard`, `restore`, `stash`, `clean`, history rewrites) run only when literally asked (`cc-safety-net` blocks them). When an uncommitted edit blocks an update of the checkout, commit that edit as it is, then merge the remote `main`; do not stop and do not ask me.
-- Deletions go through `trash <path>` (`cc-safety-net` blocks `rm`, `find -delete`); stop and tell me if `trash` is missing.
+- A Git operation that can discard work or rewrite history requires my literal request. When an uncommitted edit blocks an update, commit that edit as it is, then merge the remote `main` without waiting for confirmation.
+- Use `trash <path>` for authorized deletions. Stop the deletion and tell me if `trash` is missing.
 - **No upstream PRs.** A change that a third-party dependency or vendored library needs goes into a `dzackgarza` fork of it, or is absorbed into my repository. Pick the one that fits; this is not a question for me. Never open a pull request against an upstream or third-party repository, and never offer one as an option in a plan, an escalation or a decision put to me.
 - Edit JSON/YAML with `jq`, `yq`, or a script, never by hand.
 - **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
@@ -470,7 +473,7 @@ Use `recording` before evaluating sound. Supply `nativeListeningSucceeded` for t
 
 Route `skill` for each selection. Read it silently once at the point of use. References provide detail. Preserve the assignment and its independent acceptance requirements when applying a skill.
 
-`~/ai/opencode/skills` is the assembled `skills` vault. Prefer `skill-cli` over harness skill tools: `skill-cli list [--descriptions]`, `skill-cli get NAME` (exact name or qualified path; prints absolute path to read with file tools; misses suggest near matches), `skill-cli --help`. If missing, run `just install` in `~/ai`. Never run system `skill` (it signals processes).
+`~/ai/opencode/skills` is the assembled vault. Use `skill-cli list --descriptions` for discovery. `skill-cli get NAME` accepts an exact name or qualified path and prints the absolute path to read. A miss suggests near matches. If `skill-cli` is missing, put `cliAvailable` in `guide.no` and resubmit the `skill` step. The system `skill` command signals processes.
 
 ## Activity vocabulary
 
@@ -810,7 +813,7 @@ After integration and any hooks that can change the result, check review and acc
 - Reuse one checkout per repo. Workers remove their own clones/worktrees once committed and verified pushed (`trash` + `git worktree prune`), and prune merged branches locally and remotely. Check clone/worktree leaks:
 
 ```bash
-find / -xdev -name .git -prune -printf '%h\n' 2>/dev/null | sed -E 's/-[^/]*$//' | sort | uniq -c | sort -rn | head
+fd --hidden --no-ignore --one-file-system --prune --case-sensitive --glob .git / | sed -E 's@/\.git/?$@@; s/-[^/]*$//' | sort | uniq -c | sort -rn | head
 git -C <repo> worktree list
 ```
 

@@ -69,14 +69,14 @@ Problem → canonical system convention.
 |---------|-----------|
 | Bespoke config format choice | **TOML.** All bespoke project configs are TOML, parsed with a real TOML parser — never hand-rolled INI/regex parsing, never JSON/YAML for new bespoke configs. Use Python's `tomllib` (read) or `tomli-w`/`tomlkit` (write). |
 | Config file location | **XDG-compliant paths.** Configs live under `~/.config/<app>/`, not as sidecar files attached to repos (which are just clutter). |
-| Task runner | **justfile** ([[justfile/SKILL|justfile]] skill). Never Makefiles, `npm run`, `bun run`, or other ad-hoc runners unless absolutely required by an external constraint — and even then minimize their use so as not to confuse the single-runner convention. |
+| Task runner | **justfile** ([[justfile/SKILL|justfile]] skill). Use another runner only where an external constraint requires it. Keep that exception as narrow as possible. |
 | Interactive wizards / prompts | **gum.** Any interactive CLI prompt, confirmation, selection, spinner, or wizard — use `gum`. |
 | Search / filtering UX | **fzf.** Fuzzy search and interactive filtering of any list. |
 | User-facing desktop menus | **dmenu / rofi.** Launchers, quick-select menus, and desktop-issued prompts. |
 | Desktop app built from one of the owner's repositories | **Self-updating launcher.** The menu entry runs a launcher in the checkout. The launcher compares a source fingerprint with the last build, rebuilds when they differ, and then starts the app (example: `scripts/desktop/zettlr-pandoc-boot` in Zettlr-pandoc-mathjax). A static installed copy is a defect. Installing or reinstalling is never a manual step, an owner action, or a blocker. |
 | Desktop widgets | **ags.** Bars, panels, system tray, and persistent desktop widgets. |
 | JS-based projects | **bun.** Runtime and package execution for any JavaScript/TypeScript project. |
-| JS dependency management | **pnpm.** Never `npm`. Install deps and run scripts via `pnpm`. |
+| JS dependency management | Install dependencies and run scripts with `pnpm`. |
 | Nontrivial CLIs | **Python** ([[writing-scripts-and-cli-interfaces/SKILL|writing-scripts-and-cli-interfaces]] skill). Build command-line tools in Python, not shell, once the task outgrows a one-liner. |
 | Memory | **agent-memory** ([[agent-memory/SKILL|agent-memory]] skill). Store reusable knowledge in the central vault. |
 | Plans | Select the work-unit issue with itree. Use Spec Kit to write its plan and tasks on the issue. |

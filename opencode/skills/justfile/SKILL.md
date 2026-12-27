@@ -37,7 +37,7 @@ The owner uses it to direct agent work into one workflow:
 
 A commit is one complete task. When a task does not pass its checks after a large effort,
 the task is too large: a new planning agent divides it, and the implementing agent does
-not. `AGENTS.global.md`, *Git delivery*, gives the full rule.
+not. [Git delivery](../../../docs/operating-constraints.md#git-delivery) gives the full rule.
 
 Agents did not stay in this workflow when each recipe was public. An agent ran a suite, a
 linter, a build or a hook recipe by hand, read the output, and ran it again. Three results
@@ -112,13 +112,6 @@ A public recipe has each of these properties:
 A recipe without one of these properties is private. This includes a suite, a regression
 run, a run of each test in a directory, a formatter, and a static check that reports form
 or debt.
-
-The `PreToolUse` hook `~/ai/hooks/just-privacy.py` enforces `[private]` recipe visibility
-in Claude Code and Codex. `cc-safety-net` (`cc-safety-net@latest` in OpenCode plus
-`~/.cc-safety-net/rules/manual-builds` and `manual-build-tools`) blocks private lifecycle
-recipes (`test`, `test-ci`, `test-prepare`, `test-commit`, `test-push`, `build`,
-`build-server`, `install`, `ambient`) and direct manual build, test, and lint commands
-across harnesses. The denial is the intended result, not an obstacle. After a denial:
 
 | The agent wants | The agent does |
 | --- | --- |
