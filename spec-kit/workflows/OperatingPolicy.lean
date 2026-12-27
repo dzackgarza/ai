@@ -1250,6 +1250,12 @@ def evaluate (request : Lean.Json) : IO Unit := do
     | [("rubric", value)] =>
       let r : Estimation.Rubric ← IO.ofExcept (Lean.fromJson? value)
       IO.println r.result.compress
+    | [("predict", value)] =>
+      let h : Estimation.History ← IO.ofExcept (Lean.fromJson? value)
+      IO.println (Lean.toJson (← IO.ofExcept h.predict)).compress
+    | [("backtest", value)] =>
+      let h : Estimation.History ← IO.ofExcept (Lean.fromJson? value)
+      IO.println (← IO.ofExcept h.backtest).compress
     | [("estimate", value)] =>
       IO.println (← IO.ofExcept (Estimation.estimate Assignment.result value)).compress
     | [("assignment", value)] =>

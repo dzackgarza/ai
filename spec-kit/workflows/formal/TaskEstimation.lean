@@ -99,12 +99,72 @@ def Profile.band : Profile → Band
   | .crossModuleAmbiguousCostlyCheck => .high
   | .criticalBroadOrExpensiveFailure => .critical
 
+structure Factors where
+  coupling : Rating
+  difficulty : Rating
+  ambiguity : Rating
+  drift : Rating
+  verificationBurden : Rating
+  deriving FromJson, ToJson
+
+attribute [-instance] instFromJsonFactors
+instance : FromJson Factors := closedRecord instFromJsonFactors
+
+def level : Rating → Nat
+  | .low => 0
+  | .moderate => 1
+  | .high => 2
+
+def Factors.total (f : Factors) : Nat :=
+  level f.coupling + level f.difficulty + level f.ambiguity + level f.drift +
+    level f.verificationBurden
+
+theorem total_le_ten (f : Factors) : f.total ≤ 10 := by
+  have limit (r : Rating) : level r ≤ 2 := by cases r <;> decide
+  unfold Factors.total
+  have := limit f.coupling
+  have := limit f.difficulty
+  have := limit f.ambiguity
+  have := limit f.drift
+  have := limit f.verificationBurden
+  omega
+
+def Band.lower : Band → Nat
+  | .trivial => 0
+  | .small => 21
+  | .moderate => 41
+  | .high => 61
+  | .critical => 81
+
+def Band.width (b : Band) : Nat := if b == .trivial then 20 else 19
+
+def interpolate (b : Band) (t : Nat) : Nat :=
+  b.lower + (b.width * t + 5) / 10
+
+theorem interpolate_mono (b : Band) {x y : Nat} (h : x ≤ y) :
+    interpolate b x ≤ interpolate b y := by
+  cases b <;> simp [interpolate, Band.width] <;> omega
+
+def points (b : Band) (f : Factors) : Fin 101 :=
+  ⟨interpolate b f.total, by
+    have := total_le_ten f
+    cases b <;> simp [interpolate, Band.width, Band.lower] <;> omega⟩
+
+theorem points_band (b : Band) (f : Factors) : band (points b f) = b := by
+  have := total_le_ten f
+  cases b <;> simp [band, points, interpolate, Band.width, Band.lower] <;>
+    repeat' first | rfl | omega | split
+
+theorem points_mono (b : Band) (x y : Factors) (h : x.total ≤ y.total) :
+    (points b x).val ≤ (points b y).val := interpolate_mono b h
+
 structure Rubric where
   profile : Profile
   rationale : String
   scope : Scope
   exposure : Exposure
   childDrift : List Rating
+  factors : Option Factors := none
   deriving FromJson, ToJson
 
 attribute [-instance] instFromJsonRubric
@@ -117,11 +177,18 @@ instance : FromJson Rubric where
 def Rubric.result (x : Rubric) : Json :=
   let scores := (List.finRange 101).filter fun s => band s == x.profile.band
   let drift := x.childDrift.foldl worst x.exposure.drift
-  Json.mkObj [("basis", toJson x), ("band", toJson x.profile.band),
-    ("lower", toJson (scores.head?.map Fin.val)), ("upper", toJson (scores.getLast?.map Fin.val)),
-    ("exampleRoutes", toJson (scores.map exampleRoute).eraseDups),
+  let b := x.profile.band
+  let base := Json.mkObj [("basis", toJson x), ("band", toJson b),
+    ("lower", toJson b.lower), ("upper", toJson (b.lower + b.width)),
     ("size", toJson x.scope.size), ("batching", toJson x.scope.size.dispatch),
     ("issueDrift", toJson drift), ("review", review drift)]
+  match x.factors with
+  | none => base.setObjVal! "exampleRoutes" (toJson (scores.map exampleRoute).eraseDups)
+  | some f =>
+    let s := points b f
+    let (model, effort) := exampleRoute s
+    ((base.setObjVal! "factorTotal" (toJson f.total)).setObjVal! "points" (toJson s.val)).setObjVal!
+      "exampleRoute" (Json.mkObj [("model", toJson model), ("effort", toJson effort)])
 
 /-- Bounds on strong-model tokens per comparable unit, including verification. -/
 structure Reference where
@@ -195,13 +262,124 @@ def compareCosts (a n : Nat) (d s : Range) : Json :=
     ("withinTenthThroughout", toJson (decide (10 * s.upper ≤ d.lower))),
     ("withinTenthSomewhere", toJson (decide (10 * s.lower ≤ d.upper)))]
 
+structure Cohort where
+  model : String
+  harness : String
+  family : String
+  deriving DecidableEq, FromJson, ToJson
+
+attribute [-instance] instFromJsonCohort
+instance : FromJson Cohort := closedRecord instFromJsonCohort
+
+def Rubric.key (r : Rubric) :=
+  (r.scope.size, r.childDrift.foldl worst r.exposure.drift, r.profile.band,
+    r.factors.map (fun f => (points r.profile.band f).val))
+
+structure Attempt where
+  id : String
+  task : String
+  cohort : Cohort
+  tokens : Nat
+  accepted : Bool
+  rubric : Option Rubric := none
+  deriving FromJson, ToJson
+
+attribute [-instance] instFromJsonAttempt
+instance : FromJson Attempt := closedRecord instFromJsonAttempt
+
+structure History where
+  source : String
+  target : String
+  cohort : Cohort
+  attempts : List Attempt
+  rubric : Option Rubric := none
+  deriving FromJson, ToJson
+
+attribute [-instance] instFromJsonHistory
+instance : FromJson History := closedRecord instFromJsonHistory
+
+def History.training (h : History) : List Attempt :=
+  h.attempts.filter fun a => a.cohort == h.cohort && a.task != h.target &&
+    a.rubric.map Rubric.key == h.rubric.map Rubric.key
+
+theorem eligible_iff (h : History) (a : Attempt) :
+    a ∈ h.training ↔ a ∈ h.attempts ∧ a.cohort = h.cohort ∧ a.task ≠ h.target ∧
+      a.rubric.map Rubric.key = h.rubric.map Rubric.key := by
+  simp [History.training, and_assoc]
+
+structure Prediction where
+  reference : Reference
+  medianTokens : Nat
+  totalTokens : Nat
+  accepted : Nat
+  attempts : Nat
+  tasks : Nat
+  deriving ToJson
+
+def History.predict (h : History) : Except String Prediction := do
+  let c := h.cohort
+  if [h.source, h.target, c.model, c.harness, c.family].any (·.trimAscii.isEmpty) then
+    throw "Name the source, target, model, harness and task family"
+  if h.attempts.any (fun a => a.tokens == 0 || a.id.trimAscii.isEmpty || a.task.trimAscii.isEmpty) then
+    throw "Expected named attempts with positive measured token counts"
+  let ids := h.attempts.map (·.id)
+  if ids.eraseDups.length != ids.length then throw "Duplicate attempt ID"
+  let rows := h.training
+  let costs := (rows.map (·.tokens)).mergeSort
+  let some lo := costs.head? | throw "No comparable attempts outside the target task"
+  let n := costs.length
+  let median := (costs[(n-1)/2]! + costs[n/2]!) / 2
+  return {
+    reference := ⟨h.source, "attempt", 1, lo, costs.getLast!⟩
+    medianTokens := median
+    totalTokens := costs.sum
+    accepted := rows.countP (·.accepted)
+    attempts := n
+    tasks := (rows.map (·.task)).eraseDups.length }
+
+private def calibrationCheck : Bool :=
+  let c : Cohort := ⟨"model", "harness", "family"⟩
+  let f : Factors := ⟨.moderate, .moderate, .moderate, .moderate, .moderate⟩
+  let r : Rubric := ⟨.multiStepCoordination, "fixture", .severalFilesInSubsystem,
+    .checkableReuseFailsFast, [], some f⟩
+  let a : Attempt := ⟨"1", "first", c, 100, true, some r⟩
+  let rows := [a, { a with id := "2", task := "second", tokens := 300, accepted := false },
+    { a with id := "3", task := "target", tokens := 999 },
+    { a with id := "4", cohort := { c with model := "other" } },
+    { a with id := "5", cohort := { c with harness := "other" } },
+    { a with id := "6", rubric := some { r with factors := some { f with drift := .high } } }]
+  let h : History := ⟨"fixture", "target", c, rows, some r⟩
+  match h.predict with
+  | .error _ => false
+  | .ok p => p.attempts == 2 && p.accepted == 1 && p.medianTokens == 200 &&
+    p.reference.lower == 100 && p.reference.upper == 300 &&
+    { h with attempts := a :: rows }.predict.toOption.isNone &&
+    { h with attempts := [] }.predict.toOption.isNone
+
+#guard calibrationCheck
+
+def History.backtest (h : History) : Except String Json := do
+  let p ← h.predict
+  let test := h.attempts.filter fun a => a.task == h.target && a.cohort == h.cohort &&
+    a.rubric.map Rubric.key == h.rubric.map Rubric.key
+  if test.isEmpty then throw "No held-out observations for this target"
+  let errors := test.map fun a => (a.tokens - p.medianTokens) + (p.medianTokens - a.tokens)
+  let losses := test.map fun a =>
+    (if a.accepted then p.attempts - p.accepted else p.accepted) ^ 2
+  let covered := test.countP fun a => p.reference.lower ≤ a.tokens && a.tokens ≤ p.reference.upper
+  return Json.mkObj [("target", toJson h.target), ("prediction", toJson p),
+    ("tested", toJson test.length), ("covered", toJson covered),
+    ("absoluteTokenErrors", toJson errors), ("brierNumerator", toJson losses.sum),
+    ("brierDenominator", toJson (test.length * p.attempts ^ 2))]
+
 structure Input where
   size : Option Size := none
   rubric : Option Rubric := none
-  complexity : Rating
-  drift : Rating
-  ambiguity : Rating
-  direct : Reference
+  complexity : Option Rating := none
+  drift : Option Rating := none
+  ambiguity : Option Rating := none
+  direct : Option Reference := none
+  history : Option History := none
   contextTokens : Nat
   delegation : Option Delegation := none
   assignment : Option Assignment := none
@@ -214,11 +392,24 @@ def Reference.check (r : Reference) : Except String Unit := do
 
 def estimate (route : Assignment → Json) (j : Json) : Except String Json := do
   let x ← (closedRecord instFromJsonInput).fromJson? j
-  x.direct.check
-  if x.contextTokens == 0 || x.direct.lower == 0 then throw "Expected positive task and context sizes"
-  let d := x.direct.total
+  let (complexity, drift, ambiguity) ← match x.rubric.bind (·.factors), x.complexity, x.drift, x.ambiguity with
+    | some f, none, none, none => pure (f.coupling, f.drift, f.ambiguity)
+    | none, some c, some d, some a => pure (c, d, a)
+    | _, _, _, _ => throw "Supply either rubric factors or the three assignment ratings"
+  let (direct, basis) ← match x.direct, x.history with
+    | some r, none => pure (r, j)
+    | none, some h => do
+      if h.rubric.isSome then throw "Supply the target rubric once on the estimate"
+      let p ← { h with rubric := x.rubric }.predict
+      let summary := Json.mkObj [("target", toJson h.target), ("cohort", toJson h.cohort),
+        ("prediction", toJson p)]
+      pure (p.reference, j.setObjVal! "history" summary)
+    | _, _ => throw "Supply either a direct reference or historical attempts"
+  direct.check
+  if x.contextTokens == 0 || direct.lower == 0 then throw "Expected positive task and context sizes"
+  let d := direct.total
   let endpoint (tokens : Nat) := toJson (Estimate.mk tokens x.contextTokens)
-  let mut result := Json.mkObj [("basis", j), ("lower", endpoint d.lower), ("upper", endpoint d.upper),
+  let mut result := Json.mkObj [("basis", basis), ("lower", endpoint d.lower), ("upper", endpoint d.upper),
     ("supervisionBudget", toJson (Range.mk (d.lower / 10) (d.upper / 10))),
     ("spansContexts", toJson (if d.lower > x.contextTokens then "always"
       else if d.upper > x.contextTokens then "sometimes" else "never"))]
@@ -230,9 +421,9 @@ def estimate (route : Assignment → Json) (j : Json) : Except String Json := do
     if a.estimate.isSome || a.complexity.isSome || a.drift.isSome || a.ambiguity.isSome then
       throw "Supply ratings and token estimates only on the estimate"
     let dispatch := fun tokens => route { a with
-      complexity := some x.complexity
-      drift := some x.drift
-      ambiguity := some x.ambiguity
+      complexity := some complexity
+      drift := some drift
+      ambiguity := some ambiguity
       estimate := some ⟨tokens, x.contextTokens⟩ }
     let lo := dispatch d.lower
     let hi := dispatch d.upper

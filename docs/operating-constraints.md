@@ -135,8 +135,10 @@ jq -n '[
   {estimate:{
     rubric:{profile:"multiStepCoordination",scope:"severalFilesInSubsystem",
       exposure:"checkableReuseFailsFast",childDrift:[],
+      factors:{coupling:"moderate",difficulty:"moderate",ambiguity:"low",
+        drift:"low",verificationBurden:"moderate"},
       rationale:"Two modules share one fixture. Each mismatch breaks the fixture test."},
-    complexity:"moderate",drift:"low",ambiguity:"low",contextTokens:15000,
+    contextTokens:15000,
     assignment:{first:{bucket:"prototypeInterface",operation:"implement"},
       mode:"spike",continuing:false},
     direct:{source:"Example A",unit:"module",count:2,lower:5000,upper:9000},
@@ -153,7 +155,7 @@ effort pair. The band boundaries are 20, 40, 60 and 80. The example model
 table changes after 20, 45, 65, 80 and 90. This lookup makes no dispatch.
 
 Pass `rubric` alone or inside `estimate`. Choose the closest profile and
-explain the choice. The result gives every compatible historical route.
+explain the choice. Without factors the result gives every compatible historical route.
 
 | Profile | Points |
 | --- | --- |
@@ -162,6 +164,25 @@ explain the choice. The result gives every compatible historical route.
 | `multiStepCoordination` | 41–60 |
 | `crossModuleAmbiguousCostlyCheck` | 61–80 |
 | `criticalBroadOrExpensiveFailure` | 81–100 |
+
+For one score, rate the five factors before seeing the outcome.
+
+| Factor | Low (0) | Moderate (1) | High (2) |
+| --- | --- | --- | --- |
+| Coupling | Local change | Linked components | Coordination across owners |
+| Difficulty | Known procedure | Adapt a known method | New technical reasoning |
+| Ambiguity | Choices settled | Sources settle gaps | Material choices open |
+| Drift | One clear objective | Several recoverable handoffs | Competing objectives or weak scope checks |
+| Verification burden | Direct check | Several independent checks | Expensive semantic review |
+
+The initial rule gives each factor one fifth of the weight. These are
+policy weights. The benchmark below supplies no factor ratings. For total
+`t` and inclusive band endpoints `L` and `U`, compute
+`L + floor(((U - L) * t + 5) / 10)`. This rounds ties upward. The worked
+example has total 3 and score 47. Increasing a rating can only maintain or
+raise the score within the selected band. The workflow reads coupling as
+complexity and reuses drift and ambiguity. Omit the separate assignment
+ratings when supplying factors.
 
 Use the [issue rubric](../opencode/skills/label-routing/SKILL.md) for
 `scope` and `exposure`. A `focusedEdit` has one file and adds no surface
@@ -192,7 +213,55 @@ numerator by the returned denominator. For the example the expected range
 is 3,300 to 5,500 tokens. Savings require strictly lower expected cost.
 The supervision target permits up to one tenth of direct cost. Each test
 reports whether it holds throughout the two ranges and whether it holds
-for at least one pair of costs.
+for at least one pair of costs. These comparisons assume the supplied
+ranges. Historical extremes can miss future costs.
+
+#### Predicting from past attempts
+
+Pass `predict` a source, a target task ID, a cohort and measured attempts.
+Use one accounting convention and one acceptance check for a cohort.
+Give each independent attempt a unique ID. Include failures. The policy
+matches model, harness and task family and excludes every attempt on the
+target. For rated work, attach the pre-work rubric to the target and to
+each historical attempt. Matching then also requires equal size, issue
+drift, band and computed points when present. Missing matches produce
+an error. Duplicate attempt IDs also produce an error.
+
+The point prediction is the median tokens per attempt, rounded down.
+`accepted / attempts` is the empirical success probability. Each attempt
+has equal weight. The task count shows how many distinct tasks contributed.
+For direct work, replace `direct` with `history` in an estimate. Supply the
+target rubric on the estimate itself. The observed minimum and maximum
+feed both workflow decisions. For delegation, predict on the worker's
+own cohort and use its acceptance counts with the driver's supervision
+costs. The worker and the driver can have different success rates.
+
+Use `backtest` with the same fields to compare predictions with held-out
+attempts. The Brier score is the mean squared error of the predicted
+probability against each binary outcome. Lower is better.
+
+This reproducible check uses three task families from
+[METR Time Horizon 1.0](https://github.com/METR/eval-analysis-public/tree/52cb829c7a2efb2d659285c4b1768d191d97f8d2/reports/time-horizon-1-0).
+It holds out one task at a time. The ten tasks had 76 attempts. The observed
+range covered 62, median absolute error was 55,080 tokens and the Brier
+score was 0.1797. These results apply to GPT-4o on the modular-public
+harness. They measure family-level predictions only.
+
+```sh
+curl -fsSL 'https://raw.githubusercontent.com/METR/eval-analysis-public/52cb829c7a2efb2d659285c4b1768d191d97f8d2/reports/time-horizon-1-0/data/raw/runs.jsonl' | jq -sc '
+  map(select(.model=="gpt_4o" and .scaffold=="modular-public" and .cloned==0
+    and .tokens_count>0 and (.score_binarized==1 or .score_binarized==0)
+    and (.task_family=="debug_small_libs" or .task_family=="interpret_data" or .task_family=="munge_data"))
+    | {id:.run_id,task:.task_id,tokens:(.tokens_count|floor),accepted:(.score_binarized==1),
+       cohort:{model:.model,harness:.scaffold,family:.task_family}})
+  | group_by(.cohort.family) | map(. as $rows | unique_by(.task)[] |
+    {backtest:{source:"METR time-horizon-1-0 52cb829c",target:.task,cohort:.cohort,attempts:$rows}})' | lake env lean -s65536 --run ../OperatingPolicy.lean route |
+jq -s '{
+  tasks:length, attempts:map(.tested)|add, covered:map(.covered)|add,
+  medianAbsoluteError:([.[].absoluteTokenErrors[]]|sort| length as $n | (.[(($n-1)/2|floor)]+.[($n/2|floor)])/2),
+  brier:((map(.tested*.brierNumerator/.brierDenominator)|add) / (map(.tested)|add))
+}'
+```
 
 ## Procedure index
 
