@@ -126,14 +126,19 @@ evidence at the point of use. Reassess if the assigned deliverable changes.
 
 ### Task estimates
 
-From `spec-kit/workflows/formal`, pass either calculation to the policy.
+From `spec-kit/workflows/formal`, pass the calculations to the policy.
 The numbers below illustrate the arithmetic.
 
 ```sh
 jq -n '[
   {score:{points:43,rationale:"Changes two modules and their shared test fixture"}},
   {estimate:{
-    size:"m",complexity:"moderate",drift:"low",ambiguity:"low",contextTokens:15000,
+    rubric:{profile:"multiStepCoordination",scope:"severalFilesInSubsystem",
+      exposure:"checkableReuseFailsFast",childDrift:[],
+      rationale:"Two modules share one fixture. Each mismatch breaks the fixture test."},
+    complexity:"moderate",drift:"low",ambiguity:"low",contextTokens:15000,
+    assignment:{first:{bucket:"prototypeInterface",operation:"implement"},
+      mode:"spike",continuing:false},
     direct:{source:"Example A",unit:"module",count:2,lower:5000,upper:9000},
     delegation:{
       supervision:{source:"Example B",unit:"whole assignment",count:1,lower:800,upper:1000},
@@ -147,11 +152,38 @@ The May 2026 example maps one justified score to a band and a model and
 effort pair. The band boundaries are 20, 40, 60 and 80. The example model
 table changes after 20, 45, 65, 80 and 90. This lookup makes no dispatch.
 
+Pass `rubric` alone or inside `estimate`. Choose the closest profile and
+explain the choice. The result gives every compatible historical route.
+
+| Profile | Points |
+| --- | --- |
+| `boundedEasyCheck` | 0–20 |
+| `localCheapMistakes` | 21–40 |
+| `multiStepCoordination` | 41–60 |
+| `crossModuleAmbiguousCostlyCheck` | 61–80 |
+| `criticalBroadOrExpensiveFailure` | 81–100 |
+
+Use the [issue rubric](../opencode/skills/label-routing/SKILL.md) for
+`scope` and `exposure`. A `focusedEdit` has one file and adds no surface
+or dependency. Other scopes are `fileOrSmallModuleWithTests`,
+`severalFilesInSubsystem`, `selfContainedModule`, `multipleSubsystems`,
+`interfaceFamily` and `exceedsOneUnit`. For exposure, choose
+`checkableReuseFailsFast`, `judgmentWithPartialChecks` or
+`silentFailureWithDownstreamImpact`. Explain downstream reach, silent
+failures, gaps in checks and the risk of reinventing existing work.
+For grouped work, supply child ratings as `low`, `moderate` or `high`.
+The highest exposure determines review. The assignment's `drift` rates
+the risk of losing scope during execution separately.
+
 For an estimate, cite comparable measurements with the model and harness.
+Supply `size` directly when the issue already has a size and you omit the rubric.
 Use the same token accounting for both ranges. Size and ratings describe
 the comparison class. Each reference supplies bounds per unit and a count.
 The two totals fit the assignment's `estimate` field. If the range straddles
 the context limit, the two endpoints can give different workflow decisions.
+Include `assignment` to evaluate both through the policy. Supply the three
+ratings and token inputs once on the estimate. The example routes the
+lower endpoint directly and the upper endpoint through a workflow.
 
 Include `delegation` only for a worker whose usage is free to the driver.
 Count every supervision round and cite the sample behind the acceptance

@@ -38,7 +38,90 @@ def score (j : Json) : Except String Json := do
 
 inductive Size where
   | xs | s | m | l | xl
+  deriving DecidableEq, FromJson, ToJson
+
+inductive Scope where
+  | focusedEdit | fileOrSmallModuleWithTests | severalFilesInSubsystem
+  | selfContainedModule | multipleSubsystems | interfaceFamily | exceedsOneUnit
   deriving FromJson, ToJson
+
+def Scope.size : Scope → Size
+  | .focusedEdit => .xs
+  | .fileOrSmallModuleWithTests => .s
+  | .severalFilesInSubsystem | .selfContainedModule => .m
+  | .multipleSubsystems | .interfaceFamily => .l
+  | .exceedsOneUnit => .xl
+
+def Size.dispatch : Size → String
+  | .xs | .s => "batchIfIndependent"
+  | .m => "singleUnit"
+  | .l => "preferSplit"
+  | .xl => "splitBeforeDispatch"
+
+inductive Exposure where
+  | checkableReuseFailsFast | judgmentWithPartialChecks | silentFailureWithDownstreamImpact
+  deriving FromJson, ToJson
+
+def Exposure.drift : Exposure → Rating
+  | .checkableReuseFailsFast => .low
+  | .judgmentWithPartialChecks => .moderate
+  | .silentFailureWithDownstreamImpact => .high
+
+def worst (x y : Rating) : Rating :=
+  match x, y with
+  | .high, _ | _, .high => .high
+  | .moderate, _ | _, .moderate => .moderate
+  | _, _ => .low
+
+theorem high_iff (xs : List Rating) (r : Rating) :
+    xs.foldl worst r = .high ↔ r = .high ∨ Rating.high ∈ xs := by
+  induction xs generalizing r with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.foldl_cons, ih, List.mem_cons]
+    cases x <;> cases r <;> simp [worst]
+
+def review : Rating → Json
+  | .low => toJson ["standardAgent", "automatedChecks"]
+  | .moderate => toJson ["capableAgent", "reviewWeakSurface"]
+  | .high => toJson ["highestCapability", "semanticReview", "auditExistingConstructions",
+      "serializeSharedDefinitions"]
+
+inductive Profile where
+  | boundedEasyCheck | localCheapMistakes | multiStepCoordination
+  | crossModuleAmbiguousCostlyCheck | criticalBroadOrExpensiveFailure
+  deriving FromJson, ToJson
+
+def Profile.band : Profile → Band
+  | .boundedEasyCheck => .trivial
+  | .localCheapMistakes => .small
+  | .multiStepCoordination => .moderate
+  | .crossModuleAmbiguousCostlyCheck => .high
+  | .criticalBroadOrExpensiveFailure => .critical
+
+structure Rubric where
+  profile : Profile
+  rationale : String
+  scope : Scope
+  exposure : Exposure
+  childDrift : List Rating
+  deriving FromJson, ToJson
+
+attribute [-instance] instFromJsonRubric
+instance : FromJson Rubric where
+  fromJson? j := do
+    let x ← (closedRecord instFromJsonRubric).fromJson? j
+    if x.rationale.trimAscii.isEmpty then throw "Explain the rubric choices"
+    return x
+
+def Rubric.result (x : Rubric) : Json :=
+  let scores := (List.finRange 101).filter fun s => band s == x.profile.band
+  let drift := x.childDrift.foldl worst x.exposure.drift
+  Json.mkObj [("basis", toJson x), ("band", toJson x.profile.band),
+    ("lower", toJson (scores.head?.map Fin.val)), ("upper", toJson (scores.getLast?.map Fin.val)),
+    ("exampleRoutes", toJson (scores.map exampleRoute).eraseDups),
+    ("size", toJson x.scope.size), ("batching", toJson x.scope.size.dispatch),
+    ("issueDrift", toJson drift), ("review", review drift)]
 
 /-- Bounds on strong-model tokens per comparable unit, including verification. -/
 structure Reference where
@@ -99,6 +182,8 @@ theorem target_threshold (a n d s : Nat) (h : a ≤ n) (hs : 0 < s) (target : 10
   rw [saves_iff a n d s h, ← target, ← Nat.mul_assoc, Nat.mul_comm a 10]
   exact Nat.mul_lt_mul_right hs
 
+theorem budget_iff (d s : Nat) : s ≤ d / 10 ↔ 10 * s ≤ d := by omega
+
 def compareCosts (a n : Nat) (d s : Range) : Json :=
   Json.mkObj [
     ("supervision", toJson s),
@@ -111,13 +196,15 @@ def compareCosts (a n : Nat) (d s : Range) : Json :=
     ("withinTenthSomewhere", toJson (decide (10 * s.lower ≤ d.upper)))]
 
 structure Input where
-  size : Size
+  size : Option Size := none
+  rubric : Option Rubric := none
   complexity : Rating
   drift : Rating
   ambiguity : Rating
   direct : Reference
   contextTokens : Nat
   delegation : Option Delegation := none
+  assignment : Option Assignment := none
   deriving FromJson, ToJson
 
 def Reference.check (r : Reference) : Except String Unit := do
@@ -125,15 +212,32 @@ def Reference.check (r : Reference) : Except String Unit := do
     throw "Name the reference and its unit"
   if r.count == 0 || r.lower > r.upper then throw "Invalid count or reversed bounds"
 
-def estimate (j : Json) : Except String Json := do
+def estimate (route : Assignment → Json) (j : Json) : Except String Json := do
   let x ← (closedRecord instFromJsonInput).fromJson? j
   x.direct.check
   if x.contextTokens == 0 || x.direct.lower == 0 then throw "Expected positive task and context sizes"
   let d := x.direct.total
   let endpoint (tokens : Nat) := toJson (Estimate.mk tokens x.contextTokens)
-  let result := Json.mkObj [("basis", j), ("lower", endpoint d.lower), ("upper", endpoint d.upper),
+  let mut result := Json.mkObj [("basis", j), ("lower", endpoint d.lower), ("upper", endpoint d.upper),
+    ("supervisionBudget", toJson (Range.mk (d.lower / 10) (d.upper / 10))),
     ("spansContexts", toJson (if d.lower > x.contextTokens then "always"
       else if d.upper > x.contextTokens then "sometimes" else "never"))]
+  match x.size, x.rubric with
+  | some size, none => result := result.setObjVal! "batching" (toJson size.dispatch)
+  | none, some r => result := result.setObjVal! "rubric" r.result
+  | _, _ => throw "Supply either size or a rubric with structural scope"
+  if let some a := x.assignment then
+    if a.estimate.isSome || a.complexity.isSome || a.drift.isSome || a.ambiguity.isSome then
+      throw "Supply ratings and token estimates only on the estimate"
+    let dispatch := fun tokens => route { a with
+      complexity := some x.complexity
+      drift := some x.drift
+      ambiguity := some x.ambiguity
+      estimate := some ⟨tokens, x.contextTokens⟩ }
+    let lo := dispatch d.lower
+    let hi := dispatch d.upper
+    result := result.setObjVal! "workflow" (Json.mkObj [("lower", lo), ("upper", hi),
+      ("sameDecision", toJson (lo == hi))])
   let some q := x.delegation | return result
   q.supervision.check
   if q.evidence.trimAscii.isEmpty || q.attempts == 0 || q.accepted > q.attempts then

@@ -1247,8 +1247,11 @@ def evaluate (request : Lean.Json) : IO Unit := do
     | [("catalogue", .str "tasks")] => IO.println taskCatalogue.compress
     | [("score", value)] =>
       IO.println (← IO.ofExcept (Estimation.score value)).compress
+    | [("rubric", value)] =>
+      let r : Estimation.Rubric ← IO.ofExcept (Lean.fromJson? value)
+      IO.println r.result.compress
     | [("estimate", value)] =>
-      IO.println (← IO.ofExcept (Estimation.estimate value)).compress
+      IO.println (← IO.ofExcept (Estimation.estimate Assignment.result value)).compress
     | [("assignment", value)] =>
       let a : Assignment ← IO.ofExcept (Lean.fromJson? value)
       IO.println a.result.compress
