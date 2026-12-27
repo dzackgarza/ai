@@ -23,7 +23,11 @@ Describe the [operations](docs/operating-constraints.md#procedure-index) in `con
 
 ```sh
 cd ~/ai/spec-kit/workflows/formal
-jq -n '[{context:{first:"request",yes:["namedByRequest"],no:[]}},{assignment:{first:"rewrite",rest:["implement"]}},{activities:{operations:["agentText","workflow"]}}]' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+jq -n '[
+  {context:{first:"request",yes:["namedByRequest"],no:[]}},
+  {assignment:{first:{bucket:"turnFindingsIntoRules",operation:"implement",target:"editWorkflow"}}},
+  {activities:{operations:["agentText","workflow"]}}
+]' | lake env lean -s65536 --run ../OperatingPolicy.lean route
 ```
 
 ## Questions
@@ -32,14 +36,16 @@ Answer the literal question in the first sentence. Read a short follow-up agains
 
 ## Spec Kit workflows
 
-Use `Policy.Assignment.dispatch` for the whole assignment. Use [native intake](spec-kit/workflows/formal/Intake.lean) for software stage selection. Read the [workflow obligations](docs/operating-constraints.md#workflow-obligations) and [runbook](spec-kit/workflows/README.md) when starting or resuming a run. Initialize missing Spec Kit infrastructure. Follow the [workflow laws](docs/workflow-laws.md).
+Before setting up Spec Kit, give `Policy.Assignment.dispatch` the [tasks and operations](docs/operating-constraints.md#task-routing) in the whole assignment. Cleaning files is routine even when there are many files. Building a tool to clean them is a separate task. For `observe`, inspect the work or estimate the named fields yourself. Use the destinations and checkpoint in `ready`.
+
+Only initialize Spec Kit for work that needs a run. Read the [workflow obligations](docs/operating-constraints.md#workflow-obligations) and [runbook](spec-kit/workflows/README.md) when starting or resuming one. Use [native intake](spec-kit/workflows/formal/Intake.lean) for software stage selection. Follow the [workflow laws](docs/workflow-laws.md).
 
 | Input or result | Owner |
 | --- | --- |
-| `editWorkflow` | Workflow definitions, execution programs, formal sources and runbook. Verify meaning and diff. |
-| `editCheck` | Justfiles, hooks, CI, linters, QC configuration and their scripts and tests. Run the focused test. |
-| `Scope` | Small means under about 50 changed lines. Content includes wording and citation placement. Bounded means specific, unambiguous and obviously needs no spec. Disproportionate means orders of magnitude. |
-| `direct` | Verify the diff. Use [Git delivery](#git-delivery) without a run or reviewer. |
+| `target: "editWorkflow"` | Workflow definitions, execution programs, formal sources and runbook. Verify meaning and diff. |
+| `target: "editCheck"` | Justfiles, hooks, CI, linters, QC configuration and their scripts and tests. Run the focused test. |
+| `run` | Existing run ID for that task. Keep its workflow and checkpoint. |
+| `direct` | Verify the requested result and any diff. Use [Git delivery](#git-delivery) without a run or reviewer. |
 | `owner-sdd` | [Software and infrastructure](spec-kit/workflows/owner-sdd.yml) |
 | `source-transfer` | [Source transformation](spec-kit/workflows/source-transfer.yml) |
 | `mathematical-monograph` | [Monograph development](spec-kit/workflows/mathematical-monograph.yml) |

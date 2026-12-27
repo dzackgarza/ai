@@ -22,16 +22,12 @@ the diff and the run record. Never supply an intended verdict as evidence.
 | `continuation` | List of true `WorkFact` values | Next action for the open assignment |
 | `publication` | List of true `PublicationFact` values | Publication destination |
 | `question` | `Exchange` | Response obligation |
-| `assignment` | `Assignment` with a first task and any remaining tasks | Workflow ID, intake choice, required inputs and Git checkpoint owner |
+| `catalogue` | `"tasks"` | [Task names, operations, outcomes and possible routes](#task-routing) |
+| `assignment` | [`Assignment`](#task-routing) with `first` and optional `rest` | Missing observations or selected workflows, intake, inputs, existing runs and Git checkpoint |
 | `intake` | `assigned` and the native [observation](../spec-kit/workflows/formal/Intake.lean) | Earliest applicable software stage |
 | `review` | `ReviewRecord` with [scored findings](#workflow-obligations) | Review action, reviewer and disposition of each current finding |
 | `report` | `Report` | Whether to ask the owner and whether to send a message |
 | `failure` | `evidence` from `FailureEvidence` and `diagnosisOnly` | Action justified by the observed failure |
-
-Supply the complete change set when using diff size. Each edit gives its kind,
-additions and deletions. Omit the change set before a diff exists. The two optional
-scope exceptions require evidence about the whole assignment. A relocation must
-preserve meaning, including the placement of citations relative to the text.
 
 To check the installed source exports from `~/ai/spec-kit/workflows/formal`, run
 
@@ -50,6 +46,83 @@ and no failure. The proofs cover the declared workflow semantics. The truth
 of observations, external program results and agent judgments remains an input.
 
 For `continuation` and `publication`, omitted facts are false. Establish them before routing. Use `verified` only for the whole assignment with its required acceptance evidence. Check every touched repository for `allLanded` and `untrackedResolved`. A repository with no applicable task or file satisfies that particular condition. Preserve unrelated work. Use `overBudget` for an implementation task past its planned budget, `requiresOwner` for the result of `Report.needed` and `eventDue` for an outstanding event you own. A pause must come from the owner.
+
+### Task routing
+
+Use [`Task.tree`](../spec-kit/workflows/formal/TaskRouting.lean) through
+`Policy.Assignment.dispatch` before setting up Spec Kit or requesting review.
+Choose the result the owner asked for. Cleaning a directory and building a
+program to keep it clean have different completion conditions.
+
+From `~/ai/spec-kit/workflows/formal`, list the accepted names or route a task.
+
+```sh
+jq -n '{catalogue:"tasks"}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+jq -n '{assignment:{first:{bucket:"cleanUpFilesAndReclaimSpace",operation:"operate"}}}' |
+  lake env lean -s65536 --run ../OperatingPolicy.lean route
+```
+
+Put one task in `first` and the remaining tasks in `rest`, in order. Each
+task has a `bucket` and an `operation`. Repeat a bucket for separate results,
+such as repair and verification. The catalogue gives the default routes for
+each bucket. The operation can refine them. A request for an explanation
+does not assign the work it describes.
+
+- Supply `target` only when the requested artifact has a specific owner.
+  For example, a Lean change to a workflow definition has `target:"editWorkflow"`.
+  For a mathematical assignment, distinguish establishing the statement
+  from settling the approved proposition. When asked for `approvedStatement`,
+  check the exact task IDs and revision against the completed statement run.
+- Give `run` on each task already bound to a native run. Read its ID from
+  the work record. A small remaining edit still belongs to that run.
+  For `executePlan` or `resumeAndFinishWork`, recover the original tasks in
+  `rest` or supply their run. Keep unrelated assignments separate.
+
+Read `tasks` for the expected results and each part's decision. Only `ready`
+gives the destinations, existing runs and shared checkpoint. For `observe`,
+the agent inspects the work and supplies the named fields. Give known
+facts together. Estimate missing values yourself. Skip ratings for work
+the tree already resolved.
+
+#### Evidence for a conditional task
+
+Assess the whole assignment before starting. A bounded directive names the
+change and its acceptance condition and leaves no material design choice.
+Use `boundedOwnerDirectiveNeedsNoSpec` for that case. For example, restoring
+a widget to a known layout can be checked against the reference image.
+Use `disproportionateWorkflowCost` when the workflow costs orders of magnitude
+more than the work.
+Supply `changes` only for a complete diff. Give the `kind`, `additions`
+and `deletions` for each edit. Small means
+under 50 additions and deletions combined. A formatting change or relocation
+preserves content and behavior, including the placement of citations.
+
+| Field | Observation or estimate |
+| --- | --- |
+| `mode` | `preparation` sets up later work. A `spike` tests feasibility. An `mvp` delivers a minimal usable product. Use `maintenance` for existing behavior, `development` for new capability and `longTail` for work across milestones. |
+| `continuing` | True if this assignment spans successive deliveries. A change in an old repository can still be a one-off. |
+| `complexity` | Rate the interactions among components, dependencies, owners and verification steps. |
+| `drift` | Rate the risk of losing the original scope through handoffs, competing objectives or weak acceptance checks. |
+| `ambiguity` | Rate the material choices left open by the request and its sources. |
+| `specification` | `absent` means no governing spec. A `partial` spec leaves behavior or acceptance open. A `detailed` spec settles both for this task. |
+| `estimate` | Give positive `taskTokens` for the whole job, including investigation, implementation and verification, and `contextTokens` for one usable agent context. |
+
+Use `low` for a local, clear or easily checked result on the relevant scale,
+`moderate` for interactions the agent can resolve from available sources
+and `high` for substantial coordination, scope risk or unresolved choices.
+For example, estimate a disposable, one-session interface experiment with
+
+```sh
+jq -n '{assignment:{
+  first:{bucket:"prototypeInterface",operation:"implement"},
+  mode:"spike",continuing:false,drift:"low",
+  estimate:{taskTokens:6000,contextTokens:32000}
+}}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+```
+
+The tree selects a workflow only where the task needs one. Direct work
+still needs the applicable checks, permission for each operation and
+evidence at the point of use. Reassess if the assigned deliverable changes.
 
 ## Procedure index
 
@@ -102,11 +175,17 @@ that it is false. Contradictory facts and facts from other rules are errors.
 For example, run this mixed assignment from the formal package.
 
 ```sh
-jq -n '{context:{first:"commit",assignment:{first:"editWorkflow",rest:["implement"],changes:[{kind:"implementation",additions:120,deletions:0}]},yes:["namedByRequest"],no:["privateMessage","includedScriptedRoute","separatelyBilled"]}}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+jq -n '{context:{
+  first:"commit",assignment:{
+    first:{bucket:"turnFindingsIntoRules",operation:"implement",target:"editWorkflow"},
+    rest:[{bucket:"specifyFeature",operation:"design"}],
+    changes:[{kind:"implementation",additions:120,deletions:0}]},
+  yes:["namedByRequest"],no:["privateMessage","includedScriptedRoute","separatelyBilled"]
+}}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
 ```
 
-The result is `restricted` with `advanceWorkflow`. The software work puts
-the checkpoint under workflow control even though editing the workflow
+The result is `restricted` with `advanceWorkflow`. The feature specification
+puts the shared checkpoint under workflow control. Editing the workflow
 alone qualifies for direct delivery. On a direct assignment, the router
 derives documentation status from all changed paths. Select the publication
 destination separately.
@@ -443,9 +522,9 @@ On intermittent test timeouts, check system load (`uptime`, `top`, `ps`) first; 
 
 ## Workflow obligations
 
-The global assignment rules apply in every repository, including diagnosis, research, reviews, documentation and policy edits. A pure question needs only its answer. Use the direct route for workflow definitions, their runbook and their execution programs, including `scripts/speckit-flow` and `spec-kit/workflows/`. Repairing a workflow must never require running that workflow.
+Apply [task routing](#task-routing) in every repository. A pure question needs only its answer. For each assignment, act on the destinations in `ready`. Only an assigned workflow needs Spec Kit setup and its reviews. An existing run retains its acceptance conditions and checkpoint.
 
-The recipe and check exemption applies at any size, including the tools' own scripts and tests. Decide it without asking for confirmation or starting a precautionary run. For triviality, any one scope criterion suffices. Rewording reader-facing prose and moving its citations count as content changes. A disproportionate cost includes an 80k-token review of a one-line edit.
+Use `editWorkflow` for workflow definitions, their runbook and execution programs, including `scripts/speckit-flow` and `spec-kit/workflows/`. Repairing a workflow must never require running it. Use `editCheck` for recipes, hooks, CI, linters, QC configuration and their scripts and tests. These targets apply at any size. The small change, unchanged content, bounded directive and disproportionate cost exceptions apply to conditional work. A required workflow can have a very small first diff.
 
 Use `SPECKIT_TRIVIAL=1` for direct commits and pushes. The [native Git guards](../spec-kit/workflows/formal/Stage.lean) use that flag to admit direct work outside a workflow checkpoint. Otherwise they can require an active run and reject commits or pushes outside its assigned step. A direct edit of a recipe, hook or check still requires its focused test. Verify the meaning and diff of a workflow edit.
 

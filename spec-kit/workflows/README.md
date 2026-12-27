@@ -13,24 +13,24 @@ the prose workflows instruct the coordinating agent to obtain independent review
 
 ## Mandatory scope and initialization
 
-Every repository uses these workflows. Apply the global instructions' exceptions
-for recipes, hooks and checks, for trivial tasks and for workflow definitions before starting a run. Other authorized work
-enters through `speckit-flow` before carrying out the assignment. This includes new and
-existing features, bug repairs, research, refactoring, review and convergence
-work, diagnosis, documentation, and policy edits. A change to a justfile, a Git hook,
-a CI workflow, a linter or QC configuration, or their scripts and tests takes no run,
-at any size. A trivial
-task, as the global instructions define it, takes no run and no reviewer; its
-commit declares it with `SPECKIT_TRIVIAL=1 git commit`. Select the research
-programme workflow for an assignment in the mathematical programme before
-applying the prose or software routes. Select other prose assignments under
-[Writing workflow](#writing-workflow); general software work uses `owner-sdd`. Under
-`owner-sdd`, the `intake` gate defines the `design-source` and `source` routes
-for an assignment to update only one artifact; neither authorizes product
-implementation. A pure
-question without a work assignment requires an answer, not a workflow run.
-No agent may decide that a repository is too unusual or insufficiently
-initialized to use Spec Kit.
+Use the [assignment policy](../../docs/operating-constraints.md#task-routing)
+in every repository before initializing Spec Kit. An assignment can mix routine
+operations with work that needs a workflow. Supply missing observations from the
+request and work record. Use the destinations and shared checkpoint in `ready`.
+
+For direct work, verify the requested result and follow
+[Git delivery](../../docs/operating-constraints.md#git-delivery) with
+`SPECKIT_TRIVIAL=1`. Skip setup, a run and independent review for that work.
+A pure question needs only its answer. For work already in a run, continue
+from its recorded state. A small remaining change preserves the existing gates.
+
+For a selected workflow, use `speckit-flow` before starting its work.
+Apply the [research programme](#research-programme-workflows) to mathematical
+assignments and [Writing workflow](#writing-workflow) to the selected prose
+operations. Under `owner-sdd`, the `intake` gate defines the `design-source`
+and `source` routes for updates to one artifact. These authorize only the
+artifact update. Initialize missing infrastructure for a selected workflow
+even in an unusual repository.
 
 Install the shared command with `just install-speckit-flow` in `~/ai`
 (also part of `just install`). Run it from the owning project root or set
@@ -2049,7 +2049,8 @@ when a refusal stops a start and when a new planning acceptance releases it;
 ## Writing workflow
 
 Apply `WRITE001` in the [`writing` skill](../../opencode/skills/writing/SKILL.md)
-to select the assignment's operation, then its audience and purpose specialist.
+to all prose. For a workflow selected by [task routing](../../docs/operating-constraints.md#task-routing),
+use the assigned operation, then its audience and purpose specialist.
 
 | Assignment | Native workflow | Governing work |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-import DecisionTree
+import TaskRouting
 import Generate
 import Intake
 import Table
@@ -31,77 +31,9 @@ theorem stop_iff (why complaint gap : Bool) :
     question why complaint gap = .answerOnly ↔ why = false ∧ complaint = false ∧ gap = false := by
   cases why <;> cases complaint <;> cases gap <;> decide
 
-inductive Operation where
-  | workflowDefinition | recipeHookOrCheck | software | transformSuppliedText
-  | developMathMonograph | newProse | findingsOnly | researchPlanning | fixedResearchTask
-  deriving Repr, DecidableEq
-
-structure Scope where
-  smallDiff : Bool := false
-  unchangedContentAndBehavior : Bool := false
-  boundedOwnerDirectiveNeedsNoSpec : Bool := false
-  disproportionateWorkflowCost : Bool := false
-  deriving Inhabited
-
-inductive ScopeFact where
-  | small | unchanged | bounded | disproportionate
-  deriving Repr, DecidableEq
-
-def Scope.read (s : Scope) : ScopeFact → Bool
-  | .small => s.smallDiff
-  | .unchanged => s.unchangedContentAndBehavior
-  | .bounded => s.boundedOwnerDirectiveNeedsNoSpec
-  | .disproportionate => s.disproportionateWorkflowCost
-
-def trivialTree : DecisionTree ScopeFact Bool :=
-  .ask .small (.leaf true)
-    (.ask .unchanged (.leaf true)
-      (.ask .bounded (.leaf true)
-        (.ask .disproportionate (.leaf true) (.leaf false))))
-
-inductive Route where
-  | direct | «owner-sdd» | «source-transfer» | «mathematical-monograph»
-  | writingDraft | writingReview | «research-plan» | «research-task»
-  deriving Repr, DecidableEq
-
-def nativeRoute : Operation → Route
-  | .workflowDefinition | .recipeHookOrCheck => .direct
-  | .software => .«owner-sdd»
-  | .transformSuppliedText => .«source-transfer»
-  | .developMathMonograph => .«mathematical-monograph»
-  | .newProse => .writingDraft
-  | .findingsOnly => .writingReview
-  | .researchPlanning => .«research-plan»
-  | .fixedResearchTask => .«research-task»
-
-def assignmentTree (op : Operation) : DecisionTree ScopeFact Route :=
-  trivialTree.bind fun exempt => .leaf (if exempt then .direct else nativeRoute op)
-
-def assignment (op : Operation) (s : Scope := {}) : Route :=
-  (assignmentTree op).eval s.read
-
-theorem direct_iff (op : Operation) (s : Scope) :
-    assignment op s = .direct ↔ op = .workflowDefinition ∨ op = .recipeHookOrCheck ∨
-      s.smallDiff ∨ s.unchangedContentAndBehavior ∨ s.boundedOwnerDirectiveNeedsNoSpec ∨
-      s.disproportionateWorkflowCost := by
-  rcases s with ⟨a,b,c,d⟩
-  cases a <;> cases b <;> cases c <;> cases d <;> cases op <;> decide
-
-theorem fixed_task_never_replans (s : Scope) :
-    assignment .fixedResearchTask s ≠ .«research-plan» := by
-  simp only [assignment, assignmentTree, DecisionTree.eval_bind, DecisionTree.eval_leaf]
-  split <;> decide
-
-def mixed (first : Operation) (rest : List Operation) (scope : Scope) : List Route :=
-  (first :: rest).map fun op => assignment op scope
-
-theorem retains_each_operation (first op : Operation) (rest : List Operation) (s : Scope)
-    (h : op ∈ first :: rest) : assignment op s ∈ mixed first rest s :=
-  List.mem_map.mpr ⟨op, h, rfl⟩
-
 inductive Delivery where
   | workflowCheckpoint | directDocsSkipCI | directWithHooks
-  deriving Repr, DecidableEq
+  deriving Repr, DecidableEq, Lean.ToJson
 
 inductive DeliveryFact where
   | direct | docsOnly
@@ -383,63 +315,6 @@ def audit (documents : Lean.Json) : IO Unit := do
       throw (IO.userError s!"{w.id}: control flow, coverage or mandatory step mismatch")
     IO.println s!"{w.id} {w.version} {(obligations w).length} obligations"
 
-inductive Task where
-  | editWorkflow | editCheck | implement | diagnose | repair
-  | translate | rewrite | migrateText | synthesize | write | developMonograph | inspectText
-  | defineProposition | settleProposition
-  deriving Repr, DecidableEq, Lean.FromJson
-
-def classify : Task → Operation
-  | .editWorkflow => .workflowDefinition
-  | .editCheck => .recipeHookOrCheck
-  | .implement | .diagnose | .repair => .software
-  | .translate | .rewrite | .migrateText | .synthesize => .transformSuppliedText
-  | .write => .newProse
-  | .developMonograph => .developMathMonograph
-  | .inspectText => .findingsOnly
-  | .defineProposition => .researchPlanning
-  | .settleProposition => .fixedResearchTask
-
-inductive Change where
-  | documentation | implementation | test | recipe | hook | formatting | relocation
-  deriving Repr, DecidableEq, Lean.FromJson
-
-structure Edit where
-  kind : Change
-  additions : Nat
-  deletions : Nat
-  deriving Lean.FromJson
-
-theorem prose_selection (s : Scope) (required : trivialTree.eval s.read = false) :
-    assignment (classify .rewrite) s = .«source-transfer» ∧
-    assignment (classify .translate) s = .«source-transfer» ∧
-    assignment (classify .migrateText) s = .«source-transfer» ∧
-    assignment (classify .synthesize) s = .«source-transfer» ∧
-    assignment (classify .developMonograph) s = .«mathematical-monograph» ∧
-    assignment (classify .write) s = .writingDraft ∧
-    assignment (classify .inspectText) s = .writingReview ∧
-    assignment (classify .implement) s = .«owner-sdd» := by
-  simp [assignment, assignmentTree, required, classify, nativeRoute]
-
-structure Assignment where
-  first : Task
-  rest : Option (List Task)
-  changes : Option (List Edit)
-  boundedOwnerDirectiveNeedsNoSpec : Option Bool
-  disproportionateWorkflowCost : Option Bool
-  deriving Lean.FromJson
-
-def Assignment.scope (a : Assignment) : Scope :=
-  let changes := a.changes.getD []
-  { smallDiff := !changes.isEmpty && changes.foldl (fun n e => n + e.additions + e.deletions) 0 < 50
-    unchangedContentAndBehavior := !changes.isEmpty &&
-      changes.all fun e => e.kind == .formatting || e.kind == .relocation
-    boundedOwnerDirectiveNeedsNoSpec := a.boundedOwnerDirectiveNeedsNoSpec.getD false
-    disproportionateWorkflowCost := a.disproportionateWorkflowCost.getD false }
-
-def Assignment.routes (a : Assignment) : List Route :=
-  mixed (classify a.first) ((a.rest.getD []).map classify) a.scope
-
 theorem source_member {r : Route} {w : Workflow} (h : source r = some w) :
     w ∈ Generate.catalog.map Prod.snd := by
   cases r <;> simp only [source, Option.some.injEq, reduceCtorEq] at h
@@ -462,40 +337,98 @@ theorem assignment_run (a : Assignment) {r : Route} (selected : r ∈ a.routes)
   obtain ⟨entry, member, rfl⟩ := List.mem_map.mp (source_member native)
   exact catalog_run validated member loaded fresh ran good
 
-def Assignment.documentsOnly (a : Assignment) : Bool :=
-  let changes := a.changes.getD []
-  !changes.isEmpty && changes.all (·.kind == .documentation)
-
-theorem every_task_bound (a : Assignment) (t : Task) (h : t ∈ a.first :: a.rest.getD []) :
-    ∃ r ∈ a.routes, r = assignment (classify t) a.scope ∧ bound r = true := by
-  refine ⟨_, ?_, rfl, bound_for_every_route _⟩
-  apply retains_each_operation
-  exact List.mem_map.mpr ⟨t, h, rfl⟩
+theorem every_task_bound (a : Assignment) (ready : a.observations = []) (t : Task)
+    (h : t ∈ a.parts) :
+    ∃ s ∈ a.selections, a.resolve t = .ok s ∧
+      match s with
+      | .route r => r ∈ a.routes ∧ bound r = true
+      | .existing id => id ∈ a.runs
+      | .originalTasks => a.routes ≠ [] ∨ a.runs ≠ [] := by
+  obtain ⟨complete, original⟩ := a.observations_iff.mp ready
+  obtain ⟨s, selected⟩ := a.resolved complete h
+  have mem := a.selection_mem h selected
+  refine ⟨s, mem, selected, ?_⟩
+  cases s with
+  | route r => exact ⟨List.mem_filterMap.mpr ⟨_, mem, rfl⟩, bound_for_every_route r⟩
+  | existing => exact List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, mem, rfl⟩)
+  | originalTasks => exact original
 
 theorem no_assumed_exemption (a : Assignment) (missing : a.changes = none)
     (scope : a.boundedOwnerDirectiveNeedsNoSpec = none)
     (cost : a.disproportionateWorkflowCost = none) :
-    trivialTree.eval a.scope.read = false ∧ a.documentsOnly = false := by
-  simp [trivialTree, Scope.read, Assignment.scope, Assignment.documentsOnly, missing, scope, cost]
+    trivialTree.resolve a.read = .ok false ∧ a.documentsOnly = false := by
+  simp [trivialTree, DecisionTree.resolve, Assignment.read, Assignment.documentsOnly,
+    missing, scope, cost]
 
-def Assignment.checkpoint (a : Assignment) : Delivery :=
-  if a.routes.all (· == .direct) then delivery .direct a.documentsOnly else .workflowCheckpoint
+def Assignment.checkpoint (a : Assignment) : Option Delivery :=
+  if a.observations.isEmpty then
+    some (if a.runs.isEmpty && a.routes.all (· == .direct) then delivery .direct a.documentsOnly
+      else .workflowCheckpoint)
+  else none
 
-theorem mixed_checkpoint (a : Assignment) (r : Route) (mem : r ∈ a.routes) (h : r ≠ .direct) :
-    a.checkpoint = .workflowCheckpoint := by
-  unfold Assignment.checkpoint
-  split
-  · next all => exact False.elim (h (eq_of_beq (List.all_eq_true.mp all r mem)))
-  · rfl
+theorem mixed_checkpoint (a : Assignment) (ready : a.observations = []) (r : Route)
+    (mem : r ∈ a.routes) (h : r ≠ .direct) :
+    a.checkpoint = some .workflowCheckpoint := by
+  have notAll : a.routes.all (· == .direct) ≠ true :=
+    fun all => h (eq_of_beq (List.all_eq_true.mp all r mem))
+  simp [Assignment.checkpoint, ready, notAll]
 
-def Assignment.dispatch (a : Assignment) : List (String × Option String × List String × Delivery) :=
-  a.routes.eraseDups.map fun r =>
-    let checkpoint := a.checkpoint
-    match source r with
-    | none => ("direct", none, [], checkpoint)
-    | some w => (w.id, intake r, w.inputs.filterMap (fun
-        | .required k _ | .choice k _ => some k
-        | .optional .. => none), checkpoint)
+theorem recorded_run_owns_checkpoint (a : Assignment) (ready : a.observations = [])
+    (t : Task) (member : t ∈ a.parts) (id : RunId) (recorded : t.run = some id) :
+    id ∈ a.runs ∧ a.checkpoint = some .workflowCheckpoint := by
+  have mem := a.existing_run t member id recorded
+  have ne : a.runs ≠ [] := by intro h; simp [h] at mem
+  exact ⟨mem, by simp [Assignment.checkpoint, ready, List.isEmpty_iff, ne]⟩
+
+structure Destination where
+  route : Route
+  workflow : Option String
+  intake : Option String
+  inputs : List String
+  deriving Lean.ToJson
+
+def destination (r : Route) : Destination :=
+  match source r with
+  | none => ⟨r, none, none, []⟩
+  | some w => ⟨r, some w.id, intake r, w.inputs.filterMap fun
+      | .required k _ | .choice k _ => some k
+      | .optional .. => none⟩
+
+inductive Dispatch where
+  | observe (fields : List String)
+  | ready (destinations : List Destination) (runs : List RunId) (checkpoint : Delivery)
+  deriving Lean.ToJson
+
+def Assignment.dispatch (a : Assignment) : Dispatch :=
+  match a.checkpoint with
+  | none => .observe a.observations
+  | some d => .ready (a.routes.eraseDups.map destination) a.runs d
+
+theorem dispatch_iff (a : Assignment) :
+    (∃ ds d, a.dispatch = .ready ds a.runs d) ↔ a.observations = [] := by
+  simp [Assignment.dispatch, Assignment.checkpoint, List.isEmpty_iff]
+  split <;> simp_all
+
+def taskCatalogue : Lean.Json := Lean.Json.mkObj [
+  ("buckets", .arr (Bucket.all.toArray.map fun b => Lean.Json.mkObj [
+    ("number", Lean.toJson (b.ctorIdx + 1)), ("family", Lean.toJson b.profile.1),
+    ("bucket", Lean.toJson b), ("work", Lean.toJson b.profile.2),
+    ("routes", Lean.toJson b.profile.2.possibleRoutes)])),
+  ("operations", .arr (Operation.all.toArray.map fun op => Lean.Json.mkObj [
+    ("operation", Lean.toJson op), ("outcome", Lean.toJson op.outcome)])),
+  ("targets", .arr (Target.all.toArray.map fun t => Lean.Json.mkObj [
+    ("target", Lean.toJson t), ("routes", Lean.toJson t.work.possibleRoutes)]))]
+
+def Assignment.result (a : Assignment) : Lean.Json :=
+  let tasks := a.parts.map fun t =>
+    let item := Lean.Json.mkObj [
+      ("task", Lean.toJson t), ("family", Lean.toJson t.bucket.profile.1),
+      ("work", Lean.toJson t.work), ("outcome", Lean.toJson t.operation.outcome)]
+    match a.resolve t with
+    | .ok (.route route) => item.setObjVal! "route" (Lean.toJson route)
+    | .ok (.existing _) | .ok .originalTasks => item
+    | .error q => item.setObjVal! "observe" (Lean.toJson q.field)
+  (Lean.toJson a.dispatch).setObjVal! "tasks" (Lean.toJson tasks)
 
 inductive Answer where
   | literal | missing | incorrect | incomplete
@@ -1188,8 +1121,8 @@ def checkpointAction : Delivery → Action
 def Context.decision (c : Context) (r : Rule) : DecisionTree Fact Action :=
   match r with
   | .checks =>
-    match c.assignment with
-    | some a => .leaf (checkpointAction a.checkpoint)
+    match c.assignment.bind Assignment.checkpoint with
+    | some d => .leaf (checkpointAction d)
     | none => .leaf .obtainEvidence
   | .deliveryEvidence =>
     match c.review with
@@ -1238,7 +1171,7 @@ theorem excluded_never_ready (c : Context) (seen : Fact → Option Bool)
 theorem commit_requires_direct_assignment (c : Context) (seen : Fact → Option Bool)
     (xs : List (Rule × Action)) (commit : Occasion.commit ∈ c.first :: c.rest.getD [])
     (ready : DecisionTree.assess c.rules c.decision seen restricts = .ready xs) :
-    ∃ a, c.assignment = some a ∧ a.checkpoint ≠ .workflowCheckpoint := by
+    ∃ a d, c.assignment = some a ∧ a.checkpoint = some d ∧ d ≠ .workflowCheckpoint := by
   have checks : Rule.checks ∈ select (c.first :: c.rest.getD []) :=
     (selected_iff _ _).mpr ⟨.commit, commit, by decide⟩
   obtain ⟨act, ha, safe⟩ := ready_requires_permission c seen xs ready .checks
@@ -1246,11 +1179,14 @@ theorem commit_requires_direct_assignment (c : Context) (seen : Fact → Option 
   cases h : c.assignment with
   | none => simp [Context.decision, h, DecisionTree.resolve] at ha; subst act; contradiction
   | some a =>
-    refine ⟨a, rfl, ?_⟩
-    intro owned
-    simp [Context.decision, h, owned, DecisionTree.resolve, checkpointAction] at ha
-    subst act
-    contradiction
+    cases hd : a.checkpoint with
+    | none => simp [Context.decision, h, hd, DecisionTree.resolve] at ha; subst act; contradiction
+    | some d =>
+      refine ⟨a, d, rfl, hd, ?_⟩
+      intro owned
+      simp [Context.decision, h, hd, owned, DecisionTree.resolve, checkpointAction] at ha
+      subst act
+      contradiction
 
 theorem holding_blocks_delivery (c : Context) (seen : Fact → Option Bool)
     (r : ReviewRecord) (record : c.review = some r)
@@ -1307,9 +1243,10 @@ def evaluate (request : Lean.Json) : IO Unit := do
     | [("activities", value)] =>
       let a : Activities ← IO.ofExcept (Lean.fromJson? value)
       IO.println (Lean.toJson a.duties).compress
+    | [("catalogue", .str "tasks")] => IO.println taskCatalogue.compress
     | [("assignment", value)] =>
       let a : Assignment ← IO.ofExcept (Lean.fromJson? value)
-      IO.println (repr a.dispatch)
+      IO.println a.result.compress
     | [("question", value)] =>
       let x : Exchange ← IO.ofExcept (Lean.fromJson? value)
       IO.println (repr x.result)

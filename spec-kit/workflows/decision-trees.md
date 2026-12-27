@@ -73,6 +73,33 @@ The [operating policy](OperatingPolicy.lean) uses this library with native
 workflow definitions. A new tree needs only its question and result types
 and the tree value. The evaluator, proofs and auditor are shared.
 
+## Use a task as the root
+
+Build `TaskRouting` in the formal package. [`Policy.Task.tree`](formal/TaskRouting.lean)
+selects a subtree from the task and the requested operation. Supply observations
+with `Assignment.read`. For example, the same interface task can lead to
+different decisions depending on the assignment.
+
+```lean
+import TaskRouting
+
+open Policy
+
+def prototype : Task := { bucket := .prototypeInterface, operation := .implement }
+
+def experiment : Assignment :=
+  { first := prototype, mode := some .spike, continuing := some false,
+    drift := some .low, estimate := some ⟨6000, 32000⟩ }
+
+#eval prototype.tree.resolve experiment.read
+#eval prototype.tree.resolve { experiment with mode := some .longTail }.read
+```
+
+Use `task.tree.bind next` for a further decision over `ScopeFact`. The continuation
+receives a `Selection`, including any existing run or need for the original tasks.
+For execution, use [`Assignment.dispatch`](../../docs/operating-constraints.md#task-routing)
+on all parts together. A single branch cannot decide who owns the commit.
+
 ## Decisions with incomplete evidence
 
 Use `DecisionTree.resolve` from the same library. Supply a reader of type
