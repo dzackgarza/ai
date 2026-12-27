@@ -2924,6 +2924,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual([row["run"] for row in self.owners()], [state["run_id"]])
         reviews = state["review_gates"]["you_start_the_reviewer"]
         by_clerk = state["review_gates"]["the_clerk_has_it_reviewed"]
+        self.assertIn("usage-limits", reviews["rule"])
+        self.assertIn(f'speckit-flow reviewer {state["run_id"]}', reviews["rule"])
         self.assertLessEqual({"review-product-design", "review-specification", "review-plan"}, set(by_clerk["gates"]))
         self.assertFalse(set(by_clerk["gates"]) & set(reviews["gates"]))
         rules = {gate: kind["rule"] for kind in (reviews, by_clerk) for gate in kind["gates"]}
@@ -2932,6 +2934,14 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(shown["review_gates"], state["review_gates"])
         for verdict in (TO_EXECUTE[0], "plan_only", *TO_EXECUTE[2:]):
             self.assertEqual(state.get("reviewer"), rules.get(state["gate"]["step_id"].split(":")[-1]), state)
+            if verdict in ("accepted", "consistent"):
+                refused = subprocess.run(
+                    ["speckit-flow", "reviewer", state["run_id"]], input="", text=True,
+                    cwd=self.workspace, env=self.env, capture_output=True, timeout=30
+                )
+                self.assertNotEqual(refused.returncode, 0)
+                reason = "not waiting for a session reviewer" if verdict == "accepted" else "fixed review prompt"
+                self.assertIn(reason, refused.stderr)
             self.assertNotIn("execute", state["gate"]["step_id"].split(":"), state)
             result, state = self.flow(
                 "advance", state["run_id"], state["occurrence_id"], verdict
