@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import test_task_bound_commits as fixture
+
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 FLOW = WORKFLOWS / "formal/.lake/build/bin/flow"
 KIMI = "moonshotai/kimi-k3.1-pro"
@@ -156,6 +158,35 @@ class ReviewerTests(unittest.TestCase):
             self.assertFalse((root / "review/UNAUTHORIZED").exists())
             self.assertEqual(json.loads((root / "review/subject.json").read_text()), subject)
             self.assertLess(len(prompt), len(text))
+
+
+class TestReviewGates(unittest.TestCase):
+    def test_session_command_accepts_only_the_authorized_gate(self):
+        project = fixture.TaskBoundCommitTest()
+        self.addCleanup(project.doCleanups)
+        project.setUp()
+        unit = "specs/001-fixture"
+        project.commission_for_feature(unit)
+        result, state = project.flow("start", unit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = state["run_id"]
+        reviews = state["review_gates"]["you_start_the_reviewer"]
+        self.assertIn("usage-limits", reviews["rule"])
+        self.assertIn(f"speckit-flow reviewer {run}", reviews["rule"])
+        for verdict in fixture.TO_EXECUTE:
+            if verdict in ("accepted", "consistent"):
+                refused = subprocess.run(
+                    ["speckit-flow", "reviewer", run], input="", text=True,
+                    cwd=project.workspace, env=project.env, capture_output=True, timeout=30
+                )
+                self.assertNotEqual(refused.returncode, 0)
+                reason = "not waiting for a session reviewer" if verdict == "accepted" else "fixed review prompt"
+                self.assertIn(reason, refused.stderr)
+                if verdict == "consistent":
+                    return
+            result, state = project.flow("advance", run, state["occurrence_id"], verdict)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.fail("The fixture never reached its analysis gate.")
 
 
 if __name__ == "__main__":
