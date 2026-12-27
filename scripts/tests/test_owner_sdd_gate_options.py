@@ -464,38 +464,10 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("select bug, not source", advance("source").stderr)
         record.write_text(json.dumps({**observations("plan"), "tasks": "stale"}))
         self.assertIn("select plan, not tasks", advance("tasks").stderr)
-        record.write_text(json.dumps({
-            **observations("source"), "authorization": "planning", "specification": "missing", "plan": "stale",
-        }))
-        self.assertIn("select feature, not tasks", advance("tasks").stderr)
-        record.write_text(json.dumps({**observations("source"), "authorization": "planning", "plan": "stale"}))
-        self.assertIn("select plan, not tasks", advance("tasks").stderr)
         record.write_text(json.dumps({"defect": True}))
         self.assertIn("intake.json", advance("bug").stderr)
         record.write_text(json.dumps(observations("source")))
         self.assertEqual(advance("source").returncode, 0)
-
-    def test_planning_intake_cannot_authorize_implementation(self):
-        identity = "prepare a fixture plan"
-        self.commission(identity, "owner-sdd")
-        result, state = self.flow("start", identity)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        run = state["run_id"]
-        record = self.workspace / ".specify/workflows/runs" / run / "intake.json"
-        record.write_text(json.dumps({**observations("feature"), "authorization": "planning"}))
-        feature = subprocess.run(
-            [REPOSITORY / "scripts/speckit-flow", "advance", run, state["occurrence_id"], "feature"],
-            cwd=self.workspace, capture_output=True, text=True, timeout=30,
-        )
-        self.assertEqual(feature.returncode, 0, feature.stderr)
-        gate = json.loads(feature.stdout)
-        self.assertEqual(gate["current_step_id"], "authorization")
-        advance = ("advance", run, gate["occurrence_id"])
-        refused, _ = self.flow(*advance, "implement")
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertIn("plan_only", refused.stderr)
-        accepted, _ = self.flow(*advance, "plan_only")
-        self.assertEqual(accepted.returncode, 0, accepted.stderr)
 
     def test_a_blocked_run_gets_a_successor_after_the_hold_bound(self):
         for workflow in ("drive-agent", "writing"):

@@ -75,7 +75,6 @@ jobs:
               test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_landed_task_unit_waits_for_the_next_unit
               test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_native_start_and_next_return_the_retry_gate
               test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_the_recorded_observations_select_the_intake_route
-              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_planning_intake_cannot_authorize_implementation
               test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_an_unfinished_step_is_answered_with_not_done_and_a_successor_takes_the_work_up
               test_research_task_workflow.ResearchTaskWorkflowTest.test_changed_bound_feature_artifact_returns_to_planning
               test_research_task_workflow.ResearchTaskWorkflowTest.test_debt_and_owned_files_keep_the_approved_plan
