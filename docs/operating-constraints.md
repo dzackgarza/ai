@@ -160,6 +160,10 @@ Forward-looking only — never list chores (commits, passing specimens, worker s
 
 ## A shared, constrained machine
 
+Before starting a heavy local job, check host-wide I/O and memory pressure in `/proc/pressure/{io,memory}` and account for other running jobs. A sustained high `full` reading means all active tasks stall together. Free RAM and low CPU use can coexist with an unresponsive desktop. If stalls persist, defer new local work and pause your own restartable batch jobs. Move suitable work to rack or CI. Check that pressure has subsided before resuming locally.
+
+When restoring interrupted Codex sessions, resume each original thread directly in its visible terminal. A background continuation can hold the only write lock and leave the terminal read-only. Check the input prompt in each window before sending a continuation. Resume work only on unfinished turns.
+
 Limited CPU, memory, and disk are shared across workstreams. During editing, run one named case or one small relevant test file through the repository's focused recipe. A list of files, regex union, story loop, parallel suite fan-out, or repeated run is a broader test campaign even when called "targeted". Plan broader acceptance once at the delivery milestone or in CI; do not reconstruct it inside the edit loop.
 
 - Use `just test-file FILE [CASE]` (or the repository's existing focused equivalent). Add the missing selector at its owner instead of substituting the full gate. Keep dependency preparation, builds, installs, live-service checks, and corpus scans explicit and separate from test discovery/preloads.
