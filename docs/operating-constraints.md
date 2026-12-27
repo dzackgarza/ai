@@ -2,6 +2,47 @@
 
 These sections are part of [the global policy](../AGENTS.global.md). Read each section for the operation it covers.
 
+## Policy inputs and proof scope
+
+Use [OperatingPolicy.lean](../spec-kit/workflows/OperatingPolicy.lean) from the
+[native workflow package](../spec-kit/workflows/formal/lakefile.toml). The package provides the
+same workflow catalogue, control flow decoder and intake schema as the installed runner.
+Use its existing build. The [workflow runbook](../spec-kit/workflows/README.md) owns setup.
+
+Pass one JSON object or an array of objects to `route`. Each object has one key.
+Read the named Lean type for the input fields. Use observations from the request,
+the diff and the run record. Never supply an intended verdict as evidence.
+
+| Key | Input | Result |
+| --- | --- | --- |
+| `question` | `Exchange` | Response obligation |
+| `assignment` | `Assignment` with a first task and any remaining tasks | Workflow ID, intake choice, required inputs and Git checkpoint owner |
+| `intake` | `assigned` and the native [observation](../spec-kit/workflows/formal/Intake.lean) | Earliest applicable software stage |
+| `review` | `ReviewRecord` | Action and source of the verdict |
+| `report` | `Report` | Whether to ask the owner and whether to send a message |
+| `failure` | `evidence` from `FailureEvidence` and `diagnosisOnly` | Action justified by the observed failure |
+
+Supply the complete change set when using diff size. Each edit gives its kind,
+additions and deletions. Omit the change set before a diff exists. The two optional
+scope exceptions require evidence about the whole assignment. A relocation must
+preserve meaning, including the placement of citations relative to the text.
+
+To check the installed source exports from `~/ai/spec-kit/workflows/formal`, run
+
+```sh
+yq eval-all -o=json -I=0 '[.]' ../*.yml | lake env lean -s65536 --run ../OperatingPolicy.lean audit
+```
+
+The audit compares every YAML document with the catalogue's export and decodes
+the actual control flow. It checks mandatory steps, the author's guarantees,
+loop obligations and completion of unconditional gates and shell steps.
+`visible_equivalence` relates the decoded trace to the formal execution with
+internal steps hidden. `successful_run` proves the obligations on the visible
+trace. `assignment_run` connects the route to the catalogue and its guarantees.
+The premises are a checked catalogue, fresh initial state, a completed trace
+and no failure. The proofs cover the declared workflow semantics. The truth
+of observations, external program results and agent judgments remains an input.
+
 ## Git delivery
 
 Planning decides what lands and when. The Spec Kit workflow commits and pushes to `main` at the task and milestone boundaries that the plan fixed; the implementing agent never does. An agent makes its own commits only on the direct route ([Spec Kit workflows](../AGENTS.global.md#spec-kit-workflows)). No branches or PRs for ordinary work.

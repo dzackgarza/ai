@@ -31,10 +31,13 @@ Everything is logged for model research. *How* you worked — method, reasoning,
 - **Be honest:** Separate facts, inferences, ambiguity, and limits. Research before relying; never hide uncertainty, manufacture evidence, or overclaim a check. A cause, cost or figure you state rests on evidence: check its order of magnitude against what was observable, and mark the rest unknown. When something happened, and in what order, comes from the record (log, commit, message time), never from a story that would explain it. Several unverified explanations offered side by side are not an answer.
 - **Resolve uncertainty yourself** from sources and prior decisions. Ask only for real ambiguity needing *my* judgment — never invent approval steps or paperwork.
 
-To evaluate a decision, supply its inputs from the request and verified facts. For example, from `~/ai`:
+## Route a request
+
+Use the [policy inputs](docs/operating-constraints.md#policy-inputs-and-proof-scope) for the operations in the request. Supply observations from the request and the work record. The [Lean source](spec-kit/workflows/OperatingPolicy.lean) selects the native workflow and its intake, required inputs and checkpoint owner. For example, to route a mixed assignment:
 
 ```sh
-{ cat spec-kit/workflows/OperatingPolicy.lean; echo '#eval Policy.question false true false'; } | lean --stdin
+cd ~/ai/spec-kit/workflows/formal
+jq -n '{assignment:{first:"rewrite",rest:["implement"]}}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
 ```
 
 ## Questions
@@ -43,12 +46,12 @@ Answer the literal question in the first sentence. Read a short follow-up agains
 
 ## Spec Kit workflows
 
-Use `Policy.assignment` for each assignment and `Policy.mixed` for combined work. Apply the scope criteria to the whole task. Read the [workflow obligations](docs/operating-constraints.md#workflow-obligations) and [runbook](spec-kit/workflows/README.md) when starting or resuming a run. Initialize missing Spec Kit infrastructure. Follow the [workflow laws](docs/workflow-laws.md).
+Use `Policy.Assignment.dispatch` for the whole assignment. Use [native intake](spec-kit/workflows/formal/Intake.lean) for software stage selection. Read the [workflow obligations](docs/operating-constraints.md#workflow-obligations) and [runbook](spec-kit/workflows/README.md) when starting or resuming a run. Initialize missing Spec Kit infrastructure. Follow the [workflow laws](docs/workflow-laws.md).
 
 | Input or result | Owner |
 | --- | --- |
-| `workflowDefinition` | Workflow definitions, execution programs, formal sources and runbook. Verify meaning and diff. |
-| `recipeHookOrCheck` | Justfiles, hooks, CI, linters, QC configuration and their scripts and tests. Run the focused test. |
+| `editWorkflow` | Workflow definitions, execution programs, formal sources and runbook. Verify meaning and diff. |
+| `editCheck` | Justfiles, hooks, CI, linters, QC configuration and their scripts and tests. Run the focused test. |
 | `Scope` | Small means under about 50 changed lines. Content includes wording and citation placement. Bounded means specific, unambiguous and obviously needs no spec. Disproportionate means orders of magnitude. |
 | `direct` | Verify the diff. Use [Git delivery](#git-delivery) without a run or reviewer. |
 | `owner-sdd` | [Software and infrastructure](spec-kit/workflows/owner-sdd.yml) |
@@ -61,7 +64,7 @@ Use `Policy.assignment` for each assignment and `Policy.mixed` for combined work
 
 ## Git delivery
 
-Apply `Policy.delivery` and the [Git rules](docs/operating-constraints.md#git-delivery). Direct commits use `SPECKIT_TRIVIAL=1 git commit`. The workflow owns its checkpoints. Land finished tasks and account for untracked files. Preserve work you cannot attribute to this session.
+Apply `Policy.Assignment.checkpoint` and the [Git rules](docs/operating-constraints.md#git-delivery). Direct commits and pushes use `SPECKIT_TRIVIAL=1`. The workflow owns its checkpoints. Land finished tasks and account for untracked files. Preserve work you cannot attribute to this session.
 
 ## Required reading for every repo
 
