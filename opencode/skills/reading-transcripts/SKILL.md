@@ -30,3 +30,20 @@ The working directory and the machine running the query do not define the search
 
 Cite session and turn identifiers with short diagnostic excerpts. Keep private
 prompts private. State the limits of the inspected records when evidence is missing.
+
+## Stop hooks
+
+Start with all attempted stops in the interval. Searching for errors misses
+successful executions that made the wrong decision. Compare each reply with
+the request, the work record and any action that only the owner could take.
+Check both replies that drew feedback and replies that ended without it.
+
+Use Claude's `stop_hook_summary` and Codex's `hookPrompt` items. Count each
+decision once, even if the same prompt appears twice. Separate interrupted
+turns from completed turns. A phrase match alone cannot establish delivery
+of feedback. Check the next tool results and final reply for the same turn.
+If a rewrite drops an outstanding obligation, check what actually settled it.
+
+Group recurring errors by mechanism across independent turns. Separate
+execution errors, false positives, missed violations and ineffective feedback.
+Keep isolated incidents out of conclusions about recurring failures.
