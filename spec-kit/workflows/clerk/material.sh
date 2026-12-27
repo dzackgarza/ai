@@ -1,20 +1,17 @@
 set -euo pipefail
-place=/tmp/review-REQUEST
-rm -rf /tmp/review-REQUEST
-mkdir -m 0700 "$place"
-cd "$place"
-mkdir authority evidence earlier before after files
-PLACES
+mkdir authority evidence before after
 field() { jq -r "$1" request-entry.json; }
 jq .subject request-entry.json > subject.json
 jq .facts request-entry.json > facts.json
 revision=$(field '.subject.revision // empty')
 base=$(field '.facts.base // empty')
 if [ "$(field '.subject.policies | length')" = 0 ]; then
-  candidate() { git --git-dir=candidate "$@"; }
-  git init -q --bare candidate
+  [[ $(field .subject.repository) =~ ^dzackgarza/[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]]
+  [[ -z $revision || $revision =~ ^[0-9a-f]{40}$ ]]
+  candidate() { git --git-dir=../candidate "$@"; }
+  git init -q --bare ../candidate
   candidate remote add origin "https://github.com/$(field .subject.repository)"
-  candidate fetch -q origin "${revision:-HEAD}"
+  candidate fetch -q --filter=blob:none origin "${revision:-HEAD}"
   revision=${revision:-FETCH_HEAD}
   base=${base:-$revision}
   candidate archive "$base" | tar -x -C before
@@ -27,7 +24,7 @@ if [ "$(field '.subject.policies | length')" = 0 ]; then
   fi
   find before after -type l -delete
   find before after \( -name opencode.json -o -name opencode.jsonc -o -name .opencode -o -name AGENTS.md \
-    -o -name CLAUDE.md \) -prune -print | while read -r config; do mv "$config" "$config.candidate"; done
+    -o -name CLAUDE.md \) -prune -print0 | while IFS= read -r -d '' config; do mv -T "$config" "$config.candidate"; done
 fi
 field '.subject.authority[]' | while read -r locator; do
   if [[ $locator =~ ^https://github.com/(dzackgarza/[A-Za-z0-9._-]+/issues/[0-9]+)([^0-9].*)?$ ]]; then
@@ -41,4 +38,3 @@ field '.subject.authority[]' | while read -r locator; do
   fi
   printf '%s\n' "$locator" >> authority/not-read.txt
 done
-pwd

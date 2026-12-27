@@ -441,20 +441,26 @@ def unseen (reason : String) : Option Unseen :=
   | "place" => some .place
   | _ => none
 
+def checkAnswer (policies : List Json) (answer : Json) : Except String Json := do
+  if policies.isEmpty then return ← check Forms.contribution.schema answer
+  let found ← check Forms.policies.schema answer
+  let judged := rows (get found "policies")
+  unless judged.map (get · "policy") == policies do
+    throw "Judge each policy of the request once, in the order of policies.json."
+  for entry in judged do
+    if (rows (get entry "evidence")).isEmpty then throw s!"{text (get entry "policy")} has no evidence locator."
+    if get entry "result" != .str "pass" && blank (text (get entry "finding")) then
+      throw s!"{text (get entry "policy")} failed without a finding."
+  return found
+
 /-- The answer, its outcome, and what somebody else still has to look at. -/
 def answered (desk : Desk) (register : List Json) (asked answer : Json) : IO (Json × Outcome × List Json) := do
   let subject := get asked "subject"
-  if !(rows (get subject "policies")).isEmpty then
-    let found ← IO.ofExcept (check Forms.policies.schema answer)
+  let policies := rows (get subject "policies")
+  let found ← IO.ofExcept (checkAnswer policies answer)
+  if !policies.isEmpty then
     let judged := rows (get found "policies")
-    demand (judged.map (get · "policy") == rows (get subject "policies"))
-      "Judge each policy of the request once, in the order of policies.json."
-    for entry in judged do
-      demand (!(rows (get entry "evidence")).isEmpty) s!"{text (get entry "policy")} has no evidence locator."
-      demand (get entry "result" == .str "pass" || !blank (text (get entry "finding")))
-        s!"{text (get entry "policy")} failed without a finding."
     return (found, if judged.all fun entry => get entry "result" == .str "pass" then .aligned else .adverse, [])
-  let found ← IO.ofExcept (check Forms.contribution.schema answer)
   let mut requirements : List Found := []
   let mut remaining : List Json := []
   for entry in rows (get found "requirements") do
@@ -523,8 +529,7 @@ def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   append desk register [("form", .str "request"), ("subject", subject), ("facts", facts),
     ("earlier", .arr (earlier.map (get · "number")).toArray)]
 
-/-- Two reviewers whose hours overlap are not known to be independent. The chats of the service share one machine,
-so each could read the files of the other there. -/
+/-- Two reviewers whose hours overlap are not known to be independent. -/
 def apart (one other : Json) : Bool :=
   let hour := fun (review : Json) key => text (get review key)
   hour one "ended" <= hour other "started" || hour other "ended" <= hour one "started"

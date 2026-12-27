@@ -424,6 +424,24 @@ def dispatch (arguments : List String) : IO Unit := do
   if command == "review" then
     IO.println (indented 0 (← Contribution.review (args.position 0)))
     return
+  if command == "reviewer" then
+    let run := args.position 0
+    if args.flag "availability" != run.isEmpty then
+      usage s!"Use speckit-flow reviewer {dashes}availability or speckit-flow reviewer RUN_ID < PROMPT."
+    let mut place := ""
+    if !run.isEmpty then
+      if !Stage.currentRun run then refused "Use an actual native workflow run ID."
+      let state ← current run
+      let gate := get state "gate"
+      let steps := (Table.sessionReviews.lookup (text (get state "workflow_id"))).getD []
+      if get state "status" != .str "paused" || !steps.contains (stepTail (text (get gate "step_id"))) then
+        refused "This run is not waiting for a session reviewer. Use the command of its gate."
+      place := occurrence gate
+    let program := (← definitions) / "clerk" / "reviewers.py"
+    let child ← IO.Process.spawn {
+      cmd := "/usr/bin/python3"
+      args := #["-I", program.toString, (← IO.appPath).toString, run, place] ++ (args.every "writer").toArray }
+    halt (← child.wait)
   let project : System.FilePath := ".specify"
   if !["lanes", "reclaim", "allocate"].contains command then
     if !(← project.isDir) then refused "Run from the root of an initialized Spec Kit project."

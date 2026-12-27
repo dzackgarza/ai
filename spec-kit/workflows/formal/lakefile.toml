@@ -5,6 +5,7 @@ defaultTargets = ["Workflows"]
 name = "Workflows"
 roots = [
   "DecisionTree",
+  "Reviewers",
   "Socratic",
   "SocraticChecks",
   "TaskRouting",
@@ -56,6 +57,7 @@ roots = [
 ]
 globs = [
   "DecisionTree",
+  "Reviewers",
   "Socratic",
   "SocraticChecks",
   "TaskRouting",

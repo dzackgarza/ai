@@ -2280,54 +2280,54 @@ exit: an adverse review ends in a correction that is reviewed again, or in
 
 ### Reviewer invocation
 
-By default, each independent model review uses a fresh Chat On Steroids one-shot on
-**rack** (Core2), regardless of the author's harness or host. This includes
-artifact analysis and decomposition. The review of a contribution goes through
-the [clerk](#contribution-review), and so do the reviews of a
-[product design](#product-design-review), a
-[specification](#specification-review) and a [plan](#plan-review).
+The gate determines who starts the reviewer. `speckit-flow start` and
+`speckit-flow next RUN --holder SESSION` list the two sets of gates under
+`review_gates`. At a gate, `reviewer` gives its instruction.
 
-Use the existing rack connector's `agents` tool: `action=spawn`,
-`temporary=true`, one entry in `workers` with the fixed reviewer prompt as
-its task. Use an admitted rack workstream; an ordinary caller can launch this
-one-shot without becoming an orchestrator. Retain the returned run ID and
-retrieve the completed answer using `agents action=status run_id=ID`.
-See the [one-shot contract](https://github.com/dzackgarza/chat-on-steroids/blob/main/docs/workstream-execution-contract.md#one-shot-agents).
+For a session review, run these commands in the authoritative checkout.
 
-If the session has no rack connector, or the rack service is unavailable,
-fails or times out during dispatch or report retrieval, use a fresh
-independent subagent for that review. An absent connector is never the
-blocker of a review. Start it without conversation history
-(`fork_turns="none"` in Codex). Give it the same fixed prompt or native
-review command and evidence locations. Record the service error, or the
-absent connector, and the subagent ID with the review evidence. The subagent
-takes over that review. A late service reply cannot replace its verdict.
-If neither route returns a complete review, delivery remains blocked.
+```sh
+speckit-flow reviewer --availability
+speckit-flow reviewer RUN --writer MODEL < PROMPT
+```
 
-A session can be unable to start a reviewer by either route, and work that ends
-at a gate it cannot pass is lost time. So `speckit-flow start` and
-`speckit-flow next RUN --holder SESSION` print `review_gates`: the gates whose
-reviewer the session itself starts, and those where the clerk has the work
-reviewed. At such a gate the output holds `reviewer`, the rule of that gate. A
-session that can start no reviewer says so to the owner of the work when it
-takes the run. The run then goes on in the same checkout with a session that
-can: `speckit-flow next RUN --holder ITS_SESSION`. Nothing of the run is lost,
-and no result is submitted without the review.
+The first command reads limits without starting a model. The second takes
+the gate's fixed prompt and evidence locations on standard input. Give paths
+relative to this checkout. Include the applicable rules when they live outside
+it. Repeat `--writer` for each credited model. Keep the author's reasoning,
+proposed verdict and conversation out of the prompt. Keep private material
+out of the review. Use the checkout that contains the work, including the
+current edits and the gate's artifacts.
 
-Identify the authoritative checkout by host and path. If the reviewer is on another host,
-give the reviewer only the connection details needed to inspect that exact
-checkout through the authorized SSH mesh, including its uncommitted changes
-and private run artifacts. Do not substitute a stale replica. For inspect-only
-reviews, retain the complete returned report at the existing evidence owner;
-for native research reviews, the task is the exact review-start command,
-executed in the authoritative checkout, and the reviewer completes that native
-review run and writes its required artifacts there. Supply the fixed prompt
-and evidence locators, not the author's reasoning, proposed verdict or inherited
-conversation. A spawn receipt is not acceptance: wait for the actual completed
-report or native receipt, and retain the real verdict. This invocation policy
-also governs frozen workflow definitions; preserve their identities, criteria,
-prompts and evidence. Native mathematical checking and automated CI checks
-remain unchanged.
+A fresh client returns the report with the run, occurrence, model, start
+and end times and digests of the prompt and client output. Retain the actual
+report at the gate's evidence location. The command leaves the gate open.
+If no reviewer finishes, the run can continue in the same checkout with
+`speckit-flow next RUN --holder ITS_SESSION`.
+
+For clerk reviews, follow the command of the gate. Product design,
+specification, plan, contribution and registered research reviews use the
+[review register](../../docs/review-register.md). Only the clerk can file
+a verdict. The session command refuses these gates.
+
+Both paths run `usage-limits` as the account that will start the client.
+The [Lean selection rule](formal/Reviewers.lean) ranks eligible clients by
+the smallest remaining percentage across the applicable windows. A missing,
+ambiguous, exhausted or failed reading gives no capacity. Ties follow the
+order in the table.
+
+| Client | Included allowance |
+| --- | --- |
+| AGY with Gemini or Claude | The corresponding Antigravity model group |
+| Codex | The ChatGPT and Codex subscription |
+| Claude Code | The Claude subscription |
+| OpenCode with Kimi or DeepSeek | One OpenMath OS pool, using `OPENMATH_OS_API_KEY` from the reader's home direnv |
+
+A failed launch or incomplete response triggers another capacity check.
+A quota error rules out every remaining candidate on that pool for this
+attempt. A completed review stands, including an adverse one. The same
+invocation rule applies to frozen workflows. Keep their identities,
+criteria, prompts, evidence, native mathematical checks and CI checks.
 
 ### Contribution review
 

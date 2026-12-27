@@ -18,7 +18,7 @@ to have the work reviewed.
 | `clerk` | Read the key in its home. Write the register in `/var/lib/clerk`. | Log in. |
 | `agent-worker` | Read the register. Run `clerk request` and `clerk assign` as the clerk. | Read the clerk's home, write the register, file a review, start a reviewer. |
 | `agent-reviewer` | Read the register. Run `clerk review` as the clerk, and `review-chat NUMBER` as the reader. | Read the clerk's home or the login of the models, write the register, file a request or an assignment. |
-| the reader | Hold the login of the service that runs the models. | Choose what the models are asked: `review-chat` takes it from the register. |
+| the reader | Hold the client logins and read the usage limits. | Choose what the models are asked. `review-chat` takes it from the register. |
 
 The users, one file in `/etc/sudoers.d` and the programs in `/usr/local` are
 made and removed by `scripts/review-host` in the coordinator repository. The
@@ -43,10 +43,8 @@ environment variable or file selects another key or register.
 - A **review** names a request and holds the reviewer's answer. The clerk computes
   the outcome from the answer. A request takes two reviews by two models, because each
   finds what the other misses. A model that the commits credit as a writer is refused.
-  The two work one after the other, because all chats of the service share one machine: the
-  second starts after the first has ended, and its script removes the folder of the first. The
-  entry holds the hours of each, and the clerk refuses reviews whose hours overlap. Files that a
-  reviewer or another agent leaves elsewhere on that machine stay readable.
+  The second reviewer starts in a fresh session after the first finishes. The clerk refuses
+  reviews whose hours overlap. Neither session receives the other's report.
   One adverse review refuses the work. The review of a later request must show in the
   files that each holding finding of the earlier reviews of the unit is settled, so asking again
   without a correction does not help.
@@ -91,13 +89,17 @@ tell when a reviewer is the model that wrote them. The reviewer
 gets no message from the author. The clerk and the reviewer read GitHub without
 a credential, so the repository must be public and the commits pushed.
 
-`review-request` calls `/usr/local/bin/review-chat NUMBER` as the reader. This is a program of
-root that takes the number and nothing else. It sends the filed request, with the prompt from
-`/usr/local/lib/clerk`, to two models of a fixed list in a project of their own, and prints their
-answers. It checks at the service that each chat was sent exactly this text and was answered by
-exactly this model. The login stays with the reader: neither the reviewer nor the output has it.
-A second call for the same request reads the same chats. When a chat ends without an answer in the
-form of the prompt, the review is filed as not finished and the next call asks that model again.
+`review-request` calls the root-owned `/usr/local/bin/review-chat NUMBER` as the reader.
+The number is the only input. The program verifies each filed file against its digest and
+prepares a private directory with the request, evidence and earlier reviews. The model
+receives the fixed prompt from `/usr/local/lib/clerk` and reads the evidence as files.
+The reader keeps the logins. The reviewer account receives the reports and their receipts.
+
+Before each launch, [reviewer selection](../spec-kit/workflows/README.md#reviewer-invocation)
+uses the reader's `usage-limits` report. It excludes the credited writers and models that have
+already answered. A retry reuses a completed answer for the same prompt. If the clients cannot
+provide both reports, the reviewer files any complete report and records the interruption.
+Repeat the gate command to request the outstanding reading.
 
 ## Assign research work
 

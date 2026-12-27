@@ -185,25 +185,23 @@ theorem repair_requires_attribution (e : FailureEvidence) (d : Bool) :
   cases e <;> cases d <;> decide
 
 inductive ReviewOwner where
-  | clerk | rack | independentSubagent
+  | clerk | session
   deriving Repr, DecidableEq, Lean.ToJson
 
 inductive ReviewerFact where
-  | registered | rackAvailable
+  | registered
   deriving Repr, DecidableEq
 
 def reviewerTree : DecisionTree ReviewerFact ReviewOwner :=
-  .ask .registered (.leaf .clerk)
-    (.ask .rackAvailable (.leaf .rack) (.leaf .independentSubagent))
+  .ask .registered (.leaf .clerk) (.leaf .session)
 
-def reviewer (k : Review) (rackAvailable : Bool) : ReviewOwner :=
+def reviewer (k : Review) : ReviewOwner :=
   reviewerTree.eval fun
-    | .registered => k == .contribution || k == .research
-    | .rackAvailable => rackAvailable
+    | .registered => k != .analysis && k != .decomposition
 
-theorem registered_verdict_iff (k : Review) (available : Bool) :
-    reviewer k available = .clerk ↔ k = .contribution ∨ k = .research := by
-  cases k <;> cases available <;> decide
+theorem registered_verdict_iff (k : Review) :
+    reviewer k = .clerk ↔ k = .design ∨ k = .specification ∨ k = .plan ∨ k = .contribution ∨ k = .research := by
+  cases k <;> decide
 
 theorem cap_iff (k : Review) (n : Nat) (d : Bool) :
     review k .current n true d = .assignOwnerAndContinue ↔
@@ -512,7 +510,6 @@ structure ReviewRecord where
   evidence : Evidence
   rounds : Nat
   findings : List Finding
-  rackAvailable : Bool
   deriving Lean.FromJson
 
 def ReviewRecord.action (r : ReviewRecord) : ReviewAction :=
@@ -558,7 +555,7 @@ def ReviewRecord.result (r : ReviewRecord) : Except String Lean.Json := do
     throw "Each finding needs a distinct ID and a source"
   return Lean.Json.mkObj [
     ("action", Lean.toJson r.action),
-    ("reviewer", Lean.toJson (reviewer r.kind r.rackAvailable)),
+    ("reviewer", Lean.toJson (reviewer r.kind)),
     ("findings", Lean.toJson r.decisions)]
 
 structure Report where

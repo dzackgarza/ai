@@ -139,11 +139,10 @@ def byClerk : String :=
   "The clerk files the request and a reviewer that you neither start nor brief judges it; run the command of the gate."
 
 def bySession (run : String) : String :=
-  "The result is the verdict of a fresh reviewer that wrote no part of the work, which you start with the fixed prompt "
-    ++ "(~/ai/spec-kit/workflows/README.md, Reviewer invocation): a one-shot through the rack connector, or a subagent. "
-    ++ "Your own review does not count. If you can start neither, the run goes to a session that can, with nothing lost: "
-    ++ s!"it continues in this checkout with speckit-flow next {run} {dashes}holder ITS_SESSION. Tell the owner of the "
-    ++ "work that sentence before you work towards the gate, not at it."
+  s!"At this gate run speckit-flow reviewer {run} {dashes}writer MODEL < PROMPT in the authoritative checkout. "
+    ++ "Supply the fixed prompt and evidence paths from Reviewer invocation in ~/ai/spec-kit/workflows/README.md. "
+    ++ s!"Check capacity with speckit-flow reviewer {dashes}availability. The reviewer starts fresh using usage-limits. "
+    ++ "Retain the complete independent report. If no reviewer finishes, keep the gate open."
 
 /-- The gates of the workflow that wait for a reviewer, for the one who takes the run, and at such a gate how the
 review comes about. -/
@@ -301,7 +300,9 @@ def shapes : List (String × Shape) :=
    ("next", { options := ["holder"], least := 1, most := 1 }),
    ("receive", { least := 1, most := 1 }),
    ("advance", { options := ["plan-revision", "authority", "allocation", "decomposition"] ++ checkpoint, least := 3, most := 3 }),
-   ("review", { least := 1, most := 1 }), ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
+   ("review", { least := 1, most := 1 }),
+   ("reviewer", { options := ["writer"], flags := ["availability"], most := 1 }),
+   ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
    ("bind", { options := ["feature", "tasks"], least := 1, most := 1 }),
    ("resume", { options := ["plan-revision", "authority", "allocation"] ++ checkpoint, least := 1, most := 1 }),
    ("check-proof", { options := ["report"], flags := ["attempt"], least := 1, most := 1 }),

@@ -1,14 +1,23 @@
 """Independent reviewers from the usage-limits report on the machine that will run them."""
 
 import json
+import os
+import pwd
+import runpy
 import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 FLOW = WORKFLOWS / "formal/.lake/build/bin/flow"
 KIMI = "moonshotai/kimi-k3.1-pro"
 DEEPSEEK = "deepseek/deepseek-v4.1-flash"
+CLERK = WORKFLOWS / "clerk"
+sys.path.insert(0, str(CLERK))
+import reviewers
 
 
 def window(used, model=None, label="5h"):
@@ -69,6 +78,84 @@ class ReviewerTests(unittest.TestCase):
         plan = self.plan(providers, used=[KIMI])
         self.assertEqual([r["model"] for r in plan], [DEEPSEEK])
         self.assertEqual(self.plan(providers, exhausted=["openmath"]), [])
+
+    def test_only_complete_reports_count(self):
+        events = [{"type": "item.completed", "item": {"type": "agent_message", "text": "starting", "phase": "commentary"}}]
+        with self.assertRaises(ValueError):
+            reviewers.final_text("codex", "model", json.dumps(events[0]))
+        events += [{"type": "item.completed", "item": {"type": "agent_message", "text": "finding"}},
+                   {"type": "turn.completed"}]
+        self.assertEqual(reviewers.final_text("codex", "model", "\n".join(map(json.dumps, events))), "finding")
+        self.assertEqual(reviewers.final_text("agy", "model", '{"status":"SUCCESS","response":"report"}'), "report")
+        result = {"is_error": False, "subtype": "success", "result": "report", "modelUsage": {"sonnet": {}}}
+        self.assertEqual(reviewers.final_text("claude", "sonnet", json.dumps(result)), "report")
+        with self.assertRaises(ValueError):
+            reviewers.final_text("claude", "other", json.dumps(result))
+        with self.assertRaises(ValueError):
+            reviewers.final_text("opencode", KIMI, '{"type":"error","error":"no capacity"}')
+
+    def test_an_error_rechecks_limits_and_skips_the_rest_of_a_spent_pool(self):
+        before = [pool("openmath", window(0)), pool("codex", window(25))]
+        after = [pool("openmath", window(0)), pool("codex", window(100)), pool("claude", window(10))]
+        failures = []
+        real = reviewers.call
+
+        def run(argv, **options):
+            if argv[0] == FLOW:
+                return real(argv, **options)
+            if argv[0] == "/usr/bin/direnv":
+                self.assertEqual(argv[-1], KIMI)
+                return subprocess.CompletedProcess(argv, 1, "", "429 quota exceeded: private diagnostic")
+            self.assertEqual(argv[0], "claude")
+            self.assertIn("--restricted", argv)
+            return subprocess.CompletedProcess(argv, 0, '{"is_error":false,"subtype":"success","result":"report"}', "")
+
+        with patch.object(reviewers, "usage", side_effect=[before, after]), patch.object(reviewers, "ready", return_value=True), \
+                patch.object(reviewers, "call", side_effect=run):
+            report = reviewers.review(FLOW, CLERK, "Read only.", [], [], failures)
+        self.assertEqual((report["client"], report["answer"]), ("claude", "report"))
+        self.assertEqual(failures, [{"client": "opencode", "model": KIMI, "pool": "openmath", "reason": "quota exhausted"}])
+
+    def test_clerk_checks_coverage_before_reusing_an_answer(self):
+        row = {"policy": "P1", "result": "fail", "evidence": ["files/a:1"], "finding": "wrong value"}
+        data = {"policies": [row]}
+        answer = "Review\n```json\n" + json.dumps(data) + "\n```"
+        self.assertEqual(reviewers.answer(FLOW, answer, ["P1"]), data)
+        for expected in ([], ["P2"], ["P1", "P2"]):
+            with self.assertRaises(ValueError):
+                reviewers.answer(FLOW, answer, expected)
+        row.pop("finding")
+        with self.assertRaises(ValueError):
+            reviewers.answer(FLOW, json.dumps(data), ["P1"])
+
+    def test_large_filed_work_is_read_as_data_in_a_private_folder(self):
+        role = pwd.getpwuid(os.getuid()).pw_name
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("files", "entries", "review", "library"):
+                (root / name).mkdir()
+            for name in ("policies.md", "material.sh"):
+                path = root / "library" / name
+                path.write_bytes((CLERK / name).read_bytes())
+                path.chmod(0o600)
+            text = "PLACES\n$(touch UNAUTHORIZED)\n" + "work\n" * 32000
+            digest = reviewers.digest(text)
+            evidence = root / "files" / digest
+            evidence.write_text(text)
+            evidence.chmod(0o600)
+            previous = root / "entries/000001.json"
+            previous.write_text(json.dumps({"form": "review", "request": 50, "reviewer": {"model": KIMI}}))
+            previous.chmod(0o600)
+            subject = {"files": {"work.md": digest}, "policies": ["P1"], "authority": [], "phase": "causal"}
+            entry = {"number": 50, "form": "request", "subject": subject, "earlier": []}
+            material = runpy.run_path(str(CLERK / "review-chat"))["material"]
+            prompt, filed = material(root / "review", entry, json.dumps(entry), root, root / "library", role, role)
+            self.assertEqual(filed, [KIMI])
+            self.assertEqual((root / "review/files/work.md").read_text(), text)
+            self.assertNotIn("UNAUTHORIZED", prompt)
+            self.assertFalse((root / "review/UNAUTHORIZED").exists())
+            self.assertEqual(json.loads((root / "review/subject.json").read_text()), subject)
+            self.assertLess(len(prompt), len(text))
 
 
 if __name__ == "__main__":

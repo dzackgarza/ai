@@ -435,7 +435,7 @@
     "Paths.lean":
       "3a3897a352c2097622598c04a45162eb4d434d12caeba745396ba1a512ee2e14",
     "Program.lean":
-      "1a99e3131ab37e9fd4ac332e8ed20b24487cb9660dafaeab04cee5c4dbede4f7",
+      "c840ebfb223e1c3ce602ec716b8b679eda5e4d8d6390194a52dece5bbf683587",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
@@ -453,7 +453,7 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "c6065507a1057f181d7456202726aa9a19aa54467ab9dbf6d86d6847e4bbe82f",
+      "5d7c924dc6d8138166d16e6f0252870f2dc44040ed9200acf058eabd9e8b78e1",
     "RegisterDesk.lean":
       "246b5e207a924ecd8dac2fb628df1ffc946adf0b82bd2b4cb2314e66b501b241",
     "Regression.lean":
@@ -466,6 +466,8 @@
       "e0971ed890891a70d75a476e6561f4bb338156047a92ddab8c2118bcabb48386",
     "Returns.lean":
       "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
+    "Reviewers.lean":
+      "a48692f988cea7518b3e3edccf1a72d7cab93a6393541d19774e47c0220f759a",
     "Socratic.lean":
       "3293043982e45685dcc3174584d18f14e3ae98dea8c98f64fd4407b0b1c18f1b",
     "SocraticChecks.lean":
@@ -477,11 +479,11 @@
     "SpeckitLanes.lean":
       "4d47087454df8cbaf3f5e3c26fe570365c6f066dc9f7d4393ac4f8f7fb06f0e8",
     "SpeckitMain.lean":
-      "507cb4e0ec40f8e5cd5f9b46e38898365880df808cffe9ffb04f7beda2eb1e86",
+      "09a86fba65988bf0d2b95199a04d90e776c447080f11e9de0e9894e513039dfd",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "6da91baac0adb3b12592c6ea44526d95866faa5388435efc8b4c62d4740b2432",
+      "f38645f767d959d12281cf19dde0c595631e5ad9c778a76f703a880a504372cc",
     "Stage.lean":
       "f1afb42903a33083820983e6030483dd7e2b13229d00a1f79a367ea20cb69191",
     "Successor.lean":
@@ -513,7 +515,7 @@
     "check.sh":
       "2e90b3ca4c12e02261fe239afd8359f3b1e9ef29da7d56e26d2aad73a789358c",
     "lakefile.toml":
-      "f782cee79d3947bd7a4f8187dd5c9e7c3a984923d8f394cd9da81670652df81e",
+      "ab706405189f552ec50b67a061d72ccc4501eda171b156e7156a1075060afd44",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":
