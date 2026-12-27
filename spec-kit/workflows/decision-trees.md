@@ -47,6 +47,13 @@ to reproduce it.
 
 ## What the checks establish
 
+State the requirement independently of the tree. For example, a workflow
+that owns a checkpoint must prevent the agent from committing directly.
+Check the interpretation against the governing instructions, including
+exceptions and cases where several rules apply. Lean proves the stated
+property of the model. Whether that property captures the intended rule
+is a separate judgment.
+
 | Operation | General theorem |
 | --- | --- |
 | Evaluate | `unique_path` proves that exactly one path agrees with any fixed reader. |
@@ -129,25 +136,3 @@ The exhaustive match checks coverage. `all_paths_reachable` checks each
 branch. State the rule's substantive guarantee separately. For example,
 `red_before_fix` requires evidence of a failing regression before a fix.
 Test the route with an empty reader, then with the evidence for each result.
-
-## Verify the global policy migration
-
-From `spec-kit/workflows/formal`, use a checkout with the pre-migration
-revision in its Git history.
-
-```sh
-lake env lean -s65536 --run ../OperatingPolicy.lean preserve
-```
-
-The check reads the original instruction file directly from Git. It matches
-each original skill trigger to its current activity by description and
-evaluates the ordered skills and additional duties for both vault outcomes.
-It compares retained lines across the router and the operating constraints,
-allowing for heading depth, relocated links and the writing exception's
-file reference. It fails on an unaccounted line or a changed skill mapping.
-
-For rewritten instructions the output pairs each original line number with
-its current section and Lean theorems. Use `git show a881225c:AGENTS.global.md | nl -ba`
-to compare those lines with the named sections. Lean checks the stated laws.
-Interpreting the original prose and establishing facts for a particular
-request still require judgment.
