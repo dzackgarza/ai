@@ -95,6 +95,12 @@ class TaskRoutingTest(unittest.TestCase):
             "audio": guide(audio, "recording", no=["nativeListeningSucceeded", "shortClipTried"]),
             "unheard": guide(audio, "recording", no=["nativeListeningSucceeded"], yes=["shortClipTried"]),
             "edit": guide(mount, "edit", yes=["jsonOrYaml"]),
+            "command": guide(mount, "command", no=["privilegeRequired"]),
+            "dependency": guide(mount, "install", yes=["repoDependency"], no=["privilegeRequired"]),
+            "system tool": guide(
+                mount, "install", yes=["systemPackageAvailable", "privilegeRequired", "passwordless"],
+                no=["repoDependency", "temporaryRunnerAvailable"],
+            ),
             "unbound": guide({**known, "plan": "stale"}, "edit", yes=["jsonOrYaml"]),
             "direct part": guide(mixed, "edit", yes=["jsonOrYaml"], part=1),
             "workflow part": guide(mixed, "edit", yes=["jsonOrYaml"], part=2),
@@ -105,6 +111,7 @@ class TaskRoutingTest(unittest.TestCase):
             "gather": guide(build, "repository", no=["layoutInspected"]),
             "gather and edit": guide(build, "repository", "edit", yes=["jsonOrYaml"], no=["layoutInspected"]),
             "load": guide(build, "skill", yes=["cliAvailable"], no=["alreadyLoaded"]),
+            "project cli": guide(build, "skill", no=["cliAvailable", "alreadyLoaded"]),
             "question draft": guide(question, "reply", **reply),
             "literal": guide(question, "reply", question=answer, **reply),
             "incomplete": guide(question, "reply", question={**answer, "answer": "missing"}, **progress),
@@ -182,6 +189,14 @@ class TaskRoutingTest(unittest.TestCase):
                 self.assertEqual(replies[key]["restricted"][rule]["action"], action)
                 self.assertTrue(replies[key]["restricted"][rule]["instruction"])
         with self.subTest("guidance follows the operation"):
+            command = ready("command")
+            self.assertEqual(command["actions"]["privilege"]["action"], "runUnprivileged")
+            self.assertNotIn("next", command)
+            self.assertNotIn("docs/operating-constraints.md#packages-and-privileges", command["read"])
+            self.assertEqual(ready("dependency")["actions"]["package"]["action"], "addManagedAndCommitLocks")
+            system = ready("system tool")
+            self.assertEqual(system["actions"]["package"]["action"], "installSystem")
+            self.assertNotIn("uv or bun", " ".join(system.get("next", [])))
             skills = ready("workflow")["skills"]
             self.assertEqual(skills.count("procedure-enforcement"), 1)
             self.assertIn("reading-transcripts", skills)
@@ -201,6 +216,7 @@ class TaskRoutingTest(unittest.TestCase):
             self.assertEqual(ready("gather")["actions"]["reading"]["action"], "inspectLayout")
             self.assertNotIn("destinations", ready("gather"))
             self.assertEqual(ready("load")["actions"]["skills"]["action"], "loadSelectedSkill")
+            self.assertEqual(ready("project cli")["actions"]["skills"]["action"], "loadProjectSkill")
             self.assertEqual(set(replies["gather and edit"]), {"observe"})
         with self.subTest("follow through on the actual decision"):
             self.assertIn("question", replies["question draft"]["observe"])
