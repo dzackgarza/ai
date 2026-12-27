@@ -20,7 +20,7 @@ the diff and the run record. Never supply an intended verdict as evidence.
 | `procedure` | A [rule](#procedure-index) with `yes` and `no` lists | Next observation or action |
 | `activities` | `operations` from the [activity vocabulary](#activity-vocabulary) and optional `vaultFailed` | Ordered skills and duties without duplicates |
 | `continuation` | List of true `WorkFact` values | Next action for the open assignment |
-| `socratic` | [Ordered forms and observations](stop-hook-obligations.md#run-the-lean-module) for one assignment | Next question or instruction with the agent's own answers filled in |
+| `socratic` | [Task lists and independent selections](stop-hook-obligations.md#run-the-lean-module) for one assignment | Next question or instruction carrying the outstanding actions |
 | `publication` | List of true `PublicationFact` values | Publication destination |
 | `question` | `Exchange` | Response obligation |
 | `catalogue` | `"tasks"` | [Task names, operations, outcomes and possible routes](#task-routing) |
