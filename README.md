@@ -197,6 +197,11 @@ from replies the owner rejected. The labelled turns are in
 [narrated-agent-turns](datasets/narrated-agent-turns/README.md), and
 [completed-agent-turns](datasets/completed-agent-turns/README.md) holds accepted turns.
 Compare matches before and after a change on all three sets.
+
+An accepted turn can still contain a deferral or a hedge. A change of
+subject tells you what the owner asked next. Check the work record before
+classifying the match as a false alarm.
+
 For example, “tasks are still open” distinguishes unfinished tasks from a
 browser window that should stay open. Keep the missed reply and its closest
 false alarm together in `just test-stop-hooks`. Refine the feedback when a
@@ -212,9 +217,21 @@ One exception: when the reply to a hook prompt is the matched reply again, word 
 word, the narration hook sends the `repeat_prompt` of
 [process-narration.json](hooks/process-narration.json), one time for a turn.
 
-Both hooks respect explicit owner pauses and the tags `[answer]` and `[math]`.
-[AGENTS.md](AGENTS.md#writing) puts that tag on each reply that addresses substantive
-mathematics.
+Both hooks respect explicit owner pauses and a final `[math]` tag.
+Tags go on their own line before any memory citations. A final `[answer]`
+tag exempts a reply from ordinary `snippets`. Use `including_answers` for
+phrases that warrant a check even in a tagged answer, such as an admission
+that the agent skipped a required check. Use `exact_replies` for a bare
+acknowledgement that would be harmless within a longer answer.
+See [Questions](docs/operating-constraints.md#questions) and
+[process narration](opencode/skills/response-preparation/references/process-narration.md#the-observed-tics).
+
+Use `question_pairs` when the same reply fits two different requests.
+“No” can answer a question about an upstream release or reveal that the
+agent left its own fix undone. For a candidate reply, the hook looks for
+the latest user message in the last 64 KiB of the local transcript. A pair
+needs a match on both sides. With no request in that window, only the
+reply rules apply.
 
 ## Harnesses
 

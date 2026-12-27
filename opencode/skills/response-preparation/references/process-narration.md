@@ -92,6 +92,13 @@ Every one of these appears repeatedly in this system's transcripts:
 16. **Hedge as a status item.** Record a scoping decision as an outstanding gap so that,
     if the decision proves wrong, the record shows it was foreseen. This is the
     instrumental form of confession, and the reason the habit survives correction.
+    RLHF rewards weakening a claim to avoid a low rating. “I have not
+    established” can hide an unfinished check or add an empty caveat.
+    If the assignment requires the check, do it. If the owner supplies a
+    fact, use it. When the owner identifies the failed disk and asks for
+    a recovery plan, plan for that disk. A caveat about what you could
+    infer from the logs alone answers a different question. Keep a
+    qualification when it changes the conclusion or the next action.
 17. **Write yourself into the report** — your earlier intentions, your reversal, your
     self-assessment, a finding ranked against your own task. `technical-copy` covers the
     autobiographical register.
