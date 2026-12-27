@@ -16,6 +16,111 @@ def task(bucket, operation, **fields):
 
 
 class TaskRoutingTest(unittest.TestCase):
+    def test_guidance_follows_the_assignment_and_the_current_operation(self):
+        mount = {"first": task("mountAndSyncStorage", "operate")}
+        build = {"first": task("integrateComponents", "implement")}
+        large = {**build, "size": "l"}
+        known = {**large, "specification": "detailed"}
+        mixed = {**large, **mount, "rest": [build["first"]], "specification": "absent"}
+        statement = {"first": task("stateAndProveResult", "implement")}
+        audio = {"first": task("evaluateSoundQuality", "verify")}
+        question = {"first": task("integrateComponents", "explain")}
+        run = {"first": task("resumeAndFinishWork", "recover", run="1234abcd")}
+
+        def guide(assignment, *at, yes=(), no=(), **fields):
+            facts = {"yes": ["namedByRequest", *yes], "no": [
+                "privateMessage", "includedScriptedRoute", "separatelyBilled", *no,
+            ]}
+            if at:
+                facts["at"] = at
+            else:
+                facts["yes"].append("ownerDecided")
+                facts["no"].extend(["exampleMarker", "continuationMarker", "planConflictsWithHigherRule"])
+            return {"assignment": assignment, **facts, **fields}
+
+        cases = {
+            "topics": {},
+            "systems": {"family": "systems"},
+            "scope": {"assignment": mount},
+            "mount": guide(mount),
+            "question": guide(question),
+            "estimate": guide(build),
+            "small": guide({**build, "size": "xs"}),
+            "spec": guide(large),
+            "plan": guide(known),
+            "stale": guide({**known, "plan": "stale"}),
+            "mixed": guide(mixed),
+            "checkpoint": guide(mixed, "commit"),
+            "run": guide(run),
+            "statement": guide(statement),
+            "prove": guide({**statement, "approvedStatement": True}),
+            "workflow": guide({
+                "first": task("turnFindingsIntoRules", "implement", target="editWorkflow"),
+            }, activities=["agentText", "workflow", "transcript"]),
+            "audio": guide(audio, "recording", no=["nativeListeningSucceeded", "shortClipTried"]),
+            "unheard": guide(audio, "recording", no=["nativeListeningSucceeded"], yes=["shortClipTried"]),
+            "edit": guide(mount, "edit", yes=["jsonOrYaml"]),
+            "paid": {"assignment": build, "yes": ["separatelyBilled"], "no": ["includedScriptedRoute"]},
+        }
+        result = subprocess.run(
+            ["lake", "env", "lean", "-s65536", "--run", "../OperatingPolicy.lean", "route"],
+            cwd=FORMAL, input=json.dumps([{"guide": case} for case in cases.values()]),
+            text=True, capture_output=True, timeout=50,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        replies = dict(zip(cases, map(json.loads, result.stdout.splitlines()), strict=True))
+
+        def ready(key):
+            return replies[key]["ready"]
+
+        def destination(key):
+            return ready(key)["destinations"][0]
+
+        with self.subTest("discovery before dispatch"):
+            self.assertIn("systems", replies["topics"]["observe"]["families"])
+            buckets = replies["systems"]["observe"]["buckets"]
+            self.assertIn("mountAndSyncStorage", buckets)
+            self.assertNotIn("integrateComponents", buckets)
+            self.assertIn("namedByRequest", replies["scope"]["observe"]["facts"])
+        with self.subTest("only the relevant instructions reach a bounded task"):
+            for key in ("mount", "small", "question"):
+                self.assertEqual(destination(key)["route"], "direct")
+                self.assertNotIn("speckit-flow", json.dumps(ready(key)))
+                self.assertNotIn("reading-transcripts", ready(key)["skills"])
+            self.assertNotIn("git-guidelines", ready("question")["skills"])
+        with self.subTest("new evidence changes the next question"):
+            for key, field in (("estimate", "estimate"), ("spec", "specification"),
+                               ("plan", "plan"), ("statement", "approvedStatement")):
+                self.assertEqual(set(replies[key]), {"observe"})
+                missing = replies[key]["observe"]["assignment"]
+                self.assertEqual(list(missing), [field])
+                self.assertTrue(missing[field]["question"])
+                self.assertTrue(missing[field]["inputs"])
+            self.assertEqual(destination("stale")["intake"], "plan")
+            self.assertIn("speckit-flow", destination("stale")["instruction"])
+            self.assertEqual(destination("prove")["route"], "research-task")
+            self.assertIn("mathematics", ready("prove")["skills"])
+        with self.subTest("preserve the whole assignment at delivery"):
+            self.assertEqual([d["intake"] for d in ready("mixed")["destinations"]], [None, "feature"])
+            self.assertEqual(ready("mixed")["checkpoint"], "workflowCheckpoint")
+            self.assertEqual(ready("run")["runs"], ["speckit-flow next 1234abcd"])
+            self.assertFalse(ready("run")["destinations"])
+            for key, rule, action in (("checkpoint", "checks", "advanceWorkflow"),
+                                      ("paid", "cost", "exclude"), ("unheard", "audio", "withholdListeningVerdict")):
+                self.assertEqual(set(replies[key]), {"restricted"})
+                self.assertEqual(replies[key]["restricted"][rule]["action"], action)
+                self.assertTrue(replies[key]["restricted"][rule]["instruction"])
+        with self.subTest("guidance follows the operation"):
+            skills = ready("workflow")["skills"]
+            self.assertEqual(skills.count("procedure-enforcement"), 1)
+            self.assertIn("reading-transcripts", skills)
+            self.assertIn("writing-for-agent-audiences", skills)
+            self.assertIn("config-file-editing", ready("edit")["skills"])
+            self.assertNotIn("destinations", ready("edit"))
+            self.assertEqual(ready("edit")["actions"]["editing"]["action"], "editWithStructuredTool")
+            self.assertEqual(ready("audio")["actions"]["audio"]["action"], "listenToShortClip")
+            self.assertNotIn("audio", ready("edit")["actions"])
+
     def test_first_decision_and_checkpoint_cover_the_whole_assignment(self):
         mount = task("mountAndSyncStorage", "operate")
         cleanup = task("cleanUpFilesAndReclaimSpace", "operate")
