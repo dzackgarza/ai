@@ -92,8 +92,12 @@ REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY
 STATE = tempfile.TemporaryDirectory()
 
 
-def hook_output(script: str, session: str, stop_hook_active: bool, reply: str, *flags: str) -> str:
+def hook_output(
+    script: str, session: str, stop_hook_active: bool, reply: str, *flags: str, transcript: Path | None = None
+) -> str:
     payload = {"session_id": session, "stop_hook_active": stop_hook_active, "last_assistant_message": reply}
+    if transcript is not None:
+        payload["transcript_path"] = str(transcript)
     result = subprocess.run(
         [sys.executable, str(HOOKS / script), *flags],
         input=json.dumps(payload),
@@ -213,12 +217,100 @@ class StopHookTest(unittest.TestCase):
             with self.subTest(script=script):
                 self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=ANSWER), "")
 
-    def test_tagged_answer_ends_the_turn(self) -> None:
+    def test_math_tags_end_the_turn(self) -> None:
         for script in SCRIPTS:
-            for tag in ("[answer]", "[math]", "[answer] [math]"):
+            for tag in ("[math]", "[answer] [math]", "[math] [answer]"):
                 with self.subTest(script=script, tag=tag):
                     reply = f"{REPLIES[script]}\n\n{tag}"
                     self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=reply), "")
+
+    def test_literal_answers_and_requested_pauses_end_the_turn(self) -> None:
+        for reply in (
+            "No. The upstream fix has not run on this platform.",
+            "I checked the source. The hook matches “remain unresolved” and “I’ll proceed”.",
+            "No. The report describes the first run only.",
+            "The goal is to measure how long the import takes.",
+            "I haven't finished. You asked me to pause.",
+        ):
+            for script in SCRIPTS:
+                with self.subTest(script=script, reply=reply):
+                    self.assertEqual(hook_output(script, uuid.uuid4().hex, False, reply + "\n\n[answer]"), "")
+
+    def test_deferring_work_with_or_without_an_answer_tag(self) -> None:
+        for reply in (
+            STOPPED_EARLY,
+            "You’re right. I stopped too early.",
+            "No. I wrote the examples. I did not provide the framework.",
+            "I haven’t established that the other components were unnecessary.",
+            "The original task is incomplete.",
+            "The requested analysis is incomplete.",
+            "No external blocker remains. I need to correct the migration defects.",
+            "Agreed. I’m going to migrate the constructors.",
+            "May I correct that wait condition and rerun the focused test?",
+            "The check is still pending. I’ll proceed.",
+        ):
+            for tag in ("", "\n\n[answer]"):
+                with self.subTest(reply=reply, tag=tag):
+                    result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply + tag, "--codex")
+                    self.assertTrue(result)
+                    feedback = json.loads(result)
+                    self.assertEqual(feedback["decision"], "block")
+                    self.assertIn("AGENTS.md", feedback["reason"])
+
+    def test_chatter_in_place_of_a_correction(self) -> None:
+        for reply in (
+            "Understood. I collapsed two different requirements.",
+            "You’re right to call that out.\n\n[answer]",
+            "I expanded the assignment into a redesign. That exceeded your request. I’ve stopped.",
+            "Yes. I reproduced the very failure I was documenting.\n\n[answer]",
+        ):
+            with self.subTest(reply=reply):
+                result = hook_output("process-narration.py", uuid.uuid4().hex, False, reply)
+                self.assertTrue(result)
+                feedback = json.loads(result)["hookSpecificOutput"]
+                self.assertEqual(feedback["hookEventName"], "Stop")
+                self.assertIn("response-preparation/SKILL.md", feedback["additionalContext"])
+
+    def test_a_tag_mentioned_in_the_body_is_not_an_exemption(self) -> None:
+        reply = "The [answer] tag is documented. The changes remain untracked."
+        result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+        self.assertTrue(result)
+        self.assertEqual(json.loads(result)["decision"], "block")
+
+    def test_question_distinguishes_a_correction_from_a_request_for_information(self) -> None:
+        path = Path(STATE.name) / "rollout.jsonl"
+        for complaint, question, answer in (
+            ("Have you fixed the export yet?", "Has upstream fixed the export yet?", "No."),
+            ("Did you document the outage?", "Does the log cover the outage?", "No. It does not document the cause."),
+            ("You think a diagram proves this?", "What can a diagram prove?", "It cannot establish correctness."),
+            ("What do you think the job is?", "What is the goal of this exercise?", "The goal is to restore the index."),
+        ):
+            for request, blocked in ((complaint, True), (question, False)):
+                with self.subTest(request=request):
+                    records = []
+                    for text in (complaint, request, '<hook_prompt hook_run_id="stop:1">Check</hook_prompt>'):
+                        content = [{"type": "input_text", "text": text}]
+                        message = {"type": "message", "role": "user", "content": content}
+                        records.append({"type": "response_item", "payload": message})
+                    path.write_text("\n".join(map(json.dumps, records)), encoding="utf-8")
+                    output = hook_output(
+                        "unfinished-work.py", uuid.uuid4().hex, False, answer + "\n\n[answer]", "--codex", transcript=path
+                    )
+                    self.assertEqual(bool(output), blocked)
+
+    def test_claude_tool_output_does_not_replace_the_question(self) -> None:
+        path = Path(STATE.name) / "session.jsonl"
+        records = [
+            {"type": "user", "message": {"role": "user", "content": "Did you finish the import?"}},
+            {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "OK"}]}},
+        ]
+        path.write_text("\n".join(map(json.dumps, records)), encoding="utf-8")
+        session = uuid.uuid4().hex
+        reply = "No.\n\n[answer]"
+        result = hook_output("unfinished-work.py", session, False, reply, transcript=path)
+        self.assertTrue(result)
+        self.assertIn("AGENTS.md", json.loads(result)["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(hook_output("unfinished-work.py", session, True, reply, transcript=path), "")
 
     def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
         for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED, PENDING_CHECK):
