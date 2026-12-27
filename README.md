@@ -127,8 +127,8 @@ MCP server starts. `just test-command-limit` runs the tests.
 
 Edit the Stop hook clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run. Each prompt is the user talking to the
-agent directly, in the first person, as an ordinary prompt.
+read these files each time the hooks run. Write feedback under
+[AGENT024](opencode/skills/writing/agent-audiences/agent-audiences.md#state-the-reason-in-the-policy).
 
 A clause is wording that agents use in session records when they leave work open or
 report on the work: "tasks are still open", "remains unverified", "I committed",
@@ -146,18 +146,9 @@ browser window that should stay open. Keep the missed reply and its closest
 false alarm together in `just test-stop-hooks`. Refine the feedback when a
 rewrite drops a limitation or turns a requested answer into “Done.”
 
-Both hooks exist to keep the agent on the requested work until it is finished.
-No hook text permits the end of a turn while an item is open: not a list of open
-items, and not a status. The user reads only the last message of a turn, so that
-message states the outcome and anything only the user can do, without pointers to
-earlier messages. The two hooks act on different replies:
-
-- `unfinished-work` fires on a reply that names open work, including a question for
-  the owner that a governing document already decides. Its prompt tells the
-  agent to do that work, then to write that last message.
-- `process-narration` fires on a reply that reports on the work, including progress
-  and what other agents were told or are doing. Its prompt tells
-  the agent to do the open work and to write the report again as that last message.
+For unfinished work, [AGENTS.md](AGENTS.md#essential-rules) governs whether
+to continue. For process narration, [response-preparation](opencode/skills/response-preparation/SKILL.md)
+governs the reply.
 
 Each hook continues a turn one time. Claude Code and Codex set `stop_hook_active`
 when a Stop hook already continued the turn, and neither hook fires then.

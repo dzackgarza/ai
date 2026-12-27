@@ -106,6 +106,19 @@ def hook_output(script: str, session: str, stop_hook_active: bool, reply: str, *
 
 
 class StopHookTest(unittest.TestCase):
+    def test_feedback_routes_each_match_to_its_policy(self) -> None:
+        for script, owner in (
+            ("unfinished-work.py", "AGENTS.md"),
+            ("process-narration.py", "response-preparation/SKILL.md"),
+        ):
+            session = uuid.uuid4().hex
+            for repeated in (False, True):
+                output = hook_output(script, session, repeated, REPLIES[script], "--codex")
+                if repeated and script == "unfinished-work.py":
+                    continue
+                with self.subTest(script=script, repeated=repeated):
+                    self.assertIn(owner, json.loads(output)["reason"])
+
     def test_observed_stop_decisions(self) -> None:
         for reply in (
             "The old window is closed. Your main browser window is still open.",

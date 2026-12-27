@@ -2,7 +2,7 @@
   "rulebook_version": 2,
   "name": "manual-builds",
   "version": "1.0.0",
-  "description": "Block direct manual build, test, and lint commands; use public just recipes or commit/push/CI.",
+  "description": "Block direct manual build, test, and lint commands.",
   "author": "user",
   "allowed_commands": [
     "cargo",
@@ -73,7 +73,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-test",
@@ -84,7 +84,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-check",
@@ -95,7 +95,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-clippy",
@@ -106,7 +106,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-nextest",
@@ -117,7 +117,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-bench",
@@ -128,7 +128,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-doc",
@@ -139,7 +139,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-install",
@@ -150,7 +150,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-b",
@@ -161,7 +161,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-t",
@@ -172,7 +172,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-cargo-c",
@@ -183,7 +183,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-test",
@@ -194,7 +194,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-build",
@@ -205,7 +205,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-build",
@@ -217,7 +217,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-test",
@@ -229,7 +229,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-lint",
@@ -241,7 +241,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-typecheck",
@@ -253,7 +253,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-check",
@@ -265,7 +265,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-verify",
@@ -277,7 +277,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-ci",
@@ -289,7 +289,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-fmt",
@@ -301,7 +301,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-format",
@@ -313,7 +313,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-cos-build",
@@ -325,7 +325,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-api-check",
@@ -337,7 +337,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-bun-run-verify-privacy",
@@ -349,7 +349,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-pnpm-test",
@@ -360,7 +360,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-pnpm-build",
@@ -371,7 +371,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-pnpm-lint",
@@ -382,7 +382,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-pnpm-typecheck",
@@ -393,7 +393,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-yarn-test",
@@ -404,7 +404,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-yarn-build",
@@ -415,7 +415,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-yarn-lint",
@@ -426,7 +426,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-yarn-typecheck",
@@ -437,7 +437,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-vite-build",
@@ -448,7 +448,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-tauri-build",
@@ -459,7 +459,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-go-build",
@@ -470,7 +470,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-go-test",
@@ -481,7 +481,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-go-vet",
@@ -492,7 +492,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-go-install",
@@ -503,7 +503,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-docker-build",
@@ -514,7 +514,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-docker-buildx",
@@ -525,7 +525,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python-m-pytest",
@@ -539,7 +539,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python-m-unittest",
@@ -553,7 +553,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python-m-mypy",
@@ -567,7 +567,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python-m-basedpyright",
@@ -581,7 +581,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python-m-pyright",
@@ -595,7 +595,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python-m-ruff",
@@ -609,7 +609,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python-m-build",
@@ -623,7 +623,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python3-m-pytest",
@@ -637,7 +637,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python3-m-unittest",
@@ -651,7 +651,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python3-m-mypy",
@@ -665,7 +665,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python3-m-basedpyright",
@@ -679,7 +679,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python3-m-pyright",
@@ -693,7 +693,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python3-m-ruff",
@@ -707,7 +707,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-python3-m-build",
@@ -721,7 +721,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-test",
@@ -732,7 +732,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-test-ci",
@@ -743,7 +743,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-test-prepare",
@@ -754,7 +754,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-test-commit",
@@ -765,7 +765,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-test-push",
@@ -776,7 +776,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-build",
@@ -787,7 +787,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-build-server",
@@ -798,7 +798,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-install",
@@ -809,7 +809,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     },
     {
       "name": "block-just-ambient",
@@ -820,7 +820,7 @@
         ]
       },
       "intent": "use_alternative",
-      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
     }
   ],
   "tests": [

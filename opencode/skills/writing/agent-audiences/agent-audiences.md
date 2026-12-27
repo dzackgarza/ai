@@ -182,6 +182,12 @@ A policy states its reason, because an agent that has only the order can obey it
 and defeat its purpose. Every other text points to the policy
 ([[writing/documentation/documentation#one-source-of-truth|`DOC005`]]).
 
+Hook feedback reports what the hook observed. A matched phrase or a failed
+command cannot establish the right answer or repair. Direct the agent to
+read and apply the skill or policy that owns that decision before retrying
+or replying. Keep the remedy and its reasoning there. A second copy in a
+hook can contradict the policy when it changes.
+
 State a limit as the tradeoff that sets it. Do not give an arbitrary number, because an
 agent works up to the number and not for the purpose. A tool that enforces a limit keeps
 the number in its own source.

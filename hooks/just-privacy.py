@@ -55,14 +55,14 @@ def just_recipes(argv, cwd, environ):
                         "--indentation", "--list-heading", "--list-prefix"} and not sep:
             argv.pop(0)
         elif not option.startswith("--") and not re.fullmatch("-[nvqu]+", option):
-            raise ValueError(f"Cannot resolve Just option {option!r}. Spell out the option.")
+            raise ValueError(f"Cannot resolve Just option {option!r}.")
     if argv and "/" in argv[0]:
         directory, name = os.path.split(argv.pop(0))
         cwd = cwd / directory
         if name:
             argv.insert(0, name)
     if "-" in lookup or any("$" in item for item in lookup):
-        raise ValueError("Use a literal justfile path so its recipe visibility can be checked.")
+        raise ValueError("Cannot determine recipe visibility from this justfile path.")
     result = subprocess.run(["just", *lookup, "--json"], cwd=cwd, env=environ,
                             capture_output=True, text=True)
     if result.returncode:
@@ -79,13 +79,13 @@ def just_recipes(argv, cwd, environ):
         alias = module["aliases"].get(name)
         if alias:
             if name.startswith("_") or "private" in alias["attributes"]:
-                raise ValueError(f"Private Just alias {name!r}. The commit, push and CI checks own it. Do not run it by another path and do not make it public.")
+                raise ValueError(f"Private Just alias {name!r}.")
             name = alias["target"]
         recipe = module["recipes"].get(name)
         if not recipe:
             raise ValueError(f"Cannot resolve Just recipe {name!r} in {module['source']}.")
         if recipe["private"]:
-            raise ValueError(f"Private Just recipe {name!r} in {module['source']}. The commit, push and CI checks own it. Do not run it by another path and do not make it public.")
+            raise ValueError(f"Private Just recipe {name!r} in {module['source']}.")
         params = recipe["parameters"]
         options = {k: p for p in params for k in (p["short"], p["long"]) if k}
         positional = [p for p in params if not (p["short"] or p["long"])]
@@ -171,5 +171,8 @@ if __name__ == "__main__":
             bashlex.errors.ParsingError) as error:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": str(error),
+            "permissionDecisionReason": (
+                f"{error}\nBefore retrying, read ~/ai/opencode/skills/justfile/SKILL.md "
+                "and apply its visibility rules to the requested operation."
+            ),
         }}))
