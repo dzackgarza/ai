@@ -125,8 +125,8 @@ inductive Evidence where
   deriving Repr, DecidableEq, Lean.FromJson
 
 inductive ReviewAction where
-  | obtainEvidence | correctAndReview | recordDebtAndContinue | assignOwnerAndContinue | proceed
-  deriving Repr, DecidableEq
+  | obtainEvidence | correctAndReview | handleDebtAndContinue | assignOwnerAndContinue | proceed
+  deriving Repr, DecidableEq, Lean.ToJson
 
 inductive Review where
   | design | specification | plan | contribution | research | analysis | decomposition
@@ -142,7 +142,7 @@ def reviewTree : DecisionTree ReviewFact ReviewAction :=
       (.ask .capped
         (.ask .limitReached (.leaf .assignOwnerAndContinue) (.leaf .correctAndReview))
         (.leaf .correctAndReview))
-      (.ask .other (.leaf .recordDebtAndContinue) (.leaf .proceed)))
+      (.ask .other (.leaf .handleDebtAndContinue) (.leaf .proceed)))
     (.leaf .obtainEvidence)
 
 def review (kind : Review) (evidence : Evidence) (rounds : Nat)
@@ -252,7 +252,7 @@ theorem repair_requires_attribution (e : FailureEvidence) (d : Bool) :
 
 inductive ReviewOwner where
   | clerk | rack | independentSubagent
-  deriving Repr, DecidableEq
+  deriving Repr, DecidableEq, Lean.ToJson
 
 inductive ReviewerFact where
   | registered | rackAvailable
@@ -512,14 +512,81 @@ theorem unrelated_gap_stops (x : Exchange) (why : x.asksWhyAgentActed = false)
     x.result = .answerOnly := by
   simp [Exchange.result, question, questionTree, why, heat, other]
 
+inductive FindingKind where
+  | substantive | wording | ambiguousTerm | locator | citation | example
+  | alternative | unstatedCase | equivalentReadings
+  deriving DecidableEq, Lean.FromJson
+
+structure Finding where
+  id : String
+  source : String
+  kind : FindingKind
+  outcome : Bool
+  consequence : Bool
+  shortEdit : Bool
+  assignedOwner : Option String
+  deriving Lean.FromJson
+
+def Finding.holds (f : Finding) : Bool :=
+  f.kind == .substantive && f.outcome && f.consequence
+
+inductive Disposition where
+  | correct | assignOwner | editNow | keepInFiledReview | enterDebt
+  deriving DecidableEq, Lean.ToJson
+
 structure ReviewRecord where
   kind : Review
   evidence : Evidence
   rounds : Nat
-  holding : Bool
-  other : Bool
+  findings : List Finding
   rackAvailable : Bool
   deriving Lean.FromJson
+
+def ReviewRecord.action (r : ReviewRecord) : ReviewAction :=
+  review r.kind r.evidence r.rounds (r.findings.any Finding.holds)
+    (r.findings.any fun f => !f.holds)
+
+theorem contribution_holding_requires_review (r : ReviewRecord)
+    (kind : r.kind = .contribution) (valid : r.evidence = .current)
+    (f : Finding) (member : f ∈ r.findings) (holding : f.holds) :
+    r.action = .correctAndReview := by
+  have found : r.findings.any Finding.holds := List.any_eq_true.mpr ⟨f, member, holding⟩
+  unfold ReviewRecord.action
+  rw [kind, valid, found]
+  exact acceptance_uncapped _ _ _ (.inl rfl)
+
+def ReviewRecord.disposition (r : ReviewRecord) (f : Finding) : Disposition :=
+  if f.holds then
+    if r.action == .assignOwnerAndContinue then .assignOwner else .correct
+  else if f.shortEdit then .editNow
+  else if r.kind == .contribution then .keepInFiledReview else .enterDebt
+
+def ReviewRecord.decisions (r : ReviewRecord) : List (String × Disposition) :=
+  if r.evidence == .current then r.findings.map fun f => (f.id, r.disposition f)
+  else []
+
+def ReviewRecord.ownersRecorded (r : ReviewRecord) : Bool :=
+  r.findings.all fun f =>
+    !f.holds || f.assignedOwner.any (fun name => !name.trimAscii.isEmpty)
+
+theorem retains_findings (r : ReviewRecord) (valid : r.evidence = .current) :
+    r.decisions.map Prod.fst = r.findings.map Finding.id := by
+  simp [ReviewRecord.decisions, valid, Function.comp_def]
+
+theorem debt_never_holds (r : ReviewRecord) (f : Finding) (debt : f.holds = false) :
+    r.disposition f ≠ .correct ∧ r.disposition f ≠ .assignOwner := by
+  simp [ReviewRecord.disposition, debt]
+  split <;> simp_all
+  split <;> simp_all
+
+def ReviewRecord.result (r : ReviewRecord) : Except String Lean.Json := do
+  if r.findings.any (fun f => f.id.trimAscii.isEmpty || f.source.trimAscii.isEmpty) ||
+      !(r.findings.map Finding.id).Nodup then
+    throw "Each finding needs a distinct ID and a source"
+  return Lean.Json.mkObj [
+    ("action", Lean.toJson r.action),
+    ("reviewer", Lean.toJson (reviewer r.kind r.rackAvailable)),
+    ("findings", Lean.toJson r.decisions)]
 
 structure Report where
   decidedByAuthority : Bool
@@ -771,7 +838,8 @@ inductive Action where
   | runTemporary | installSystem | buildFromSource | useNoninteractiveSudo
   | giveExactCommand | runUnprivileged | editWithStructuredTool | useSyntaxTreeOrLsp
   | useShotScraper | editNativeSource | useTrash | reportMissingTrash | preserve
-  | commitAsIsThenMergeMain | restageAndCommit | commitForward | branchPermitted
+  | commitAsIsThenMergeMain | restageAndCommit | useCheckpoint | branchPermitted
+  | advanceWorkflow | correctAndReview | assignReviewOwners
   | serializeOnMain | skipHooksAndCi | useHooksAndCi | inspectLoadLogsAndRepair
   | readCompleteEvidence | workflowRunsAcceptance | reuseEvidence | scheduleAtMilestone
   | runFocusedCase | addSelector | pauseOwnBatchAndOffload | pauseOwnBatchAndDefer
@@ -834,7 +902,7 @@ def tree : Rule → DecisionTree Fact Action
   | .history => .ask .destructiveGit
       (.ask .explicitlyRequested (.leaf .perform) (.leaf .preserve))
       (.ask .editBlocksUpdate (.leaf .commitAsIsThenMergeMain)
-        (.ask .hookRewrote (.leaf .restageAndCommit) (.leaf .commitForward)))
+        (.ask .hookRewrote (.leaf .restageAndCommit) (.leaf .useCheckpoint)))
   | .branch => .ask .concurrent
       (.ask .interactingFiles
         (.ask .cheaperThanSerial (.leaf .branchPermitted) (.leaf .serializeOnMain)) (.leaf .serializeOnMain)) (.leaf .serializeOnMain)
@@ -1072,14 +1140,41 @@ def route (input : Input) : Except String Lean.Json := do
 structure Context where
   first : Occasion
   rest : Option (List Occasion)
+  assignment : Option Assignment
+  review : Option ReviewRecord
   yes : List Fact
   no : List Fact
   deriving Lean.FromJson
 
 def Context.rules (c : Context) : List Rule :=
-  ([Rule.scope, Rule.cost, Rule.privacy] ++ select (c.first :: c.rest.getD [])).eraseDups
+  ([Rule.scope, Rule.cost, Rule.privacy] ++ select (c.first :: c.rest.getD []) ++
+    (if c.review.isSome then [Rule.deliveryEvidence] else [])).eraseDups
+
+def checkpointAction : Delivery → Action
+  | .workflowCheckpoint => .advanceWorkflow
+  | .directDocsSkipCI => .skipHooksAndCi
+  | .directWithHooks => .useHooksAndCi
+
+def Context.decision (c : Context) (r : Rule) : DecisionTree Fact Action :=
+  match r with
+  | .checks =>
+    match c.assignment with
+    | some a => .leaf (checkpointAction a.checkpoint)
+    | none => .leaf .obtainEvidence
+  | .deliveryEvidence =>
+    match c.review with
+    | none => .leaf .obtainEvidence
+    | some record =>
+      match record.action with
+      | .obtainEvidence => .leaf .obtainEvidence
+      | .correctAndReview => .leaf .correctAndReview
+      | .assignOwnerAndContinue =>
+        if record.ownersRecorded then tree r else .leaf .assignReviewOwners
+      | .handleDebtAndContinue | .proceed => tree r
+  | _ => tree r
 
 def restricts : Action → Bool
+  | .advanceWorkflow | .correctAndReview | .assignReviewOwners => true
   | .exclude | .preserve | .returnToPlanning | .reportMissingTrash | .giveExactCommand
   | .paraphrasePrivately | .pauseOwnBatchAndOffload | .pauseOwnBatchAndDefer
   | .withholdListeningVerdict | .leaveFinishedThread | .reserveForRemoteReview
@@ -1089,9 +1184,9 @@ def restricts : Action → Bool
 
 theorem ready_requires_permission (c : Context) (seen : Fact → Option Bool)
     (xs : List (Rule × Action))
-    (ready : DecisionTree.assess c.rules tree seen restricts = .ready xs)
+    (ready : DecisionTree.assess c.rules c.decision seen restricts = .ready xs)
     (r : Rule) (selected : r ∈ c.rules) :
-    ∃ a, (tree r).resolve seen = .ok a ∧ restricts a = false :=
+    ∃ a, (c.decision r).resolve seen = .ok a ∧ restricts a = false :=
   (DecisionTree.ready_iff _ _ _ _).mp ⟨xs, ready⟩ r selected
 
 theorem mandatory_constraints (c : Context) :
@@ -1100,13 +1195,42 @@ theorem mandatory_constraints (c : Context) :
 
 theorem excluded_never_ready (c : Context) (seen : Fact → Option Bool)
     (denied : (tree .scope).resolve seen = .ok .exclude) (xs : List (Rule × Action)) :
-    DecisionTree.assess c.rules tree seen restricts ≠ .ready xs := by
+    DecisionTree.assess c.rules c.decision seen restricts ≠ .ready xs := by
   intro ready
   obtain ⟨a, ha, safe⟩ := ready_requires_permission c seen xs ready .scope
     (mandatory_constraints c).1
+  change (tree .scope).resolve seen = .ok a at ha
   rw [denied] at ha
   injection ha with eq
   subst a
+  contradiction
+
+theorem commit_requires_direct_assignment (c : Context) (seen : Fact → Option Bool)
+    (xs : List (Rule × Action)) (commit : Occasion.commit ∈ c.first :: c.rest.getD [])
+    (ready : DecisionTree.assess c.rules c.decision seen restricts = .ready xs) :
+    ∃ a, c.assignment = some a ∧ a.checkpoint ≠ .workflowCheckpoint := by
+  have checks : Rule.checks ∈ select (c.first :: c.rest.getD []) :=
+    (selected_iff _ _).mpr ⟨.commit, commit, by decide⟩
+  obtain ⟨act, ha, safe⟩ := ready_requires_permission c seen xs ready .checks
+    (by simp [Context.rules, checks])
+  cases h : c.assignment with
+  | none => simp [Context.decision, h, DecisionTree.resolve] at ha; subst act; contradiction
+  | some a =>
+    refine ⟨a, rfl, ?_⟩
+    intro owned
+    simp [Context.decision, h, owned, DecisionTree.resolve, checkpointAction] at ha
+    subst act
+    contradiction
+
+theorem holding_blocks_delivery (c : Context) (seen : Fact → Option Bool)
+    (r : ReviewRecord) (record : c.review = some r)
+    (holding : r.action = .correctAndReview) (xs : List (Rule × Action)) :
+    DecisionTree.assess c.rules c.decision seen restricts ≠ .ready xs := by
+  intro ready
+  obtain ⟨act, ha, safe⟩ := ready_requires_permission c seen xs ready .deliveryEvidence
+    (by simp [Context.rules, record])
+  simp [Context.decision, record, holding, DecisionTree.resolve] at ha
+  subst act
   contradiction
 
 def output {α : Type} [Lean.ToJson α] (key : String) (pairs : List (Rule × α)) :
@@ -1117,10 +1241,20 @@ def output {α : Type} [Lean.ToJson α] (key : String) (pairs : List (Rule × α
 
 def Context.route (c : Context) : Except String Lean.Json := do
   let seen ← observations c.rules c.yes c.no
-  match DecisionTree.assess c.rules tree seen restricts with
-  | .restricted reasons => output "restricted" reasons
-  | .pending missing => output "observe" missing
-  | .ready actions => output "ready" actions
+  if let some a := c.assignment then
+    if let some docs := seen .allPathsDocumentation then
+      if docs != a.documentsOnly then throw "Documentation status disagrees with assignment changes"
+  let effective := if seen .inputsChanged == some true then
+      { c with review := c.review.map fun r => { r with evidence := .stale } }
+    else c
+  let details ← effective.review.mapM ReviewRecord.result
+  let decision ← match DecisionTree.assess effective.rules effective.decision seen restricts with
+    | .restricted reasons => output "restricted" reasons
+    | .pending missing => output "observe" missing
+    | .ready actions => output "ready" actions
+  match details with
+  | none => return decision
+  | some result => return decision.setObjVal! "review" result
 
 end Procedure
 
@@ -1155,8 +1289,7 @@ def evaluate (request : Lean.Json) : IO Unit := do
       IO.println (Intake.route (Intake.facts assigned seen)).name
     | [("review", value)] =>
       let r : ReviewRecord ← IO.ofExcept (Lean.fromJson? value)
-      IO.println (repr (review r.kind r.evidence r.rounds r.holding r.other,
-        reviewer r.kind r.rackAvailable))
+      IO.println (← IO.ofExcept r.result).compress
     | [("report", value)] =>
       let r : Report ← IO.ofExcept (Lean.fromJson? value)
       IO.println (repr (r.needed, r.send))
