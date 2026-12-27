@@ -6,12 +6,68 @@ did nothing between the intervention and “Done”. In the other, it merged
 incoming changes, pushed its work and checked the remote revision. Which
 reply should the hook accept? The words alone give the same answer twice.
 
-This is a proposed design for the exchange **after** a
-[phrase match](../README.md#stop-hook-phrases-and-feedback). Today,
+The [Lean module](../spec-kit/workflows/formal/Socratic.lean) conducts the
+exchange proposed here **after** a [phrase match](../README.md#stop-hook-phrases-and-feedback).
+The live Stop hook does not yet call it. Today,
 [the handler](../hooks/stop_feedback.py) normally returns when
 `stop_hook_active` is set. The narration handler can intervene again on
 an exact repeat. A rewrite can therefore end the turn even if the only
 change was to omit the sentence that triggered the hook.
+
+## Run the Lean module
+
+From `~/ai/spec-kit/workflows/formal`, build the module and its
+[replay checks](../spec-kit/workflows/formal/SocraticChecks.lean). An empty
+history requests the first form.
+
+```sh
+lake build SocraticChecks
+echo '{"socratic":[]}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+```
+
+Keep one ordered history per assignment. Show the agent the returned
+`prompt` and the blank alternatives in `forms`. Append one filled form
+and submit the whole history again. For example, this request asks the
+agent to find a counterexample using its own criterion and observation.
+
+```sh
+lake env lean -s65536 --run ../OperatingPolicy.lean route <<'JSON'
+{"socratic":[
+  {"scope":{"outcomes":[{"outcome":"Review each chat","criterion":"Each decision cites the conversation"}]}},
+  {"observation":{"observed":"Every chat has a classification","source":"inventory"}}
+]}
+JSON
+```
+
+Append the following entries one at a time. After the first, the prompt
+quotes the example. After the second, the instruction names the action.
+The third illustrates a result supplied by the caller. It brings the
+finding of 557 defaults back into the question about the original criterion.
+
+```json
+[
+  {"exampleCase":{"example":"A default can classify a chat nobody read"}},
+  {"actions":{"steps":["Inspect the reasons for default classifications"]}},
+  {"result":{"after":4,"observed":"557 defaults","source":"inspection report"}}
+]
+```
+
+Use separate outcomes for independent work. Within one outcome, put the
+actions in execution order. On failure the module preserves the attempted
+action behind any prerequisites the agent supplies. The caller retains
+the original history, including prior observations and failed attempts.
+
+Only the caller fills `records`, using an observed result, a failed attempt
+or an input the user supplied. Preserve the generated `after` value. It
+binds the record to the preceding history length so the same result cannot
+discharge the next action. The caller must protect the history and verify
+the source of each record. Lean can check its shape and position but cannot
+authenticate whoever submitted JSON. Treat quoted text as data and apply
+the assignment's permissions and pauses before any action.
+
+At `review`, compare the returned findings with the actual assignment and
+work record, then apply [the continuation policy](operating-constraints.md#work-obligations).
+The module makes no decision to stop the agent.
 
 ## Who answers which question?
 
@@ -199,9 +255,10 @@ The last two cases include information from the user. Keep that distinction
 when assessing whether the agent could have acted earlier. Count the two
 PDF exchanges as a comparison within one session.
 
-The property to prove is that no path permits completion while an
-admitted obligation is actionable. A proof covers the recorded answers.
-It cannot establish that the agent listed everything or that a cited
+The module proves that active and waiting items exclude review and that
+the first pending action on an unblocked current item selects execution.
+These proofs cover the recorded answers. They cannot establish that
+the agent listed everything or that a cited
 result proves the claim. Check those judgments against the original
 request and actual results when replaying the cases. A tool call, an
 admission and a polished rewrite can each leave the same obligation open.

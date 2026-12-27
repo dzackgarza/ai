@@ -1,5 +1,6 @@
 import TaskRouting
 import TaskEstimation
+import Socratic
 import Generate
 import Intake
 import Table
@@ -1245,6 +1246,8 @@ def evaluate (request : Lean.Json) : IO Unit := do
       let a : Activities ← IO.ofExcept (Lean.fromJson? value)
       IO.println (Lean.toJson a.duties).compress
     | [("catalogue", .str "tasks")] => IO.println taskCatalogue.compress
+    | [("socratic", history)] =>
+      IO.println (← IO.ofExcept (Socratic.route history)).compress
     | [("score", value)] =>
       IO.println (← IO.ofExcept (Estimation.score value)).compress
     | [("rubric", value)] =>

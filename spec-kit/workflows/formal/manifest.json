@@ -466,6 +466,10 @@
       "e0971ed890891a70d75a476e6561f4bb338156047a92ddab8c2118bcabb48386",
     "Returns.lean":
       "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
+    "Socratic.lean":
+      "3293043982e45685dcc3174584d18f14e3ae98dea8c98f64fd4407b0b1c18f1b",
+    "SocraticChecks.lean":
+      "3ca4ab3a6348bc9a638c033fc4a1acacb41973fb61089bb8a56c63dc913bba21",
     "SpeckitAllocate.lean":
       "ff429fc21edc2fa6c3cdbc7cf4a13da150c2ec2698038509dcd64e2ad1d845c5",
     "SpeckitBase.lean":
@@ -509,7 +513,7 @@
     "check.sh":
       "2e90b3ca4c12e02261fe239afd8359f3b1e9ef29da7d56e26d2aad73a789358c",
     "lakefile.toml":
-      "6320f6d3b83649652ab8eb47f3841c14770814c71c06925f58f1360f857416b7",
+      "f782cee79d3947bd7a4f8187dd5c9e7c3a984923d8f394cd9da81670652df81e",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":
