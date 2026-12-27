@@ -334,6 +334,31 @@ report.
 
 **Policy ID: `COPY010`**
 
+### Project results
+
+Read the project's stated goal and the evidence of the change before reading
+the worker's summary. The goal tells you which question to ask. The evidence
+sets the limit on the answer. A worker can describe a success accurately and
+still leave the project's question open.
+
+Find the part of the goal whose answer changed. What can the intended user
+do now with which inputs? Which claim has been settled, under what hypotheses?
+Which measured limit changed under comparable conditions? Put that answer
+in the row. Keep the source reference with the project record.
+
+For example, a player must keep a recording in time with a tab at practice
+speeds. “Playback tests passed” gives the reader no bound on the error.
+“Practice is now more reliable” invents a benefit. “On Linux the recording
+stayed within 60 ms of the tab at 60%, 85% and 110% speed” answers the
+timing question and leaves other platforms and speeds open. The same
+observation cannot establish what happens during a change of speed.
+
+Read the draft with every clause about effort, importance, future use and
+agent performance covered. If the remainder could have been written before
+the work, look for the missing observation. If the evidence gives none,
+there is no new result to publish. If a negative result rules out a route
+to the goal, state exactly which requirement it fails and under what conditions.
+
 **Pattern.** Recounting what was tried, what failed, how many rounds it took, what was
 ruled out, or what was deliberately not done — in a reply, a commit body, a PR
 description, or a document. The negative-space variant is its own failure: writing "this
