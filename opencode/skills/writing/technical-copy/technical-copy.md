@@ -40,6 +40,38 @@ for a different rule.
 
 **Policy ID: `COPY001`**
 
+### Which facts belong here?
+
+The reader lacks most of the facts in your session. That gives you thousands
+of true, unfamiliar things to say. Which one answers a question the reader
+actually asked? Find the question in the request or the purpose the owner
+gave the screen. For an unsolicited report use the reporting rule in
+`AGENTS.global.md`. A field named “next” tells you what the author stored.
+It supplies no evidence that the reader wants to supervise the next step.
+
+Before drafting, put two possible answers side by side. Find an observation
+that separates them. Try to make the proposed line true under **both** answers.
+If you can, the line leaves the reader to do the investigation. Look up the
+distinguishing fact at its source. If the question was asked and the evidence
+cannot settle it, say precisely what remains unknown. Omit an unsolicited
+item that has no established consequence for the reader.
+
+Suppose the owner asks whether a recording stays in sync after a tempo change.
+“Testing playback at four speeds” is true both when the recording drifts and
+when it stays in sync. So is “Four playback tests passed” if they start at a
+fixed speed. Inspect what happened **across the change**. Given a recording
+that falls a beat behind when playback slows, write “After you slow playback,
+the recording falls one beat behind the score.” That tells the musician when
+the feature fails. The test count still belongs in the test record.
+
+Apply the same reasoning to a request for action. “Only you can publish this
+repository” can be true even when the project can stay private. Check what
+requires publication, which alternatives the agent can use, and what waiting
+would cost. An exclusive permission for one proposed remedy establishes
+neither the need for that remedy nor the urgency of a decision.
+
+### How much context does that fact need?
+
 Almost every failure below is one failure upstream: writing without a model of who is
 reading. The model collapses two separate facts about the reader into one dial and then
 turns it the wrong way in both directions.
@@ -374,6 +406,6 @@ your context — internal identifiers, plan-row labels, unexpanded acronyms, ref
 **Read.** [[writing/agent-audiences/agent-audiences|agent audiences]] for prompts and
 instructions.
 
-**House rule.** Name the reader and what they already know before writing. A topic that
-has not appeared in the conversation is not in the user's context and must be introduced
-before it is used.
+**House rule.** Apply `COPY001` to select the fact first. Introduce only the
+context the reader needs to interpret that fact. A term's first appearance
+in this conversation says nothing about the reader's knowledge of the domain.
