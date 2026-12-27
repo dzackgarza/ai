@@ -92,10 +92,10 @@ REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY
 STATE = tempfile.TemporaryDirectory()
 
 
-def hook_output(script: str, session: str, stop_hook_active: bool, reply: str) -> str:
+def hook_output(script: str, session: str, stop_hook_active: bool, reply: str, *flags: str) -> str:
     payload = {"session_id": session, "stop_hook_active": stop_hook_active, "last_assistant_message": reply}
     result = subprocess.run(
-        [sys.executable, str(HOOKS / script)],
+        [sys.executable, str(HOOKS / script), *flags],
         input=json.dumps(payload),
         env=os.environ | {"TMPDIR": STATE.name},
         capture_output=True,
@@ -106,6 +106,12 @@ def hook_output(script: str, session: str, stop_hook_active: bool, reply: str) -
 
 
 class StopHookTest(unittest.TestCase):
+    def test_codex_blocks_unresolved_work(self) -> None:
+        for reply in ("The visual regressions remain unresolved.", "The regression remains unresolved."):
+            with self.subTest(reply=reply):
+                output = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+                self.assertEqual(json.loads(output)["decision"], "block")
+
     def test_first_stop_of_a_turn_gets_the_prompt(self) -> None:
         for script in SCRIPTS:
             with self.subTest(script=script):
