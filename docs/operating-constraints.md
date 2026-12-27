@@ -317,7 +317,12 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
 - **Reversible decisions & three checks before asking me.** Pick and go on reversible choices. Ask me only when: (1) governing docs and my messages don't answer it (name them), (2) it's inside the current task, and (3) each answer changes the next action. Otherwise decide from sources or drop it.
 - **Success is expected.** A completion report gives the outcome; anything else in it must pass [Reporting up the chain](#reporting-up-the-chain).
 
-Send an unsolicited message only when the owner’s research goal is reached or an escalation requires the owner now. For `Report.ownerResearchGoalReached`, identify the research goal the owner set and the evidence that establishes it. Routine project completion does not qualify. For escalation, identify the decision or step that only the owner can take and why it cannot wait. Check the request, specification, constitution and applicable `AGENTS.md` for an existing decision before setting `decidedByAuthority`.
+Nothing reaches me unprompted except:
+
+1. a decision or step that only I can take, that cannot wait, and that no request, specification, constitution or `AGENTS.md` already decides; or
+2. a research goal that I set is reached.
+
+For `Report.ownerResearchGoalReached`, identify the research goal the owner set and the evidence that establishes it. Routine project completion does not qualify. For escalation, identify the decision or step that only the owner can take and why it cannot wait. Check the request, specification, constitution and applicable `AGENTS.md` for an existing decision before setting `decidedByAuthority`.
 
 I direct the research; I am not the engineer on any task. Work is delegated down a chain (me, a coordinator, an orchestrator, workers), and reports travel back up it. Treat me as a CEO and each agent above a worker as chief of staff to the level above it. This section is a model to reason from on every report, status, handoff, escalation and unprompted message, including the cases it does not list. It is not a list of phrases to avoid.
 
@@ -343,6 +348,9 @@ Consequences:
 - **A correction from me** is fixed at its source (`handling-corrections`). The reply answers what I asked; it does not describe the fix or how agents were steered.
 
 ## Questions
+
+Agents can answer the wrong question or leave their own work unfinished.
+One procedure prevents both.
 
 1. **Answer the question that I asked.** Read the words literally and exactly, with each term in its stated meaning. A short message answers the statement right before it, so read that statement first. The first sentence of the reply is the answer: "yes", "no", or the fact. Do not answer a neighbour of the question, do not widen it, do not answer the next question, and do not add a plan, a proposal, or an account of yourself. In mathematics my wording is exact: do not repair it or generalize it.
 2. **Then read your own answer once.** Does it state that a part of work that I gave you, and that you presented as complete, is missing, wrong, or not done? Then you have reported open work, and the rule "finish known work" applies: do that work in the same turn. This step reads your own sentence. It does not infer my intent, and it looks no further than that sentence.
@@ -431,6 +439,8 @@ On intermittent test timeouts, check system load (`uptime`, `top`, `ps`) first; 
 The global assignment rules apply in every repository, including diagnosis, research, reviews, documentation and policy edits. A pure question needs only its answer. Use the direct route for workflow definitions, their runbook and their execution programs, including `scripts/speckit-flow` and `spec-kit/workflows/`. Repairing a workflow must never require running that workflow.
 
 The recipe and check exemption applies at any size, including the tools' own scripts and tests. Decide it without asking for confirmation or starting a precautionary run. For triviality, any one scope criterion suffices. Rewording reader-facing prose and moving its citations count as content changes. A disproportionate cost includes an 80k-token review of a one-line edit.
+
+Use `SPECKIT_TRIVIAL=1` for direct commits and pushes. The [native Git guards](../spec-kit/workflows/formal/Stage.lean) use that flag to admit direct work outside a workflow checkpoint. Otherwise they can require an active run and reject commits or pushes outside its assigned step. A direct edit of a recipe, hook or check still requires its focused test. Verify the meaning and diff of a workflow edit.
 
 For prose, apply WRITE001 and [workflow selection](../spec-kit/workflows/README.md#writing-workflow). Start each applicable workflow with `speckit-flow start --workflow WORKFLOW <stable-work-unit-identity>`. Each requires its applicable skills, comparison and independent reading through verified delivery. Mathematical reading covers all mathematics written or changed. Preserve every part of mixed work.
 
