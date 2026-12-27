@@ -530,17 +530,17 @@ structure Report where
   important : Bool
   agentCanResolve : Bool
   asked : Bool
-  goalReached : Bool
+  ownerResearchGoalReached : Bool
   deriving Lean.FromJson
 
 def Report.needed (r : Report) :=
   askOwner r.decidedByAuthority r.inScope r.changesAction r.reversible r.urgent r.important
     r.agentCanResolve
 
-def Report.send (r : Report) := notifyOwner r.asked r.goalReached r.needed
+def Report.send (r : Report) := notifyOwner r.asked r.ownerResearchGoalReached r.needed
 
 theorem report_iff (r : Report) :
-    r.send = true ↔ r.asked ∨ r.goalReached ∨
+    r.send = true ↔ r.asked ∨ r.ownerResearchGoalReached ∨
       (¬r.decidedByAuthority ∧ r.inScope ∧ r.changesAction ∧ ¬r.reversible ∧
         r.urgent ∧ r.important ∧ ¬r.agentCanResolve) := by
   simp only [Report.send, notify_iff, Report.needed, ask_iff]
@@ -667,23 +667,29 @@ theorem vault_iff (a : Activities) :
     exact ⟨.memory, mem, by simp [requirements, Activities.read, failed]⟩
 
 inductive WorkFact where
-  | delivered | overBudget | ownerPaused | authorizedStep | eventDue | requiresOwner
+  | verified | allLanded | untrackedResolved | overBudget | ownerPaused | authorizedStep
+  | eventDue | requiresOwner
   deriving Repr, DecidableEq, Lean.FromJson
 
 inductive NextAction where
   | conclude | preservePause | decompose | continueWork | causeAndVerify | askOwner | diagnoseBlocker
+  | landFinishedTasks | accountForUntracked
   deriving Repr, DecidableEq, Lean.ToJson
 
 def continuation : DecisionTree WorkFact NextAction :=
-  .ask .delivered (.leaf .conclude)
-    (.ask .ownerPaused (.leaf .preservePause)
+  .ask .ownerPaused (.leaf .preservePause)
+    (.ask .verified
+      (.ask .untrackedResolved
+        (.ask .allLanded (.leaf .conclude) (.leaf .landFinishedTasks))
+        (.leaf .accountForUntracked))
       (.ask .overBudget (.leaf .decompose)
         (.ask .authorizedStep (.leaf .continueWork)
           (.ask .eventDue (.leaf .causeAndVerify)
             (.ask .requiresOwner (.leaf .askOwner) (.leaf .diagnoseBlocker))))))
 
 theorem completion_iff (read : WorkFact → Bool) :
-    continuation.eval read = .conclude ↔ read .delivered = true := by
+    continuation.eval read = .conclude ↔
+      ¬read .ownerPaused ∧ read .verified ∧ read .untrackedResolved ∧ read .allLanded := by
   simp only [continuation, DecisionTree.eval_ask, DecisionTree.eval_leaf]
   split <;> simp_all <;> repeat' split <;> simp_all
 
@@ -691,7 +697,8 @@ theorem work_precedes_escalation (read : WorkFact → Bool)
     (h : continuation.eval read = .askOwner) :
     read .authorizedStep = false ∧ read .eventDue = false ∧ read .requiresOwner = true := by
   simp only [continuation, DecisionTree.eval_ask, DecisionTree.eval_leaf] at h
-  repeat' split at h <;> simp_all
+  repeat' split at h
+  all_goals simp_all
 
 inductive PublicationFact where
   | upstream | settingsBlockMain | pushUnavailable | heavyCI
