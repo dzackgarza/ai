@@ -192,8 +192,8 @@ Use every applicable input. Each names an observation. The [policy](../spec-kit/
 | `memory` | agent-memory CLI or memory vault |
 | `plan` | implementation plan |
 | `specKit` | Spec Kit constitution, spec, task list, or workflow |
-| `transcript` | CLI agent session transcript |
-| `chatOnSteroids` | ChatGPT conversation from Chat On Steroids |
+| `transcript` | Agent lookup of any conversation, session history or tool event |
+| `chatOnSteroids` | Agent lookup of a ChatGPT conversation from Chat On Steroids |
 | `report` | completion report, status update, or handoff |
 | `goal` | goal, outline, plan, handoff, or task order for an agent |
 | `coordination` | starting, auditing, pausing or replacing other agents |
@@ -221,7 +221,6 @@ Read each returned skill at the time of use. The following names identify additi
 | `wideAndNarrow` | Inspect real content at both widths. |
 | `renderAndNavigate` | Inspect rendered states, selection and navigation. |
 | `matchingSpecKit` | Use the matching `speckit-*` skill and [constitution defaults](../spec-kit/workflows/README.md#constitution-defaults). |
-| `chatRecipes` | Use the just recipes in `/home/dzack/gitclones/chat-on-steroids`. |
 | `coordinationRules` | Read [Coordinating agents](coordinating-agents.md). |
 | `confusionReference` | Read `handling-corrections/references/confusion-reports.md`. |
 | `citeSurvey` | Search outside the repository and cite the surveyed choice. |

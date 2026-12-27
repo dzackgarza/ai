@@ -137,8 +137,8 @@ If idle, the prompt fires immediately.
 
 > **Open question:** mid-turn queueing behavior is inferred from the API design
 > (`promptAsync` vs `prompt`) and consistent with observed behavior, but not confirmed
-> from server source. Verify it with `ocm transcript --json`, not with rendered CLI
-> output.
+> from server source. Have the automated test check the event order with
+> `ocm transcript --json`.
 
 * * *
 
@@ -160,12 +160,12 @@ OPENCODE_BASE_URL=http://127.0.0.1:4198 uvx git+https://github.com/dzackgarza/op
   --agent Minimal
 OPENCODE_BASE_URL=http://127.0.0.1:4198 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm chat ses_abc123 "Follow-up prompt if needed"
 
-# Inspect the real session instead of scraping terminal output
+# Supply the automated test with session events
 OPENCODE_BASE_URL=http://127.0.0.1:4198 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm transcript ses_abc123 --json
 ```
 
-Use `ocm transcript --json` when you need raw evidence for callback delivery, a
-follow-up turn, or an assistant error.
+For an agent investigation of callback delivery, a follow-up turn or an
+assistant error, use [stored events](../reading-transcripts/SKILL.md#stored-events).
 
 * * *
 

@@ -1,21 +1,35 @@
 ---
 name: reading-transcripts
-description: "Use when locating, reading or comparing agent sessions and tool results in the shared memory database."
+description: "Use when locating, reading, comparing or replaying conversations, agent sessions or tool events, including Chat On Steroids."
 context: fork
 model: sonnet
 ---
 # Reading transcripts
 
-Use the shared PostgreSQL database through `memory`. The coordinator owns
+For every agent lookup, use only the shared PostgreSQL database through
+`memory`. This includes the current session, Chat On Steroids, spot checks
+and replay. A live file can change after ingestion. A synced copy can lag.
+Use the same stored record on every machine.
+
+Never list, search or open live session files or synced copies, directly
+or through a parser, a local recipe or another agent. A path in a result
+identifies a database source. Use it to select [stored events](#stored-events).
+Hooks, collectors and automated tests read their own inputs as usual.
+
+If a record is missing or stale, check database coverage and retry after
+ingestion. If the database is unavailable or the gap persists, state which
+session or interval you could not check. The coordinator owns
 [coverage and verification](https://github.com/dzackgarza/coordinator/blob/main/specs/010-shared-memory-database/spec.md).
 
-1. For coverage claims, compare `memory status` with the sessions in scope.
+1. For coverage claims, compare `memory status` with the database rows in scope.
    Check actual origins with `memory sql 'SELECT DISTINCT origin, harness FROM session'`.
    The coordinator specification describes intended coverage. The `underived`
    view mixes files and individual rows. Check the relevant source locators
    before attributing a search miss to an absent session.
 2. Locate a passage with `memory search 'phrase' --kind session --since YYYY-MM-DD`.
    Use `--host` and `--harness` only for a requested restriction or to isolate a hit.
+   Chat On Steroids browser chats can appear under `chatgpt` and file imports
+   under `chat-on-steroids`. Filtering by either name alone can miss a chat.
    For session hits, `--since` starts at midnight UTC and uses the session
    start when the message time is missing. The hit ID is `SESSION:MESSAGE`.
    `memory show 42:10 --count 20` reads forward from message 10 in session 42.
@@ -36,11 +50,31 @@ prompts private. State the limits of the inspected records when evidence is miss
 
 ## Stored events
 
-`memory export-meta SESSION` identifies the file that `memory export SESSION --to -`
-streams. Always specify the destination. The default writes to the original path.
+Set `session` to the numeric session ID. Check both kinds of source in
+`session_source`. A conversation can have stored rows without a file to export.
+
+### Stored rows
+
+Join on the host, database path, table and primary key. A path here is a
+database key. Select the fields you need from `r.row`, such as
+`r.row->'body'` for a Chat On Steroids browser chat.
+
+```sh
+memory sql "SELECT x.tbl, x.pk, r.deleted, r.row IS NOT NULL AS stored
+FROM session s JOIN session_source x ON x.session_id=s.id
+LEFT JOIN source_row r ON (r.host,r.db_path,r.tbl,r.pk)=(s.host,x.db_path,x.tbl,x.pk)
+WHERE s.id=$session AND x.pk IS NOT NULL"
+```
+
+### Stored files
+
+`memory export-meta SESSION` identifies the stored source that
+`memory export SESSION --to -` streams. Always use `--to -` for inspection.
+The default writes to the original path.
+
 One session can link to several files. An export can select a worker file or
 a fork and omit events from the parent. List the sources before counting events
-or concluding that an event is absent. Substitute the numeric session ID.
+or concluding that an event is absent.
 
 ```sh
 memory sql "SELECT f.path, v.id, v.blob_id, b.size
@@ -49,8 +83,10 @@ JOIN source_file f ON f.id=v.file_id JOIN blob b ON b.id=v.blob_id
 WHERE s.session_id=$session ORDER BY f.path, v.id"
 ```
 
-For a specific file, set `blob` to its `blob_id` and pipe the decoded bytes
-to the event reader. Check the byte count against `size`.
+For a specific source, set `blob` to its `blob_id` and pipe the decoded bytes
+to the event reader. Check the byte count against `size`. An active session
+can grow between queries under the same blob ID. If the counts differ,
+read the size and chunks together in one SQL statement.
 
 ```sh
 memory sql "SELECT encode(data,'hex') FROM blob_chunk WHERE blob_id=$blob ORDER BY seq" |

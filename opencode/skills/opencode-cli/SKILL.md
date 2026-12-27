@@ -73,9 +73,10 @@ and rebuild when you actually need generated config changes.
 - Resolve the binary from PATH. Do not introduce `OPENCODE_BIN` or hardcoded local
   binary paths.
 
-- Use `ocm` for multi-turn session orchestration, transcript rendering, and diagnostics.
+- Use `ocm` to drive multi-turn sessions. For agent lookups of session history,
+  follow [reading-transcripts](../reading-transcripts/SKILL.md).
 
-- Transcript parsing goes through `ocm transcript --json` only.
+- Automated session tests parse transcripts through `ocm transcript --json` only.
   If that surface is insufficient, file an issue instead of inventing a local fallback
   parser.
 
@@ -133,6 +134,7 @@ uvx git+https://github.com/dzackgarza/opencode-manager.git ocm one-shot "Your pr
 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm begin-session "Your prompt" --agent Minimal
 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm chat ses_123 "Follow-up prompt"
 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm chat ses_123 "System follow-up" --system
+# Transcript input for an automated session test
 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm transcript ses_123 --json
 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm final ses_123 "Wrap up"
 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm delete ses_123
@@ -154,12 +156,12 @@ uvx git+https://github.com/dzackgarza/opencode-manager.git ocm doctor --json
 - `chat --system --no-reply` queues an idle system message for the next continued turn
   to carry into the request.
 
-- `debug trace` has no `ocm` equivalent — use `ocm transcript` for diagnostics.
+- `debug trace` has no `ocm` equivalent.
 
 - `one-shot` takes only a prompt; the agent is determined by server config.
 
-- `begin-session` `--json` flag was removed; use `ocm transcript` separately to inspect
-  session state.
+- `begin-session` no longer accepts `--json`. Automated tests obtain session
+  state separately with `ocm transcript`.
 
 **Avoid using the OpenCode CLI for real LLM work.** Use `ocm` via `uvx` for chatting,
 testing, and session orchestration.

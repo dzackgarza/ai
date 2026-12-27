@@ -121,6 +121,7 @@ Use the [activity vocabulary](docs/operating-constraints.md#activity-vocabulary)
 
 ## Memory & Tools
 
+- **Transcripts:** Read session history only from the shared database through `memory`. Follow [reading-transcripts](opencode/skills/reading-transcripts/SKILL.md) even for a spot check on this machine. Never inspect live session files or synced copies.
 - **Memory:** Central `agent-memory` vault via `agent-memory` CLI only. Write when I ask or state a durable expectation, in my terms; public-direction decisions also go to the owning GitHub issue or wiki page.
 - Apply [guidance ownership](docs/operating-constraints.md#guidance-ownership) immediately to my requirements, preferences and corrections. Preserve privacy.
 - Use `edit` and the [tool rules](docs/operating-constraints.md#file-and-history-constraints) for structured files, symbolic refactors and URL screenshots.

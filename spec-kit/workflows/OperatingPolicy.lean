@@ -662,7 +662,7 @@ inductive Skill where
 inductive Duty where
   | load (skill : Skill)
   | agent024 | houseStyle | beforeLayout | colourEncoding
-  | wideAndNarrow | renderAndNavigate | matchingSpecKit | chatRecipes
+  | wideAndNarrow | renderAndNavigate | matchingSpecKit
   | coordinationRules | confusionReference | citeSurvey | existingToolsFirst
   | surveyOwner | resumeWork | requestedAlternative
   deriving Repr, DecidableEq, Lean.ToJson
@@ -701,8 +701,7 @@ def requirements : Activity → DecisionTree SkillFact (List Duty)
       (.leaf [.load .«agent-memory»])
   | .plan => .leaf [.load .«speckit-plan», .load .«plan»]
   | .specKit => .leaf [.matchingSpecKit]
-  | .transcript => .leaf [.load .«reading-transcripts»]
-  | .chatOnSteroids => .leaf [.chatRecipes]
+  | .transcript | .chatOnSteroids => .leaf [.load .«reading-transcripts»]
   | .report => .leaf [.load .«response-preparation»]
   | .goal => .leaf [.load .«writing-goals»]
   | .coordination => .leaf [.coordinationRules]

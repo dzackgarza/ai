@@ -20,8 +20,8 @@ patterns, use `opencode-cli/async-injection.md`.
 
 - For negative findings, cite the exact file, command, or evidence surface.
 
-- When the claim concerns OpenCode behavior, inspect `ocm transcript --json`, transcript
-  output, or an external side effect.
+- For claims about OpenCode behavior, check the stored events through
+  [reading-transcripts](../reading-transcripts/SKILL.md) or verify an external effect.
   Do not rely on scraped TUI output.
 
 - Shared top-level policy docs may refer to canonical local workspace paths.
@@ -161,10 +161,9 @@ patterns, use `opencode-cli/async-injection.md`.
 - `ocm` is the workflow and proof harness for real session tests.
   Use the public `ocm` subcommands: `one-shot`, `begin-session`, `chat`,
   `chat --system`, `transcript`, `final`, `delete`, `wait`, `doctor`. Note: `system` is
-  now `chat --system`; `debug trace` has no `ocm` equivalent (use `ocm transcript` for
-  diagnostics).
+  now `chat --system`. `debug trace` has no `ocm` equivalent.
 
-- `ocm transcript --json` is the only approved transcript renderer or parser.
+- Automated session tests use only `ocm transcript --json` to render or parse transcripts.
   No `opencode export` plus shell-filter fallback recipes appear in repo docs, tests, or
   helper scripts. If the manager surface is insufficient, the follow-up is an issue, not
   a fallback parser.
