@@ -40,6 +40,7 @@ Budget: 1h
 ### Unit 2: T003
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/SpeckitLanes.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
+Token budget: 9592
 - [ ] T003 id = "T003"
     order = 2
     prerequisites = []
@@ -52,6 +53,7 @@ Budget: 4h
 ### Unit 3: T009
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
+Token budget: 9592
 - [ ] T009 id = "T009"
     order = 3
     prerequisites = ["T003"]
