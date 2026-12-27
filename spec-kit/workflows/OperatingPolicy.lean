@@ -1,3 +1,4 @@
+import DecisionTree
 import Generate
 import Intake
 import Table
@@ -10,11 +11,21 @@ inductive QuestionResult where
   | answerOnly | answerAndRepair | explainCauseAndRepair
   deriving Repr, DecidableEq
 
+inductive QuestionFact where
+  | why | complaint | unfinished
+  deriving Repr, DecidableEq
+
+def questionTree : DecisionTree QuestionFact QuestionResult :=
+  .ask .why (.leaf .explainCauseAndRepair)
+    (.ask .complaint (.leaf .answerAndRepair)
+      (.ask .unfinished (.leaf .answerAndRepair) (.leaf .answerOnly)))
+
 def question (asksWhyAgentActed complaintAfterFailure answerExposesUnfinishedAssignment : Bool) :
     QuestionResult :=
-  if asksWhyAgentActed then .explainCauseAndRepair
-  else if complaintAfterFailure || answerExposesUnfinishedAssignment then .answerAndRepair
-  else .answerOnly
+  questionTree.eval fun
+    | .why => asksWhyAgentActed
+    | .complaint => complaintAfterFailure
+    | .unfinished => answerExposesUnfinishedAssignment
 
 theorem stop_iff (why complaint gap : Bool) :
     question why complaint gap = .answerOnly ↔ why = false ∧ complaint = false ∧ gap = false := by
@@ -32,18 +43,28 @@ structure Scope where
   disproportionateWorkflowCost : Bool := false
   deriving Inhabited
 
-def trivial (s : Scope) : Bool :=
-  s.smallDiff || s.unchangedContentAndBehavior || s.boundedOwnerDirectiveNeedsNoSpec ||
-    s.disproportionateWorkflowCost
+inductive ScopeFact where
+  | small | unchanged | bounded | disproportionate
+  deriving Repr, DecidableEq
+
+def Scope.read (s : Scope) : ScopeFact → Bool
+  | .small => s.smallDiff
+  | .unchanged => s.unchangedContentAndBehavior
+  | .bounded => s.boundedOwnerDirectiveNeedsNoSpec
+  | .disproportionate => s.disproportionateWorkflowCost
+
+def trivialTree : DecisionTree ScopeFact Bool :=
+  .ask .small (.leaf true)
+    (.ask .unchanged (.leaf true)
+      (.ask .bounded (.leaf true)
+        (.ask .disproportionate (.leaf true) (.leaf false))))
 
 inductive Route where
   | direct | «owner-sdd» | «source-transfer» | «mathematical-monograph»
   | writingDraft | writingReview | «research-plan» | «research-task»
   deriving Repr, DecidableEq
 
-def assignment (op : Operation) (s : Scope := {}) : Route :=
-  if trivial s then .direct else
-  match op with
+def nativeRoute : Operation → Route
   | .workflowDefinition | .recipeHookOrCheck => .direct
   | .software => .«owner-sdd»
   | .transformSuppliedText => .«source-transfer»
@@ -52,6 +73,12 @@ def assignment (op : Operation) (s : Scope := {}) : Route :=
   | .findingsOnly => .writingReview
   | .researchPlanning => .«research-plan»
   | .fixedResearchTask => .«research-task»
+
+def assignmentTree (op : Operation) : DecisionTree ScopeFact Route :=
+  trivialTree.bind fun exempt => .leaf (if exempt then .direct else nativeRoute op)
+
+def assignment (op : Operation) (s : Scope := {}) : Route :=
+  (assignmentTree op).eval s.read
 
 theorem direct_iff (op : Operation) (s : Scope) :
     assignment op s = .direct ↔ op = .workflowDefinition ∨ op = .recipeHookOrCheck ∨
@@ -62,7 +89,7 @@ theorem direct_iff (op : Operation) (s : Scope) :
 
 theorem fixed_task_never_replans (s : Scope) :
     assignment .fixedResearchTask s ≠ .«research-plan» := by
-  unfold assignment
+  simp only [assignment, assignmentTree, DecisionTree.eval_bind, DecisionTree.eval_leaf]
   split <;> decide
 
 def mixed (first : Operation) (rest : List Operation) (scope : Scope) : List Route :=
@@ -76,9 +103,18 @@ inductive Delivery where
   | workflowCheckpoint | directDocsSkipCI | directWithHooks
   deriving Repr, DecidableEq
 
+inductive DeliveryFact where
+  | direct | docsOnly
+  deriving Repr, DecidableEq
+
+def deliveryTree : DecisionTree DeliveryFact Delivery :=
+  .ask .direct (.ask .docsOnly (.leaf .directDocsSkipCI) (.leaf .directWithHooks))
+    (.leaf .workflowCheckpoint)
+
 def delivery (r : Route) (docsOnly : Bool) : Delivery :=
-  if r != .direct then .workflowCheckpoint
-  else if docsOnly then .directDocsSkipCI else .directWithHooks
+  deliveryTree.eval fun
+    | .direct => r == .direct
+    | .docsOnly => docsOnly
 
 theorem skip_iff (r : Route) (docs : Bool) :
     delivery r docs = .directDocsSkipCI ↔ r = .direct ∧ docs = true := by
@@ -96,42 +132,91 @@ inductive Review where
   | design | specification | plan | contribution | research | analysis | decomposition
   deriving Repr, DecidableEq, Lean.FromJson
 
+inductive ReviewFact where
+  | current | holding | capped | limitReached | other
+  deriving Repr, DecidableEq
+
+def reviewTree : DecisionTree ReviewFact ReviewAction :=
+  .ask .current
+    (.ask .holding
+      (.ask .capped
+        (.ask .limitReached (.leaf .assignOwnerAndContinue) (.leaf .correctAndReview))
+        (.leaf .correctAndReview))
+      (.ask .other (.leaf .recordDebtAndContinue) (.leaf .proceed)))
+    (.leaf .obtainEvidence)
+
 def review (kind : Review) (evidence : Evidence) (rounds : Nat)
     (holding otherFindings : Bool) : ReviewAction :=
-  if evidence != .current then .obtainEvidence
-  else if holding then
-    match kind with
-    | .design | .specification | .plan =>
-      if rounds ≥ 3 then .assignOwnerAndContinue else .correctAndReview
-    | .contribution | .research | .analysis | .decomposition => .correctAndReview
-  else if otherFindings then .recordDebtAndContinue else .proceed
+  reviewTree.eval fun
+    | .current => evidence == .current
+    | .holding => holding
+    | .capped => [.design, .specification, .plan].contains kind
+    | .limitReached => decide (3 ≤ rounds)
+    | .other => otherFindings
 
 theorem evidence_required (k : Review) (e : Evidence) (n : Nat) (h d : Bool) :
     review k e n h d = .obtainEvidence ↔ e ≠ .current := by
   by_cases limit : n ≥ 3 <;> cases e <;> cases k <;> cases h <;> cases d <;>
-    simp [review, limit]
+    simp [review, reviewTree, limit]
 
 theorem acceptance_uncapped (k : Review) (n : Nat) (d : Bool)
     (h : k = .contribution ∨ k = .research) :
     review k .current n true d = .correctAndReview := by
   rcases h with rfl | rfl <;> rfl
 
+inductive EscalationFact where
+  | decided | inScope | changesAction | reversible | urgent | important | agentCanResolve
+  deriving Repr, DecidableEq
+
+def escalationTree : DecisionTree EscalationFact Bool :=
+  let stop := DecisionTree.leaf (Q := EscalationFact) false
+  .ask .decided stop
+    (.ask .inScope
+      (.ask .changesAction
+        (.ask .reversible stop
+          (.ask .urgent
+            (.ask .important (.ask .agentCanResolve stop (.leaf true)) stop) stop)) stop) stop)
+
 def askOwner (decidedByAuthority inScope changesAction reversible urgent important
     agentCanResolve : Bool) : Bool :=
-  !decidedByAuthority && inScope && changesAction && !reversible && urgent && important &&
-    !agentCanResolve
+  escalationTree.eval fun
+    | .decided => decidedByAuthority
+    | .inScope => inScope
+    | .changesAction => changesAction
+    | .reversible => reversible
+    | .urgent => urgent
+    | .important => important
+    | .agentCanResolve => agentCanResolve
+
+inductive NotificationFact where
+  | asked | goalReached | needsOwner
+  deriving Repr, DecidableEq
+
+def notificationTree : DecisionTree NotificationFact Bool :=
+  .ask .asked (.leaf true)
+    (.ask .goalReached (.leaf true) (.ask .needsOwner (.leaf true) (.leaf false)))
 
 def notifyOwner (asked goalReached needsOwner : Bool) : Bool :=
-  asked || goalReached || needsOwner
+  notificationTree.eval fun
+    | .asked => asked
+    | .goalReached => goalReached
+    | .needsOwner => needsOwner
+
+theorem ask_iff (a b c d e f g : Bool) :
+    askOwner a b c d e f g = true ↔ ¬a ∧ b ∧ c ∧ ¬d ∧ e ∧ f ∧ ¬g := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> cases f <;> cases g <;> decide
+
+theorem notify_iff (a b c : Bool) : notifyOwner a b c = true ↔ a ∨ b ∨ c := by
+  cases a <;> cases b <;> cases c <;> decide
 
 theorem escalation_requires_owner (a b c d e f g : Bool)
     (h : askOwner a b c d e f g) : a = false ∧ g = false := by
-  simp [askOwner] at h
-  exact ⟨h.1.1.1.1.1.1, h.2⟩
+  simp only [ask_iff, Bool.not_eq_true] at h
+  exact ⟨h.1, h.2.2.2.2.2.2⟩
 
 theorem unsolicited_iff (goal needsOwner : Bool) :
     notifyOwner false goal needsOwner ↔ goal ∨ needsOwner := by
-  simp [notifyOwner]
+  simp [notify_iff]
 
 inductive FailureEvidence where
   | oneEnvironment | code | environmentOwnerControlled | externalConstraint | controlUnverified
@@ -142,13 +227,23 @@ inductive FailureAction where
   | recordConstraint | reportUnknownControl
   deriving Repr, DecidableEq
 
+inductive FailureFact where
+  | isolated | code | ownerControlled | external | diagnosisOnly
+  deriving Repr, DecidableEq
+
+def failureTree : DecisionTree FailureFact FailureAction :=
+  .ask .isolated (.leaf .compareMainOnDeclaredHost)
+    (.ask .code (.ask .diagnosisOnly (.leaf .diagnoseOnly) (.leaf .regressionFirst))
+      (.ask .ownerControlled (.ask .diagnosisOnly (.leaf .diagnoseOnly) (.leaf .repairOrFileAtOwner))
+        (.ask .external (.leaf .recordConstraint) (.leaf .reportUnknownControl))))
+
 def failure (e : FailureEvidence) (diagnosisOnly : Bool) : FailureAction :=
-  match e with
-  | .oneEnvironment => .compareMainOnDeclaredHost
-  | .code => if diagnosisOnly then .diagnoseOnly else .regressionFirst
-  | .environmentOwnerControlled => if diagnosisOnly then .diagnoseOnly else .repairOrFileAtOwner
-  | .externalConstraint => .recordConstraint
-  | .controlUnverified => .reportUnknownControl
+  failureTree.eval fun
+    | .isolated => e == .oneEnvironment
+    | .code => e == .code
+    | .ownerControlled => e == .environmentOwnerControlled
+    | .external => e == .externalConstraint
+    | .diagnosisOnly => diagnosisOnly
 
 theorem repair_requires_attribution (e : FailureEvidence) (d : Bool) :
     (failure e d = .regressionFirst ∨ failure e d = .repairOrFileAtOwner) ↔
@@ -159,11 +254,18 @@ inductive ReviewOwner where
   | clerk | rack | independentSubagent
   deriving Repr, DecidableEq
 
+inductive ReviewerFact where
+  | registered | rackAvailable
+  deriving Repr, DecidableEq
+
+def reviewerTree : DecisionTree ReviewerFact ReviewOwner :=
+  .ask .registered (.leaf .clerk)
+    (.ask .rackAvailable (.leaf .rack) (.leaf .independentSubagent))
+
 def reviewer (k : Review) (rackAvailable : Bool) : ReviewOwner :=
-  match k with
-  | .contribution | .research => .clerk
-  | .design | .specification | .plan | .analysis | .decomposition =>
-    if rackAvailable then .rack else .independentSubagent
+  reviewerTree.eval fun
+    | .registered => k == .contribution || k == .research
+    | .rackAvailable => rackAvailable
 
 theorem registered_verdict_iff (k : Review) (available : Bool) :
     reviewer k available = .clerk ↔ k = .contribution ∨ k = .research := by
@@ -172,7 +274,7 @@ theorem registered_verdict_iff (k : Review) (available : Bool) :
 theorem cap_iff (k : Review) (n : Nat) (d : Bool) :
     review k .current n true d = .assignOwnerAndContinue ↔
       (k = .design ∨ k = .specification ∨ k = .plan) ∧ 3 ≤ n := by
-  by_cases limit : 3 ≤ n <;> cases k <;> simp [review, limit]
+  by_cases limit : 3 ≤ n <;> cases k <;> simp [review, reviewTree, limit]
 
 def source : Route → Option Workflow
   | .direct => none
@@ -362,8 +464,8 @@ theorem every_task_bound (a : Assignment) (t : Task) (h : t ∈ a.first :: a.res
 theorem no_assumed_exemption (a : Assignment) (missing : a.changes = none)
     (scope : a.boundedOwnerDirectiveNeedsNoSpec = none)
     (cost : a.disproportionateWorkflowCost = none) :
-    trivial a.scope = false ∧ a.documentsOnly = false := by
-  simp [trivial, Assignment.scope, Assignment.documentsOnly, missing, scope, cost]
+    trivialTree.eval a.scope.read = false ∧ a.documentsOnly = false := by
+  simp [trivialTree, Scope.read, Assignment.scope, Assignment.documentsOnly, missing, scope, cost]
 
 def Assignment.checkpoint (a : Assignment) : Delivery :=
   if a.routes.all (· == .direct) then delivery .direct a.documentsOnly else .workflowCheckpoint
@@ -408,7 +510,7 @@ theorem complaint_never_stops (x : Exchange) (h : x.complaintAfterFailure) :
 theorem unrelated_gap_stops (x : Exchange) (why : x.asksWhyAgentActed = false)
     (heat : x.complaintAfterFailure = false) (other : x.assignedByOwner = false) :
     x.result = .answerOnly := by
-  simp [Exchange.result, question, why, heat, other]
+  simp [Exchange.result, question, questionTree, why, heat, other]
 
 structure ReviewRecord where
   kind : Review
@@ -441,7 +543,7 @@ theorem report_iff (r : Report) :
     r.send = true ↔ r.asked ∨ r.goalReached ∨
       (¬r.decidedByAuthority ∧ r.inScope ∧ r.changesAction ∧ ¬r.reversible ∧
         r.urgent ∧ r.important ∧ ¬r.agentCanResolve) := by
-  simp [Report.send, notifyOwner, Report.needed, askOwner, or_assoc, and_assoc]
+  simp only [Report.send, notify_iff, Report.needed, ask_iff]
 
 theorem visible_equivalence {w : Workflow} {code : Code} (checked : accepts w code)
     (env : Env) (trace : List Receipt) (last : Run) :

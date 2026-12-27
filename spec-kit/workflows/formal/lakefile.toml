@@ -4,6 +4,7 @@ defaultTargets = ["Workflows"]
 [[lean_lib]]
 name = "Workflows"
 roots = [
+  "DecisionTree",
   "Guards",
   "Wire",
   "Machine",
@@ -50,6 +51,7 @@ roots = [
   "Extensions",
 ]
 globs = [
+  "DecisionTree",
   "Guards",
   "Wire",
   "Machine",

@@ -1,0 +1,67 @@
+# Author a decision tree
+
+Use [DecisionTree](formal/DecisionTree.lean) for a finite decision from stable
+yes/no observations. Use a [workflow](../../docs/workflow-authoring-tool.md)
+when an action changes the state or a later answer can change.
+
+The library uses Lean core. From `~/ai/spec-kit/workflows/formal`, run
+`lake build DecisionTree` once. Save the following example in a Lean file
+and pass its path to `lake env lean`.
+
+```lean
+import DecisionTree
+
+inductive Fact where
+  | translated | illustrated
+  deriving DecidableEq, Repr
+
+inductive Credit where
+  | author | translator | illustrator
+  deriving DecidableEq, Repr
+
+def credit : DecisionTree Fact Credit :=
+  .ask .translated (.leaf .translator)
+    (.ask .illustrated (.leaf .illustrator) (.leaf .author))
+
+def edition : Fact → Bool
+  | .translated => false
+  | .illustrated => true
+
+#eval credit.eval edition
+#eval credit.run edition
+#eval credit.unreachable
+#eval credit.counterexample (fun p => p.result != .illustrator)
+```
+
+The arguments of `.ask` are a question, the subtree for yes and the subtree
+for no. A leaf holds any value of the result type. Lean checks that both
+subtrees exist and have the same result type. Use `tree.bind next` to
+substitute a tree for each result. The continuation can change the result
+type. The question type stays fixed.
+
+`eval` returns the result. `run` also records each question and answer in
+order. The example returns `Credit.illustrator`. The last line asks the
+checker to refute a deliberately false property. It returns the path that
+produces this credit. For a returned path `p`, evaluate `credit.run p.witness`
+to reproduce it.
+
+## What the checks establish
+
+| Operation | General theorem |
+| --- | --- |
+| Evaluate | `unique_path` proves that exactly one path agrees with any fixed reader. |
+| Compose | `eval_bind` proves that evaluating a substitution gives the same result as evaluating the two trees in sequence. |
+| Inspect branches | `reachable_iff` and `unreachable_iff` classify paths by whether a reader can realize them. |
+| Check a property | `verified_iff` proves that no counterexample exists exactly when the property holds for every reader. |
+| Replay a failure | `replay_failure` proves that the witness reproduces the returned path and violates the property. |
+
+The audit enumerates paths. It needs decidable equality on questions and
+makes no finiteness assumption on their type. Repeated occurrences of a
+question share one answer. Distinct questions are independent. To express
+dependent observations, use the same underlying facts or restrict the
+property to admissible paths. A witness assigns false to unasked questions.
+A property of a trace can depend only on the observations it contains.
+
+The [operating policy](OperatingPolicy.lean) uses this library with native
+workflow definitions. A new tree needs only its question and result types
+and the tree value. The evaluator, proofs and auditor are shared.

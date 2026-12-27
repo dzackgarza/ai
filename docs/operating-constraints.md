@@ -4,6 +4,7 @@ These sections are part of [the global policy](../AGENTS.global.md). Read each s
 
 ## Policy inputs and proof scope
 
+Author new decisions with the [decision tree library](../spec-kit/workflows/decision-trees.md).
 Use [OperatingPolicy.lean](../spec-kit/workflows/OperatingPolicy.lean) from the
 [native workflow package](../spec-kit/workflows/formal/lakefile.toml). The package provides the
 same workflow catalogue, control flow decoder and intake schema as the installed runner.
@@ -221,7 +222,7 @@ git -C <repo> worktree list
 - Tests assert intended end-to-end behaviour through real paths. Focused feedback is a minimal nontrivial case ([Feedback loops](./feedback-loops.md)). Larger acceptance suites belong at planned milestones/CI and retain all required assertions. A repository's tests live in that repository; an external API dependency is served by a spec-conformant server with fixed data, per `test-guidelines`.
 - Mathematical code is accepted by *true assertions about the mathematics* at the owner of each operation — never by consumer integration tests, ports, or migration contracts.
 
-- **Formal models.** A drawing can show a branch even when no input can reach it. Define policy decisions as total Lean functions and prove the conditions for each outcome. Keep execution in the checked workflow. Use the [workflow authoring tool](./workflow-authoring-tool.md) for agent workflows.
+- **Formal models.** A drawing can show a branch even when no input can reach it. Author choices as [typed decision trees](../spec-kit/workflows/decision-trees.md). The library checks reachability and properties over every possible reader. Use the [workflow authoring tool](./workflow-authoring-tool.md) for actions that change state.
 
   - **First: is the machine yours to write?** A machine that a library or reference implementation already owns is used or copied from it. A new one is hand-rolling and needs my approval.
 

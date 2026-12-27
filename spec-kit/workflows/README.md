@@ -2923,6 +2923,9 @@ A Spec Kit constitution should normally include:
 
 ## Authoring workflows
 
+For a choice from fixed observations, use the [decision tree library](decision-trees.md).
+Its evaluator and proofs apply to any question and result types.
+
 The [tool for authoring checked workflows](../../docs/workflow-authoring-tool.md) has its goal,
 requirements and plan in one document. It replaces the plan to prove statements about each program. The
 rest of this section describes the definitions that exist today.
