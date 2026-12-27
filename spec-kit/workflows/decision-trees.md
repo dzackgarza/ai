@@ -51,8 +51,8 @@ State the requirement independently of the tree. For example, a workflow
 that owns a checkpoint must prevent the agent from committing directly.
 Check the interpretation against the governing instructions, including
 exceptions and cases where several rules apply. Lean proves the stated
-property of the model. Whether that property captures the intended rule
-is a separate judgment.
+property of the model. Apply the [one-time judgment rule](../../docs/operating-constraints.md#one-time-judgments)
+when comparing the model with the instructions it implements.
 
 | Operation | General theorem |
 | --- | --- |
