@@ -25,6 +25,8 @@ the diff and the run record. Never supply an intended verdict as evidence.
 | `question` | `Exchange` | Response obligation |
 | `catalogue` | `"tasks"` | [Task names, operations, outcomes and possible routes](#task-routing) |
 | `assignment` | [`Assignment`](#task-routing) with `first` and optional `rest` | Missing observations or selected workflows, intake, inputs, existing runs and Git checkpoint |
+| `score`, `rubric`, `estimate` | [Task estimates](#task-estimates) with optional [work observed since intake](task-complexity.md) | Historical lookup, task score or cost range with workflow decisions |
+| `predict`, `backtest` | [Comparable attempts](#predicting-from-past-attempts) | Historical outcomes or errors on a held-out task |
 | `intake` | `assigned` and the native [observation](../spec-kit/workflows/formal/Intake.lean) | Earliest applicable software stage |
 | `review` | `ReviewRecord` with [scored findings](#workflow-obligations) | Review action, reviewer and disposition of each current finding |
 | `report` | `Report` | Whether to ask the owner and whether to send a message |
@@ -106,7 +108,7 @@ preserves content and behavior, including the placement of citations.
 | `drift` | Rate the risk of losing the original scope through handoffs, competing objectives or weak acceptance checks. |
 | `ambiguity` | Rate the material choices left open by the request and its sources. |
 | `specification` | `absent` means no governing spec. A `partial` spec leaves behavior or acceptance open. A `detailed` spec settles both for this task. |
-| `estimate` | Give positive `taskTokens` for the whole job, including investigation, implementation and verification, and `contextTokens` for one usable agent context. |
+| `estimate` | Give positive `taskTokens` for the context needed to investigate, implement and verify the job and `contextTokens` for one usable agent context. Count reused material once when estimating what must fit. |
 
 Use `low` for a local, clear or easily checked result on the relevant scale,
 `moderate` for interactions the agent can resolve from available sources
@@ -141,7 +143,7 @@ jq -n '[
       rationale:"Two modules share one fixture. Each mismatch breaks the fixture test."},
     contextTokens:15000,
     assignment:{first:{bucket:"prototypeInterface",operation:"implement"},
-      mode:"spike",continuing:false},
+      mode:"spike",continuing:false,specification:"absent"},
     direct:{source:"Example A",unit:"module",count:2,lower:5000,upper:9000},
     delegation:{
       supervision:{source:"Example B",unit:"whole assignment",count:1,lower:800,upper:1000},
@@ -155,8 +157,11 @@ The May 2026 example maps one justified score to a band and a model and
 effort pair. The band boundaries are 20, 40, 60 and 80. The example model
 table changes after 20, 45, 65, 80 and 90. This lookup makes no dispatch.
 
-Pass `rubric` alone or inside `estimate`. Choose the closest profile and
-explain the choice. Without factors the result gives every compatible historical route.
+Pass `rubric` alone or inside `estimate`. Choose the closest initial profile and
+explain the choice. Keep this estimate when work starts. Add [`observed`](task-complexity.md)
+as new dependencies, corrections, repeated failures or delays emerge. The
+returned band and points describe the task including that work. Without
+factors the result gives every compatible historical route.
 
 | Profile | Points |
 | --- | --- |
@@ -181,15 +186,17 @@ policy weights. The benchmark below supplies no factor ratings. For total
 `t` and inclusive band endpoints `L` and `U`, compute
 `L + floor(((U - L) * t + 5) / 10)`. This rounds ties upward. The worked
 example has total 3 and score 47. Increasing a rating can only maintain or
-raise the score within the selected band. The workflow reads coupling as
-complexity and reuses drift and ambiguity. Omit the separate assignment
-ratings when supplying factors.
+raise the score within the selected band. The workflow starts with coupling
+as complexity and reuses drift and ambiguity. Observations can increase
+complexity and drift. Omit the separate assignment ratings when supplying factors.
 
 Use the [issue rubric](../opencode/skills/label-routing/SKILL.md) for
 `scope` and `exposure`. A `focusedEdit` has one file and adds no surface
 or dependency. Other scopes are `fileOrSmallModuleWithTests`,
 `severalFilesInSubsystem`, `selfContainedModule`, `multipleSubsystems`,
-`interfaceFamily` and `exceedsOneUnit`. For exposure, choose
+`interfaceFamily` and `exceedsOneUnit`. For operational work, use
+`singleCheck`, `boundedProcedure`, `coordinatedProcedure` or `multipleOwners`
+for XS through L. For exposure, choose
 `checkableReuseFailsFast`, `judgmentWithPartialChecks` or
 `silentFailureWithDownstreamImpact`. Explain downstream reach, silent
 failures, gaps in checks and the risk of reinventing existing work.
@@ -201,10 +208,12 @@ For an estimate, cite comparable measurements with the model and harness.
 Supply `size` directly when the issue already has a size and you omit the rubric.
 Use the same token accounting for both ranges. Size and ratings describe
 the comparison class. Each reference supplies bounds per unit and a count.
-The two totals fit the assignment's `estimate` field. If the range straddles
-the context limit, the two endpoints can give different workflow decisions.
-Include `assignment` to evaluate both through the policy. Supply the three
-ratings and token inputs once on the estimate. The example routes the
+Use `direct` for a planning estimate in tokens. If the cost includes
+repeated inputs or measures only output, also supply `workingSet` as a
+reference with `count:1` for the whole task. The working set determines
+whether the task fits a context. `costTokens` determines the supervision
+budget. If both quantities coincide, the direct estimate alone suffices.
+Include `assignment` to route both endpoints. The example routes the
 lower endpoint directly and the upper endpoint through a workflow.
 
 Include `delegation` only for a worker whose usage is free to the driver.
@@ -221,25 +230,39 @@ ranges. Historical extremes can miss future costs.
 
 Pass `predict` a source, a target task ID, a cohort and measured attempts.
 Use one accounting convention and one acceptance check for a cohort.
-Give each independent attempt a unique ID. Include failures. The policy
+Give each independent attempt a unique ID. Include failures. Keep all
+turns spent on the same outcome together, including recovery and verification.
+Record optional `seconds` using the same clock throughout. Supply `accepted`
+only when the acceptance check has a known result. The policy
 matches model, harness and task family and excludes every attempt on the
 target. For rated work, attach the pre-work rubric to the target and to
-each historical attempt. Matching then also requires equal size, issue
-drift, band and computed points when present. Missing matches produce
-an error. Duplicate attempt IDs also produce an error.
+each historical attempt. Matching then also requires equal initial size,
+issue drift, band and computed points when present. Attach each attempt's
+actual work to its own `rubric.observed`. Evidence discovered later never
+selects the training rows. Missing matches and duplicate attempt IDs produce errors.
 
 The point prediction is the median tokens per attempt, rounded down.
-`accepted / attempts` is the empirical success probability. Each attempt
-has equal weight. The task count shows how many distinct tasks contributed.
+`accepted / judged` estimates success among checked attempts.
+`raised / assessed` estimates how often observed work moved the task
+above its initial band. A zero denominator leaves the rate unknown.
+`outcomes` groups the assessed attempts by final band. `medianBand` bounds
+the middle band by assigning missing assessments the intake band at the
+low end and critical at the high end. It is null when none were assessed.
+Each attempt has equal weight. The task count shows how many distinct tasks contributed.
 For direct work, replace `direct` with `history` in an estimate. Supply the
-target rubric on the estimate itself. The observed minimum and maximum
-feed both workflow decisions. For delegation, predict on the worker's
+target rubric on the estimate itself. Historical minimum and maximum costs
+bound the token calculation. Without `workingSet`, context fit is unknown
+and the policy returns decisions assuming the work fits and assuming it spans
+contexts. For delegation, predict on the worker's
 own cohort and use its acceptance counts with the driver's supervision
 costs. The worker and the driver can have different success rates.
 
 Use `backtest` with the same fields to compare predictions with held-out
-attempts. The Brier score is the mean squared error of the predicted
-probability against each binary outcome. Lower is better.
+attempts. It gives absolute errors in tokens and seconds and separate
+Brier scores for acceptance and a rise in band. Divide each numerator by
+its denominator for the mean squared error against the known binary outcomes.
+Lower is better. A missing training or test label set gives nulls.
+For historical forecasting supply only earlier training tasks.
 
 This reproducible check uses three task families from
 [METR Time Horizon 1.0](https://github.com/METR/eval-analysis-public/tree/52cb829c7a2efb2d659285c4b1768d191d97f8d2/reports/time-horizon-1-0).
