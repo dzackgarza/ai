@@ -124,6 +124,44 @@ The tree selects a workflow only where the task needs one. Direct work
 still needs the applicable checks, permission for each operation and
 evidence at the point of use. Reassess if the assigned deliverable changes.
 
+### Task estimates
+
+From `spec-kit/workflows/formal`, pass either calculation to the policy.
+The numbers below illustrate the arithmetic.
+
+```sh
+jq -n '[
+  {score:{points:43,rationale:"Changes two modules and their shared test fixture"}},
+  {estimate:{
+    size:"m",complexity:"moderate",drift:"low",ambiguity:"low",contextTokens:15000,
+    direct:{source:"Example A",unit:"module",count:2,lower:5000,upper:9000},
+    delegation:{
+      supervision:{source:"Example B",unit:"whole assignment",count:1,lower:800,upper:1000},
+      evidence:"Example C",accepted:3,attempts:4
+    }
+  }}
+]' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+```
+
+The May 2026 example maps one justified score to a band and a model and
+effort pair. The band boundaries are 20, 40, 60 and 80. The example model
+table changes after 20, 45, 65, 80 and 90. This lookup makes no dispatch.
+
+For an estimate, cite comparable measurements with the model and harness.
+Use the same token accounting for both ranges. Size and ratings describe
+the comparison class. Each reference supplies bounds per unit and a count.
+The two totals fit the assignment's `estimate` field. If the range straddles
+the context limit, the two endpoints can give different workflow decisions.
+
+Include `delegation` only for a worker whose usage is free to the driver.
+Count every supervision round and cite the sample behind the acceptance
+fraction. Rejection adds the full direct cost. Divide each expected cost
+numerator by the returned denominator. For the example the expected range
+is 3,300 to 5,500 tokens. Savings require strictly lower expected cost.
+The supervision target permits up to one tenth of direct cost. Each test
+reports whether it holds throughout the two ranges and whether it holds
+for at least one pair of costs.
+
 ## Procedure index
 
 Describe the work with `context`. Give its first operation in `first` and any

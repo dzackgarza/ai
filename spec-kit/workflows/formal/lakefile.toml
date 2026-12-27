@@ -6,6 +6,7 @@ name = "Workflows"
 roots = [
   "DecisionTree",
   "TaskRouting",
+  "TaskEstimation",
   "Guards",
   "Wire",
   "Machine",
@@ -54,6 +55,7 @@ roots = [
 globs = [
   "DecisionTree",
   "TaskRouting",
+  "TaskEstimation",
   "Guards",
   "Wire",
   "Machine",

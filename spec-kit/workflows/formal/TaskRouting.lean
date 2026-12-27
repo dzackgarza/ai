@@ -4,7 +4,7 @@ import DecisionTree
 namespace Policy
 
 @[instance_reducible]
-private def closedRecord {α : Type} [Lean.ToJson α] (decoder : Lean.FromJson α) :
+def closedRecord {α : Type} [Lean.ToJson α] (decoder : Lean.FromJson α) :
     Lean.FromJson α where
   fromJson? j := do
     let value ← decoder.fromJson? j
