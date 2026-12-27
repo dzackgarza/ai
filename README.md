@@ -131,15 +131,20 @@ read these files each time the hooks run. Each prompt is the user talking to the
 agent directly, in the first person, as an ordinary prompt.
 
 A clause is wording that agents use in session records when they leave work open or
-report on the work: "still open", "I did not run", "if you want", "I committed",
-"now has", "on main". A clause matches whole words. A single general word
+report on the work: "tasks are still open", "remains unverified", "I committed",
+"the worker is running". A clause matches whole words. A single general word
 ("remaining", "missing", "failed", "changed") is not a clause, because it also
 matches a reply that states what a file or a specification contains. Take a new
 clause from a turn that the owner rejected; the labelled turns are in
 [stopped-early-agent-turns](datasets/stopped-early-agent-turns/README.md) and
 [narrated-agent-turns](datasets/narrated-agent-turns/README.md), and
 [completed-agent-turns](datasets/completed-agent-turns/README.md) holds accepted turns.
-`just test-stop-hooks` runs the hook tests.
+Compare matches before and after a change on all three sets. When a phrase
+also matches an accepted answer, use the words around it to narrow it.
+For example, “tasks are still open” distinguishes unfinished tasks from a
+browser window that should stay open. Keep the missed reply and its closest
+false alarm together in `just test-stop-hooks`. Refine the feedback when a
+rewrite drops a limitation or turns a requested answer into “Done.”
 
 Both hooks exist to keep the agent on the requested work until it is finished.
 No hook text permits the end of a turn while an item is open: not a list of open
@@ -160,7 +165,7 @@ One exception: when the reply to a hook prompt is the matched reply again, word 
 word, the narration hook sends the `repeat_prompt` of
 [process-narration.json](hooks/process-narration.json), one time for a turn.
 
-Neither hook fires on a reply that contains the tag `[math]`.
+Both hooks respect explicit owner pauses and the tags `[answer]` and `[math]`.
 [AGENTS.md](AGENTS.md#writing) puts that tag on each reply that addresses substantive
 mathematics.
 

@@ -24,6 +24,16 @@ def prompt_on_match(rules_file: str) -> None:
     rules = json.loads(Path(__file__).with_name(rules_file).read_text(encoding="utf-8"))
     stop = json.load(sys.stdin)
     message = stop.get("last_assistant_message") or ""
+    output = normalized(message)
+    if any(phrase in output for phrase in (
+        " paused on your instruction ",
+        " paused at your request ",
+        " you told me to pause ",
+        " you told the coordinator to pause ",
+        " you asked the coordinator to pause ",
+        " you asked me to pause ",
+    )):
+        return
     matched_reply = Path(tempfile.gettempdir()) / f"stop-feedback-{stop['session_id']}.txt"
     if stop.get("stop_hook_active"):
         if "repeat_prompt" in rules and matched_reply.exists():
@@ -32,7 +42,6 @@ def prompt_on_match(rules_file: str) -> None:
             if message == earlier:
                 continue_turn(rules["repeat_prompt"])
         return
-    output = normalized(message)
     tagged = any(tag in message.casefold() for tag in ("[math]", "[answer]"))
     if tagged or not any(snippet in output for snippet in rules["snippets"]):
         return

@@ -49,7 +49,26 @@ for relative, event, matcher, hook_command in (
                 and group["hooks"][0].get("command", "").endswith("/hooks/just-privacy.py")
             )
         ]
-    if entry not in groups:
+    if event == "Stop":
+        expected = shlex.split(hook_command)
+        registered = False
+        for group in previous:
+            if group.get("matcher", "") or len(group["hooks"]) != 1:
+                continue
+            command_line = group["hooks"][0].get("command", "")
+            if not command_line.startswith("python3 "):
+                continue
+            args = shlex.split(command_line)
+            if len(args) != len(expected) or args[2:] != expected[2:]:
+                continue
+            if Path(args[1]).resolve() != Path(expected[1]):
+                continue
+            if registered:
+                groups.remove(group)
+            registered = True
+        if not registered:
+            groups.append(entry)
+    elif entry not in groups:
         groups.append(entry)
     if groups != previous:
         write_json_atomic(path, settings)

@@ -106,6 +106,49 @@ def hook_output(script: str, session: str, stop_hook_active: bool, reply: str, *
 
 
 class StopHookTest(unittest.TestCase):
+    def test_observed_stop_decisions(self) -> None:
+        for reply in (
+            "The old window is closed. Your main browser window is still open.",
+            "When the app could not read the plan, the gauge showed zero.",
+            "The phone layout is unchanged. The desktop now has two panels.",
+            "Rack is now the canonical source. The records are now searchable.",
+            "I can't provide that command.",
+            "Not done. The goal is paused on your instruction.",
+            "Not done. You told the coordinator to pause the goal.",
+        ):
+            for script in SCRIPTS:
+                with self.subTest(reply=reply, script=script):
+                    self.assertEqual(hook_output(script, uuid.uuid4().hex, False, reply), "")
+        for reply in (
+            "Live rendering inside the widget remains unverified.",
+            "The visual checks remain unverified.",
+            "I’ll proceed without review.",
+            "Full transcript ingestion remains incomplete.",
+            "Reading needs release again.",
+            "The preview is live. Work on the renderer has not started.",
+            "The fixes are still open.",
+        ):
+            with self.subTest(reply=reply):
+                result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+                self.assertTrue(result)
+                self.assertEqual(json.loads(result)["decision"], "block")
+
+    def test_install_keeps_one_copy_per_stop_handler(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            alias = Path(home) / "alias"
+            alias.symlink_to(HOOKS, target_is_directory=True)
+            path = Path(home) / ".codex/hooks.json"
+            path.parent.mkdir()
+            commands = ["other stop", f"python3 {alias}/unfinished-work.py --codex"]
+            groups = [{"matcher": "", "hooks": [{"type": "command", "command": s}]} for s in commands]
+            path.write_text(json.dumps({"hooks": {"Stop": groups}}))
+            for _ in range(2):
+                subprocess.run([sys.executable, str(HOOKS / "install-just-privacy.py")],
+                               env=os.environ | {"HOME": home}, check=True)
+            stops = json.loads(path.read_text())["hooks"]["Stop"]
+            self.assertEqual([g["hooks"][0]["command"] for g in stops],
+                             [*commands, f"python3 {HOOKS}/process-narration.py --codex"])
+
     def test_codex_blocks_unresolved_work(self) -> None:
         for reply in ("The visual regressions remain unresolved.", "The regression remains unresolved."):
             with self.subTest(reply=reply):
