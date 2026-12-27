@@ -127,6 +127,31 @@ MCP server starts. `just test-command-limit` runs the tests.
 
 ## How to evolve hooks
 
+### Keep the Stop hooks based on text matching
+
+The Stop hooks match wording associated with known model failures and
+inject feedback that directs the agent to the governing policy. **Keep
+this mechanism.** A request to investigate misses or false alarms calls
+for another round of refinement. Never propose replacing the mechanism
+because the current patterns still make mistakes.
+
+The entire implementation can be a hand-written library of observed
+patterns. Thousands of lines or gigabytes of entries are acceptable.
+There is no size limit. Brevity, elegance and cleverness carry no weight
+when deciding which cases to cover.
+
+Extend the library one observed case at a time. Keep effective matches.
+Add phrases, fragments or distinctive keywords for misses. Narrow a
+pattern that catches a valid reply, or split it into several more precise
+patterns. Refine the feedback when the agent repeats the same mistake
+in different words. Aim for zero false positives and zero false negatives
+on the cases examined.
+
+The owner decides from experience when the hooks interrupt too often or
+miss too much. Counts on saved replies can show which cases a change
+affects. They cannot measure the owner's experience or predict how future
+models will behave. Expect new cases and keep refining the library.
+
 ### Assumptions that led to missed failures
 
 **Treating execution errors as the failure sample.** A hook can run successfully
@@ -142,10 +167,9 @@ preparation for an operation. For example, listing stashes prepares for
 their use. Check the [Git policy](opencode/skills/git-guidelines/operations/operations.md)
 before labelling that intervention a mistake.
 
-**Mistaking a shorter phrase list for better accuracy.** A broad phrase such as
-“still open” catches both a browser window and unfinished fixes. Keep the
-words that distinguish them. Add a specific phrase for each recurring
-miss. Judge the change against both missed cases and accepted replies.
+**Mistaking a shorter phrase list for better accuracy.** Combining several
+entries into “still open” loses the distinction between unfinished tasks
+and a browser window. Keep the words that distinguish the cases.
 
 **Asking the hook to judge conduct and prescribe a fix.** The same
 unfinished task can mean the agent stopped early or the owner requested
@@ -165,12 +189,10 @@ Edit the clauses and prompts in [unfinished-work.json](hooks/unfinished-work.jso
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
 read these files each time the hooks run.
 
-A clause is wording that agents use in session records when they leave work open or
-report on the work: "tasks are still open", "remains unverified", "I committed",
-"the worker is running". A clause matches whole words. A single general word
-("remaining", "missing", "failed", "changed") is not a clause, because it also
-matches a reply that states what a file or a specification contains. Take a new
-clause from a turn that the owner rejected; the labelled turns are in
+A clause matches one or more whole words. Words like “failed” and “changed”
+also occur in ordinary descriptions of a file or a specification. Use the
+surrounding words to distinguish the observed failure. Take new wording
+from replies the owner rejected. The labelled turns are in
 [stopped-early-agent-turns](datasets/stopped-early-agent-turns/README.md) and
 [narrated-agent-turns](datasets/narrated-agent-turns/README.md), and
 [completed-agent-turns](datasets/completed-agent-turns/README.md) holds accepted turns.
