@@ -1,8 +1,12 @@
 import json
 import re
+import sqlite3
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import socratic_stop
 
 TRANSCRIPT_TAIL = 64 * 1024
 QUOTED_EXAMPLES = re.compile(r'(?m)^>.*$|`([^`\s]+)`|`[^`\n]*`|“[^”\n]*”|"[^"\n]*"')
@@ -68,6 +72,16 @@ def continue_turn(prompt: str) -> None:
 def prompt_on_match(rules_file: str) -> None:
     rules = json.loads(Path(__file__).with_name(rules_file).read_text(encoding="utf-8"))
     stop = json.load(sys.stdin)
+    unfinished = rules_file == "unfinished-work.json"
+    if unfinished:
+        try:
+            outstanding = socratic_stop.pending(stop)
+        except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError):
+            outstanding = rules["prompt"] if stop.get("stop_hook_active") else None
+        if outstanding is not None:
+            if outstanding:
+                continue_turn(outstanding)
+            return
     message = stop.get("last_assistant_message") or ""
     reply = message.rstrip()
     if reply.endswith("</oai-mem-citation>"):
@@ -112,4 +126,10 @@ def prompt_on_match(rules_file: str) -> None:
         if not any(question in request for question in questions):
             return
     matched_reply.write_text(message, encoding="utf-8")
-    continue_turn(rules["prompt"])
+    prompt = rules["prompt"]
+    if unfinished:
+        try:
+            prompt = socratic_stop.start(stop)
+        except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError):
+            prompt = rules["prompt"]
+    continue_turn(prompt)

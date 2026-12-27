@@ -6,6 +6,11 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 script = Path(__file__).resolve().with_name("just-privacy.py")
+answer = Path.home() / ".local/bin/submit-answer"
+target = script.with_name("socratic_stop.py")
+answer.parent.mkdir(parents=True, exist_ok=True)
+if answer.resolve() != target:
+    answer.symlink_to(target)
 uv = shutil.which("uv")
 if uv is None:
     raise SystemExit("Install uv before registering the Just hook.")

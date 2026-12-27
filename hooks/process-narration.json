@@ -1,6 +1,6 @@
 {
-  "prompt": "Your reply matched wording associated with process narration or hedging. Read ~/ai/opencode/skills/response-preparation/SKILL.md and its process narration reference. Apply them to the facts I supplied, the work I asked for and the work record before you reply.",
-  "repeat_prompt": "The reply repeated the previous text. Read ~/ai/opencode/skills/response-preparation/SKILL.md and apply its process narration guidance to my request before replying again.",
+  "prompt": "In your final reply, lead with the requested result or direct answer. Include the facts the user needs to use it.",
+  "repeat_prompt": "In your final reply, state the specific result. Use the facts the user supplied and what you observed.",
   "snippets": [
     " a second thread ",
     " agent are still running ",

@@ -1524,6 +1524,7 @@ test-skill-cli case="":
 
 [doc("Run the Stop hook test file or one exact case in it.")]
 test-stop-hooks case="":
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet SocraticChecks flow)
     @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
 
 [doc("Run the command time limit test file or one exact case in it.")]
