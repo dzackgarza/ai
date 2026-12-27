@@ -77,7 +77,10 @@ agrees with the evidence.
 
 To add an operating procedure, add its name to `Policy.Procedure.Rule`.
 Declare observations in `Fact` and outcomes in `Action`. Define one case
-of `tree` and link its operation in the [procedure index](../../docs/operating-constraints.md#procedure-index).
+of `tree`. Register the rule in `obligations` for each operation that requires it.
+Link any new operation in the [procedure index](../../docs/operating-constraints.md#procedure-index).
+The theorem `every_rule_has_trigger` requires a witness for each rule.
+`selected_iff` proves that a mixed context retains exactly the rules of its operations.
 The exhaustive match checks coverage. `all_paths_reachable` checks each
 branch. State the rule's substantive guarantee separately. For example,
 `red_before_fix` requires evidence of a failing regression before a fix.

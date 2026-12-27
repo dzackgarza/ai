@@ -775,7 +775,7 @@ inductive Rule where
   | record | findings | research | transfer | handoff | privacy | audio | tags
   | issueCorrection | hook | testimony | deliveryEvidence | bugReview | access | evidence
   | regression | contribution | reading | skills | memory | event | delegation
-  deriving Lean.FromJson
+  deriving DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive Fact where
   | namedByRequest | strictlyRequired | requiredByRepo | exampleMarker
@@ -1030,6 +1030,85 @@ theorem red_before_fix (read : Fact → Bool)
   repeat' split at h
   all_goals simp_all
 
+inductive Occasion where
+  | request | repository | skill | install | command | edit | delete | gitUpdate
+  | concurrentWork | commit | hookChange | issueEdit | vendorChange | check
+  | batch | recurringScan | timer | interruptedTurn | disk | checkout | compute
+  | design | build | formalize | brokenTool | preference | inquiry | report
+  | researchTransfer | handoff | recording | inbox | reply | review | bugAudit
+  | codeDefect | externalEvent | delegate
+  deriving Lean.FromJson
+
+def obligations : Occasion → List Rule
+  | .request => [.interpret, .authority, .scope]
+  | .repository => [.reading]
+  | .skill => [.skills]
+  | .install => [.cost, .package, .privilege]
+  | .command => [.cost, .privilege]
+  | .edit => [.editing]
+  | .delete => [.deletion]
+  | .gitUpdate => [.history]
+  | .concurrentWork => [.branch]
+  | .commit => [.contribution, .history, .checks]
+  | .hookChange => [.hook, .editing]
+  | .issueEdit => [.privacy, .issueCorrection]
+  | .vendorChange => [.access]
+  | .check => [.feedback]
+  | .batch => [.heavyJob]
+  | .recurringScan => [.scan]
+  | .timer => [.schedule]
+  | .interruptedTurn => [.resume]
+  | .disk => [.cleanup]
+  | .checkout => [.worktree]
+  | .compute => [.cost, .environment]
+  | .design => [.architecture]
+  | .build => [.implementation]
+  | .formalize => [.implementation, .model]
+  | .brokenTool => [.tooling]
+  | .preference => [.privacy, .guidance, .memory]
+  | .inquiry => [.privacy, .record, .research]
+  | .report => [.privacy, .evidence, .record, .findings, .tags]
+  | .researchTransfer => [.privacy, .transfer, .handoff]
+  | .handoff => [.privacy, .handoff]
+  | .recording => [.audio]
+  | .inbox => [.testimony]
+  | .reply => [.privacy, .evidence, .tags]
+  | .review => [.deliveryEvidence]
+  | .bugAudit => [.bugReview]
+  | .codeDefect => [.regression]
+  | .externalEvent => [.event]
+  | .delegate => [.delegation]
+
+def select (events : List Occasion) : List Rule :=
+  (events.flatMap obligations).eraseDups
+
+theorem selected_iff (events : List Occasion) (r : Rule) :
+    r ∈ select events ↔ ∃ e ∈ events, r ∈ obligations e := by
+  simp [select]
+
+theorem every_rule_has_trigger (r : Rule) : ∃ e, r ∈ obligations e := by
+  let triggers : List Occasion := [.request, .repository, .skill, .install, .edit,
+    .delete, .concurrentWork, .commit, .hookChange, .issueEdit, .vendorChange, .check,
+    .batch, .recurringScan, .timer, .interruptedTurn, .disk, .checkout, .compute,
+    .design, .formalize, .brokenTool, .preference, .inquiry, .report, .researchTransfer,
+    .recording, .inbox, .review, .bugAudit, .codeDefect, .externalEvent, .delegate]
+  have h : r ∈ select triggers := by cases r <;> decide +revert
+  obtain ⟨e, _, mem⟩ := (selected_iff _ _).mp h
+  exact ⟨e, mem⟩
+
+def runRules (rules : List Rule) (yes no : List Fact) : Except String (List Lean.Json) := do
+  if yes.any no.contains then
+    throw "A fact cannot be both true and false"
+  for fact in yes ++ no do
+    unless rules.any (fun r => (tree r).paths.any (fun p => (p.lookup fact).isSome)) do
+      throw s!"Unexpected fact {Lean.toJson fact} for the selected rules"
+  let seen := fun q => if yes.contains q then some true
+    else if no.contains q then some false else none
+  return rules.map fun r =>
+    match (tree r).resolve seen with
+    | .error q => Lean.Json.mkObj [("observe", Lean.toJson q)]
+    | .ok a => Lean.Json.mkObj [("action", Lean.toJson a)]
+
 structure Input where
   rule : Rule
   yes : List Fact
@@ -1037,17 +1116,22 @@ structure Input where
   deriving Lean.FromJson
 
 def route (input : Input) : Except String Lean.Json := do
-  if input.yes.any input.no.contains then
-    throw "A fact cannot be both true and false"
-  let t := tree input.rule
-  for fact in input.yes ++ input.no do
-    unless t.paths.any (fun p => (p.lookup fact).isSome) do
-      throw s!"Unexpected fact {Lean.toJson fact} for this rule"
-  let seen := fun q => if input.yes.contains q then some true
-    else if input.no.contains q then some false else none
-  match t.resolve seen with
-  | .error q => return Lean.Json.mkObj [("observe", Lean.toJson q)]
-  | .ok a => return Lean.Json.mkObj [("action", Lean.toJson a)]
+  let [result] ← runRules [input.rule] input.yes input.no
+    | throw "Expected one decision"
+  return result
+
+structure Context where
+  first : Occasion
+  rest : Option (List Occasion)
+  yes : List Fact
+  no : List Fact
+  deriving Lean.FromJson
+
+def Context.route (c : Context) : Except String Lean.Json := do
+  let rules := select (c.first :: c.rest.getD [])
+  let results ← runRules rules c.yes c.no
+  let names ← rules.mapM fun r => (Lean.toJson r).getStr?
+  return Lean.Json.mkObj (names.zip results)
 
 end Procedure
 
@@ -1055,6 +1139,9 @@ def evaluate (request : Lean.Json) : IO Unit := do
   match request with
   | .obj fields =>
     match fields.toList with
+    | [("context", value)] =>
+      let c : Procedure.Context ← IO.ofExcept (Lean.fromJson? value)
+      IO.println (← IO.ofExcept c.route).compress
     | [("procedure", value)] =>
       let input : Procedure.Input ← IO.ofExcept (Lean.fromJson? value)
       IO.println (← IO.ofExcept (Procedure.route input)).compress

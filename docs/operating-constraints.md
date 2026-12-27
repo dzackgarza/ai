@@ -16,6 +16,7 @@ the diff and the run record. Never supply an intended verdict as evidence.
 
 | Key | Input | Result |
 | --- | --- | --- |
+| `context` | [Operations](#procedure-index) and their observed facts | All applicable procedure decisions |
 | `procedure` | A [rule](#procedure-index) with `yes` and `no` lists | Next observation or action |
 | `activities` | `operations` from the [activity vocabulary](#activity-vocabulary) and optional `vaultFailed` | Ordered skills and duties without duplicates |
 | `continuation` | List of true `WorkFact` values | Next action for the open assignment |
@@ -52,27 +53,34 @@ For `continuation` and `publication`, omitted facts are false. Establish them be
 
 ## Procedure index
 
-Select the rules for the operation at hand. Each rule decides one question.
-Apply all relevant rules together. Scope, cost and privacy constrain every action.
-An action never grants extra authority. Keep independent obligations separate,
-such as recording a preference and preserving the research that led to it.
+Describe the work with `context`. Give its first operation in `first` and any
+others in `rest`. Group operations only when the same evidence applies to them.
+Use separate contexts for different files, requests or points in time.
+[Procedure.obligations](../spec-kit/workflows/OperatingPolicy.lean) selects
+each rule once. The result pairs each rule with an action or missing fact.
+An action never grants extra authority. Scope, cost and privacy constrain all work.
 
-| Operation | Rules in [Policy.Procedure](../spec-kit/workflows/OperatingPolicy.lean) |
+| Source | Operation names |
 | --- | --- |
-| [Scope and evidence](#scope-and-evidence) | `interpret`, `scope`, `authority`, `evidence` |
-| [Repository intake](../AGENTS.global.md#required-reading-for-every-repo) | `reading`, then `skills` for each selected skill |
-| [Packages and privileges](../AGENTS.global.md#operating-policy) | `cost`, `package`, `privilege` |
-| [Tools and file changes](../AGENTS.global.md#hard-rules) | `editing`, `deletion`, `access` for third-party changes |
-| [Work obligations](#work-obligations) | `tooling` for recurring scripts and broken tools, `event` for a required external result |
-| [Git delivery](#git-delivery) | `history`, `branch`, `contribution`, `checks`, `hook`, `issueCorrection` |
-| [Shared machine](#a-shared-constrained-machine) | `feedback`, `delegation`, `heavyJob`, `scan`, `schedule`, `resume` |
-| [Environments](#environments-and-disk-use) | `environment`, `cleanup`, `worktree` |
-| [Engineering](#engineering-and-code-style) | `architecture`, `implementation`, `model` |
-| [Review and acceptance](#workflow-obligations) | `bugReview`, `deliveryEvidence` |
-| [Reproduction after failure classification](#bugs) | `regression` |
-| [Communication](#communication) | `testimony` for routing incoming items, `privacy`, `audio`, `tags` |
-| [Guidance ownership](#guidance-ownership) | `guidance`, `memory` |
-| [Durable knowledge](#durable-knowledge-vs-current-state) | `record`, `findings`, `research`, `transfer`, `handoff` |
+| [Scope and evidence](#scope-and-evidence) | `request` for each proposed action |
+| [Repository intake](#repository-intake) | `repository`, `skill` for each selected skill |
+| [Packages and privileges](#packages-and-privileges) | `install`, `command` |
+| [File changes](#file-and-history-constraints) | `edit`, `delete`, `vendorChange` |
+| [Work obligations](#work-obligations) | `brokenTool`, `externalEvent` |
+| [Git delivery](#git-delivery) | `gitUpdate`, `concurrentWork`, `commit`, `hookChange`, `issueEdit` |
+| [Shared machine](#a-shared-constrained-machine) | `check`, `delegate`, `batch`, `recurringScan`, `timer`, `interruptedTurn` |
+| [Environments](#environments-and-disk-use) | `compute`, `disk` for cleanup, `checkout` for worktree retirement |
+| [Engineering](#engineering-and-code-style) | `design`, `build` for implementation choices, `formalize` for a model |
+| [Review and acceptance](#workflow-obligations) | `bugAudit`, `review` |
+| [Reproduction after failure classification](#bugs) | `codeDefect` |
+| [Communication](#communication) | `inbox`, `recording`, `reply`, `report` |
+| [Guidance ownership](#guidance-ownership) | `preference` |
+| [Research and transfers](#durable-knowledge-vs-current-state) | `inquiry`, `researchTransfer`, `handoff` |
+
+For example, a concurrent edit followed by a commit uses
+`{"context":{"first":"edit","rest":["concurrentWork","commit"],"yes":[],"no":[]}}`.
+Supply observations for the returned questions. Use `procedure` to inspect
+one decision in isolation.
 
 Use the exact fact names in `Procedure.tree`. Include both lists, even when empty.
 An absent fact is unknown in a procedure. Only put a fact in `no` with evidence
@@ -98,6 +106,42 @@ asks for a fact already supplied. `resolve_sound` proves that every
 completion of the observations gives the returned action. `resolve_total` proves
 agreement with ordinary evaluation on complete inputs. `all_paths_reachable`
 checks every procedure against the library's path semantics.
+
+## Repository intake
+
+Before starting work in any repo:
+
+1. Layout: `tree -a -L 3 -I .git` (adjust depth as needed).
+2. Read in full when present: `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `justfile`, `.specify/memory/constitution.md`, and directory-specific rules.
+3. Scan all Markdown paths (including hidden/deeper dirs); open unfamiliar files and read immediately relevant docs/style rules in full.
+4. Consult the repo wiki index and relevant pages when present.
+5. Code work: read relevant Spec Kit spec, plan, tasks, contracts, and design docs in full.
+6. Planning work: read relevant GitHub issues and discussions first.
+
+## Packages and privileges
+
+- **Packages & privileges:** Use `sudo -n` for privileged commands within the assigned task, including system package operations. The host’s sudo rules grant standing approval for commands that run without a password. If authentication is required, give me the exact command for a separate terminal. `!` cannot run interactive `sudo`. Prefer `uvx`/`bunx`. Download or build system tools from source only when neither temporary execution nor a system package exists. Add repo-local dependencies via `uv`/`bun` in the managed venv and commit manifests and lockfiles, including dev and test dependencies.
+- `bun`/`uv` manage packages; `uvx`/`bunx` run one-off tools (`cc-safety-net` blocks `npm`, `pip`, `pip3`).
+
+## File and history constraints
+
+- **Formatter output is canonical:** re-stage and commit hook rewrites; never amend away, restore, or tune formatter config.
+- Destructive git ops (`checkout --`, `reset --hard`, `restore`, `stash`, `clean`, history rewrites) run only when literally asked (`cc-safety-net` blocks them). When an uncommitted edit blocks an update of the checkout, commit that edit as it is, then merge the remote `main`; do not stop and do not ask me.
+- Deletions go through `trash <path>` (`cc-safety-net` blocks `rm`, `find -delete`); stop and tell me if `trash` is missing.
+- **No upstream PRs.** A change that a third-party dependency or vendored library needs goes into a `dzackgarza` fork of it, or is absorbed into my repository. Pick the one that fits; this is not a question for me. Never open a pull request against an upstream or third-party repository, and never offer one as an option in a plan, an escalation or a decision put to me.
+- Edit JSON/YAML with `jq`, `yq`, or a script, never by hand.
+- **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
+
+## Writing and rendering
+
+- **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
+- **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: AGENTS.global.md stays in my voice.
+- **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
+- **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Questions](#questions).
+
+## Skill loader
+
+`~/ai/opencode/skills` is the assembled `skills` vault. Prefer `skill-cli` over harness skill tools: `skill-cli list [--descriptions]`, `skill-cli get NAME` (exact name or qualified path; prints absolute path to read with file tools; misses suggest near matches), `skill-cli --help`. If missing, run `just install` in `~/ai`. Never run system `skill` (it signals processes).
 
 ## Activity vocabulary
 

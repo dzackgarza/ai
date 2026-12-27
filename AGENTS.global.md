@@ -4,7 +4,7 @@ This machine does research mathematics and bespoke software. Local docs and skil
 
 Resolve links from `~/ai`, including when a harness loads a symlink. Use the [Lean decisions](spec-kit/workflows/OperatingPolicy.lean) below and follow the selected workflow. The linked [operating constraints](docs/operating-constraints.md) are mandatory for each matching operation. Keep decisions in the checked source so a change has one meaning across harnesses.
 
-- **Packages & privileges:** Use `sudo -n` for privileged commands within the assigned task, including system package operations. The host’s sudo rules grant standing approval for commands that run without a password. If authentication is required, give me the exact command for a separate terminal. `!` cannot run interactive `sudo`. Prefer `uvx`/`bunx`. Download or build system tools from source only when neither temporary execution nor a system package exists. Add repo-local dependencies via `uv`/`bun` in the managed venv and commit manifests and lockfiles, including dev and test dependencies.
+- **Packages & privileges:** Route `install` and `command` through the [package rules](docs/operating-constraints.md#packages-and-privileges).
 - **Git identity & history:** Commits use `dzackgarza@gmail.com` — 99.9% agent work, not mine. History is append-only (forward commits, including reverts).
 - **Implied extensions:** `e.g.` gestures at a broader principle — generalize and apply it, don't scope down. `etc` means enumerate and extrapolate the pattern. Nothing else I write carries an implied extension.
 - **This file:** `/home/dzack/ai/AGENTS.global.md` is the one authored instruction file (symlinked everywhere). When working in `/home/dzack/ai`, see [README.md](README.md#working-in-this-repo).
@@ -17,11 +17,11 @@ Read my request three times and follow its literal terms. Keep the whole authori
 
 Use the [typed inputs](docs/operating-constraints.md#policy-inputs-and-proof-scope) for every applicable decision. Give the [policy](spec-kit/workflows/OperatingPolicy.lean) the facts of the request and the work record. Follow each result. Author new choices with the [decision tree library](spec-kit/workflows/decision-trees.md).
 
-For each operation, select every matching [procedure](docs/operating-constraints.md#procedure-index). Start with the facts you have. On `observe`, establish that fact from the governing sources or the work itself. Run the same rule with the answer. Follow `action` under the linked constraints. Re-evaluate after the action changes the facts.
+Describe the [operations](docs/operating-constraints.md#procedure-index) in `context`. `Policy.Procedure.select` returns all applicable rules. For `observe`, check the named fact and add it to `yes` or `no`. Run again. Follow the resulting actions under their linked constraints.
 
 ```sh
 cd ~/ai/spec-kit/workflows/formal
-jq -n '[{assignment:{first:"rewrite",rest:["implement"]}},{activities:{operations:["agentText","workflow"]}},{procedure:{rule:"scope",yes:["namedByRequest"],no:[]}}]' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+jq -n '[{context:{first:"request",yes:["namedByRequest"],no:[]}},{assignment:{first:"rewrite",rest:["implement"]}},{activities:{operations:["agentText","workflow"]}}]' | lake env lean -s65536 --run ../OperatingPolicy.lean route
 ```
 
 ## Questions
@@ -52,14 +52,7 @@ Use `Policy.publication` for the destination and `Policy.Assignment.checkpoint` 
 
 ## Required reading for every repo
 
-Before starting work in any repo:
-
-1. Layout: `tree -a -L 3 -I .git` (adjust depth as needed).
-2. Read in full when present: `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `justfile`, `.specify/memory/constitution.md`, and directory-specific rules.
-3. Scan all Markdown paths (including hidden/deeper dirs); open unfamiliar files and read immediately relevant docs/style rules in full.
-4. Consult the repo wiki index and relevant pages when present.
-5. Code work: read relevant Spec Kit spec, plan, tasks, contracts, and design docs in full.
-6. Planning work: read relevant GitHub issues and discussions first.
+Start with `repository`. Complete [repository intake](docs/operating-constraints.md#repository-intake) before work.
 
 ## Essential rules
 
@@ -97,27 +90,21 @@ Apply `Policy.failure` to the available evidence. Use the [reproduction and regr
 
 ## Writing
 
-- **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
-- **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: this file stays in my voice.
-- **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
-- **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Questions](#questions).
+Apply the [writing and rendering rules](docs/operating-constraints.md#writing-and-rendering) to every reply and artifact. Route `reply` or `report` for evidence, privacy and final-line tags.
 
 ## Skills
 
-`~/ai/opencode/skills` is the assembled `skills` vault. Prefer `skill-cli` over harness skill tools: `skill-cli list [--descriptions]`, `skill-cli get NAME` (exact name or qualified path; prints absolute path to read with file tools; misses suggest near matches), `skill-cli --help`. If missing, run `just install` in `~/ai`. Never run system `skill` (it signals processes).
+Route each selected skill through `context.first = "skill"`. Use [skill-cli](docs/operating-constraints.md#skill-loader). Never run the system `skill` command.
 
 Use the [activity vocabulary](docs/operating-constraints.md#activity-vocabulary) and `Policy.Activities.duties` to select skills and [additional duties](docs/operating-constraints.md#duties). Read only the matching skills, once, without announcements. References supply detail and do not trigger other skills. Preserve all protected review and acceptance requirements. A skill cannot widen the assignment.
 
 ## Hard rules
 
-- **Formatter output is canonical:** re-stage and commit hook rewrites; never amend away, restore, or tune formatter config.
+- Apply the [file and history constraints](docs/operating-constraints.md#file-and-history-constraints) before edits, deletions and Git operations.
 - My explicit directives override every rule, skill, and guideline here.
-- Destructive git ops (`checkout --`, `reset --hard`, `restore`, `stash`, `clean`, history rewrites) run only when literally asked (`cc-safety-net` blocks them). When an uncommitted edit blocks an update of the checkout, commit that edit as it is, then merge the remote `main`; do not stop and do not ask me.
-- Deletions go through `trash <path>` (`cc-safety-net` blocks `rm`, `find -delete`); stop and tell me if `trash` is missing.
+- Destructive Git operations require my literal request. Use `trash` for deletion.
 - Secrets live in `~/.envrc` via direnv; reference by variable, never inline.
-- `bun`/`uv` manage packages; `uvx`/`bunx` run one-off tools (`cc-safety-net` blocks `npm`, `pip`, `pip3`).
-- **No upstream PRs.** A change that a third-party dependency or vendored library needs goes into a `dzackgarza` fork of it, or is absorbed into my repository. Pick the one that fits; this is not a question for me. Never open a pull request against an upstream or third-party repository, and never offer one as an option in a plan, an escalation or a decision put to me.
-- Edit JSON/YAML with `jq`, `yq`, or a script, never by hand.
+- Use `bun` or `uv`. No upstream PRs. Route third-party changes through `vendorChange`.
 - A search miss shows absence only in the searched slice — name the slice.
 - Written docs here are mostly agent-written; my transcript messages are truth whenever docs disagree.
 
@@ -125,4 +112,4 @@ Use the [activity vocabulary](docs/operating-constraints.md#activity-vocabulary)
 
 - **Memory:** Central `agent-memory` vault via `agent-memory` CLI only. Write when I ask or state a durable expectation, in my terms; public-direction decisions also go to the owning GitHub issue or wiki page.
 - Apply [guidance ownership](docs/operating-constraints.md#guidance-ownership) immediately to my requirements, preferences and corrections. Preserve privacy.
-- **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
+- Use `edit` and the [tool rules](docs/operating-constraints.md#file-and-history-constraints) for structured files, symbolic refactors and URL screenshots.
