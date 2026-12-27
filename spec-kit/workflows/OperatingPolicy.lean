@@ -728,6 +728,11 @@ def Activities.read (a : Activities) : SkillFact → Bool
 def Activities.duties (a : Activities) : List Duty :=
   (a.operations.flatMap fun op => (requirements op).eval a.read).eraseDups
 
+theorem transcript_duties (source : Activity) (h : source = .transcript ∨ source = .chatOnSteroids)
+    (vaultFailed : Option Bool) :
+    (Activities.mk [source] vaultFailed).duties = [.load .«reading-transcripts»] := by
+  rcases h with rfl | rfl <;> rfl
+
 theorem duty_iff (a : Activities) (d : Duty) :
     d ∈ a.duties ↔ ∃ op ∈ a.operations, d ∈ (requirements op).eval a.read := by
   simp [Activities.duties]
