@@ -23,9 +23,9 @@ an assigned workflow requires it at a delivery milestone. Choosing a
 publication destination does not authorize a push. Do not push to get
 a CI verdict on agent behavior.
 
-`~/ai/AGENTS.global.md` is the one authored instruction file on this machine; every repo and harness instruction entrypoint is a symlink to it.
+`~/ai/AGENTS.global.md` is the shared entry point. Edit it at the source of the harness symlinks. Check for project-specific files in the working repository.
 
-- `AGENTS.global.md` owns policy and skill routing. `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
+- [OperatingPolicy.lean](spec-kit/workflows/OperatingPolicy.lean) selects workflows, operation guidance and skills from [the current assignment and evidence](docs/operating-constraints.md#guided-routing). `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
 - `opencode/agents/` owns the hand-written OpenCode agent definitions.
 - `opencode/configs/` owns the fragments compiled into `~/.config/opencode/opencode.json`.
 - OpenCode maintenance targets the current stable upstream release.
