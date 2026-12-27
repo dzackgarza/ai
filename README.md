@@ -125,10 +125,29 @@ personal machine it does not, because a desktop program that an agent opened loo
 the same. The limit does not apply to Codex commands, or to commands that a hook or an
 MCP server starts. `just test-command-limit` runs the tests.
 
-Edit the Stop hook clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
-and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run. Write feedback under
+## How to evolve hooks
+
+Review recurring patterns in the [session database](opencode/skills/reading-transcripts/SKILL.md#stop-hooks).
+Compare the request, the work record, the attempted reply and what happened
+after feedback. Include replies that passed without feedback. A Stop hook
+can match wording. It cannot judge whether the agent did the right thing.
+
+Grow the phrase list as agents use new wording. Add specific phrases for
+recurring misses. For false positives, narrow the match with words from
+the surrounding text. Several precise phrases can cover the observed
+variants without catching unrelated answers.
+
+Review the feedback separately. If the agent changes the wording but leaves
+the same work undone, check where the prompt sent it. For every hook, follow
 [AGENT024](opencode/skills/writing/agent-audiences/agent-audiences.md#state-the-reason-in-the-policy).
+Report the observation and require the agent to read and apply the governing
+skill or policy. Keep the decision and remedy in that one source.
+
+### Stop hook phrases and feedback
+
+Edit the clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
+and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
+read these files each time the hooks run.
 
 A clause is wording that agents use in session records when they leave work open or
 report on the work: "tasks are still open", "remains unverified", "I committed",
@@ -139,8 +158,7 @@ clause from a turn that the owner rejected; the labelled turns are in
 [stopped-early-agent-turns](datasets/stopped-early-agent-turns/README.md) and
 [narrated-agent-turns](datasets/narrated-agent-turns/README.md), and
 [completed-agent-turns](datasets/completed-agent-turns/README.md) holds accepted turns.
-Compare matches before and after a change on all three sets. When a phrase
-also matches an accepted answer, use the words around it to narrow it.
+Compare matches before and after a change on all three sets.
 For example, “tasks are still open” distinguishes unfinished tasks from a
 browser window that should stay open. Keep the missed reply and its closest
 false alarm together in `just test-stop-hooks`. Refine the feedback when a
