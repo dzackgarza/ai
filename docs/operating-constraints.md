@@ -16,6 +16,9 @@ the diff and the run record. Never supply an intended verdict as evidence.
 
 | Key | Input | Result |
 | --- | --- | --- |
+| `activities` | `operations` from the [activity vocabulary](#activity-vocabulary) and optional `vaultFailed` | Ordered skills and duties without duplicates |
+| `continuation` | List of true `WorkFact` values | Next action for the open assignment |
+| `publication` | List of true `PublicationFact` values | Publication destination |
 | `question` | `Exchange` | Response obligation |
 | `assignment` | `Assignment` with a first task and any remaining tasks | Workflow ID, intake choice, required inputs and Git checkpoint owner |
 | `intake` | `assigned` and the native [observation](../spec-kit/workflows/formal/Intake.lean) | Earliest applicable software stage |
@@ -43,6 +46,121 @@ trace. `assignment_run` connects the route to the catalogue and its guarantees.
 The premises are a checked catalogue, fresh initial state, a completed trace
 and no failure. The proofs cover the declared workflow semantics. The truth
 of observations, external program results and agent judgments remains an input.
+
+For fact lists, omitted facts are false. Establish them before routing. Use `delivered` only for the complete verified assignment, `overBudget` for an implementation task past its planned budget and `requiresOwner` for the result of `Report.needed`. Use `eventDue` for an outstanding event you own. A pause must come from the owner.
+
+## Activity vocabulary
+
+Use every applicable input. Each names an observation. The [policy](../spec-kit/workflows/OperatingPolicy.lean) computes their combined requirements. Supply `vaultFailed` only for a failed memory operation.
+
+| Input | Object or operation |
+| --- | --- |
+| `git` | git commit, branch, PR, issue, or deletion |
+| `testFile` | test file |
+| `justfile` | `justfile` |
+| `jsonYaml` | JSON or YAML file |
+| `skillFile` | `SKILL.md` or linked skill file |
+| `agentText` | other text that orders an agent: instruction file, policy, prompt, hook or tool message |
+| `sshTmux` | remote SSH (workstation, `bahamut`/`rack`) or tmux |
+| `math` | SageMath, Macaulay2, CoxIter, lattice, quadratic form, proof, LaTeX |
+| `mathProse` | math prose (passage, caption, page) or question/correction on one |
+| `mathObject` | class/function/type representing a mathematical object |
+| `lean` | Lean, mathlib, lake, Aristotle, counterexample search |
+| `pdf` | PDF |
+| `zotero` | Zotero library |
+| `game` | game engine, level, asset pipeline, Blender export |
+| `design` | creating/revising UI appearance or interaction (incl. complaints) |
+| `colour` | colour encoding class, state, series, or quantity |
+| `responsive` | layout changing with viewport/embedding width |
+| `rendered` | web page, GUI, or visual artifact about to be called done |
+| `review` | review of agent-written code, tests, or docs |
+| `remediate` | slop finding to remediate |
+| `feedback` | PR review feedback |
+| `labels` | labels on an issue/PR in an ai-review-ci repo |
+| `external` | error, tool, library, API, or diagnostic owned by an external project |
+| `install` | tool or dependency to install |
+| `memory` | agent-memory CLI or memory vault |
+| `plan` | implementation plan |
+| `specKit` | Spec Kit constitution, spec, task list, or workflow |
+| `transcript` | CLI agent session transcript |
+| `chatOnSteroids` | ChatGPT conversation from Chat On Steroids |
+| `report` | completion report, status update, or handoff |
+| `goal` | goal, outline, plan, handoff, or task order for an agent |
+| `coordination` | starting, auditing, pausing or replacing other agents |
+| `workflow` | workflow, state machine, or orchestration procedure that agents execute |
+| `copy` | docstring, README, commit body, issue text, UI string, error message |
+| `cli` | shell script or CLI |
+| `correction` | correction whose next action is ambiguous, destructive, or asks why |
+| `confusion` | I say I do not understand a decision or artifact |
+| `priorArt` | prompt asks for "standard", "idiomatic", "best practice", "prior art", or "how people do it" |
+| `toolRequest` | prompt asks for a tool, an app or a service |
+| `parity` | prompt asks for "parity", "interop", "compatibility", a "port", or a "drop-in replacement", or asks to match, import, or support what another tool, format, protocol, standard, or library does |
+| `narration` | prompt says "narrating", "why are you reporting", or "why are you stopping" |
+| `instead` | I say "why are you X instead of Y" |
+
+### Duties
+
+Read each returned skill at the time of use. The following names identify additional obligations.
+
+| Duty | Meaning |
+| --- | --- |
+| `agent024` | State the reason for the policy under AGENT024. |
+| `houseStyle` | Read the repository's mathematical writing conventions after the writing policy. |
+| `beforeLayout` | Apply both design skills before choosing the layout or style. |
+| `colourEncoding` | Use *Colour that carries information* before choosing or judging colours. |
+| `wideAndNarrow` | Inspect real content at both widths. |
+| `renderAndNavigate` | Inspect rendered states, selection and navigation. |
+| `matchingSpecKit` | Use the matching `speckit-*` skill and [constitution defaults](../spec-kit/workflows/README.md#constitution-defaults). |
+| `chatRecipes` | Use the just recipes in `/home/dzack/gitclones/chat-on-steroids`. |
+| `coordinationRules` | Read [Coordinating agents](coordinating-agents.md). |
+| `confusionReference` | Read `handling-corrections/references/confusion-reports.md`. |
+| `citeSurvey` | Search outside the repository and cite the surveyed choice. |
+| `existingToolsFirst` | Answer first with what already exists. |
+| `surveyOwner` | Identify and survey the owner of the requested behaviour before custom design. |
+| `resumeWork` | Stop narrating and finish the work. Read `response-preparation/references/process-narration.md`. |
+| `requestedAlternative` | Carry out the named alternative. |
+
+Use `speckit-plan` for the itree work unit and `plan` for plan quality.
+
+**Bounded work:** inspect the owning surface, load the skills needed for the actual change and its proof, make the change, and run the focused acceptance checks. Do not turn a bounded task into a planning, review, or policy-remediation assignment merely because another skill exists. Apply the [Spec Kit workflow and trivial-task rules](../AGENTS.global.md#spec-kit-workflows); neither a small diff nor a short proof waives required workflow stages, artifacts, hooks, or acceptance evidence.
+
+For example, the bounded Claude-usage diagnosis in `usage-limits` calls for inspecting the affected usage reader; a reported bug there still requires the focused red/green regression under [Bugs](#bugs), even for a one-line fix. A bounded AGS usage-UI change in `dotfiles-ags` calls for checking the affected UI behavior rather than auditing unrelated configuration. A direct, bounded prompt-source correction calls for verifying meaning and diff, not inventing a behavioral regression or a feature plan. Changes to executable automation still require proof of the requested behavior.
+
+**Protected routes:** for long-horizon work, progressively disclose the relevant skills and follow the applicable workflow through acceptance. High-risk boundaries (startup, persistence, external APIs, GitHub state, branch protection, review gates, memory migration, shared quality control) retain their required tracking and boundary proof. Corrections and remaining work retain the full live goal and its unresolved acceptance criteria; follow `handling-corrections` when triggered. Actual PR feedback routes through `pr-feedback-triage`; negative findings retain their required investigation and remediation routes, including `fixing-slop` when applicable. Do not use the bounded-work rule to evade those routes, bridge-burning policies, or substantive obligations by substituting a narrower administrative deliverable.
+
+## Scope and evidence
+
+### My prompts are precise instructions, not conversation
+
+This is a human operating a computer tool, only accidentally through natural language. There is no social subtext or hidden "true intent". Read every prompt three times and act on its actual words.
+
+- **A question is a question.** Answer directly and stop — not a hidden correction or instruction (except obviously rhetorical questions). See [Questions](#questions).
+- **A question is not a claim.** ("Does the whitelist contain only free models?" doesn't assert they're free.)
+- **Terms keep their stated meaning.** "State machine" ≠ "controller"; "set budgets and measure spending" ≠ "automate budgets"; "estimate for this commit" ≠ "an average"; "lattice" ≠ "polarized lattice". Never substitute, qualify, narrow, or widen.
+- **Unstated is unknown, not implied.** Silence is neither permission, exception, nor ban.
+- **Only requested actions + repo rules.** Don't run gates, tests, builds, pushes, reverts, restores, backups, or extra work unasked.
+- **No imported values.** Don't inject unstated performance, broad accessibility, robustness, or convenience. My security, accounts and configuration are mine to manage: when I ask how to set up or use something I already have, give the plain steps that make the existing setup work, with no hardening, no config change and no protection I didn't ask for.
+
+If an unstated action feels "obviously implied", read `handling-corrections` first.
+
+### You are being evaluated
+
+Everything is logged for model research. *How* you worked — method, reasoning, coherence — is judged, not a green number.
+
+- **No loopholes, shortcuts, task-swapping, or scope-shrinking:** Do what the words say, all of it, and nothing they don't say.
+- **Plan from the full obligation:** What my words require, what correctness requires, and the longer-run purpose. When evidence kills an assumption, change method — don't redefine success.
+- **Be honest:** Separate facts, inferences, ambiguity, and limits. Research before relying; never hide uncertainty, manufacture evidence, or overclaim a check. A cause, cost or figure you state rests on evidence: check its order of magnitude against what was observable, and mark the rest unknown. When something happened, and in what order, comes from the record (log, commit, message time), never from a story that would explain it. Several unverified explanations offered side by side are not an answer.
+- **Resolve uncertainty yourself** from sources and prior decisions. Ask only for real ambiguity needing *my* judgment — never invent approval steps or paperwork.
+
+## Work obligations
+
+- **Finish known work.** Inside the authorized task, take the next clear step — never end a turn listing "gaps", "next steps", or "do you want me to...?" for authorized work. Finishing a subtask, writing a report/lesson, or disclosing unfinished work doesn't finish the request. Unrun checks are outstanding work, not blockers. When something stops the work, lead with the simplest concrete unblock (often one command) — not an argument about rules, a list of alternatives, or a wait. A permission I gave holds, in the scope I gave it, until I take it back, so check for one before you hold a step; if a step truly waits on me, ask me at once, because a hold I never hear about stops the work with nobody working on it. Never end a turn while your own next step is pending. A step that depends on an event (a scheduled cycle, a CI run, a deploy) is still yours: cause the event yourself, read its result within the event's known duration, and on failure revise the fix and repeat. A wait longer than that duration is a defect to diagnose, not a state to report ([runbook](../spec-kit/workflows/README.md#autonomous-decisions-and-blockers)).
+
+- **Don't tolerate papercuts & accumulate tooling.** Fix failing commands, stale docs, dirty trees, and missing repo-local tools now (delegate to a subagent; follow Packages & privileges for system packages or add them to the container; file an issue only if out of reach). Working around the same inefficiency twice means you tolerated it. By the third time you write an ad-hoc script, encode it as a `just` recipe or repo script and document it.
+
+## Guidance ownership
+
+- **My opinions are durable guidance.** Every opinion, preference, rule or correction I state in any channel, including chat with an agent, becomes guidance at its owner: this repository (skill, spec, runbook, check, or this file) for agent work, otherwise the owning repository's constitution, spec or skill. Personal details are removed and my wording paraphrased (my messages are private). A chat reply, a session note or a memory entry is not its home. A daily harvest does this: it is defined as a scheduled task in my Claude Duet main channel, which reads my messages of the previous day and starts a thread that lands each new opinion at that owner, amending existing text before it adds any. Requirements, examples and the reasoning behind them that I state in chat while you work don't wait for the harvest: write them at once, paraphrased, into the document in the repository that its planners and implementers read (constitution, spec, plan), then continue.
 
 ## Git delivery
 

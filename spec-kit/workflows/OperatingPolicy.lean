@@ -555,10 +555,175 @@ theorem visible_equivalence {w : Workflow} {code : Code} (checked : accepts w co
   rw [eq]
   exact runVisible_exact _ _ _
 
+inductive Activity where
+  | git | testFile | justfile | jsonYaml | skillFile | agentText
+  | sshTmux | math | mathProse | mathObject | lean | pdf
+  | zotero | game | design | colour | responsive | rendered
+  | review | remediate | feedback | labels | external | install
+  | memory | plan | specKit | transcript | chatOnSteroids | report
+  | goal | coordination | workflow | copy | cli | correction
+  | confusion | priorArt | toolRequest | parity | narration | instead
+  deriving Repr, DecidableEq, Lean.FromJson
+
+inductive Skill where
+  | «git-guidelines» | «test-guidelines» | «justfile»
+  | «config-file-editing» | «creating-skills» | «writing-for-agent-audiences»
+  | «ssh-workstation-and-tmux» | «mathematics» | «mathematical-writing-policy»
+  | «mathematics/objects-in-code» | «lean4» | «reading-pdfs»
+  | «zotero» | «game-development» | «design-taste-frontend»
+  | «design» | «responsive-design» | «reviewing-llm-code»
+  | «anti-slop» | «policy-index» | «fixing-slop»
+  | «pr-feedback-triage» | «label-routing» | «known-solution-first»
+  | «tool-provisioning-and-environment-hygiene» | «system-conventions» | «agent-memory»
+  | «speckit-plan» | «plan» | «reading-transcripts»
+  | «response-preparation» | «writing-goals»
+  | «procedure-enforcement» | «technical-copy» | «writing-scripts-and-cli-interfaces»
+  | «handling-corrections» | «vault-maintenance»
+  deriving Repr, DecidableEq, Lean.ToJson
+
+inductive Duty where
+  | load (skill : Skill)
+  | agent024 | houseStyle | beforeLayout | colourEncoding
+  | wideAndNarrow | renderAndNavigate | matchingSpecKit | chatRecipes
+  | coordinationRules | confusionReference | citeSurvey | existingToolsFirst
+  | surveyOwner | resumeWork | requestedAlternative
+  deriving Repr, DecidableEq, Lean.ToJson
+
+inductive SkillFact where
+  | vaultFailed
+  deriving Repr, DecidableEq
+
+def requirements : Activity → DecisionTree SkillFact (List Duty)
+  | .git => .leaf [.load .«git-guidelines»]
+  | .testFile => .leaf [.load .«test-guidelines»]
+  | .justfile => .leaf [.load .«justfile»]
+  | .jsonYaml => .leaf [.load .«config-file-editing»]
+  | .skillFile => .leaf [.load .«creating-skills», .load .«writing-for-agent-audiences»]
+  | .agentText => .leaf [.load .«writing-for-agent-audiences», .agent024]
+  | .sshTmux => .leaf [.load .«ssh-workstation-and-tmux»]
+  | .math => .leaf [.load .«mathematics»]
+  | .mathProse => .leaf [.load .«mathematical-writing-policy», .houseStyle]
+  | .mathObject => .leaf [.load .«mathematics/objects-in-code»]
+  | .lean => .leaf [.load .«lean4»]
+  | .pdf => .leaf [.load .«reading-pdfs»]
+  | .zotero => .leaf [.load .«zotero»]
+  | .game => .leaf [.load .«game-development»]
+  | .design => .leaf [.load .«design-taste-frontend», .load .«design», .beforeLayout]
+  | .colour => .leaf [.load .«design», .colourEncoding]
+  | .responsive => .leaf [.load .«responsive-design», .wideAndNarrow]
+  | .rendered => .leaf [.load .«design», .renderAndNavigate]
+  | .review => .leaf [.load .«reviewing-llm-code», .load .«anti-slop», .load .«policy-index»]
+  | .remediate => .leaf [.load .«fixing-slop»]
+  | .feedback => .leaf [.load .«pr-feedback-triage»]
+  | .labels => .leaf [.load .«label-routing»]
+  | .external => .leaf [.load .«known-solution-first»]
+  | .install => .leaf [.load .«tool-provisioning-and-environment-hygiene», .load .«system-conventions»]
+  | .memory => .ask .vaultFailed
+      (.leaf [.load .«agent-memory», .load .«vault-maintenance»])
+      (.leaf [.load .«agent-memory»])
+  | .plan => .leaf [.load .«speckit-plan», .load .«plan»]
+  | .specKit => .leaf [.matchingSpecKit]
+  | .transcript => .leaf [.load .«reading-transcripts»]
+  | .chatOnSteroids => .leaf [.chatRecipes]
+  | .report => .leaf [.load .«response-preparation»]
+  | .goal => .leaf [.load .«writing-goals»]
+  | .coordination => .leaf [.coordinationRules]
+  | .workflow => .leaf [.load .«procedure-enforcement»]
+  | .copy => .leaf [.load .«technical-copy»]
+  | .cli => .leaf [.load .«writing-scripts-and-cli-interfaces»]
+  | .correction => .leaf [.load .«handling-corrections»]
+  | .confusion => .leaf [.confusionReference]
+  | .priorArt => .leaf [.load .«known-solution-first», .citeSurvey]
+  | .toolRequest => .leaf [.load .«known-solution-first», .existingToolsFirst]
+  | .parity => .leaf [.load .«known-solution-first», .surveyOwner]
+  | .narration => .leaf [.resumeWork]
+  | .instead => .leaf [.requestedAlternative]
+
+structure Activities where
+  operations : List Activity
+  vaultFailed : Option Bool
+  deriving Lean.FromJson
+
+def Activities.read (a : Activities) : SkillFact → Bool
+  | .vaultFailed => a.vaultFailed.getD false
+
+def Activities.duties (a : Activities) : List Duty :=
+  (a.operations.flatMap fun op => (requirements op).eval a.read).eraseDups
+
+theorem duty_iff (a : Activities) (d : Duty) :
+    d ∈ a.duties ↔ ∃ op ∈ a.operations, d ∈ (requirements op).eval a.read := by
+  simp [Activities.duties]
+
+theorem vault_iff (a : Activities) :
+    .load .«vault-maintenance» ∈ a.duties ↔ .memory ∈ a.operations ∧ a.vaultFailed = some true := by
+  rw [duty_iff]
+  constructor
+  · rintro ⟨op, mem, required⟩
+    cases op <;> simp [requirements, Activities.read] at required
+    exact ⟨mem, by cases h : a.vaultFailed with
+      | none => simp [h] at required
+      | some b => cases b <;> simp_all⟩
+  · rintro ⟨mem, failed⟩
+    exact ⟨.memory, mem, by simp [requirements, Activities.read, failed]⟩
+
+inductive WorkFact where
+  | delivered | overBudget | ownerPaused | authorizedStep | eventDue | requiresOwner
+  deriving Repr, DecidableEq, Lean.FromJson
+
+inductive NextAction where
+  | conclude | preservePause | decompose | continueWork | causeAndVerify | askOwner | diagnoseBlocker
+  deriving Repr, DecidableEq, Lean.ToJson
+
+def continuation : DecisionTree WorkFact NextAction :=
+  .ask .delivered (.leaf .conclude)
+    (.ask .ownerPaused (.leaf .preservePause)
+      (.ask .overBudget (.leaf .decompose)
+        (.ask .authorizedStep (.leaf .continueWork)
+          (.ask .eventDue (.leaf .causeAndVerify)
+            (.ask .requiresOwner (.leaf .askOwner) (.leaf .diagnoseBlocker))))))
+
+theorem completion_iff (read : WorkFact → Bool) :
+    continuation.eval read = .conclude ↔ read .delivered = true := by
+  simp only [continuation, DecisionTree.eval_ask, DecisionTree.eval_leaf]
+  split <;> simp_all <;> repeat' split <;> simp_all
+
+theorem work_precedes_escalation (read : WorkFact → Bool)
+    (h : continuation.eval read = .askOwner) :
+    read .authorizedStep = false ∧ read .eventDue = false ∧ read .requiresOwner = true := by
+  simp only [continuation, DecisionTree.eval_ask, DecisionTree.eval_leaf] at h
+  repeat' split at h <;> simp_all
+
+inductive PublicationFact where
+  | upstream | settingsBlockMain | pushUnavailable | heavyCI
+  deriving Repr, DecidableEq, Lean.FromJson
+
+inductive Publication where
+  | useOwnedSource | resolveSettings | ownedPullRequest | pushMain
+  deriving Repr, DecidableEq, Lean.ToJson
+
+def publication : DecisionTree PublicationFact Publication :=
+  .ask .upstream (.leaf .useOwnedSource)
+    (.ask .settingsBlockMain (.leaf .resolveSettings)
+      (.ask .pushUnavailable (.leaf .ownedPullRequest)
+        (.ask .heavyCI (.leaf .ownedPullRequest) (.leaf .pushMain))))
+
+theorem no_upstream_proposal (read : PublicationFact → Bool) (h : read .upstream) :
+    publication.eval read = .useOwnedSource := by
+  simp [publication, h]
+
 def evaluate (request : Lean.Json) : IO Unit := do
   match request with
   | .obj fields =>
     match fields.toList with
+    | [("continuation", value)] =>
+      let facts : List WorkFact ← IO.ofExcept (Lean.fromJson? value)
+      IO.println (Lean.toJson (continuation.eval facts.contains)).compress
+    | [("publication", value)] =>
+      let facts : List PublicationFact ← IO.ofExcept (Lean.fromJson? value)
+      IO.println (Lean.toJson (publication.eval facts.contains)).compress
+    | [("activities", value)] =>
+      let a : Activities ← IO.ofExcept (Lean.fromJson? value)
+      IO.println (Lean.toJson a.duties).compress
     | [("assignment", value)] =>
       let a : Assignment ← IO.ofExcept (Lean.fromJson? value)
       IO.println (repr a.dispatch)
@@ -580,7 +745,7 @@ def evaluate (request : Lean.Json) : IO Unit := do
       let e ← IO.ofExcept (Lean.fromJson? (Wire.get value "evidence"))
       let d ← IO.ofExcept (Lean.fromJson? (Wire.get value "diagnosisOnly"))
       IO.println (repr (failure e d))
-    | _ => throw (IO.userError "Expected one assignment, question, intake, review, report or failure")
+    | _ => throw (IO.userError "Expected one policy input from docs/operating-constraints.md")
   | _ => throw (IO.userError "Expected a request object")
 
 end Policy
