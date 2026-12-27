@@ -26,7 +26,7 @@ runs:
         release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
         uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
         elan toolchain install "$(cat spec-kit/workflows/formal/lean-toolchain)"
-        (cd spec-kit/workflows/formal && lake build flow flow-fixture)
+        (cd spec-kit/workflows/formal && lake build Workflows flow flow-fixture)
         uv tool install trash-cli==0.23.11.10
         uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2
         python3 -m pip install pyyaml graphql-core==3.2.6 tomlkit trash-cli==0.23.11.10 "git+https://github.com/dzackgarza/spec-kit.git@${release}"

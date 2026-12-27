@@ -3,7 +3,7 @@ run-name: Tests ${{ inputs.suite || github.event_name }} ${{ inputs.targets }}
 on:
   push:
     branches: [main]
-    paths-ignore: ["workflow-authoring/**"]  # a package of its own, with its own checks
+    paths-ignore: ["workflow-authoring/**"]
   schedule:
     - cron: '23 19 * * *'
   workflow_dispatch:
@@ -86,6 +86,7 @@ jobs:
               test_statement_handoff
               test_systemic_investigation
               test_workflow_design
+              test_task_routing
               test_native_parser
           - claim: the queue starts only ready work
             targets: >-
