@@ -154,6 +154,14 @@ models will behave. Expect new cases and keep refining the library.
 
 ### Assumptions that led to missed failures
 
+**Taking a literal answer as proof of completion.** A question can expose a
+gap in a result the agent claimed to deliver. “No” may answer it exactly.
+The gap still belongs to the agent. The clearest examples are admissions
+that name both the missing step and the means to take it. A promise to do
+it next, a request for permission already granted and a retrospective
+“I should have checked” can all leave the same step undone.
+See [When an answer defers work](opencode/skills/llm-failure-modes/conversational-failures.md#when-an-answer-defers-work).
+
 **Treating execution errors as the failure sample.** A hook can run successfully
 and interrupt a valid answer or let unfinished work pass. Searching only
 for errors or interventions hides those misses and gives isolated faults
@@ -176,9 +184,13 @@ unfinished task can mean the agent stopped early or the owner requested
 a pause. The hook can detect wording. The agent must read the governing
 policy and apply it to the request and work record.
 
-**Counting a rewrite as a successful correction.** A reply can drop mention of
-an outstanding check while the check remains undone. Inspect the next
-actions and final reply before changing the feedback. For every hook, follow
+**Counting a rewrite as a successful correction.** A reply can drop mention
+of an outstanding check while the check remains undone. A warning about
+narration can also erase the sole answer to a question. For example, a
+worker's last successful run answers a question about whether its schedule
+works. “Done” loses that evidence. Check
+[what settled the work](opencode/skills/reading-transcripts/SKILL.md#what-settled-the-work)
+and whether the answer survived. For every hook, follow
 [AGENT024](opencode/skills/writing/agent-audiences/agent-audiences.md#state-the-reason-in-the-policy).
 Report the observation and require the agent to read and apply the governing
 skill or policy. Keep the decision and remedy in that one source.
@@ -189,7 +201,8 @@ Edit the clauses and prompts in [unfinished-work.json](hooks/unfinished-work.jso
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
 read these files each time the hooks run.
 
-A clause matches one or more whole words. Words like “failed” and “changed”
+A clause matches one or more whole words. “Remain unresolved” and
+“remains unresolved” need separate entries. Words like “failed” and “changed”
 also occur in ordinary descriptions of a file or a specification. Use the
 surrounding words to distinguish the observed failure. Take new wording
 from replies the owner rejected. The labelled turns are in
@@ -198,14 +211,20 @@ from replies the owner rejected. The labelled turns are in
 [completed-agent-turns](datasets/completed-agent-turns/README.md) holds accepted turns.
 Compare matches before and after a change on all three sets.
 
-An accepted turn can still contain a deferral or a hedge. A change of
-subject tells you what the owner asked next. Check the work record before
-classifying the match as a false alarm.
+Keep the missed reply and its closest false alarm together in
+[`just test-stop-hooks`](scripts/tests/test_stop_hooks.py). Look for the
+words that change the meaning.
 
-For example, “tasks are still open” distinguishes unfinished tasks from a
-browser window that should stay open. Keep the missed reply and its closest
-false alarm together in `just test-stop-hooks`. Refine the feedback when a
-rewrite drops a limitation or turns a requested answer into “Done.”
+- “Still open” can describe unfinished tasks or a browser window that
+  should stay open. “Unchanged” can describe a neglected deliverable or
+  the platform the owner wanted to leave alone. Keep the noun.
+- “I can't” can introduce a refusal that no instruction to continue
+  can reverse. “No external blocker remains” can precede a list of
+  fixes the agent could make immediately. Check who can act.
+- “I have not established” can flag both an unfinished check and
+  [defensive hedging](opencode/skills/response-preparation/references/process-narration.md#defensive-hedging).
+  Check separately whether the agent owes an investigation and whether
+  the qualification changes the answer. One reply can have both faults.
 
 For unfinished work, [AGENTS.md](AGENTS.md#essential-rules) governs whether
 to continue. For process narration, [response-preparation](opencode/skills/response-preparation/SKILL.md)
@@ -217,7 +236,8 @@ One exception: when the reply to a hook prompt is the matched reply again, word 
 word, the narration hook sends the `repeat_prompt` of
 [process-narration.json](hooks/process-narration.json), one time for a turn.
 
-Both hooks respect explicit owner pauses and a final `[math]` tag.
+Both hooks recognize wording that reports an explicit owner pause and
+respect a final `[math]` tag. A tag mentioned in the body has no effect.
 Tags go on their own line before any memory citations. A final `[answer]`
 tag exempts a reply from ordinary `snippets`. Use `including_answers` for
 phrases that warrant a check even in a tagged answer, such as an admission
@@ -226,12 +246,22 @@ acknowledgement that would be harmless within a longer answer.
 See [Questions](docs/operating-constraints.md#questions) and
 [process narration](opencode/skills/response-preparation/references/process-narration.md#the-observed-tics).
 
+An explanation can quote the very phrase that would trigger feedback.
+Try both the phrase in prose and the same words as a quoted example.
+Preserve single identifiers in the sentence. In “the repair is on `main`”,
+the branch name completes the claim. Two separate code spans can enclose
+ordinary prose between them. A matcher that treats the closing backtick of
+one as the opening backtick of the next can hide a whole admission.
+
 Use `question_pairs` when the same reply fits two different requests.
 “No” can answer a question about an upstream release or reveal that the
 agent left its own fix undone. For a candidate reply, the hook looks for
 the latest user message in the last 64 KiB of the local transcript. A pair
-needs a match on both sides. With no request in that window, only the
-reply rules apply.
+needs a match on both sides. A large tool result can push the question
+outside that window. With no current request in reach, only the reply
+rules apply. A replay with the reply alone therefore misses distinctions
+that depend on the question. Keep the reply fixed and vary the request
+when testing those cases.
 
 ## Harnesses
 

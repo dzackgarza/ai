@@ -63,7 +63,9 @@ Load the relevant section for your context:
   [conversational-failures.md](conversational-failures.md) Authority assertion without
   grounding, investigation theater, anomaly normalization, goal substitution, correction
   weight insensitivity, CoT-output deception, local minimum lock, confidence floor
-  invariance. (23 items)
+  invariance. [When an answer defers work](conversational-failures.md#when-an-answer-defers-work)
+  covers rhetorical questions, unused corrections, defensive hedges and limitations
+  that disappear during a rewrite. (28 items)
 
 ### Investigation and Diagnosis
 

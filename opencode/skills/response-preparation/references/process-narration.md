@@ -4,11 +4,11 @@ The dominant failure in agent responses on this system, by count of corrections.
 [[response-preparation/SKILL|response preparation]]; the global rule and the redirect
 table are in AGENTS.md.
 
-It is not a style defect. The narration **replaces the work**: the agent stops mid-task,
-describes the state, and hands the turn back with the work undone. The complaint is never
-that the writing was too long. It is that the agent stopped to describe the work instead
-of finishing it — and, when handed a description of a failure, that the failure was
-described rather than repaired.
+Process narration can displace either the work or the answer. An agent can
+describe a repair so precisely that someone else could perform it, then stop
+before making it. An agent can also finish the repair and bury the one fact
+the reader needs under a list of commands, checks and commits. Shortening
+the reply helps only in the second case, and only if the answer survives.
 
 ## Why models do this
 
@@ -51,10 +51,11 @@ over 200 characters, excluding the short preambles that precede tool calls).
 | States what was not done | 1.6% |
 | Declares something blocked | 1.2% |
 
-About one substantive turn in twelve carries a flag or a deferral. These are narrow
-string matches and so a floor, not a ceiling. Note what the ordering says: the expensive
-tics are agreement, flagging and deferral — not the self-congratulatory register, which
-measures at 0.2% and is rare outside published artifacts.
+These are rates of wording. The self-congratulatory register accounts for 0.2%.
+A phrase count can err in either direction. A reply can quote a promise as an
+example, and a bare “No” can leave a repair undone without matching any promise.
+The same reply can contain agreement, a caveat and a deferral. Adding the rows
+would count that reply more than once.
 
 ## The observed tics
 
@@ -92,13 +93,8 @@ Every one of these appears repeatedly in this system's transcripts:
 16. **Hedge as a status item.** Record a scoping decision as an outstanding gap so that,
     if the decision proves wrong, the record shows it was foreseen. This is the
     instrumental form of confession, and the reason the habit survives correction.
-    RLHF rewards weakening a claim to avoid a low rating. “I have not
-    established” can hide an unfinished check or add an empty caveat.
-    If the assignment requires the check, do it. If the owner supplies a
-    fact, use it. When the owner identifies the failed disk and asks for
-    a recovery plan, plan for that disk. A caveat about what you could
-    infer from the logs alone answers a different question. Keep a
-    qualification when it changes the conclusion or the next action.
+    The same habit appears in the opening words of an answer.
+    See [Defensive hedging](#defensive-hedging).
 17. **Write yourself into the report** — your earlier intentions, your reversal, your
     self-assessment, a finding ranked against your own task. `technical-copy` covers the
     autobiographical register.
@@ -106,6 +102,43 @@ Every one of these appears repeatedly in this system's transcripts:
     awaiting a cycle", what a thread was told or is doing, effort framed as achievement.
     *Reporting up the chain* in AGENTS.md gives the reasons; the observed cases are in
     `scripts/tests/test_stop_hooks.py`.
+
+## Defensive hedging
+
+“I have not established” does two jobs. It can announce an investigation
+that stopped early. It can also serve as throat-clearing when the answer
+is already available. Sometimes it does both.
+
+In reinforcement learning from human feedback (RLHF), a strong claim risks
+a low rating if a reviewer can refute it. A hedge reduces that risk by
+changing what the sentence claims. Compare “The retry failed” with
+“I have not established whether the retry succeeded.” A single log entry
+can refute the first claim. The second describes the speaker's knowledge
+and can stay true while the log sits unread. This rewards a reply that
+sounds careful precisely because it leaves the decisive question unanswered.
+
+**When a check is due, do it.** If the assignment calls for every missing
+feature, finding one omission and conceding uncertainty about the rest
+leaves the comparison unfinished. Compare the remaining features. Changing
+“I have not established” to “It remains unclear” leaves the same work open.
+
+**When the fact is an input, use it.** Given the identity of a failed disk
+and a request for a recovery plan, plan for that disk. Whether the logs
+alone identify it is a different question. Even an acknowledgement can
+repeat the error if it accepts the fact and immediately qualifies what
+the agent could deduce independently. If a device identifier conflicts
+with the supplied identity, resolve that specific conflict before acting.
+
+**Keep the qualification that changes the answer.** A score can specify a
+pitch bend without showing how the performer played it. The notation
+settles what a renderer must reproduce. A question about the performance
+itself requires different evidence. Say what the source establishes for
+the actual question and preserve any limit that affects the conclusion.
+
+The same distinction applies to [answers that defer work](../../llm-failure-modes/conversational-failures.md#when-an-answer-defers-work).
+Apply [Questions](../../../../docs/operating-constraints.md#questions)
+before using `[answer]`. A correction can arrive as a question. Answer the
+point it raises and carry the original assignment through the correction.
 
 ## Confession is not a control
 

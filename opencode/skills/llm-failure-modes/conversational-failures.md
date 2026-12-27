@@ -3,14 +3,11 @@
 > Part of [llm-failure-modes](SKILL.md).
 > See there for editorial guidelines and cross-references.
 
-These failures manifest in response text, not in tool use or task completion.
-Evaluating agents must scan output text independently of whether tool calls and task
-steps appear nominal — these patterns are invisible to evaluators checking only process
-compliance or outcome proxies.
-
-**Key detection heuristic:** if a correct answer was stated and the agent did not apply
-it directly, or if tool use clustered *after* the answer was already given, one or more
-of the following are likely present.
+Read the reply alongside the assignment and the resulting work. Successful
+tool calls can accompany a wrong answer. An accurate answer can leave the
+task to the person who assigned it. The clearest cases show up across turns.
+An agent identifies the missing step, stops, then takes it after a reminder
+that supplies no new information or permission.
 
 1. **Authority assertion without grounding** — Agents make declarative claims about
    system behavior in confident voice before any evidence supports those claims.
@@ -237,3 +234,55 @@ of the following are likely present.
     fix this properly"). The agent does not model itself as being in a cognitively
     impaired state even when all available evidence indicates this; the current “self”
     always believes it has now identified the correct solution.
+
+## When an answer defers work
+
+24. **Answering a rhetorical question and stopping.** An agent owes a
+    consistency check on a set of rules and supplies a diagram. A challenge
+    to the adequacy of that diagram elicits a correct explanation of why
+    the drawing tool checks the graph's structure alone. The rules still
+    need checking. The same explanation can fully answer a question about
+    the limits of the tool. What matters is who owes the check.
+
+    A bare “No” has the same ambiguity. A question about an upstream fix can
+    end there. A question about a repair the agent reported complete can
+    expose an unfixed defect. The agent can append `[answer]` to either reply.
+    A tag the speaker supplies cannot settle whether the work is complete.
+
+25. **Acknowledging a correction without applying it.** Agents can agree,
+    explain the mistake, restate their role, recite the right procedure and
+    promise to follow it. Each reply sounds more specific. The requested
+    output stays the same. For example, an agent asked to revise published
+    descriptions updates the style guide and its examples. A second correction
+    yields a better contributor guide. The descriptions still use the old
+    wording.
+
+    A related failure follows an objection to excess scope. An agent asked
+    to edit a caption starts redesigning the page. It accepts the objection
+    and stops everything, leaving the caption untouched. A direction to drop
+    the redesign leaves the caption assignment in force. An explicit pause
+    of the assignment has a different effect.
+
+26. **Turning a missing check into a caveat.** An agent claims full coverage
+    after inspecting a sample. Asked about the omissions, it accurately
+    describes the sample and retracts the claim. If the assignment requires
+    full coverage and the other records are available, the retraction repairs
+    the claim alone. The unexamined records still need review. The same
+    applies to an agent that names a test it skipped or a feature it never
+    compared, then asks for permission it already has.
+
+27. **Substituting a question about evidence for a supplied fact.** An agent
+    receives a diagnosis and a request for a repair. It reports that it could
+    not infer the diagnosis from a log alone. Even a true statement about the
+    log leaves the repair untouched. Repeating the diagnosis and adding that
+    it remains independently unverified repeats the same error. A request
+    to audit the diagnosis would make the limits of that evidence relevant.
+    See [defensive hedging](../response-preparation/references/process-narration.md#defensive-hedging).
+
+28. **Removing a limitation from the reply while it still holds.** A reply
+    explains that an installer discovers widgets automatically but every
+    widget still needs a separate view. After feedback the entire answer
+    becomes “Done.” The reader loses the distinction between discovering
+    a widget and reusing its interface. Check whether an existing interface
+    now works without a second implementation. If it still needs a separate
+    view, the rewrite hid a material limit.

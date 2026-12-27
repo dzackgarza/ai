@@ -128,6 +128,12 @@ can tell what exists, who uses it, or what value it provides.
     Correction: separate receipts from proof. Receipts show that work happened; proof
     shows that the reader's task or the repository's obligation is satisfied.
 
+    A maintenance guide that lists the phrases added to a filter leaves the
+    next maintainer guessing why the distinctions matter. Git records the
+    edits. The reusable finding is that “still open” can describe either a
+    neglected task or a window deliberately left open. Keep the example,
+    its counterexample and the fact that distinguishes them together.
+
 15. **Disclosure substituted for repair**
 
     The document explains that its own bad content is non-authoritative, stale, internal,

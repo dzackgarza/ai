@@ -68,16 +68,62 @@ successful executions that made the wrong decision. Compare each reply with
 the request, the work record and any action that only the owner could take.
 Check both replies that drew feedback and replies that ended without it.
 
-Check Claude's `stop_hook_summary` and the stored Codex events. Codex can
-record feedback as a user-role message beginning with `<hook_prompt`.
-Check its run ID for a Stop event. Separate these messages from human input.
-Reconcile these events with indexed messages by session and timestamp.
-A `hookPrompt` item can represent the same event. Count each decision once.
-Separate interrupted turns from completed turns.
-A phrase match alone cannot establish delivery
-of feedback. Check the next tool results and final reply for the same turn.
-If a rewrite drops an outstanding obligation, check what actually settled it.
+### Which reply ended the turn
 
-Group recurring errors by mechanism across independent turns. Separate
-execution errors, false positives, missed violations and ineffective feedback.
-Keep isolated incidents out of conclusions about recurring failures.
+One turn can contain several attempts to stop. Keep the proposed reply,
+the feedback and the eventual answer separate. In Claude, pair the
+assistant's end of turn with `stop_hook_summary`. Several handlers can run
+on the same reply. The list of handlers says which ran. Read the actual
+feedback to see which asked the agent to continue. A goal can have its
+own handler even when the two phrase checks stay silent.
+
+In Codex, a user-role message beginning with `<hook_prompt` can carry
+automatic feedback. Check its run ID for a Stop event. A `hookPrompt`
+item can record the same intervention. Treating either as human input
+makes an automated retry look like an owner correction. Match event IDs
+where available and reconcile the records by session, time and content.
+Check for `task_complete` or an interruption. A last assistant message
+in a truncated file leaves the outcome unknown.
+
+An excerpt can contain the entire answer and omit the question. Look
+past tool results, instruction blocks and Stop feedback to find the
+human message that began or redirected the turn. Pairing “No” with
+the previous turn's question about a repair can make an answer about
+an upstream release look like an admission of unfinished work.
+
+### What settled the work
+
+Follow the specific obligation through the next tool results and the
+final answer. A rewrite to “Done” can follow a successful publication,
+or it can erase a warning that only a local copy exists. Check the
+destination. Reading a policy, running a command that fails and describing
+the right action all leave the result in question. A valid rewrite of
+a purely informational answer needs no tool call, but it must still
+answer the question.
+
+Read the next human message too. If a reminder supplies no new facts,
+access or permission and the agent then performs the missing step, the
+earlier stop deserves scrutiny. If the owner supplied a missing file,
+lifted a pause or chose between materially different outcomes, the later
+action depended on something the agent lacked at the earlier stop.
+An owner who changes subjects gives no evidence that the earlier task
+succeeded.
+
+Distinguish a handler that failed to execute, a working handler that
+missed a deferral, an interruption of a valid answer and feedback that
+changed the wording while leaving the defect in place. The last case
+can occur even when the initial match was right. After a continuation,
+[`stop_hook_active`](../../../README.md#stop-hook-phrases-and-feedback)
+limits further feedback. Silence on the rewrite can follow from that
+limit alone. Replaying the reply as a first attempt answers which
+phrases match today. The stored events tell you what happened then.
+
+The same turn can appear in both the [narration](../../../datasets/narrated-agent-turns/README.md)
+and [unfinished work](../../../datasets/stopped-early-agent-turns/README.md)
+sets. For example, the reply withdrawing declaration counts after a
+parser failed has the same `source` and `line` in both sets. Keep both
+labels and count the event once. Identical text also occurs under
+different source paths. Check for shared history across forks before
+counting independent cases. Repeated attempts within one correction
+sequence show persistence. Look for independent occurrences before
+calling a failure recurrent.
