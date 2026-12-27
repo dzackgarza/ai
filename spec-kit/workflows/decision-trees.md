@@ -65,3 +65,20 @@ A property of a trace can depend only on the observations it contains.
 The [operating policy](OperatingPolicy.lean) uses this library with native
 workflow definitions. A new tree needs only its question and result types
 and the tree value. The evaluator, proofs and auditor are shared.
+
+## Decisions with incomplete evidence
+
+The [policy driver](OperatingPolicy.lean) extends `DecisionTree` with
+`resolve`. Supply a reader of type `Q → Option Bool`. Use `none` for an
+unobserved question. A result of `.error q` identifies the first question
+that needs evidence. Extend the reader with its answer and evaluate again.
+An `.ok a` result determines the action for every complete reader that
+agrees with the evidence.
+
+To add an operating procedure, add its name to `Policy.Procedure.Rule`.
+Declare observations in `Fact` and outcomes in `Action`. Define one case
+of `tree` and link its operation in the [procedure index](../../docs/operating-constraints.md#procedure-index).
+The exhaustive match checks coverage. `all_paths_reachable` checks each
+branch. State the rule's substantive guarantee separately. For example,
+`red_before_fix` requires evidence of a failing regression before a fix.
+Test the route with an empty reader, then with the evidence for each result.

@@ -16,6 +16,7 @@ the diff and the run record. Never supply an intended verdict as evidence.
 
 | Key | Input | Result |
 | --- | --- | --- |
+| `procedure` | A [rule](#procedure-index) with `yes` and `no` lists | Next observation or action |
 | `activities` | `operations` from the [activity vocabulary](#activity-vocabulary) and optional `vaultFailed` | Ordered skills and duties without duplicates |
 | `continuation` | List of true `WorkFact` values | Next action for the open assignment |
 | `publication` | List of true `PublicationFact` values | Publication destination |
@@ -47,7 +48,56 @@ The premises are a checked catalogue, fresh initial state, a completed trace
 and no failure. The proofs cover the declared workflow semantics. The truth
 of observations, external program results and agent judgments remains an input.
 
-For fact lists, omitted facts are false. Establish them before routing. Use `verified` only for the whole assignment with its required acceptance evidence. Check every touched repository for `allLanded` and `untrackedResolved`. A repository with no applicable task or file satisfies that particular condition. Preserve unrelated work. Use `overBudget` for an implementation task past its planned budget, `requiresOwner` for the result of `Report.needed` and `eventDue` for an outstanding event you own. A pause must come from the owner.
+For `continuation` and `publication`, omitted facts are false. Establish them before routing. Use `verified` only for the whole assignment with its required acceptance evidence. Check every touched repository for `allLanded` and `untrackedResolved`. A repository with no applicable task or file satisfies that particular condition. Preserve unrelated work. Use `overBudget` for an implementation task past its planned budget, `requiresOwner` for the result of `Report.needed` and `eventDue` for an outstanding event you own. A pause must come from the owner.
+
+## Procedure index
+
+Select the rules for the operation at hand. Each rule decides one question.
+Apply all relevant rules together. Scope, cost and privacy constrain every action.
+An action never grants extra authority. Keep independent obligations separate,
+such as recording a preference and preserving the research that led to it.
+
+| Operation | Rules in [Policy.Procedure](../spec-kit/workflows/OperatingPolicy.lean) |
+| --- | --- |
+| [Scope and evidence](#scope-and-evidence) | `interpret`, `scope`, `authority`, `evidence` |
+| [Repository intake](../AGENTS.global.md#required-reading-for-every-repo) | `reading`, then `skills` for each selected skill |
+| [Packages and privileges](../AGENTS.global.md#operating-policy) | `cost`, `package`, `privilege` |
+| [Tools and file changes](../AGENTS.global.md#hard-rules) | `editing`, `deletion`, `access` for third-party changes |
+| [Work obligations](#work-obligations) | `tooling` for recurring scripts and broken tools, `event` for a required external result |
+| [Git delivery](#git-delivery) | `history`, `branch`, `contribution`, `checks`, `hook`, `issueCorrection` |
+| [Shared machine](#a-shared-constrained-machine) | `feedback`, `delegation`, `heavyJob`, `scan`, `schedule`, `resume` |
+| [Environments](#environments-and-disk-use) | `environment`, `cleanup`, `worktree` |
+| [Engineering](#engineering-and-code-style) | `architecture`, `implementation`, `model` |
+| [Review and acceptance](#workflow-obligations) | `bugReview`, `deliveryEvidence` |
+| [Reproduction after failure classification](#bugs) | `regression` |
+| [Communication](#communication) | `testimony` for routing incoming items, `privacy`, `audio`, `tags` |
+| [Guidance ownership](#guidance-ownership) | `guidance`, `memory` |
+| [Durable knowledge](#durable-knowledge-vs-current-state) | `record`, `findings`, `research`, `transfer`, `handoff` |
+
+Use the exact fact names in `Procedure.tree`. Include both lists, even when empty.
+An absent fact is unknown in a procedure. Only put a fact in `no` with evidence
+that it is false. Contradictory facts and facts from other rules are errors.
+For example, to decide which check applies to a commit, run from the formal package
+
+```sh
+jq -n '{procedure:{rule:"checks",yes:[],no:[]}}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+```
+
+The result asks for `allPathsDocumentation`. Inspect the complete change set.
+For a change that includes Lean code, put that fact in `no` and run again.
+The result is `useHooksAndCi`. Select the publication destination separately.
+
+For `reading`, a source is covered when inspected or confirmed absent.
+For `event`, use the known duration of the actual event. For `regression`,
+count a run only when it used the unchanged test against the current fix.
+For `transfer`, publication respects the source's access restrictions.
+For `checks`, apply the exact Git flags in [Git delivery](#git-delivery).
+
+The resolver asks only about the current path. `asks_unknown` proves it never
+asks for a fact already supplied. `resolve_sound` proves that every
+completion of the observations gives the returned action. `resolve_total` proves
+agreement with ordinary evaluation on complete inputs. `all_paths_reachable`
+checks every procedure against the library's path semantics.
 
 ## Activity vocabulary
 

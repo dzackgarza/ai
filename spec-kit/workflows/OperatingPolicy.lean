@@ -3,6 +3,54 @@ import Generate
 import Intake
 import Table
 
+namespace DecisionTree
+
+variable {Q A : Type}
+
+def resolve (t : DecisionTree Q A) (seen : Q → Option Bool) : Except Q A :=
+  match t with
+  | .leaf a => .ok a
+  | .ask q yes no =>
+    match seen q with
+    | none => .error q
+    | some true => yes.resolve seen
+    | some false => no.resolve seen
+
+theorem resolve_sound (t : DecisionTree Q A) (seen : Q → Option Bool)
+    (read : Q → Bool) (extendsSeen : ∀ q b, seen q = some b → read q = b)
+    (a : A) (done : t.resolve seen = .ok a) : t.eval read = a := by
+  induction t with
+  | leaf => simpa [resolve] using done
+  | ask q yes no iy ino =>
+    cases h : seen q with
+    | none => simp [resolve, h] at done
+    | some b =>
+      cases b
+      · simp [extendsSeen q false h, ino (by simpa [resolve, h] using done)]
+      · simp [extendsSeen q true h, iy (by simpa [resolve, h] using done)]
+
+theorem resolve_total (t : DecisionTree Q A) (read : Q → Bool) :
+    t.resolve (some ∘ read) = .ok (t.eval read) := by
+  induction t with
+  | leaf => rfl
+  | ask q yes no iy ino => cases h : read q <;> simp [resolve, h, iy, ino]
+
+theorem asks_unknown (t : DecisionTree Q A) (seen : Q → Option Bool) (q : Q)
+    (pending : t.resolve seen = .error q) : seen q = none := by
+  induction t with
+  | leaf => contradiction
+  | ask k yes no iy ino =>
+    cases h : seen k with
+    | none =>
+      have eq : k = q := by simpa [resolve, h] using pending
+      exact eq ▸ h
+    | some b =>
+      cases b
+      · exact ino (by simpa [resolve, h] using pending)
+      · exact iy (by simpa [resolve, h] using pending)
+
+end DecisionTree
+
 namespace Policy
 
 open OpenMath OpenMath.Execution
@@ -718,10 +766,298 @@ theorem no_upstream_proposal (read : PublicationFact → Bool) (h : read .upstre
     publication.eval read = .useOwnedSource := by
   simp [publication, h]
 
+namespace Procedure
+
+inductive Rule where
+  | scope | interpret | authority | cost | package | privilege | editing | deletion
+  | history | branch | checks | feedback | heavyJob | scan | schedule | resume | cleanup
+  | worktree | environment | architecture | implementation | model | tooling | guidance
+  | record | findings | research | transfer | handoff | privacy | audio | tags
+  | issueCorrection | hook | testimony | deliveryEvidence | bugReview | access | evidence
+  | regression | contribution | reading | skills | memory | event | delegation
+  deriving Lean.FromJson
+
+inductive Fact where
+  | namedByRequest | strictlyRequired | requiredByRepo | exampleMarker
+  | continuationMarker | planConflictsWithHigherRule | ownerDecided | policyDecided
+  | specDecided | planDecided | includedScriptedRoute | separatelyBilled | repoDependency
+  | temporaryRunnerAvailable | systemPackageAvailable | privilegeRequired | passwordless
+  | jsonOrYaml | symbolicRefactor | urlScreenshot | authorized | trashInstalled
+  | destructiveGit | explicitlyRequested | editBlocksUpdate | hookRewrote | concurrent
+  | interactingFiles | cheaperThanSerial | allPathsDocumentation | timedOut | failed
+  | boundaryCheck | evidenceCurrent | broadCampaign | selectorAvailable
+  | pressureMeasured | persistentFullStalls | canOffload | initialIndex
+  | explicitVerification | trackingReliable | combinedLoadMeasured | quietComparisonMade
+  | turnUnfinished | visibleOriginalPrompt | liveOrUserOwned | warmCacheNeeded
+  | disposableVerified | ownTemporaryCheckout | committed | pushVerified
+  | undeclaredHostRequirement | researchComputation | needsFullSage | smallImageExists
+  | canShareVenv | significantDesign | alreadyPlanned | ownerChose | surveyComplete
+  | existingSolution | fitsDirectly | referenceExists | ownerApproved | engineOwnsMachine
+  | stateful | decision | thirdScriptUse | reachableByAgent | agentWork | researchInquiry
+  | ownerPreference | pastChange | externalTrap | durableInvariant | openObligation
+  | changingInventory | durableLesson | actingNow | deferred | documentRequested
+  | durableUse | privateMaterial | mathematical | sourcesPreserved | publishedAtOwner
+  | transferring | inputsDelivered | ambientTaskRecorded | completionCriteriaRecorded
+  | verifiedStatusRecorded | rankedWorkRecorded | privateMessage | permissionToQuote
+  | nativeListeningSucceeded | shortClipTried | substantiveMath | completeLiteralAnswer
+  | editingBody | activelyMisleading | editingDirective | agentCanAct | curatedInput
+  | inputsChanged | evidenceComplete | evidenceValid | coversFinalContribution
+  | localReview | toolReported | thirdPartySource | forkFits | factObserved
+  | supportedInference | reportedBehaviorReproduced | realPathTestWritten
+  | failureDemonstrated | redLanded | fixApplied | policyIdsMissing | nonobviousRule
+  | regressionRun | regressionPassed | layoutInspected | governingFilesRead
+  | markdownScanned | wikiCovered | planningWork | discussionsRead | codeWork
+  | designSourcesRead | cliAvailable | alreadyLoaded | memoryRequested
+  | durableExpectation | eventStarted | durationExceeded | resultAvailable
+  | eventSucceeded | sharedBudgetSet | selectorAndBoundSet | logsAndBuildOwnerSet
+  deriving DecidableEq, Lean.FromJson, Lean.ToJson
+
+inductive Action where
+  | perform | exclude | applyPrinciple | enumeratePattern | readLiterally
+  | returnToPlanning | followOwner | followPolicy | followSpec | implementPlan
+  | applyReportDecision | useScript | useIncludedRoute | addManagedAndCommitLocks
+  | runTemporary | installSystem | buildFromSource | useNoninteractiveSudo
+  | giveExactCommand | runUnprivileged | editWithStructuredTool | useSyntaxTreeOrLsp
+  | useShotScraper | editNativeSource | useTrash | reportMissingTrash | preserve
+  | commitAsIsThenMergeMain | restageAndCommit | commitForward | branchPermitted
+  | serializeOnMain | skipHooksAndCi | useHooksAndCi | inspectLoadLogsAndRepair
+  | readCompleteEvidence | workflowRunsAcceptance | reuseEvidence | scheduleAtMilestone
+  | runFocusedCase | addSelector | pauseOwnBatchAndOffload | pauseOwnBatchAndDefer
+  | runWithinSharedBudget | measureHostPressure | fullScan | measureRepeatAndReuse
+  | recoveryScan | enableSchedule | compareQuietAndScheduled | measureCombinedLoad
+  | resumeOriginalThread | recoverTerminalInput | leaveFinishedThread | cleanOutsideHooks
+  | trashAndPrune | verifyPush | declareEnvironment | useSageContainer | useSmallImage
+  | addSmallImage | reuseManagedVenv | createManagedVenv | implementChoice
+  | presentAlternatives | useSimplestDesign | reuse | adaptThinly | followReference
+  | obtainDesignDecision | searchSources | useNativeSource | modelCheckTla
+  | proveLeanTree | checkStaticGraph | encodeAndDocument | delegateRepair | fileAtOwner
+  | amendAgentGuidance | amendOwningRepoGuidance | preserveAtResearchSource
+  | applyGuidance | commitBody | projectTraps | maintainedDocs | owningArtifact
+  | queryAuthority | memoryVault | integrateInWork | trackAtOwner
+  | writeAndSynthesizeIssues | answerInChat | preserveAtPrivateOwner
+  | integrateAtMathematicalOwner | extendMaintainedNotes | allowHandoffCheck
+  | deliverActualInputs | allowClosureCheck | publishAtOwner
+  | replaceAuthoritativeHandoff | rankRemainingWork | recordVerifiedStatus
+  | recordAcceptanceAndStubs | recordTaskScopeAndDecisions | useAuthorizedText
+  | paraphrasePrivately | usePublicMaterial | assessRecording | withholdListeningVerdict
+  | listenToShortClip | mathAndAnswer | math | answer | noTag
+  | commentAndPruneMisleadingText | commentAndStrikeThrough | commentCorrection
+  | editHookMarkdown | useInstalledHook | routeToAgent | keepOwnerSelection
+  | repeatAffectedAcceptance | acceptEvidence | renewCoverage | obtainEvidence
+  | useDiagnostic | reserveForRemoteReview | fileAndTriageIssue | useOwnedFork
+  | absorbIntoOwnedRepository | useOwnedRepository | stateObservation | labelInference
+  | stateUnknown | rerunUnchangedTest | fixRootCause | landRedTest | establishFailure
+  | writeIntendedBehaviorTest | reproduceOnExistingCode | addPolicyIds | citePolicyId
+  | checkContributionRules
+  | retainRegression | diagnoseFailure | inspectLayout | readGoverningFiles
+  | scanMarkdown | readWiki | readIssuesAndDiscussions | readDesignSources | beginWork
+  | installSkills | loadSelectedSkill | reuseContext | useGuidanceOwner
+  | causeEvent | diagnoseDelay | monitorEvent | useVerifiedResult | reviseAndRepeat
+  | setSharedBudget | specifyCaseAndBound | assignLogsAndBuild | delegateWithinBudget
+  deriving Lean.ToJson
+
+def tree : Rule → DecisionTree Fact Action
+  | .scope => .ask .namedByRequest (.leaf .perform)
+      (.ask .strictlyRequired (.leaf .perform)
+        (.ask .requiredByRepo (.leaf .perform) (.leaf .exclude)))
+  | .interpret => .ask .exampleMarker (.leaf .applyPrinciple)
+      (.ask .continuationMarker (.leaf .enumeratePattern) (.leaf .readLiterally))
+  | .authority => .ask .planConflictsWithHigherRule (.leaf .returnToPlanning)
+      (.ask .ownerDecided (.leaf .followOwner)
+        (.ask .policyDecided (.leaf .followPolicy)
+          (.ask .specDecided (.leaf .followSpec)
+            (.ask .planDecided (.leaf .implementPlan) (.leaf .applyReportDecision)))))
+  | .cost => .ask .includedScriptedRoute (.leaf .useScript)
+      (.ask .separatelyBilled (.leaf .exclude) (.leaf .useIncludedRoute))
+  | .package => .ask .repoDependency (.leaf .addManagedAndCommitLocks)
+      (.ask .temporaryRunnerAvailable (.leaf .runTemporary)
+        (.ask .systemPackageAvailable (.leaf .installSystem) (.leaf .buildFromSource)))
+  | .privilege => .ask .privilegeRequired
+      (.ask .passwordless (.leaf .useNoninteractiveSudo) (.leaf .giveExactCommand)) (.leaf .runUnprivileged)
+  | .editing => .ask .jsonOrYaml (.leaf .editWithStructuredTool)
+      (.ask .symbolicRefactor (.leaf .useSyntaxTreeOrLsp)
+        (.ask .urlScreenshot (.leaf .useShotScraper) (.leaf .editNativeSource)))
+  | .deletion => .ask .authorized
+      (.ask .trashInstalled (.leaf .useTrash) (.leaf .reportMissingTrash)) (.leaf .preserve)
+  | .history => .ask .destructiveGit
+      (.ask .explicitlyRequested (.leaf .perform) (.leaf .preserve))
+      (.ask .editBlocksUpdate (.leaf .commitAsIsThenMergeMain)
+        (.ask .hookRewrote (.leaf .restageAndCommit) (.leaf .commitForward)))
+  | .branch => .ask .concurrent
+      (.ask .interactingFiles
+        (.ask .cheaperThanSerial (.leaf .branchPermitted) (.leaf .serializeOnMain)) (.leaf .serializeOnMain)) (.leaf .serializeOnMain)
+  | .checks => .ask .allPathsDocumentation (.leaf .skipHooksAndCi) (.leaf .useHooksAndCi)
+  | .feedback => .ask .timedOut (.leaf .inspectLoadLogsAndRepair)
+      (.ask .failed (.leaf .readCompleteEvidence)
+        (.ask .boundaryCheck (.leaf .workflowRunsAcceptance)
+          (.ask .evidenceCurrent (.leaf .reuseEvidence)
+            (.ask .broadCampaign (.leaf .scheduleAtMilestone)
+              (.ask .selectorAvailable (.leaf .runFocusedCase) (.leaf .addSelector))))))
+  | .heavyJob => .ask .pressureMeasured
+      (.ask .persistentFullStalls
+        (.ask .canOffload (.leaf .pauseOwnBatchAndOffload) (.leaf .pauseOwnBatchAndDefer)) (.leaf .runWithinSharedBudget)) (.leaf .measureHostPressure)
+  | .scan => .ask .initialIndex (.leaf .fullScan)
+      (.ask .explicitVerification (.leaf .fullScan)
+        (.ask .trackingReliable (.leaf .measureRepeatAndReuse) (.leaf .recoveryScan)))
+  | .schedule => .ask .combinedLoadMeasured
+      (.ask .quietComparisonMade (.leaf .enableSchedule) (.leaf .compareQuietAndScheduled)) (.leaf .measureCombinedLoad)
+  | .resume => .ask .turnUnfinished
+      (.ask .visibleOriginalPrompt (.leaf .resumeOriginalThread) (.leaf .recoverTerminalInput)) (.leaf .leaveFinishedThread)
+  | .cleanup => .ask .liveOrUserOwned (.leaf .preserve)
+      (.ask .warmCacheNeeded (.leaf .preserve)
+        (.ask .disposableVerified (.leaf .cleanOutsideHooks) (.leaf .preserve)))
+  | .worktree => .ask .ownTemporaryCheckout
+      (.ask .committed
+        (.ask .pushVerified (.leaf .trashAndPrune) (.leaf .verifyPush)) (.leaf .preserve)) (.leaf .preserve)
+  | .environment => .ask .undeclaredHostRequirement (.leaf .declareEnvironment)
+      (.ask .researchComputation
+        (.ask .needsFullSage (.leaf .useSageContainer)
+          (.ask .smallImageExists (.leaf .useSmallImage) (.leaf .addSmallImage)))
+        (.ask .canShareVenv (.leaf .reuseManagedVenv) (.leaf .createManagedVenv)))
+  | .architecture => .ask .significantDesign
+      (.ask .alreadyPlanned (.leaf .implementPlan)
+        (.ask .ownerChose (.leaf .implementChoice) (.leaf .presentAlternatives))) (.leaf .useSimplestDesign)
+  | .implementation => .ask .surveyComplete
+      (.ask .existingSolution
+        (.ask .fitsDirectly (.leaf .reuse) (.leaf .adaptThinly))
+        (.ask .referenceExists (.leaf .followReference)
+          (.ask .ownerApproved (.leaf .implementChoice) (.leaf .obtainDesignDecision)))) (.leaf .searchSources)
+  | .model => .ask .engineOwnsMachine (.leaf .useNativeSource)
+      (.ask .stateful (.leaf .modelCheckTla)
+        (.ask .decision (.leaf .proveLeanTree) (.leaf .checkStaticGraph)))
+  | .tooling => .ask .thirdScriptUse (.leaf .encodeAndDocument)
+      (.ask .reachableByAgent (.leaf .delegateRepair) (.leaf .fileAtOwner))
+  | .guidance => .ask .agentWork (.leaf .amendAgentGuidance) (.leaf .amendOwningRepoGuidance)
+  | .record => .ask .researchInquiry (.leaf .preserveAtResearchSource)
+      (.ask .ownerPreference (.leaf .applyGuidance)
+        (.ask .pastChange (.leaf .commitBody)
+          (.ask .externalTrap (.leaf .projectTraps)
+            (.ask .durableInvariant (.leaf .maintainedDocs)
+              (.ask .openObligation (.leaf .owningArtifact)
+                (.ask .changingInventory (.leaf .queryAuthority)
+                  (.ask .durableLesson (.leaf .memoryVault) (.leaf .applyReportDecision))))))))
+  | .findings => .ask .actingNow (.leaf .integrateInWork)
+      (.ask .deferred (.leaf .trackAtOwner)
+        (.ask .documentRequested (.leaf .writeAndSynthesizeIssues)
+          (.ask .durableUse (.leaf .writeAndSynthesizeIssues) (.leaf .answerInChat))))
+  | .research => .ask .privateMaterial (.leaf .preserveAtPrivateOwner)
+      (.ask .mathematical (.leaf .integrateAtMathematicalOwner) (.leaf .extendMaintainedNotes))
+  | .transfer => .ask .sourcesPreserved
+      (.ask .publishedAtOwner
+        (.ask .transferring
+          (.ask .inputsDelivered (.leaf .allowHandoffCheck) (.leaf .deliverActualInputs)) (.leaf .allowClosureCheck)) (.leaf .publishAtOwner)) (.leaf .preserveAtResearchSource)
+  | .handoff => .ask .ambientTaskRecorded
+      (.ask .completionCriteriaRecorded
+        (.ask .verifiedStatusRecorded
+          (.ask .rankedWorkRecorded (.leaf .replaceAuthoritativeHandoff) (.leaf .rankRemainingWork)) (.leaf .recordVerifiedStatus)) (.leaf .recordAcceptanceAndStubs)) (.leaf .recordTaskScopeAndDecisions)
+  | .privacy => .ask .privateMessage
+      (.ask .permissionToQuote (.leaf .useAuthorizedText) (.leaf .paraphrasePrivately)) (.leaf .usePublicMaterial)
+  | .audio => .ask .nativeListeningSucceeded (.leaf .assessRecording)
+      (.ask .shortClipTried (.leaf .withholdListeningVerdict) (.leaf .listenToShortClip))
+  | .tags => .ask .substantiveMath
+      (.ask .completeLiteralAnswer (.leaf .mathAndAnswer) (.leaf .math))
+      (.ask .completeLiteralAnswer (.leaf .answer) (.leaf .noTag))
+  | .issueCorrection => .ask .editingBody
+      (.ask .activelyMisleading (.leaf .commentAndPruneMisleadingText) (.leaf .commentAndStrikeThrough)) (.leaf .commentCorrection)
+  | .hook => .ask .editingDirective (.leaf .editHookMarkdown) (.leaf .useInstalledHook)
+  | .testimony => .ask .agentCanAct (.leaf .routeToAgent)
+      (.ask .curatedInput (.leaf .keepOwnerSelection) (.leaf .applyReportDecision))
+  | .deliveryEvidence => .ask .inputsChanged (.leaf .repeatAffectedAcceptance)
+      (.ask .evidenceComplete
+        (.ask .evidenceValid
+          (.ask .coversFinalContribution (.leaf .acceptEvidence) (.leaf .renewCoverage)) (.leaf .renewCoverage)) (.leaf .obtainEvidence))
+  | .bugReview => .ask .localReview
+      (.ask .toolReported (.leaf .useDiagnostic) (.leaf .reserveForRemoteReview)) (.leaf .fileAndTriageIssue)
+  | .access => .ask .thirdPartySource
+      (.ask .forkFits (.leaf .useOwnedFork) (.leaf .absorbIntoOwnedRepository)) (.leaf .useOwnedRepository)
+  | .evidence => .ask .factObserved (.leaf .stateObservation)
+      (.ask .supportedInference (.leaf .labelInference) (.leaf .stateUnknown))
+  | .regression => .ask .reportedBehaviorReproduced
+      (.ask .realPathTestWritten
+        (.ask .failureDemonstrated
+          (.ask .redLanded
+            (.ask .fixApplied
+              (.ask .regressionRun
+                (.ask .regressionPassed (.leaf .retainRegression) (.leaf .diagnoseFailure))
+                (.leaf .rerunUnchangedTest))
+              (.leaf .fixRootCause))
+            (.leaf .landRedTest))
+          (.leaf .establishFailure))
+        (.leaf .writeIntendedBehaviorTest))
+      (.leaf .reproduceOnExistingCode)
+  | .contribution => .ask .policyIdsMissing (.leaf .addPolicyIds)
+      (.ask .nonobviousRule (.leaf .citePolicyId) (.leaf .checkContributionRules))
+  | .reading =>
+    let code : DecisionTree Fact Action := .ask .codeWork
+      (.ask .designSourcesRead (.leaf .beginWork) (.leaf .readDesignSources)) (.leaf .beginWork)
+    .ask .layoutInspected
+      (.ask .governingFilesRead
+        (.ask .markdownScanned
+          (.ask .wikiCovered
+            (.ask .planningWork
+              (.ask .discussionsRead code (.leaf .readIssuesAndDiscussions)) code)
+            (.leaf .readWiki))
+          (.leaf .scanMarkdown))
+        (.leaf .readGoverningFiles))
+      (.leaf .inspectLayout)
+  | .skills => .ask .alreadyLoaded (.leaf .reuseContext)
+      (.ask .cliAvailable (.leaf .loadSelectedSkill) (.leaf .installSkills))
+  | .memory => .ask .memoryRequested (.leaf .memoryVault)
+      (.ask .durableExpectation (.leaf .memoryVault) (.leaf .useGuidanceOwner))
+  | .event => .ask .eventStarted
+      (.ask .resultAvailable
+        (.ask .eventSucceeded (.leaf .useVerifiedResult) (.leaf .reviseAndRepeat))
+        (.ask .durationExceeded (.leaf .diagnoseDelay) (.leaf .monitorEvent)))
+      (.leaf .causeEvent)
+  | .delegation => .ask .sharedBudgetSet
+      (.ask .selectorAndBoundSet
+        (.ask .logsAndBuildOwnerSet (.leaf .delegateWithinBudget) (.leaf .assignLogsAndBuild))
+        (.leaf .specifyCaseAndBound))
+      (.leaf .setSharedBudget)
+
+theorem all_paths_reachable (rule : Rule) : (tree rule).unreachable = [] := by
+  cases rule <;> decide
+
+theorem docs_only (read : Fact → Bool) :
+    (tree .checks).eval read = .skipHooksAndCi ↔ read .allPathsDocumentation := by
+  cases h : read .allPathsDocumentation <;> simp [tree, h]
+
+theorem red_before_fix (read : Fact → Bool)
+    (h : (tree .regression).eval read = .fixRootCause) :
+    read .reportedBehaviorReproduced ∧ read .realPathTestWritten ∧
+    read .failureDemonstrated ∧ read .redLanded := by
+  simp only [tree, DecisionTree.eval_ask, DecisionTree.eval_leaf] at h
+  repeat' split at h
+  all_goals simp_all
+
+structure Input where
+  rule : Rule
+  yes : List Fact
+  no : List Fact
+  deriving Lean.FromJson
+
+def route (input : Input) : Except String Lean.Json := do
+  if input.yes.any input.no.contains then
+    throw "A fact cannot be both true and false"
+  let t := tree input.rule
+  for fact in input.yes ++ input.no do
+    unless t.paths.any (fun p => (p.lookup fact).isSome) do
+      throw s!"Unexpected fact {Lean.toJson fact} for this rule"
+  let seen := fun q => if input.yes.contains q then some true
+    else if input.no.contains q then some false else none
+  match t.resolve seen with
+  | .error q => return Lean.Json.mkObj [("observe", Lean.toJson q)]
+  | .ok a => return Lean.Json.mkObj [("action", Lean.toJson a)]
+
+end Procedure
+
 def evaluate (request : Lean.Json) : IO Unit := do
   match request with
   | .obj fields =>
     match fields.toList with
+    | [("procedure", value)] =>
+      let input : Procedure.Input ← IO.ofExcept (Lean.fromJson? value)
+      IO.println (← IO.ofExcept (Procedure.route input)).compress
     | [("continuation", value)] =>
       let facts : List WorkFact ← IO.ofExcept (Lean.fromJson? value)
       IO.println (Lean.toJson (continuation.eval facts.contains)).compress

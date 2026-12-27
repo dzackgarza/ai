@@ -17,9 +17,11 @@ Read my request three times and follow its literal terms. Keep the whole authori
 
 Use the [typed inputs](docs/operating-constraints.md#policy-inputs-and-proof-scope) for every applicable decision. Give the [policy](spec-kit/workflows/OperatingPolicy.lean) the facts of the request and the work record. Follow each result. Author new choices with the [decision tree library](spec-kit/workflows/decision-trees.md).
 
+For each operation, select every matching [procedure](docs/operating-constraints.md#procedure-index). Start with the facts you have. On `observe`, establish that fact from the governing sources or the work itself. Run the same rule with the answer. Follow `action` under the linked constraints. Re-evaluate after the action changes the facts.
+
 ```sh
 cd ~/ai/spec-kit/workflows/formal
-jq -n '[{assignment:{first:"rewrite",rest:["implement"]}},{activities:{operations:["agentText","workflow"]}}]' | lake env lean -s65536 --run ../OperatingPolicy.lean route
+jq -n '[{assignment:{first:"rewrite",rest:["implement"]}},{activities:{operations:["agentText","workflow"]}},{procedure:{rule:"scope",yes:["namedByRequest"],no:[]}}]' | lake env lean -s65536 --run ../OperatingPolicy.lean route
 ```
 
 ## Questions
