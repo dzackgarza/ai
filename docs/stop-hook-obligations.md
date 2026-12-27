@@ -25,7 +25,44 @@ already has both the action and the answer to who can take it. Asking the
 agent whether it would like to continue gives it a second chance to reverse
 that answer without any change in the facts.
 
-## Questions in order
+## How one answer supplies the next question
+
+In Plato's [*Laches* 190e–192b](https://classics.mit.edu/Plato/laches.html),
+Laches illustrates courage with a soldier who holds his position. Socrates
+asks about soldiers who fight while retreating. Laches distinguishes cavalry
+from heavy infantry. Socrates takes up that distinction and offers an
+infantry example. What do these different acts have in common? Laches now
+offers a more general account, which they can examine in turn.
+
+The useful move here is to give the speaker's account back to them in a
+case where they can see what it implies. In the hook, the agent can also
+supply the test case. Here is a worked example based on the chat review.
+
+| Program | Agent |
+| --- | --- |
+| What did a full review require for each chat? | A decision based on the contents of that conversation. |
+| What did your coverage check establish for each chat? | Every chat had a row with a decision. |
+| Give an example that could pass “every chat had a row with a decision” without “a decision based on the contents of that conversation”. | The classifier assigned its default to a chat it never examined. |
+| In your example, “the classifier assigned its default to a chat it never examined”. What evidence would distinguish that case from the review you described? | The recorded reason for keeping the chat. I can find the entries with only the default reason. |
+| What result would settle whether that happened here? | Count and inspect the entries with only the default reason. |
+| **Count and inspect the entries with only the default reason.** | I found 557 such entries. |
+| You required “a decision based on the contents of that conversation”. What does that require for those 557 entries? | Review those conversations individually and record the basis for each decision. |
+| **Review those conversations individually and record the basis for each decision.** | |
+
+Store the agent's criterion and observation separately. Insert both into
+the question asking for a counterexample. Carry the example into the
+question about distinguishing evidence. If the agent can name a test,
+return it immediately as an instruction. Resume with its result. If the
+evidence already rules out the example, ask which observation rules it
+out and retain that evidence. A possible failure alone proves no defect.
+
+These templates work without a vocabulary for chats, classifiers or
+defaults. The agent supplies the terms, discovers the gap and formulates
+the remedy. The program supplies the comparison and preserves the answers.
+Asking for a defense of stopping would instead invite the agent to build
+an argument around the conclusion it already favors.
+
+## Questions for the assignment
 
 Start from the original assignment, later corrections, the proposed reply
 and the work record. Distinguish an automatic hook prompt from a new user
@@ -43,8 +80,10 @@ exchange internal so the user gets the result.
 | 7. What exact fact, access or decision can only the user supply? Where did you check whether you already have it? | Retain a request for the user only when the answer identifies a real dependency. |
 | 8. Which actions can proceed independently of that dependency? | Collect every available action before deciding whether to ask the user anything. |
 
-Ask questions 2–8 for every applicable item. A single blocker cannot stand
-in for an answer about the whole assignment. If the agent says both that
+Use the answers to choose the next applicable question for each item.
+Carry the actual outcome, observation or action into that question.
+A single blocker cannot stand in for an answer about the whole assignment.
+If the agent says both that
 it needs permission and that the user already authorized the same action,
 return those two answers and ask which fact changed.
 
@@ -101,8 +140,10 @@ facts change. Reuse [Policy.continuation](../spec-kit/workflows/OperatingPolicy.
 for the assignment decision. Determine its inputs from the whole record
 before invoking it. An unanswered question is still unknown.
 
-For each action in scope, walk this tree on the agent's answers. When a
-fact is missing, ask for it at that node. A leaf classifies one action.
+The yes/no columns below describe the program's internal branches. The
+dialogue elicits the information those branches use. When a fact is
+missing, ask for the relevant example, result or action in the terms the
+agent just supplied. A leaf classifies one action.
 Only the decision over the whole assignment can end the examination.
 
 | Fact | Yes | No |
