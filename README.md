@@ -14,8 +14,10 @@ new cases arise. Keep the distinction between what a check establishes
 and what still depends on experience.
 
 For example, Lean can prove which question follows a set of answers.
-To judge whether the question helps, look at what the agent did next.
-Did it carry out the work it identified? Did the owner have to intervene
+Replay the exchange that prompted a Stop hook change to check how the
+hook responds. The revision can be complete before that situation
+recurs. Use later encounters to guide the next revision. Did the agent
+carry out the work it identified? Did the owner have to intervene
 again? A passing CI run cannot answer either question.
 
 Keep direct iterations local unless the owner requests publication or
