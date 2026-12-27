@@ -4,7 +4,6 @@ namespace Policy.Estimation
 
 open Lean
 
-/-- The May rubric and its example routing table have different cut points. -/
 inductive Band where
   | trivial | small | moderate | high | critical
   deriving DecidableEq, ToJson
@@ -35,10 +34,6 @@ def score (j : Json) : Except String Json := do
     return Json.mkObj [("score", j), ("band", toJson (band s)),
       ("exampleRoute", Json.mkObj [("model", toJson model), ("effort", toJson effort)])]
   else throw "Score must be in 0 through 100"
-
-inductive Size where
-  | xs | s | m | l | xl
-  deriving DecidableEq, FromJson, ToJson
 
 inductive Scope where
   | focusedEdit | fileOrSmallModuleWithTests | severalFilesInSubsystem
@@ -190,7 +185,6 @@ def Rubric.result (x : Rubric) : Json :=
     ((base.setObjVal! "factorTotal" (toJson f.total)).setObjVal! "points" (toJson s.val)).setObjVal!
       "exampleRoute" (Json.mkObj [("model", toJson model), ("effort", toJson effort)])
 
-/-- Bounds on strong-model tokens per comparable unit, including verification. -/
 structure Reference where
   source : String
   unit : String
@@ -224,7 +218,6 @@ structure Delegation where
 attribute [-instance] instFromJsonDelegation
 instance : FromJson Delegation := closedRecord instFromJsonDelegation
 
-/-- Numerator over attempts. A rejection incurs the full direct cost. -/
 def expected (a n d s : Nat) := n * s + (n - a) * d
 
 theorem saves_iff (a n d s : Nat) (h : a ≤ n) :
@@ -413,14 +406,17 @@ def estimate (route : Assignment → Json) (j : Json) : Except String Json := do
     ("supervisionBudget", toJson (Range.mk (d.lower / 10) (d.upper / 10))),
     ("spansContexts", toJson (if d.lower > x.contextTokens then "always"
       else if d.upper > x.contextTokens then "sometimes" else "never"))]
-  match x.size, x.rubric with
-  | some size, none => result := result.setObjVal! "batching" (toJson size.dispatch)
-  | none, some r => result := result.setObjVal! "rubric" r.result
-  | _, _ => throw "Supply either size or a rubric with structural scope"
+  let size ← match x.size, x.rubric with
+    | some size, none => pure size
+    | none, some r => pure r.scope.size
+    | _, _ => throw "Supply either size or a rubric with structural scope"
+  if let some r := x.rubric then result := result.setObjVal! "rubric" r.result
+  else result := result.setObjVal! "batching" (toJson size.dispatch)
   if let some a := x.assignment then
-    if a.estimate.isSome || a.complexity.isSome || a.drift.isSome || a.ambiguity.isSome then
-      throw "Supply ratings and token estimates only on the estimate"
+    if a.size.isSome || a.estimate.isSome || a.complexity.isSome || a.drift.isSome || a.ambiguity.isSome then
+      throw "Supply size, ratings and token estimates only on the estimate"
     let dispatch := fun tokens => route { a with
+      size := some size
       complexity := some complexity
       drift := some drift
       ambiguity := some ambiguity

@@ -224,6 +224,11 @@ def intake : Route → Option String
   | .writingReview => some "review"
   | _ => none
 
+def acceptsChoice (w : Workflow) (gate choice : String) : Bool :=
+  w.nodes.any fun
+    | .gate id g => id == gate && (g.first :: g.alternatives).contains choice
+    | _ => false
+
 def bound (r : Route) : Bool :=
   match source r with
   | none => r == .direct
@@ -232,13 +237,20 @@ def bound (r : Route) : Bool :=
     (Generate.catalog.countP (fun entry => entry.2.id == w.id) == 1) &&
     match intake r with
     | none => true
-    | some choice => w.steps.any fun
-      | .gate "intake" g => (g.first :: g.alternatives).contains choice
-      | _ => false
+    | some choice => acceptsChoice w "intake" choice
 
 set_option maxRecDepth 16384 in
 theorem bound_for_every_route (r : Route) : bound r = true := by
   cases r <;> decide +kernel
+
+set_option maxRecDepth 16384 in
+theorem owner_choices_bound (stage : Intake.Route) (intent : Intake.Intent) :
+    acceptsChoice Definitions.OwnerSdd.workflow "intake" stage.name = true ∧
+    ∀ choice, intent.authorization = some choice →
+      acceptsChoice Definitions.OwnerSdd.workflow "authorization" choice = true := by
+  constructor
+  · cases stage <;> decide +kernel
+  · cases intent <;> simp [Intake.Intent.authorization] <;> decide +kernel
 
 def actions (w : Workflow) : List String :=
   w.steps.filterMap fun
@@ -346,7 +358,7 @@ theorem every_task_bound (a : Assignment) (ready : a.observations = []) (t : Tas
       | .route r => r ∈ a.routes ∧ bound r = true
       | .existing id => id ∈ a.runs
       | .originalTasks => a.routes ≠ [] ∨ a.runs ≠ [] := by
-  obtain ⟨complete, original⟩ := a.observations_iff.mp ready
+  obtain ⟨complete, original, _⟩ := a.observations_iff.mp ready
   obtain ⟨s, selected⟩ := a.resolved complete h
   have mem := a.selection_mem h selected
   refine ⟨s, mem, selected, ?_⟩
@@ -355,12 +367,11 @@ theorem every_task_bound (a : Assignment) (ready : a.observations = []) (t : Tas
   | existing => exact List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, mem, rfl⟩)
   | originalTasks => exact original
 
-theorem no_assumed_exemption (a : Assignment) (missing : a.changes = none)
-    (scope : a.boundedOwnerDirectiveNeedsNoSpec = none)
-    (cost : a.disproportionateWorkflowCost = none) :
-    trivialTree.resolve a.read = .ok false ∧ a.documentsOnly = false := by
-  simp [trivialTree, DecisionTree.resolve, Assignment.read, Assignment.documentsOnly,
-    missing, scope, cost]
+theorem no_assumed_exemption (a : Assignment) (work : a.read .preparation = some false)
+    (content : a.read .unchanged = some false) (tokens : a.estimate = none) (size : a.size = none) :
+    trivialTree.resolve a.read = .error .focused := by
+  have unknown : a.read .focused = none := by simp [Assignment.read, tokens, size]
+  simp [trivialTree, DecisionTree.resolve, work, content, unknown]
 
 def Assignment.checkpoint (a : Assignment) : Option Delivery :=
   if a.observations.isEmpty then
@@ -386,25 +397,41 @@ structure Destination where
   route : Route
   workflow : Option String
   intake : Option String
+  authorization : Option String
   inputs : List String
   deriving Lean.ToJson
 
-def destination (r : Route) : Destination :=
+def Assignment.destination (a : Assignment) (r : Route) : Destination :=
   match source r with
-  | none => ⟨r, none, none, []⟩
-  | some w => ⟨r, some w.id, intake r, w.inputs.filterMap fun
+  | none => ⟨r, none, none, none, []⟩
+  | some w =>
+    let stage := if r == .«owner-sdd» then a.stage.toOption.join.map Intake.Route.name else intake r
+    let authorization := if r == .«owner-sdd» then a.software.bind Intake.Intent.authorization else none
+    ⟨r, some w.id, stage, authorization, w.inputs.filterMap fun
       | .required k _ | .choice k _ => some k
       | .optional .. => none⟩
 
+open Lean in
+def fieldInputs : String → Json
+  | "estimate" => json% { "anyOf": [
+      {"estimate": {"taskTokens": "positiveInteger", "contextTokens": "positiveInteger"}},
+      {"size": $(toJson [Estimation.Size.xs, .s, .m, .l, .xl])}] }
+  | "mode" => toJson [Mode.preparation, .spike, .mvp, .maintenance, .development, .longTail]
+  | "complexity" | "drift" | "ambiguity" => toJson [Rating.low, .moderate, .high]
+  | "specification" => toJson [Specification.absent, .partial, .detailed]
+  | "plan" | "checklist" | "tasks" => toJson [Currency.stale, .current]
+  | "rest" => json% [{"bucket": "Bucket", "operation": "Operation"}]
+  | _ => toJson [true, false]
+
 inductive Dispatch where
-  | observe (fields : List String)
+  | observe (fields : List String) (inputs : Lean.Json)
   | ready (destinations : List Destination) (runs : List RunId) (checkpoint : Delivery)
   deriving Lean.ToJson
 
 def Assignment.dispatch (a : Assignment) : Dispatch :=
   match a.checkpoint with
-  | none => .observe a.observations
-  | some d => .ready (a.routes.eraseDups.map destination) a.runs d
+  | none => .observe a.observations (Lean.Json.mkObj (a.observations.map fun k => (k, fieldInputs k)))
+  | some d => .ready (a.routes.eraseDups.map a.destination) a.runs d
 
 theorem dispatch_iff (a : Assignment) :
     (∃ ds d, a.dispatch = .ready ds a.runs d) ↔ a.observations = [] := by

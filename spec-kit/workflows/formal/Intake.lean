@@ -1,4 +1,5 @@
 import Contract
+import DecisionTree
 
 open Lean
 
@@ -18,6 +19,7 @@ structure Facts where
   assigned : Bool
   diagnosis : Bool
   design : Bool
+  planning : Bool
   defect : Bool
   research : Bool
   product : Bool
@@ -36,54 +38,113 @@ def Route.name : Route → String
   | .source => "source" | .feature => "feature" | .revise => "revise" | .plan => "plan"
   | .checklist => "checklist" | .tasks => "tasks" | .analyze => "analyze"
 
-def earliest (f : Facts) : Route :=
-  if f.unspecified then .feature
-  else if f.changed then .revise
-  else if !f.planned then .plan
-  else if !f.checked then .checklist
-  else if !f.tasked then .tasks
-  else .analyze
+inductive ArtifactFact where
+  | unspecified | changed | planned | checked | tasked
+  deriving DecidableEq
 
-def route (f : Facts) : Route :=
-  if f.diagnosis then .diagnose
-  else if f.defect then .bug
-  else if f.assigned then earliest f
-  else if f.research then .research
-  else if !f.product then .source
-  else if f.design then .designSource
-  else earliest f
+def artifacts : DecisionTree ArtifactFact Route :=
+  .ask .unspecified (.leaf .feature)
+    (.ask .changed (.leaf .revise)
+      (.ask .planned
+        (.ask .checked
+          (.ask .tasked (.leaf .analyze) (.leaf .tasks))
+          (.leaf .checklist))
+        (.leaf .plan)))
+
+inductive Intent where
+  | implement | plan | design | repair | diagnose | research | source
+  deriving DecidableEq, Repr
+
+def Intent.tree : Intent → DecisionTree ArtifactFact Route
+  | .implement | .plan => artifacts
+  | .diagnose => .leaf .diagnose
+  | .repair => .leaf .bug
+  | .design => .leaf .designSource
+  | .research => .leaf .research
+  | .source => .leaf .source
+
+def Intent.authorization : Intent → Option String
+  | .implement => some "implement"
+  | .plan => some "plan_only"
+  | _ => none
+
+inductive RequestFact where
+  | diagnosis | planning | defect | assigned | research | product | design
+  deriving DecidableEq
+
+def request : DecisionTree RequestFact Intent :=
+  .ask .diagnosis (.leaf .diagnose)
+    (.ask .planning (.leaf .plan)
+      (.ask .defect (.leaf .repair)
+        (.ask .assigned (.leaf .implement)
+          (.ask .research (.leaf .research)
+            (.ask .product (.ask .design (.leaf .design) (.leaf .implement)) (.leaf .source))))))
+
+theorem intake_paths_reachable (i : Intent) :
+    request.unreachable = [] ∧ i.tree.unreachable = [] := by
+  cases i <;> decide +kernel
+
+def Facts.intent (f : Facts) : Intent :=
+  request.eval fun
+    | .diagnosis => f.diagnosis
+    | .planning => f.planning
+    | .defect => f.defect
+    | .assigned => f.assigned
+    | .research => f.research
+    | .product => f.product
+    | .design => f.design
+
+def Facts.artifact (f : Facts) : ArtifactFact → Bool
+  | .unspecified => f.unspecified
+  | .changed => f.changed
+  | .planned => f.planned
+  | .checked => f.checked
+  | .tasked => f.tasked
+
+def earliest (f : Facts) : Route := artifacts.eval f.artifact
+
+def route (f : Facts) : Route := f.intent.tree.eval f.artifact
 
 theorem diagnosis_repairs_nothing {f : Facts} (asked : f.diagnosis = true) : route f = .diagnose := by
-  simp [route, asked]
+  simp [route, Facts.intent, request, asked, Intent.tree]
 
-theorem defect_reproduced_first {f : Facts} (repair : f.diagnosis = false) (found : f.defect = true) :
+theorem planning_uses_artifacts {f : Facts} (work : f.diagnosis = false) (plan : f.planning = true) :
+    route f = earliest f ∧ f.intent.authorization = some "plan_only" := by
+  simp [route, Facts.intent, request, work, plan, Intent.tree, Intent.authorization, earliest]
+
+theorem defect_reproduced_first {f : Facts} (repair : f.diagnosis = false)
+    (authorized : f.planning = false) (found : f.defect = true) :
     route f = .bug := by
-  simp [route, repair, found]
+  simp [route, Facts.intent, request, repair, authorized, found, Intent.tree]
 
 theorem behavior_never_source {f : Facts} (defines : f.product = true) : route f ≠ .source := by
-  unfold route earliest
-  repeat' split
-  all_goals simp_all
+  have notSource : f.intent ≠ .source := by
+    simp [Facts.intent, request, defines]
+    grind
+  unfold route
+  cases h : f.intent <;> simp [Intent.tree, artifacts] <;> grind
 
 theorem analyze_current {f : Facts} (ready : route f = .analyze) :
     f.unspecified = false ∧ f.changed = false ∧ f.planned = true ∧ f.checked = true ∧ f.tasked = true := by
-  unfold route earliest at ready
-  repeat' split at ready
-  all_goals simp_all
+  unfold route at ready
+  cases h : f.intent <;> simp [h, Intent.tree, artifacts, Facts.artifact] at ready <;> grind
 
 theorem unit_uses_artifacts {f : Facts} (bound : f.assigned = true) (repair : f.diagnosis = false)
     (sound : f.defect = false) : route f = earliest f := by
-  simp [route, bound, repair, sound]
+  simp [route, Facts.intent, request, earliest, bound, repair, sound]
+  split <;> rfl
 
 def facts (assigned : Bool) (seen : Json) : Facts :=
   let is := fun (key value : String) => get seen key == .str value
   { assigned, diagnosis := is "authorization" "diagnosis", design := is "authorization" "design",
+    planning := is "authorization" "planning",
     defect := truthy (get seen "defect"), research := truthy (get seen "research"),
     product := truthy (get seen "product_behavior"), unspecified := is "specification" "missing",
     changed := is "specification" "changed", planned := is "plan" "current", checked := is "checklist" "current",
     tasked := is "tasks" "current" }
 
-def selected (path : System.FilePath) (assigned : Bool) : IO String := do
-  return (route (facts assigned (← IO.ofExcept (check observation (← IO.ofExcept (Json.parse (← IO.FS.readFile path))))))).name
+def readFacts (path : System.FilePath) (assigned : Bool) : IO Facts := do
+  let seen ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+  return facts assigned (← IO.ofExcept (check observation seen))
 
 end OpenMath.Intake

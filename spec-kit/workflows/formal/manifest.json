@@ -393,7 +393,7 @@
     "Install.lean":
       "77c8a1c74d964c3a8c73e44420aa814c79caee046aa7d6f3dcc404e4f6a95318",
     "Intake.lean":
-      "b8f22d93557af39a9d8970882919aee5286d03314b1d0a8b7f36769c9b0dc170",
+      "81ddda584f1e776c2c74acb546097ebe7b64634bf484cc86e9412cead50c2259",
     "Investigation.lean":
       "004dd634994901d73103cfd65674d91877b843dd908ce12e77deec794ab230ba",
     "Joins.lean":
@@ -477,7 +477,7 @@
     "SpeckitLanes.lean":
       "4d47087454df8cbaf3f5e3c26fe570365c6f066dc9f7d4393ac4f8f7fb06f0e8",
     "SpeckitMain.lean":
-      "e8018171173f28c5fd68468a798988a6540d0f11aeb104bbf2455fb16de9b069",
+      "507cb4e0ec40f8e5cd5f9b46e38898365880df808cffe9ffb04f7beda2eb1e86",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
@@ -493,9 +493,9 @@
     "SystemModel.lean":
       "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
     "TaskEstimation.lean":
-      "c0f51f1fdf6bc96e0f95f367159ba7c0214bc9cbad1336b5b118f63628233211",
+      "cc70728a6a5a6437a514ee04285a1a76f2d7f43f9119106cbc609999071b253b",
     "TaskRouting.lean":
-      "426459181be1268d1f9f6d9d7373c68ff3a7d4160ed8b9ae5463790ab34360e1",
+      "a1d8f8769b089d6a599ef055d9b1388308765349fb0be8fa1a405469ec9e1770",
     "Tasks.lean":
       "f9e7a7e48ca6dff319ccbd9de3e685a170b66ecd04df6d69723045080891afd3",
     "Turn.lean":

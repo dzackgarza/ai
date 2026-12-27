@@ -1,5 +1,6 @@
 import Contract
 import DecisionTree
+import Intake
 
 namespace Policy
 
@@ -220,8 +221,16 @@ def Task.work (t : Task) : Work :=
   match t.target with
   | some target => target.work
   | none =>
-    match t.operation, t.bucket.profile.2 with
+    let work := match t.bucket with
+      | .mountAndSyncStorage | .manageDependenciesAndEnvironments | .createOrForkRepository
+      | .configureDesktopAndShell | .configureAgentRolesAndProviders =>
+        match t.operation with
+        | .plan | .design | .implement => Work.software
+        | _ => .routine
+      | _ => t.bucket.profile.2
+    match t.operation, work with
     | .explain, _ | .locate, _ | .compare, _ | .recommend, _ => .routine
+    | .plan, .software => .feature
     | .review, .writing | .review, .transfer => .writingReview
     | .repair, .writingReview | .implement, .writingReview => .transfer
     | _, work => work
@@ -284,6 +293,18 @@ inductive Specification where
   | absent | «partial» | detailed
   deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
+inductive Currency where
+  | stale | current
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
+
+inductive Estimation.Size where
+  | xs | s | m | l | xl
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
+
+def Estimation.Size.multipleUnits : Estimation.Size → Bool
+  | .l | .xl => true
+  | .xs | .s | .m => false
+
 structure Estimate where
   taskTokens : Nat
   contextTokens : Nat
@@ -308,6 +329,10 @@ structure Assignment where
   drift : Option Rating := none
   ambiguity : Option Rating := none
   specification : Option Specification := none
+  plan : Option Currency := none
+  checklist : Option Currency := none
+  tasks : Option Currency := none
+  size : Option Estimation.Size := none
   estimate : Option Estimate := none
   approvedStatement : Option Bool := none
   deriving Lean.FromJson, Lean.ToJson
@@ -319,21 +344,28 @@ def Assignment.parts (a : Assignment) : List Task :=
   a.first :: a.rest.getD []
 
 inductive ScopeFact where
-  | small | unchanged | bounded | disproportionate
-  | preparation | longTail | spike | mvp | maintenance | continuing
+  | multipleUnits | spansContexts | sustained | reportedRisk
+  | focused | small | unchanged | bounded | disproportionate | preparation
+  | spike | mvp | maintenance | continuing
   | highComplexity | lowComplexity | highDrift | highAmbiguity | lowAmbiguity
-  | hasSpecification | detailedSpecification | spansContexts | approvedStatement
+  | hasSpecification | detailedSpecification | approvedStatement
   deriving Repr, DecidableEq, Lean.ToJson
 
 def Assignment.read (a : Assignment) : ScopeFact → Option Bool
+  | .multipleUnits => some (a.size.any Estimation.Size.multipleUnits)
+  | .spansContexts => some (a.estimate.any fun e => e.taskTokens > e.contextTokens)
+  | .sustained => some (a.mode == some .longTail || a.continuing == some true)
+  | .reportedRisk => some ([a.complexity, a.drift, a.ambiguity].contains (some .high))
+  | .focused =>
+    if a.estimate.isNone && a.size.isNone then none
+    else some (a.size == some .xs && a.changes.isNone)
   | .small => some <| a.changes.any fun edits =>
       !edits.isEmpty && edits.foldl (fun n e => n + e.additions + e.deletions) 0 < 50
   | .unchanged => some <| a.changes.any fun edits =>
       !edits.isEmpty && edits.all fun e => e.kind == .formatting || e.kind == .relocation
   | .bounded => some (a.boundedOwnerDirectiveNeedsNoSpec.getD false)
   | .disproportionate => some (a.disproportionateWorkflowCost.getD false)
-  | .preparation => a.mode.map (· == .preparation)
-  | .longTail => a.mode.map (· == .longTail)
+  | .preparation => some (a.mode == some .preparation)
   | .spike => a.mode.map (· == .spike)
   | .mvp => a.mode.map (· == .mvp)
   | .maintenance => a.mode.map (· == .maintenance)
@@ -345,27 +377,35 @@ def Assignment.read (a : Assignment) : ScopeFact → Option Bool
   | .lowAmbiguity => a.ambiguity.map (· == .low)
   | .hasSpecification => a.specification.map (· != .absent)
   | .detailedSpecification => a.specification.map (· == .detailed)
-  | .spansContexts => a.estimate.map fun e => e.taskTokens > e.contextTokens
   | .approvedStatement => a.approvedStatement
 
 def ScopeFact.field : ScopeFact → String
+  | .multipleUnits => "size"
+  | .focused | .spansContexts => "estimate"
+  | .sustained | .continuing => "continuing"
+  | .reportedRisk | .highDrift => "drift"
   | .small | .unchanged => "changes"
   | .bounded => "boundedOwnerDirectiveNeedsNoSpec"
   | .disproportionate => "disproportionateWorkflowCost"
-  | .preparation | .longTail | .spike | .mvp | .maintenance => "mode"
-  | .continuing => "continuing"
+  | .preparation | .spike | .mvp | .maintenance => "mode"
   | .highComplexity | .lowComplexity => "complexity"
-  | .highDrift => "drift"
   | .highAmbiguity | .lowAmbiguity => "ambiguity"
   | .hasSpecification | .detailedSpecification => "specification"
-  | .spansContexts => "estimate"
   | .approvedStatement => "approvedStatement"
 
+def substantialTree : DecisionTree ScopeFact Bool :=
+  .ask .multipleUnits (.leaf true)
+    (.ask .spansContexts (.leaf true)
+      (.ask .sustained (.leaf true)
+        (.ask .reportedRisk (.leaf true) (.leaf false))))
+
 def trivialTree : DecisionTree ScopeFact Bool :=
-  .ask .small (.leaf true)
+  .ask .preparation (.leaf true)
     (.ask .unchanged (.leaf true)
-      (.ask .bounded (.leaf true)
-        (.ask .disproportionate (.leaf true) (.leaf false))))
+      (.ask .focused (.leaf true)
+        (.ask .small (.leaf true)
+          (.ask .bounded (.leaf true)
+            (.ask .disproportionate (.leaf true) (.leaf false))))))
 
 def specificationTree : DecisionTree ScopeFact Bool :=
   .ask .detailedSpecification (.leaf false)
@@ -378,12 +418,9 @@ def assessmentTree : DecisionTree ScopeFact Bool :=
     (.ask .lowAmbiguity (.leaf false) specificationTree) specificationTree
   let product := DecisionTree.ask .highComplexity (.leaf true)
     (.ask .highAmbiguity (.leaf true) bounded)
-  .ask .preparation (.leaf false)
-    (.ask .longTail (.leaf true)
-      (.ask .continuing (.leaf true)
-        (.ask .highDrift (.leaf true)
-          (.ask .spansContexts (.leaf true)
-            (.ask .spike (.leaf false) product)))))
+  .ask .continuing (.leaf true)
+    (.ask .highDrift (.leaf true)
+      (.ask .spike (.leaf false) product))
 
 inductive Selection where
   | route (destination : Route)
@@ -392,9 +429,11 @@ inductive Selection where
   deriving Repr, DecidableEq
 
 def scopeTree (required : Route) : DecisionTree ScopeFact Selection :=
-  trivialTree.bind fun trivial =>
-    if trivial then .leaf (.route .direct)
-    else assessmentTree.bind fun needed => .leaf (.route (if needed then required else .direct))
+  substantialTree.bind fun substantial =>
+    if substantial then .leaf (.route required)
+    else trivialTree.bind fun trivial =>
+      if trivial then .leaf (.route .direct)
+      else assessmentTree.bind fun needed => .leaf (.route (if needed then required else .direct))
 
 def Work.tree : Work → DecisionTree ScopeFact Selection
   | .routine | .workflow | .check => .leaf (.route .direct)
@@ -442,9 +481,63 @@ def Assignment.missing (a : Assignment) : List ScopeFact :=
     | .ok _ => none
     | .error q => some q).eraseDups
 
+open OpenMath.Intake in
+def Assignment.artifact (a : Assignment) : ArtifactFact → Option Bool
+  | .unspecified => a.specification.map (· == .absent)
+  | .changed => a.specification.map (· == .partial)
+  | .planned => a.plan.map (· == .current)
+  | .checked => a.checklist.map (· == .current)
+  | .tasked => a.tasks.map (· == .current)
+
+def Operation.intent : Operation → OpenMath.Intake.Intent
+  | .plan => .plan
+  | .design => .design
+  | .repair => .repair
+  | .implement | .operate | .consolidate | .recover => .implement
+  | _ => .diagnose
+
+open OpenMath.Intake in
+def softwareTree : DecisionTree Intent Intent :=
+  .ask .implement (.leaf .implement)
+    (.ask .plan (.leaf .plan)
+      (.ask .repair (.leaf .repair)
+        (.ask .design (.leaf .design) (.leaf .diagnose))))
+
+theorem software_paths_reachable : softwareTree.unreachable = [] := by decide +kernel
+
+def Assignment.software (a : Assignment) : Option OpenMath.Intake.Intent :=
+  let intents := a.parts.filterMap fun t =>
+    if (a.resolve t).toOption == some (.route .«owner-sdd») then some t.operation.intent else none
+  if intents.isEmpty then none else some (softwareTree.eval intents.contains)
+
+def Assignment.stage (a : Assignment) : Except OpenMath.Intake.ArtifactFact (Option OpenMath.Intake.Route) :=
+  match a.software with
+  | none => .ok none
+  | some intent => (intent.tree.resolve a.artifact).map some
+
+theorem Assignment.native_stage (a : Assignment) (f : OpenMath.Intake.Facts)
+    (same : a.software = some f.intent)
+    (agrees : ∀ q b, a.artifact q = some b → f.artifact q = b)
+    {s : OpenMath.Intake.Route} (ok : a.stage = .ok (some s)) :
+    OpenMath.Intake.route f = s := by
+  cases h : f.intent.tree.resolve a.artifact with
+  | error q => simp [stage, same, h, Except.map] at ok
+  | ok r =>
+    have selected := DecisionTree.resolve_sound _ _ _ agrees r h
+    have eq : r = s := by simpa [stage, same, h, Except.map] using ok
+    exact selected.trans eq
+
+def Assignment.pendingStage (a : Assignment) : Option String :=
+  match a.stage with
+  | .ok _ => none
+  | .error .unspecified | .error .changed => some "specification"
+  | .error .planned => some "plan"
+  | .error .checked => some "checklist"
+  | .error .tasked => some "tasks"
+
 def Assignment.observations (a : Assignment) : List String :=
   match a.missing with
-  | [] => if a.routes.isEmpty && a.runs.isEmpty then ["rest"] else []
+  | [] => if a.routes.isEmpty && a.runs.isEmpty then ["rest"] else a.pendingStage.toList
   | qs => (qs.map ScopeFact.field).eraseDups
 
 def Assignment.documentsOnly (a : Assignment) : Bool :=
@@ -458,23 +551,40 @@ theorem all_task_paths_reachable (t : Task) : t.tree.unreachable = [] := by
 
 theorem scope_decision (r : Route) (read : ScopeFact → Bool) :
     (scopeTree r).eval read =
-      .route (if trivialTree.eval read || !assessmentTree.eval read then .direct else r) := by
-  simp only [scopeTree, DecisionTree.eval_bind]
-  cases trivialTree.eval read <;> simp
-  cases assessmentTree.eval read <;> rfl
+      .route (if !substantialTree.eval read && (trivialTree.eval read || !assessmentTree.eval read)
+        then .direct else r) := by
+  cases hs : substantialTree.eval read <;> cases ht : trivialTree.eval read <;>
+    cases ha : assessmentTree.eval read <;> simp [scopeTree, hs, ht, ha]
+
+theorem substantial_work (r : Route) (read : ScopeFact → Bool)
+    (h : read .multipleUnits ∨ read .spansContexts ∨ read .sustained ∨ read .reportedRisk) :
+    (scopeTree r).eval read = .route r := by
+  simp only [scope_decision, substantialTree, DecisionTree.eval_ask, DecisionTree.eval_leaf]
+  grind
+
+theorem Assignment.large_scope (a : Assignment) (r : Route)
+    (large : a.size = some .l ∨ a.size = some .xl ∨
+      ∃ e, a.estimate = some e ∧ e.taskTokens > e.contextTokens) :
+    (scopeTree r).resolve a.read = .ok (.route r) := by
+  cases measured : a.size.any Estimation.Size.multipleUnits with
+  | true => simp [scopeTree, substantialTree, DecisionTree.bind, DecisionTree.resolve, read, measured]
+  | false =>
+    rcases large with h | h | ⟨e, h, over⟩
+    · simp [h, Estimation.Size.multipleUnits] at measured
+    · simp [h, Estimation.Size.multipleUnits] at measured
+    · simp [scopeTree, substantialTree, DecisionTree.bind, DecisionTree.resolve, read, measured, h, over]
 
 theorem direct_iff (w : Work) (read : ScopeFact → Bool) :
     w.tree.eval read = .route .direct ↔
       w ∈ [Work.routine, .workflow, .check] ∨
-        (w ∈ [Work.software, .transfer, .writing, .writingReview] ∧
+        (w ∈ [Work.software, .transfer, .writing, .writingReview] ∧ substantialTree.eval read = false ∧
           (trivialTree.eval read = true ∨ assessmentTree.eval read = false)) := by
   cases w <;> simp [Work.tree, scope_decision]
   all_goals grind
 
 theorem assessment_direct_iff (read : ScopeFact → Bool) :
-    assessmentTree.eval read = false ↔ read .preparation = true ∨
-      (read .longTail = false ∧ read .continuing = false ∧ read .highDrift = false ∧
-       read .spansContexts = false ∧ (read .spike = true ∨
+    assessmentTree.eval read = false ↔
+      (read .continuing = false ∧ read .highDrift = false ∧ (read .spike = true ∨
          (read .highComplexity = false ∧ read .highAmbiguity = false ∧
            ((read .lowComplexity = true ∧ read .lowAmbiguity = true) ∨
              read .detailedSpecification = true ∨
@@ -548,11 +658,12 @@ theorem Assignment.retains_all (a : Assignment) (ready : a.missing = [])
     simp [ok, selected, Except.toOption]
 
 theorem Assignment.observations_iff (a : Assignment) :
-    a.observations = [] ↔ a.missing = [] ∧ (a.routes ≠ [] ∨ a.runs ≠ []) := by
+    a.observations = [] ↔ a.missing = [] ∧ (a.routes ≠ [] ∨ a.runs ≠ []) ∧ a.pendingStage = none := by
   cases h : a.missing with
   | nil =>
     simp [observations, h, List.isEmpty_iff]
-    by_cases routes : a.routes = [] <;> simp [routes]
+    by_cases routes : a.routes = [] <;> by_cases runs : a.runs = [] <;>
+      simp [routes, runs]
   | cons q qs =>
     have mem : q.field ∈ a.observations := by
       simp [observations, h]
@@ -588,5 +699,25 @@ theorem Work.possible_iff (w : Work) (r : Route) :
     let input := Lean.Json.mkObj [("first", Lean.toJson cleanup), (key, Lean.toJson [feature])]
     (Lean.fromJson? (α := Assignment) input).toOption.map Assignment.routes
   routes "rest" == some [.direct, .«owner-sdd»] && (routes "rests").isNone
+
+#guard
+  let build : Task := { bucket := .mountAndSyncStorage, operation := .implement }
+  let work : Assignment := { first := build, size := some .xs }
+  let edit := fun n tokens => { work with
+    changes := some [⟨.implementation, n, 0⟩]
+    estimate := some ⟨tokens, 32000⟩ }
+  work.routes == [.direct] && (edit 49 32000).routes == [.direct] &&
+    (edit 50 32000).observations == ["continuing"] &&
+    (edit 1 32001).observations == ["specification"] &&
+    { work with size := some .xl, first := { build with operation := .operate } }.routes == [.direct]
+
+#guard
+  let plugin : Task := { bucket := .implementPluginOrExtension, operation := .implement }
+  let repair : Task := { bucket := .repairMigrationRegression, operation := .repair }
+  let work : Assignment := { first := repair, size := some .l }
+  let mixed := { work with rest := some [plugin] }
+  work.stage.toOption.join == some .bug && mixed.observations == ["specification"] &&
+    { mixed with specification := some .partial }.stage.toOption.join == some .revise &&
+    { mixed with first := plugin, rest := some [repair] }.observations == mixed.observations
 
 end Policy

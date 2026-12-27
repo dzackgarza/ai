@@ -229,12 +229,15 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
           refused s!"A corrected contribution takes a new review: speckit-flow review {run}."
         if result == "aligned" then Contribution.require run
       if let some kind := Contribution.documents.find? (·.gate == id) then Contribution.requireDocuments run kind result
-      if id == "intake" && workflow == "owner-sdd" && result != "reject" then
+      if workflow == "owner-sdd" && result != "reject" &&
+          (id == "intake" || (id == "authorization" && result == "implement")) then
         let path := directory / "intake.json"
         if !(← Stage.isFile path) then refused s!"Record the intake observations in {path}."
-        let expected ← match ← (Intake.selected path (truthy (get saved "task_ids"))).toBaseIO with
+        let facts ← match ← (Intake.readFacts path (truthy (get saved "task_ids"))).toBaseIO with
           | .ok found => pure found
           | .error problem => refused s!"{path}: {problem}"
+        let some expected := if id == "intake" then some (Intake.route facts).name else facts.intent.authorization
+          | refused "The recorded observations do not authorize implementation."
         if result != expected then refused s!"The recorded observations select {expected}, not {result}."
       if id == "execute" && workflow == "owner-sdd" && result == "task_too_large" then
         discard <| decompositionUnit run
