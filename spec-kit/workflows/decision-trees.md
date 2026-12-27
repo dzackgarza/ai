@@ -68,16 +68,60 @@ and the tree value. The evaluator, proofs and auditor are shared.
 
 ## Decisions with incomplete evidence
 
-The [policy driver](OperatingPolicy.lean) extends `DecisionTree` with
-`resolve`. Supply a reader of type `Q → Option Bool`. Use `none` for an
+Use `DecisionTree.resolve` from the same library. Supply a reader of type
+`Q → Option Bool`. Use `none` for an
 unobserved question. A result of `.error q` identifies the first question
 that needs evidence. Extend the reader with its answer and evaluate again.
 An `.ok a` result determines the action for every complete reader that
 agrees with the evidence.
 
+## Joint decisions
+
+Use `assess rules tree seen restricts` when independent obligations govern
+the same action. Supply a list of rule identifiers, a tree for each identifier,
+the observations and a predicate that marks restrictive results. The library
+returns a single `Outcome`. Restrictions take precedence over missing facts.
+Both withhold the action list.
+
+`ready_iff` proves that the list is available exactly when every selected rule
+has a result and every result permits execution. `ready_actions` proves that
+the list contains the result of every selected rule in order for every complete
+reader that agrees with the evidence.
+
+For example, the following two checks use the same evidence. The first
+permits publication. The second requires consent. Add this to the first
+example and evaluate it with Lean.
+
+```lean
+inductive Check where
+  | edited | consent
+
+inductive Verdict where
+  | publish | hold
+  deriving DecidableEq
+
+def checks (q : Check) : DecisionTree Check Verdict :=
+  .ask q (.leaf .publish) (.leaf .hold)
+
+def evidence (consent : Option Bool) : Check → Option Bool
+  | .edited => some true
+  | .consent => consent
+
+def publication (consent : Option Bool) :=
+  DecisionTree.assess [.edited, .consent] checks (evidence consent) (· == .hold)
+
+example : publication none = .pending [(.consent, .consent)] := rfl
+example : publication (some false) = .restricted [(.consent, .hold)] := rfl
+example : publication (some true) =
+    .ready [(.edited, .publish), (.consent, .publish)] := rfl
+```
+
+## Adding policy rules
+
 To add an operating procedure, add its name to `Policy.Procedure.Rule`.
 Declare observations in `Fact` and outcomes in `Action`. Define one case
 of `tree`. Register the rule in `obligations` for each operation that requires it.
+Classify restrictive results in `restricts` and test them alongside a permissive rule.
 Link any new operation in the [procedure index](../../docs/operating-constraints.md#procedure-index).
 The theorem `every_rule_has_trigger` requires a witness for each rule.
 `selected_iff` proves that a mixed context retains exactly the rules of its operations.

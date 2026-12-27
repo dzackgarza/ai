@@ -3,54 +3,6 @@ import Generate
 import Intake
 import Table
 
-namespace DecisionTree
-
-variable {Q A : Type}
-
-def resolve (t : DecisionTree Q A) (seen : Q → Option Bool) : Except Q A :=
-  match t with
-  | .leaf a => .ok a
-  | .ask q yes no =>
-    match seen q with
-    | none => .error q
-    | some true => yes.resolve seen
-    | some false => no.resolve seen
-
-theorem resolve_sound (t : DecisionTree Q A) (seen : Q → Option Bool)
-    (read : Q → Bool) (extendsSeen : ∀ q b, seen q = some b → read q = b)
-    (a : A) (done : t.resolve seen = .ok a) : t.eval read = a := by
-  induction t with
-  | leaf => simpa [resolve] using done
-  | ask q yes no iy ino =>
-    cases h : seen q with
-    | none => simp [resolve, h] at done
-    | some b =>
-      cases b
-      · simp [extendsSeen q false h, ino (by simpa [resolve, h] using done)]
-      · simp [extendsSeen q true h, iy (by simpa [resolve, h] using done)]
-
-theorem resolve_total (t : DecisionTree Q A) (read : Q → Bool) :
-    t.resolve (some ∘ read) = .ok (t.eval read) := by
-  induction t with
-  | leaf => rfl
-  | ask q yes no iy ino => cases h : read q <;> simp [resolve, h, iy, ino]
-
-theorem asks_unknown (t : DecisionTree Q A) (seen : Q → Option Bool) (q : Q)
-    (pending : t.resolve seen = .error q) : seen q = none := by
-  induction t with
-  | leaf => contradiction
-  | ask k yes no iy ino =>
-    cases h : seen k with
-    | none =>
-      have eq : k = q := by simpa [resolve, h] using pending
-      exact eq ▸ h
-    | some b =>
-      cases b
-      · exact ino (by simpa [resolve, h] using pending)
-      · exact iy (by simpa [resolve, h] using pending)
-
-end DecisionTree
-
 namespace Policy
 
 open OpenMath OpenMath.Execution
@@ -1096,18 +1048,14 @@ theorem every_rule_has_trigger (r : Rule) : ∃ e, r ∈ obligations e := by
   obtain ⟨e, _, mem⟩ := (selected_iff _ _).mp h
   exact ⟨e, mem⟩
 
-def runRules (rules : List Rule) (yes no : List Fact) : Except String (List Lean.Json) := do
+def observations (rules : List Rule) (yes no : List Fact) : Except String (Fact → Option Bool) := do
   if yes.any no.contains then
     throw "A fact cannot be both true and false"
   for fact in yes ++ no do
     unless rules.any (fun r => (tree r).paths.any (fun p => (p.lookup fact).isSome)) do
       throw s!"Unexpected fact {Lean.toJson fact} for the selected rules"
-  let seen := fun q => if yes.contains q then some true
+  return fun q => if yes.contains q then some true
     else if no.contains q then some false else none
-  return rules.map fun r =>
-    match (tree r).resolve seen with
-    | .error q => Lean.Json.mkObj [("observe", Lean.toJson q)]
-    | .ok a => Lean.Json.mkObj [("action", Lean.toJson a)]
 
 structure Input where
   rule : Rule
@@ -1116,9 +1064,10 @@ structure Input where
   deriving Lean.FromJson
 
 def route (input : Input) : Except String Lean.Json := do
-  let [result] ← runRules [input.rule] input.yes input.no
-    | throw "Expected one decision"
-  return result
+  let seen ← observations [input.rule] input.yes input.no
+  match (tree input.rule).resolve seen with
+  | .error q => return Lean.Json.mkObj [("observe", Lean.toJson q)]
+  | .ok a => return Lean.Json.mkObj [("action", Lean.toJson a)]
 
 structure Context where
   first : Occasion
@@ -1127,11 +1076,51 @@ structure Context where
   no : List Fact
   deriving Lean.FromJson
 
+def Context.rules (c : Context) : List Rule :=
+  ([Rule.scope, Rule.cost, Rule.privacy] ++ select (c.first :: c.rest.getD [])).eraseDups
+
+def restricts : Action → Bool
+  | .exclude | .preserve | .returnToPlanning | .reportMissingTrash | .giveExactCommand
+  | .paraphrasePrivately | .pauseOwnBatchAndOffload | .pauseOwnBatchAndDefer
+  | .withholdListeningVerdict | .leaveFinishedThread | .reserveForRemoteReview
+  | .repeatAffectedAcceptance | .renewCoverage | .obtainEvidence | .verifyPush
+  | .obtainDesignDecision | .presentAlternatives | .declareEnvironment => true
+  | _ => false
+
+theorem ready_requires_permission (c : Context) (seen : Fact → Option Bool)
+    (xs : List (Rule × Action))
+    (ready : DecisionTree.assess c.rules tree seen restricts = .ready xs)
+    (r : Rule) (selected : r ∈ c.rules) :
+    ∃ a, (tree r).resolve seen = .ok a ∧ restricts a = false :=
+  (DecisionTree.ready_iff _ _ _ _).mp ⟨xs, ready⟩ r selected
+
+theorem mandatory_constraints (c : Context) :
+    Rule.scope ∈ c.rules ∧ Rule.cost ∈ c.rules ∧ Rule.privacy ∈ c.rules := by
+  simp [Context.rules]
+
+theorem excluded_never_ready (c : Context) (seen : Fact → Option Bool)
+    (denied : (tree .scope).resolve seen = .ok .exclude) (xs : List (Rule × Action)) :
+    DecisionTree.assess c.rules tree seen restricts ≠ .ready xs := by
+  intro ready
+  obtain ⟨a, ha, safe⟩ := ready_requires_permission c seen xs ready .scope
+    (mandatory_constraints c).1
+  rw [denied] at ha
+  injection ha with eq
+  subst a
+  contradiction
+
+def output {α : Type} [Lean.ToJson α] (key : String) (pairs : List (Rule × α)) :
+    Except String Lean.Json := do
+  let entries ← pairs.mapM fun (r, value) => do
+    return (← (Lean.toJson r).getStr?, Lean.toJson value)
+  return Lean.Json.mkObj [(key, Lean.Json.mkObj entries)]
+
 def Context.route (c : Context) : Except String Lean.Json := do
-  let rules := select (c.first :: c.rest.getD [])
-  let results ← runRules rules c.yes c.no
-  let names ← rules.mapM fun r => (Lean.toJson r).getStr?
-  return Lean.Json.mkObj (names.zip results)
+  let seen ← observations c.rules c.yes c.no
+  match DecisionTree.assess c.rules tree seen restricts with
+  | .restricted reasons => output "restricted" reasons
+  | .pending missing => output "observe" missing
+  | .ready actions => output "ready" actions
 
 end Procedure
 

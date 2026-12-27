@@ -17,7 +17,7 @@ Read my request three times and follow its literal terms. Keep the whole authori
 
 Use the [typed inputs](docs/operating-constraints.md#policy-inputs-and-proof-scope) for every applicable decision. Give the [policy](spec-kit/workflows/OperatingPolicy.lean) the facts of the request and the work record. Follow each result. Author new choices with the [decision tree library](spec-kit/workflows/decision-trees.md).
 
-Describe the [operations](docs/operating-constraints.md#procedure-index) in `context`. `Policy.Procedure.select` returns all applicable rules. For `observe`, check the named fact and add it to `yes` or `no`. Run again. Follow the resulting actions under their linked constraints.
+Describe the [operations](docs/operating-constraints.md#procedure-index) in `context`. `Policy.Procedure.Context.route` checks scope, cost, privacy and the rules for those operations together. Respect `restricted`. For `observe`, check each named fact, add it to `yes` or `no` and run again. Only `ready` gives actions to follow under the selected workflow.
 
 ```sh
 cd ~/ai/spec-kit/workflows/formal

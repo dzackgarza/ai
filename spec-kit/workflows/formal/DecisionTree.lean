@@ -154,3 +154,135 @@ theorem replay_failure {t : DecisionTree Q A} {property : Trace Q A → Bool} {p
   exact ⟨replay, by simpa [replay] using failed⟩
 
 end DecisionTree
+
+namespace DecisionTree
+
+variable {Q A : Type}
+
+def resolve (t : DecisionTree Q A) (seen : Q → Option Bool) : Except Q A :=
+  match t with
+  | .leaf a => .ok a
+  | .ask q yes no =>
+    match seen q with
+    | none => .error q
+    | some true => yes.resolve seen
+    | some false => no.resolve seen
+
+theorem resolve_sound (t : DecisionTree Q A) (seen : Q → Option Bool)
+    (read : Q → Bool) (extendsSeen : ∀ q b, seen q = some b → read q = b)
+    (a : A) (done : t.resolve seen = .ok a) : t.eval read = a := by
+  induction t with
+  | leaf => simpa [resolve] using done
+  | ask q yes no iy ino =>
+    cases h : seen q with
+    | none => simp [resolve, h] at done
+    | some b =>
+      cases b
+      · simp [extendsSeen q false h, ino (by simpa [resolve, h] using done)]
+      · simp [extendsSeen q true h, iy (by simpa [resolve, h] using done)]
+
+theorem resolve_total (t : DecisionTree Q A) (read : Q → Bool) :
+    t.resolve (some ∘ read) = .ok (t.eval read) := by
+  induction t with
+  | leaf => rfl
+  | ask q yes no iy ino => cases h : read q <;> simp [resolve, h, iy, ino]
+
+theorem asks_unknown (t : DecisionTree Q A) (seen : Q → Option Bool) (q : Q)
+    (pending : t.resolve seen = .error q) : seen q = none := by
+  induction t with
+  | leaf => contradiction
+  | ask k yes no iy ino =>
+    cases h : seen k with
+    | none =>
+      have eq : k = q := by simpa [resolve, h] using pending
+      exact eq ▸ h
+    | some b =>
+      cases b
+      · exact ino (by simpa [resolve, h] using pending)
+      · exact iy (by simpa [resolve, h] using pending)
+
+variable {R : Type}
+
+inductive Outcome (R Q A : Type) where
+  | restricted (reasons : List (R × A))
+  | pending (missing : List (R × Q))
+  | ready (actions : List (R × A))
+
+def assess (rules : List R) (tree : R → DecisionTree Q A)
+    (seen : Q → Option Bool) (restricts : A → Bool) : Outcome R Q A :=
+  let actions := rules.filterMap fun r => ((tree r).resolve seen).toOption.map (r, ·)
+  let stops := actions.filter (fun p => restricts p.2)
+  let missing := rules.filterMap fun r =>
+    match (tree r).resolve seen with
+    | .error q => some (r, q)
+    | .ok _ => none
+  if stops.isEmpty then
+    if missing.isEmpty then .ready actions else .pending missing
+  else .restricted stops
+
+theorem ready_iff (rules : List R) (tree : R → DecisionTree Q A)
+    (seen : Q → Option Bool) (restricts : A → Bool) :
+    (∃ xs, assess rules tree seen restricts = .ready xs) ↔
+    ∀ r ∈ rules, ∃ a, (tree r).resolve seen = .ok a ∧ restricts a = false := by
+  simp only [assess, List.isEmpty_iff, List.filter_eq_nil_iff, List.filterMap_eq_nil_iff,
+    List.mem_filterMap, forall_exists_index]
+  constructor
+  · rintro ⟨xs, h⟩ r hr
+    split at h
+    · split at h
+      · rename_i noStops noMissing
+        specialize noMissing r hr
+        cases he : (tree r).resolve seen with
+        | error q => simp [he] at noMissing
+        | ok a =>
+          refine ⟨a, rfl, ?_⟩
+          rw [List.isEmpty_iff, List.filter_eq_nil_iff] at noStops
+          have safe := noStops (r, a) (List.mem_filterMap.mpr ⟨r, hr, by simp [he, Except.toOption]⟩)
+          simpa using safe
+      · contradiction
+    · contradiction
+  · intro h
+    split
+    · split
+      · exact ⟨_, rfl⟩
+      · rename_i bad
+        apply False.elim
+        apply bad
+        intro r hr
+        obtain ⟨a, ha, _⟩ := h r hr
+        simp [ha]
+    · rename_i bad
+      apply False.elim
+      apply bad
+      rw [List.isEmpty_iff, List.filter_eq_nil_iff]
+      intro p mem
+      obtain ⟨r, hr, hp⟩ := List.mem_filterMap.mp mem
+      obtain ⟨a, ha, safe⟩ := h r hr
+      simp [ha, Except.toOption] at hp
+      subst p
+      simpa using safe
+
+theorem ready_actions (rules : List R) (tree : R → DecisionTree Q A)
+    (seen : Q → Option Bool) (restricts : A → Bool) (xs : List (R × A))
+    (ok : assess rules tree seen restricts = .ready xs)
+    (read : Q → Bool) (extendsSeen : ∀ q b, seen q = some b → read q = b) :
+    xs = rules.map fun r => (r, (tree r).eval read) := by
+  have all := (ready_iff rules tree seen restricts).mp ⟨xs, ok⟩
+  simp only [assess] at ok
+  split at ok
+  · split at ok
+    · injection ok with eq
+      rw [← eq]
+      clear eq
+      rename_i noStops noMissing
+      clear noStops noMissing
+      induction rules with
+      | nil => rfl
+      | cons r rs ih =>
+        obtain ⟨a, ha, _⟩ := all r (by simp)
+        rw [List.filterMap_cons, ih (fun k hk => all k (by simp [hk]))]
+        simp [ha, Except.toOption, resolve_sound _ _ read extendsSeen a ha]
+    · contradiction
+  · contradiction
+
+end DecisionTree

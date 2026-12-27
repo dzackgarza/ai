@@ -57,8 +57,21 @@ Describe the work with `context`. Give its first operation in `first` and any
 others in `rest`. Group operations only when the same evidence applies to them.
 Use separate contexts for different files, requests or points in time.
 [Procedure.obligations](../spec-kit/workflows/OperatingPolicy.lean) selects
-each rule once. The result pairs each rule with an action or missing fact.
-An action never grants extra authority. Scope, cost and privacy constrain all work.
+the operation's rules. Every context also checks scope, cost and privacy.
+Each rule runs once. Use the output key to decide what to do.
+
+- `restricted` gives the reasons the proposed operation cannot proceed.
+  Apply the restrictions, then evaluate any changed proposal separately.
+- `observe` names the missing evidence for each unresolved rule.
+  Establish those facts and submit the context again.
+- `ready` gives the joint instructions for this operation. Follow all of them
+  within the assigned workflow. Its checkpoint owner and acceptance gates still apply.
+
+Only `ready` releases the joint instructions. An isolated `procedure` query
+explains one rule and cannot authorize a combined operation.
+For cost, consider the included scripted route first. For `privateMessage`,
+check whether the operation would disclose private wording outside its owner.
+Evaluate the revised text again after paraphrasing.
 
 | Source | Operation names |
 | --- | --- |
