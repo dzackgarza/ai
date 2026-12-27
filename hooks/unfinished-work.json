@@ -190,7 +190,7 @@
     " work in progress ",
     " work is still open "
   ],
-  "prompt": "Your reply matched wording associated with unfinished work. Read AGENTS.md, especially “Questions” and “Finish known work”, and the examples in ~/ai/docs/operating-constraints.md#questions. Apply them to my assignment, the latest exchange and the work record before you reply.",
+  "prompt": "Identify each action still owed under the request and its corrections. Include skipped steps, partial attempts and work the user would otherwise inherit. Carry out those actions now.",
   "including_answers": [
     " check i skipped ",
     " continuing the remaining ",

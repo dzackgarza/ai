@@ -435,7 +435,7 @@
     "Paths.lean":
       "3a3897a352c2097622598c04a45162eb4d434d12caeba745396ba1a512ee2e14",
     "Program.lean":
-      "c840ebfb223e1c3ce602ec716b8b679eda5e4d8d6390194a52dece5bbf683587",
+      "72dc38f8aef5495e691834ccf7978199e04534acd55f9052270c8d78d7597434",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
@@ -469,9 +469,9 @@
     "Reviewers.lean":
       "a48692f988cea7518b3e3edccf1a72d7cab93a6393541d19774e47c0220f759a",
     "Socratic.lean":
-      "3293043982e45685dcc3174584d18f14e3ae98dea8c98f64fd4407b0b1c18f1b",
+      "bb5f885dd994ee97311ba1078a3c810e18b5e5a4c3fcdb02aa8a75e0f01dbd53",
     "SocraticChecks.lean":
-      "3ca4ab3a6348bc9a638c033fc4a1acacb41973fb61089bb8a56c63dc913bba21",
+      "0da34151f1f8df38fae8a8a22cbaaaa1e02d077483b7008fcfff6724a9658b27",
     "SpeckitAllocate.lean":
       "ff429fc21edc2fa6c3cdbc7cf4a13da150c2ec2698038509dcd64e2ad1d845c5",
     "SpeckitBase.lean":
@@ -515,7 +515,7 @@
     "check.sh":
       "2e90b3ca4c12e02261fe239afd8359f3b1e9ef29da7d56e26d2aad73a789358c",
     "lakefile.toml":
-      "ab706405189f552ec50b67a061d72ccc4501eda171b156e7156a1075060afd44",
+      "3f745017992167d6b07cf651eab180c5825436b5faeddb28cccb311d80834e3e",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

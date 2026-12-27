@@ -179,14 +179,24 @@ demonstrates this combination of teaching, acceptance rules, and bounded repair.
 **Policy ID: `AGENT024`**
 
 A policy states its reason, because an agent that has only the order can obey its words
-and defeat its purpose. Every other text points to the policy
+and defeat its purpose. Instructions that delegate a decision point to the policy
 ([[writing/documentation/documentation#one-source-of-truth|`DOC005`]]).
 
-Hook feedback reports what the hook observed. A matched phrase or a failed
-command cannot establish the right answer or repair. Direct the agent to
-read and apply the skill or policy that owns that decision before retrying
-or replying. Keep the remedy and its reasoning there. A second copy in a
-hook can contradict the policy when it changes.
+When the agent must decide how to repair a failed command, report what
+the hook observed and point to the policy that governs that decision.
+Keep the remedy and its reasoning there.
+
+When the program owns the decision, as in the
+[Stop exchange](../../../../docs/stop-hook-obligations.md), ask for the
+facts it needs. Reflect the relevant answers and give the next instruction.
+Explaining a trigger invites the agent to change its wording while the work
+stays undone. Keep the trigger, decision rules and record format internal.
+
+For unfinished work, ask separately about the assignment, the actions left
+and the consequences of omitting them. A question about completed work
+invites a case for stopping. Use the agent's words to name each obligation.
+The program decides which ones it must act on. The assigned workflow owns
+any acceptance checks.
 
 State a limit as the tradeoff that sets it. Do not give an arbitrary number, because an
 agent works up to the number and not for the purpose. A tool that enforces a limit keeps

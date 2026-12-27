@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Socratic
 import Reviewers
 import Collect
 import Decide
@@ -78,7 +79,8 @@ def matchesEpoch (input : Json) : Except String Json := do
   return toJson (Supervision.matchesEpoch (Decide.projection expected) (Decide.projection actual))
 
 def decisions : List (String × (Json → Except String Json)) :=
-  [("reviewers", Reviewers.plan),
+  [("socratic", Policy.Socratic.route),
+   ("reviewers", Reviewers.plan),
    ("review-answer", fun input =>
      Clerk.checkAnswer (Wire.rows (Wire.get input "policies")) (Wire.get input "answer")),
    ("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
