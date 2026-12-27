@@ -28,14 +28,38 @@ Use the shared PostgreSQL database through `memory`. The coordinator owns
    State how you treated missing times and repeated records.
 4. Check the original command, result and later retry. A Claude user turn can contain
    tool output. Distinguish it from human input. Verify delegated work in the worker
-   session. Searchable Codex messages can omit tool results. Check the stored
-   source with `memory export-meta SESSION` and pipe `memory export SESSION --to -`
-   into a filter for the relevant events. Check for malformed records and
-   identify any unreadable ranges. An export without a destination writes
-   to the original path.
+   session. Searchable Codex messages can omit tool results. Check the
+   [stored events](#stored-events) for the request, action and result.
 
 Cite session and message identifiers with short diagnostic excerpts. Keep private
 prompts private. State the limits of the inspected records when evidence is missing.
+
+## Stored events
+
+`memory export-meta SESSION` identifies the file that `memory export SESSION --to -`
+streams. Always specify the destination. The default writes to the original path.
+One session can link to several files. An export can select a worker file or
+a fork and omit events from the parent. List the sources before counting events
+or concluding that an event is absent. Substitute the numeric session ID.
+
+```sh
+memory sql "SELECT f.path, v.id, v.blob_id, b.size
+FROM session_source s JOIN source_version v ON v.id=s.version_id
+JOIN source_file f ON f.id=v.file_id JOIN blob b ON b.id=v.blob_id
+WHERE s.session_id=$session ORDER BY f.path, v.id"
+```
+
+For a specific file, set `blob` to its `blob_id` and pipe the decoded bytes
+to the event reader. Check the byte count against `size`.
+
+```sh
+memory sql "SELECT encode(data,'hex') FROM blob_chunk WHERE blob_id=$blob ORDER BY seq" |
+  tail -n +2 | xxd -r -p | zstd -dc
+```
+
+Keep file boundaries when pairing requests and replies. Forks can repeat
+the parent history. Use event IDs, times and content to count each shared
+event once. Record malformed lines and resume at the next record.
 
 ## Stop hooks
 
@@ -47,9 +71,10 @@ Check both replies that drew feedback and replies that ended without it.
 Check Claude's `stop_hook_summary` and the stored Codex events. Codex can
 record feedback as a user-role message beginning with `<hook_prompt`.
 Check its run ID for a Stop event. Separate these messages from human input.
-For formats with `hookPrompt` items, check the event type as well. Count each
-decision once, even if the same prompt appears twice. Separate interrupted
-turns from completed turns. A phrase match alone cannot establish delivery
+Reconcile these events with indexed messages by session and timestamp.
+A `hookPrompt` item can represent the same event. Count each decision once.
+Separate interrupted turns from completed turns.
+A phrase match alone cannot establish delivery
 of feedback. Check the next tool results and final reply for the same turn.
 If a rewrite drops an outstanding obligation, check what actually settled it.
 

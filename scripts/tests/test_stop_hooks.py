@@ -146,6 +146,21 @@ class StopHookTest(unittest.TestCase):
                 self.assertTrue(result)
                 self.assertEqual(json.loads(result)["decision"], "block")
 
+    def test_narration_distinguishes_progress_from_descriptions(self) -> None:
+        for reply, blocked in (
+            ("The table shows what is done and who owns each task.", False),
+            ("The job cannot finish until the import is done.", False),
+            ("The service is running in the background.", False),
+            ("The migration is done, except for the last import.", True),
+            ("The set layer is done. The next layer follows.", True),
+            ("The build agent and the test agent are still running.", True),
+            ("An agent is now fixing both failures.", True),
+            ("The copy is running in the background. When it ends I verify each folder.", True),
+        ):
+            with self.subTest(reply=reply):
+                output = hook_output("process-narration.py", uuid.uuid4().hex, False, reply, "--codex")
+                self.assertEqual(bool(output), blocked)
+
     def test_install_keeps_one_copy_per_stop_handler(self) -> None:
         with tempfile.TemporaryDirectory() as home:
             alias = Path(home) / "alias"
