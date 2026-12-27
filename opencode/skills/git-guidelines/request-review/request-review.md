@@ -88,9 +88,9 @@ just test
 If no [[justfile/SKILL|justfile]] exists in the project, the project is too immature for QC gating;
 skip this step and proceed to Step 4.
 
-**Baseline comparison:** Stash your changes, run `just test`, note the result, pop
-your changes, run `just test` again. Only NEW failures introduced by your changes
-block the commit.
+**Baseline comparison:** Compare the result with recorded evidence for the
+starting revision. Keep the working tree intact. If the baseline is missing,
+leave attribution open.
 
 ## Step 4 — Self-review checklist
 
@@ -247,8 +247,8 @@ After the fix agent completes, re-run Steps 1-6 (full verification cycle).
 
 - Failed and attempts < 2: repeat Step 7
 
-- Failed after 2 attempts: escalate to user with the remaining issues and suggest
-  `git stash` or `git reset` to undo
+- Failed after 2 attempts: preserve the work and report the unresolved findings
+  to the coordinator.
 
 ## Step 8 — Commit
 

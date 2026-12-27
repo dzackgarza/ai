@@ -73,7 +73,11 @@ Before deleting: “Can this be recovered if I’m wrong?”
 
 ## Destructive Git Operations
 
-Never run `git checkout`, `git reset`, `git revert`, `git restore`, `git stash`, or any
+Keep work in the working tree or in forward commits. Stashes hide work.
+Never create, list, inspect or manipulate stashes. Listing them prepares for
+later manipulation and violates the same rule.
+
+Never run `git checkout`, `git reset`, `git revert`, `git restore`, or any
 other history/state operation that discards or hides work unless the user literally and
 precisely requested that operation.
 
