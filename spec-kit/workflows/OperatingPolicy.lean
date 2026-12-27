@@ -1300,9 +1300,128 @@ def evaluate (request : Lean.Json) : IO Unit := do
     | _ => throw (IO.userError "Expected one policy input from docs/operating-constraints.md")
   | _ => throw (IO.userError "Expected a request object")
 
+namespace Migration
+
+theorem owned_pr_iff (read : PublicationFact → Bool) :
+    publication.eval read = .ownedPullRequest ↔
+    ¬read .upstream ∧ ¬read .settingsBlockMain ∧
+      (read .pushUnavailable ∨ read .heavyCI) := by
+  simp only [publication, DecisionTree.eval_ask, DecisionTree.eval_leaf]
+  repeat' split
+  all_goals simp_all
+
+theorem model_selection (read : Procedure.Fact → Bool) :
+    (Procedure.tree .model).eval read =
+      if read .engineOwnsMachine then .useNativeSource
+      else if read .stateful then .modelCheckTla
+      else if read .decision then .proveLeanTree else .checkStaticGraph := by
+  simp [Procedure.tree]
+
+theorem prose_selection (s : Scope) (required : trivialTree.eval s.read = false) :
+    assignment (classify .rewrite) s = .«source-transfer» ∧
+    assignment (classify .translate) s = .«source-transfer» ∧
+    assignment (classify .migrateText) s = .«source-transfer» ∧
+    assignment (classify .synthesize) s = .«source-transfer» ∧
+    assignment (classify .developMonograph) s = .«mathematical-monograph» ∧
+    assignment (classify .write) s = .writingDraft ∧
+    assignment (classify .inspectText) s = .writingReview ∧
+    assignment (classify .implement) s = .«owner-sdd» := by
+  simp [assignment, assignmentTree, required, classify, nativeRoute]
+
+def normalize (line : String) : String :=
+  let line := line.trimAscii.toString
+  let line := if line.startsWith "### " then "## " ++ (line.drop 4).toString else line
+  (((line.replace "](../AGENTS.global.md#" "](#").replace "](./" "](docs/").replace
+    "](../" "](").replace "this file stays in my voice" "AGENTS.global.md stays in my voice"
+
+def extra : Activity → List Duty
+  | .agentText => [.agent024]
+  | .mathProse => [.houseStyle]
+  | .design => [.beforeLayout]
+  | .colour => [.colourEncoding]
+  | .responsive => [.wideAndNarrow]
+  | .rendered => [.renderAndNavigate]
+  | .specKit => [.matchingSpecKit]
+  | .chatOnSteroids => [.chatRecipes]
+  | .coordination => [.coordinationRules]
+  | .confusion => [.confusionReference]
+  | .priorArt => [.citeSurvey]
+  | .toolRequest => [.existingToolsFirst]
+  | .parity => [.surveyOwner]
+  | .narration => [.resumeWork]
+  | .instead => [.requestedAlternative]
+  | _ => []
+
+def checkActivity (vocabulary : List String) (row : String) : IO Activity := do
+  let [_, trigger, target, _] := row.splitOn "|"
+    | throw (IO.userError "Malformed original skill row")
+  let keys := vocabulary.filterMap fun line =>
+    match line.splitOn "|" with
+    | [_, key, text, _] => if text == trigger then some key else none
+    | _ => none
+  let [key] := keys | throw (IO.userError s!"Expected one activity for {trigger}")
+  let op : Activity ← IO.ofExcept (Lean.fromJson? (.str (key.trimAscii.toString.replace "`" "")))
+  let tokens := (target.splitOn "`").zipIdx.filterMap fun (s, i) =>
+    if i % 2 == 1 then some s else none
+  let names := match op with
+    | .specKit | .chatOnSteroids | .confusion | .narration => []
+    | .parity => ["known-solution-first"]
+    | .agentText => tokens.take 1
+    | _ => tokens
+  for failed in [false, true] do
+    let expected := if op == .memory && !failed then names.take 1 else names
+    let actual := Activities.duties ⟨[op], some failed⟩
+    let skills ← (actual.filterMap fun
+      | .load s => some s
+      | _ => none).mapM fun s => IO.ofExcept (Lean.toJson s).getStr?
+    let duties := actual.filter fun
+      | .load _ => false
+      | _ => true
+    unless skills == expected && duties == extra op do
+      throw (IO.userError s!"Changed obligations for {repr op}: {repr actual}")
+  return op
+
+def rewritten : Nat → Option (String × List Lean.Name)
+  | 34 => some ("Git delivery", [``mixed_checkpoint, ``Procedure.commit_requires_direct_assignment])
+  | 45 => some ("Git delivery", [``owned_pr_iff])
+  | 79 => some ("Communication", [``report_iff])
+  | 203 | 204 | 205 => some ("Workflow obligations", [``direct_iff, ``skip_iff])
+  | 209 => some ("Workflow obligations", [``prose_selection, ``every_task_bound])
+  | 213 => some ("Workflow obligations", [``retains_findings, ``evidence_required,
+      ``acceptance_uncapped, ``Procedure.holding_blocks_delivery])
+  | 244 | 246 | 247 => some ("Engineering and code style", [``model_selection])
+  | 264 => some ("Skills", [``duty_iff])
+  | _ => none
+
+def check : IO Unit := do
+  let baseline ← IO.Process.run { cmd := "git", args := #["show",
+    "a881225c2ab25e9a4b37493233fbcac97198b88d:AGENTS.global.md"] }
+  let root ← IO.FS.readFile "../../../AGENTS.global.md"
+  let constraints ← IO.FS.readFile "../../../docs/operating-constraints.md"
+  let current := ((root ++ "\n" ++ constraints).splitOn "\n").map normalize
+  let vocabulary := ((constraints.splitOn "## Activity vocabulary").getLast!
+    |>.splitOn "### Duties").head!.splitOn "\n" |>.filter (·.startsWith "| `")
+  let mut mapped : List Activity := []
+  for (line, index) in (baseline.splitOn "\n").zipIdx do
+    let n := index + 1
+    if line.isEmpty || n == 272 || n == 273 then continue
+    if 274 ≤ n && n ≤ 315 then
+      mapped := (← checkActivity vocabulary line) :: mapped
+    else if !current.contains (normalize line) then
+      let some (heading, laws) := rewritten n
+        | throw (IO.userError s!"Unaccounted original line {n}")
+      unless current.contains ("## " ++ heading) do
+        throw (IO.userError s!"Missing owner for original line {n}")
+      IO.println s!"{n}  {heading}  {laws}"
+  unless mapped.length == vocabulary.length && mapped.eraseDups.length == mapped.length do
+    throw (IO.userError "Original skill triggers and current activities differ")
+
+end Migration
+
 end Policy
 
 def main (args : List String) : IO Unit := do
+  if args == ["preserve"] then return ← Policy.Migration.check
   let data ← IO.ofExcept (Lean.Json.parse (← (← IO.getStdin).readToEnd))
   match args with
   | ["audit"] => Policy.audit data
@@ -1310,4 +1429,4 @@ def main (args : List String) : IO Unit := do
     match data with
     | .arr requests => for request in requests do Policy.evaluate request
     | _ => Policy.evaluate data
-  | _ => throw (IO.userError "Expected route or audit")
+  | _ => throw (IO.userError "Expected route, audit or preserve")
