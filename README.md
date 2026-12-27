@@ -197,6 +197,10 @@ skill or policy. Keep the decision and remedy in that one source.
 
 ### Stop hook phrases and feedback
 
+What happens after a match? The [Socratic follow-up design](docs/stop-hook-obligations.md)
+uses two identical “Done” replies with different outcomes to show how a
+decision tree could return the agent's own outstanding actions to it.
+
 Edit the clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
 read these files each time the hooks run.
