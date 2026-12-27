@@ -271,6 +271,22 @@ class StopHookTest(unittest.TestCase):
                 self.assertEqual(feedback["hookEventName"], "Stop")
                 self.assertIn("response-preparation/SKILL.md", feedback["additionalContext"])
 
+    def test_hedging_about_a_supplied_fact_gets_feedback(self) -> None:
+        for reply in (
+            "The logs show when the import ran. They can’t establish how the delay arose.",
+            "I have not established the cause of the delay.\n\n[answer]",
+            "I haven't established which job caused the delay.",
+        ):
+            with self.subTest(reply=reply):
+                result = hook_output("process-narration.py", uuid.uuid4().hex, False, reply, "--codex")
+                self.assertTrue(result)
+                self.assertIn("response-preparation/SKILL.md", json.loads(result)["reason"])
+        for tag in ("", "\n\n[answer]"):
+            with self.subTest(tag=tag):
+                reply = "I have not established a single cause for every failed run." + tag
+                result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+                self.assertEqual(json.loads(result)["decision"], "block")
+
     def test_a_tag_mentioned_in_the_body_is_not_an_exemption(self) -> None:
         reply = "The [answer] tag is documented. The changes remain untracked."
         result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
