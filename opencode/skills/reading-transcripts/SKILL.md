@@ -8,7 +8,6 @@ model: sonnet
 
 Use the shared PostgreSQL database through `memory`. The coordinator owns
 [coverage and verification](https://github.com/dzackgarza/coordinator/blob/main/specs/010-shared-memory-database/spec.md).
-The working directory and the machine running the query do not define the search scope.
 
 1. Run `memory status`. Check the hosts, sources and ingest times against the request.
    A successful ingest records storage. Some stored sources have no searchable session
