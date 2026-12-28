@@ -9,7 +9,6 @@ import sys
 WORKFLOWS = "spec-kit/workflows/"
 FORMAL = WORKFLOWS + "formal/"
 MANIFEST = FORMAL + "manifest.json"
-ROUTE = "Run just generate-workflows, then stage its changes with the source."
 
 
 def git(*command: str) -> bytes:
@@ -48,9 +47,19 @@ def main() -> int:
     present = git("ls-files", "--", *sorted(names)).decode().splitlines()
     staged = staged_blobs(present)
     stale = sorted(name for name in names if staged.get(name) != recorded.get(name))
-    if stale:
-        print(f"{MANIFEST} records other content for {', '.join(stale)}. {ROUTE}", file=sys.stderr)
-    return int(bool(stale))
+    if not stale:
+        return 0
+    print(f"{MANIFEST} records other content for {', '.join(stale)}.", file=sys.stderr)
+    outputs = (names - lean) | {MANIFEST, WORKFLOWS + "breaches.tsv"} | manifest.get("sections", {}).keys()
+    if (sys.argv[1:] == ["--prepare"] and set(stale) <= lean and not changed & outputs
+            and not git("diff", "--name-only") and not git("ls-files", "--others", "--exclude-standard")):
+        if subprocess.run(["just", "generate-workflows"]).returncode:
+            print("Workflow generation failed. Correct the error before retrying.", file=sys.stderr)
+            return 1
+        print("Review and stage the generated release with the source and retry the commit.", file=sys.stderr)
+    else:
+        print("Check for edits to generated files and unstaged inputs before retrying.", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

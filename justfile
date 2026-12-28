@@ -86,7 +86,7 @@ test:
 _test-skill-cli:
     @uv run --project {{ skill_cli_dir }} --with pytest pytest -q {{ skill_cli_dir }}/tests/test_cli.py
 
-[doc("Check staged syntax and task-directory layout without builds or network access.")]
+[doc("Check the staged unit and prepare a stale workflow release for review.")]
 [private]
 test-commit: check-plan-task-dirs check-workflow-release test-native-unit-acceptance
     @ai-review-ci local-check --scope staged
@@ -94,7 +94,7 @@ test-commit: check-plan-task-dirs check-workflow-release test-native-unit-accept
 [doc("Refuse a staged Lean workflow source that the staged release record does not hold.")]
 [private]
 check-workflow-release:
-    @python3 "{{ justfile_directory() }}/scripts/check_workflow_release.py"
+    @python3 "{{ justfile_directory() }}/scripts/check_workflow_release.py" --prepare
 
 [private]
 test-native-unit-acceptance:
@@ -987,6 +987,7 @@ test-openmath-cycle-reap case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
 
 [doc("Compile the Lean catalogue, prove its obligations, and regenerate the shared native definitions and dispatch declarations.")]
+[private]
 generate-workflows:
     @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" generate
 

@@ -147,6 +147,16 @@ class ObservedClaimsTest(unittest.TestCase):
         self.assertIn("AssertionError", failed.stderr)
         self.assertIn("these lines:\naccepted", failed.stderr)
 
+    def test_a_prompt_inside_a_here_document_is_data_and_the_end_is_required(self):
+        command = 'cat <<"END"\n$ touch unwanted\nEND'
+        seen = self.bound(f"```console\n$ {command}\n...\n```")
+        self.assertEqual(seen.returncode, 0, seen.stderr)
+        self.assertEqual(json.loads(seen.stdout)["accepted"]["T001"], [command])
+        self.assertFalse((self.work / "unwanted").exists())
+        broken = self.bound("```console\n$ cat <<END\n$ true\n```")
+        self.assertEqual(broken.returncode, 1, broken.stderr)
+        self.assertIn("no closing END line", broken.stderr)
+
     def test_a_command_without_shown_lines_must_succeed(self):
         self.assertEqual(self.bound("```console\n$ true\n```").returncode, 0)
         self.assertEqual(self.bound("```console\n$ echo a\n...\n```").returncode, 0)

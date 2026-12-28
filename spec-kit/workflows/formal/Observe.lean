@@ -87,14 +87,39 @@ structure Demand where
   command : String
   expected : List String
 
+/-- A literal here-document at the end of a console prompt, as in `python3 - <<'PY'`. -/
+private def hereEnd (command : String) : Option String := do
+  let [_, tail] := command.splitOn "<<" | none
+  let raw := strip tail
+  let tag := if ["'", "\""].any (fun q => raw.startsWith q && raw.endsWith q) then
+      ((raw.drop 1).dropEnd 1).toString
+    else raw
+  guard (!tag.isEmpty && tag.toList.all (fun c => c.isAlphanum || c == '_'))
+  return tag
+
+/-- Keep input, including blank lines and literal prompts, in the command that reads it.
+Only the lines after its closing delimiter describe the expected output. -/
+private def consoleBlock (block : String) : Except String (List Demand) := do
+  let mut found : List Demand := []
+  let mut pending := none
+  for line in block.splitOn "\n" do
+    match pending, found with
+    | some tag, last :: earlier =>
+      found := { last with command := last.command ++ "\n" ++ line } :: earlier
+      if line == tag then pending := none
+    | _, _ =>
+      if let some command := after "$ " line then
+        found := ⟨command, []⟩ :: found
+        pending := hereEnd command
+      else if let last :: earlier := found then
+        found := { last with expected := last.expected ++ [line] } :: earlier
+  if let some tag := pending then throw s!"A console here-document has no closing {tag} line."
+  return found.reverse
+
 /-- The commands in the `console` blocks of an acceptance, one list for each block. -/
-def demands (acceptance : String) : List (List Demand) :=
-  ((acceptance.splitOn "```console\n").drop 1).map fun rest =>
-    ((((rest.splitOn "\n```").headD "").splitOn "\n").foldl (fun found line =>
-      match after "$ " line, found with
-      | some command, _ => ⟨command, []⟩ :: found
-      | none, [] => []
-      | none, last :: earlier => { last with expected := last.expected ++ [line] } :: earlier) []).reverse
+def demands (acceptance : String) : Except String (List (List Demand)) :=
+  ((acceptance.splitOn "```console\n").drop 1).mapM fun rest =>
+    consoleBlock ((rest.splitOn "\n```").headD "")
 
 /-- A part of a line that the plan shows. -/
 inductive Piece where
@@ -317,7 +342,7 @@ def accepted (run : String) : IO Json := do
   let list ← plannedList binding
   let mut seen : List (String × Json) := []
   for task in Reap.names (get binding "tasks") do
-    let blocks := demands (← IO.ofExcept (acceptanceOf list task))
+    let blocks ← IO.ofExcept (acceptanceOf list task >>= demands)
     for block in blocks do
       for (demand, code, printed) in block.zip (← performed block) do
         IO.eprintln s!"$ {demand.command}\n{"\n".intercalate printed}\nexit status {code}"
@@ -331,19 +356,17 @@ def accepted (run : String) : IO Json := do
   return Json.mkObj [("accepted", Json.mkObj seen), ("corrected", corrected)]
 
 /-- A command that reads `HEAD` cannot be part of an acceptance: the unit is examined before its commit. -/
-def early (list : String) : List String :=
-  ((lines list).filterMap fun line => (after "acceptance = " (strip line)).map fun value =>
-    let acceptance := match Json.parse value with
-      | .ok found => text found
-      | .error _ => ""
-    (demands acceptance).flatten.filterMap fun demand =>
-      if (demand.command.splitOn "HEAD").length > 1 then some demand.command else none).flatten
+def early (list : String) : Except String (List String) := do
+  let values := (lines list).filterMap fun line => after "acceptance = " (strip line)
+  let blocks ← values.mapM fun value => Json.parse value >>= fun raw => demands (text raw)
+  return blocks.flatten.flatten.filterMap fun demand =>
+    if (demand.command.splitOn "HEAD").length > 1 then some demand.command else none
 
 /-- The task list that a run has planned, after the checks of `stage validate-tasks`. -/
 def planned (run : String) : IO Json := do
   let path ← taskList run (← stateOf run) none
   let list ← if (← destination).isSome then git ["show", "HEAD:" ++ path] else IO.FS.readFile path
-  let found := early list
+  let found ← IO.ofExcept (early list)
   if !found.isEmpty then
     throw (IO.userError (s!"{path}: these commands of an acceptance read HEAD, but the unit is examined before its "
       ++ "commit, when HEAD does not hold it. Read the index (git diff --cached, git show :PATH) or the files instead:\n"

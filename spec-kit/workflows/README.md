@@ -3075,9 +3075,12 @@ extension YAML keeps its formatting when all parsed values agree. The
 [upstream importer](formal/Upstream.lean) reads the GitHub template directly
 from its installed file.
 
-Run `just generate-workflows` at the repository root. Commit the definitions,
-generated YAML, [manifest](formal/manifest.json) and affected generated
-sections together. `just check-workflow-definitions` rebuilds and checks
+Stage the source changes in a clean checkout. If only the source digests
+are stale, the commit hook runs the private generator and refuses the stale
+index. Review the generated changes, then stage the definitions, generated
+YAML, [manifest](formal/manifest.json) and affected generated sections together
+and retry the same checkpoint. The hook leaves edited outputs alone.
+`just check-workflow-definitions` rebuilds and checks
 them without modifying the checkout. Installation checks the complete
 manifest. Both launch paths check the selected definition's digest before
 admission. A change to the compiler, rules or generated sections requires
