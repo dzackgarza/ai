@@ -55,6 +55,24 @@ def locator (value : String) : String :=
   | some (slug, number) => s!"https://github.com/{slug}/issues/{number}"
   | none => value
 
+/-- Starting an exact unit replaces the issue in work_unit by feature:tasks. The
+published issue still belongs to the review, alongside the precise scope. -/
+private def sources (identity place plan issue : String) : List String :=
+  ([locator identity, place, locator plan, locator issue].filter (!blank ·)).eraseDups
+
+#guard sources "specs/001:T001" "specs/001:T001" "" "owner/project#3" ==
+  ["specs/001:T001", "https://github.com/owner/project/issues/3"]
+#guard sources "owner/project#3" "specs/001" "owner/project#3" "" ==
+  ["https://github.com/owner/project/issues/3", "specs/001"]
+
+private def authority (claim : Stage.Claim) (state : Json) (place : String) : IO Json := do
+  let plan := text (get (get state "inputs") "plan_authority")
+  let issue ← if claim.workflow == "owner-sdd" && !claim.tasks.isEmpty && (Speckit.issueOf claim.identity).isNone then do
+      let found ← Stage.findMatching false claim
+      pure (text (get (get (found.closed.getD .null) "commission") "issue"))
+    else pure ""
+  return toJson (sources claim.identity place plan issue)
+
 /-- The design is a private file of the run. It leaves this host for the reviewer, so it does not carry the
 words of the request. -/
 def ownWords (run design : String) : IO Unit := do
@@ -103,10 +121,10 @@ def documentsAsked (run phase : String) : IO Asked := do
   let files ← filesOf run phase claim.feature
   let request := Stage.runs / run / "request.md"
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
-  let stated := [locator claim.identity, claim.feature.getD "", locator (text (get (get state "inputs") "plan_authority"))]
+  let stated ← authority claim state (claim.feature.getD "")
   let subject := Json.mkObj [("phase", .str phase), ("repository", .str repository), ("runs", toJson (← runsOf run)),
     ("unit", .str claim.identity), ("revision", .null), ("commits", .null),
-    ("authority", toJson ((stated.filter (!blank ·)).eraseDups)), ("policies", .arr #[]), ("request", digest),
+    ("authority", stated), ("policies", .arr #[]), ("request", digest),
     ("files", Json.mkObj (← files.mapM fun (name, content) => do return (name, Json.str (← Orchestrator.sha256 content)))),
     ("withheld", toJson (if digest == .null then [] else ["request.md"]))]
   return { subject, files }
@@ -123,12 +141,12 @@ def subject (run : String) : IO Json := do
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
   let tasks := if claim.tasks.isEmpty then "" else ":" ++ ",".intercalate claim.tasks
   let place := (claim.feature.map (· ++ tasks)).getD ""
-  let stated := [locator claim.identity, place, locator (text (get (get state "inputs") "plan_authority"))]
+  let stated ← authority claim state place
   let revision ← if commits.isEmpty then pure Json.null else pure (.str (← Stage.git ["rev-parse", "HEAD"]))
   return Json.mkObj [("phase", "contribution"), ("repository", .str repository), ("runs", toJson runs),
     ("unit", .str claim.identity), ("revision", revision),
     ("commits", if named.isSome || commits.isEmpty then .null else toJson commits),
-    ("authority", toJson ((stated.filter (!blank ·)).eraseDups)), ("policies", .arr #[]), ("request", digest),
+    ("authority", stated), ("policies", .arr #[]), ("request", digest),
     ("files", Json.mkObj []), ("withheld", toJson (if digest == .null then [] else ["request.md"]))]
 
 def settled (asked : Json) : List Json := ["phase", "repository", "runs", "unit", "request"].map (get asked)
