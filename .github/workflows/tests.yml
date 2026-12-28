@@ -82,6 +82,7 @@ jobs:
               test_research_task_workflow.ResearchTaskWorkflowTest.test_fixed_task_review_recovery_and_publication
               test_research_task_workflow.ResearchTaskWorkflowTest.test_mathematical_proof_requires_completed_statement_workflow
               test_review_register
+              test_check_workflow_release.WorkflowReleaseTest.test_commit_prepares_a_changed_source_but_refuses_the_stale_index
               test_reviewers.ReviewerTests.test_large_filed_work_is_read_as_data_in_a_private_folder
               test_research_premises
               test_statement_handoff

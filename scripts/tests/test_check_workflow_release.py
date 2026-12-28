@@ -42,9 +42,24 @@ class WorkflowReleaseTest(unittest.TestCase):
             "installed": {INSTALLED: digest(INSTALLED)}, "generated": {},
         }))
 
-    def check(self):
+    def check(self, *options):
         self.git("add", "-A")
-        return subprocess.run([sys.executable, str(CHECK)], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
+        return subprocess.run([sys.executable, str(CHECK), *options], cwd=self.repo, env=self.env,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_commit_prepares_a_changed_source_but_refuses_the_stale_index(self):
+        self.write("justfile", "[private]\ngenerate-workflows:\n    @echo prepared > generated\n")
+        self.git("add", "justfile")
+        self.git("commit", "-qm", "Provide the release generator")
+        self.write(SOURCE, "second\n")
+        self.assertEqual(self.check("--prepare").returncode, 1)
+        self.assertTrue((self.repo / "generated").is_file())
+        self.git("diff", "--cached", "--exit-code", "--", MANIFEST, "generated")
+        (self.repo / "generated").unlink()
+        self.write(SHARED, "handwritten\n")
+        self.assertEqual(self.check("--prepare").returncode, 1)
+        self.assertFalse((self.repo / "generated").exists())
+        self.assertEqual((self.repo / SHARED).read_text(), "handwritten\n")
 
     def test_a_definition_changed_by_hand_is_refused(self):
         for path in (SOURCE, SHARED, INSTALLED):
