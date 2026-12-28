@@ -48,7 +48,7 @@ Token budget: 9592
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
     description = "Measure the used hours of a unit and record them on its commit. Role: integration. Agent: frontier. Proves: blocked and idle time is not counted as work. Full text: [records/v1.1.md](records/v1.1.md), section T003."
-    acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe word `OK` is printed four times."
+    acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe loop prints `OK` four times. The additional case below must also print `OK`. The private T003 acceptance runs these five cases and fails on the first error.\n\n```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n```"
 
 ### Unit 3: T009
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
@@ -90,7 +90,7 @@ Budget: 4h
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
     description = "Materialize the working area of each role from one table. Role: integration. Agent: frontier. Proves: a worker can be started with only the inputs of its role. Full text: [records/v1.1.md](records/v1.1.md), section T004."
-    acceptance = "```console\n$ just test-file spec-kit/workflows/test_roles.py\n...\nOK\n$ root=$(mktemp -d)\n$ python3 spec-kit/workflows/roles.py materialise --role core --task T197 --root \"$root\"\n$root/core/cas-dsl\n$root/core/catalogue\n$ python3 spec-kit/workflows/roles.py check --role core --root \"$root\"; echo $?\nrole core: cas-dsl ok (tests/ absent, push key cas-dsl-core)\nrole core: catalogue ok (read-only)\n0\n```"
+    acceptance = "```console\n$ just test-file spec-kit/workflows/test_roles.py\n...\nOK\n$ root=$(mktemp -d)\n$ locations=$(python3 spec-kit/workflows/roles.py materialise --role core --task T197 --root \"$root\") && test \"$locations\" = \"$(printf '%s\\n' \"$root/core/cas-dsl\" \"$root/core/catalogue\")\" && printf '%s\\n' \"$locations\"\n.../core/cas-dsl\n.../core/catalogue\n$ python3 spec-kit/workflows/roles.py check --role core --root \"$root\"; echo $?\nrole core: cas-dsl ok (tests/ absent, push key cas-dsl-core)\nrole core: catalogue ok (read-only)\n0\n```"
 
 ### Unit 6: T005
 Paths: spec-kit/workflows/check_role_diff.py, spec-kit/workflows/test_role_diff.py, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_task_bound_commits.py, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
@@ -109,7 +109,7 @@ Paths: spec-kit/workflows/protect.py, spec-kit/workflows/protect.toml, spec-kit/
 Budget: 3h
 - [ ] T006 id = "T006"
     order = 7
-    prerequisites = ["T004"]
+    prerequisites = ["T004", "T005"]
     requirements = ["FR-011", "SC-005"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []

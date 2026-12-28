@@ -214,7 +214,8 @@ _accept-050 task:
             bound bound_unit_over_its_budget_is_visible
             bound blocked_time_is_not_used
             bound idle_time_is_not_used
-            bound landed_unit_carries_its_hours ;;
+            bound landed_unit_carries_its_hours
+            bound planning_revision_rebinds_a_corrected_record ;;
         T009)
             run_case workflow-definitions just check-workflow-definitions
             bound overrun_milestone_is_planned_again

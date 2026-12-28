@@ -4,7 +4,7 @@
 
 **Status**: Draft
 
-**Input**: The requirements register of cas-dsl ([owner-requirements.md](https://github.com/dzackgarza/cas-dsl/blob/main/docs/owner-requirements.md)), entries R12 to R15 (size limits, pushes and overruns) and R40 to R44 (separate working areas, tests that no worker can change).
+**Input**: The requirements register of cas-dsl ([owner-requirements.md](https://github.com/dzackgarza/cas-dsl/blob/main/docs/owner-requirements.md)), entries R12 to R15 (size limits, pushes and overruns) and R40 to R44 (separate working areas, tests that no worker can change). For work with a recorded [R79 limit](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/docs/owner-requirements.md#L213), count generated reasoning and output separately from input and cached tokens. At the limit leave unfinished work unchecked with its outstanding acceptance. Never raise the limit implicitly.
 
 ## Problem and design rationale
 
@@ -91,6 +91,16 @@ The integration role materializes a role's working area with one command and sta
 4. **Given** the role `test` and a built `cas-elaborator`, **When** the working area is materialized with `--reader`, **Then** `DIR/test/bin/cas-elaborator` parses a statement file, and no file of `CasElaborator/` exists below `DIR/test`.
 5. **Given** the role `core`, **When** its working area is materialized and `just leaves` has run, **Then** no Python source of a backend exists below `DIR/core`.
 
+#### Role boundaries
+
+The [role contract](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/specs/001-categorical-research-language/architecture/roles.md#L10-L30) and the literal `roles.toml` in [T004](records/v1.1.md#t004-materialize-the-working-area-of-each-role-from-one-table) govern these views. A path has to match an allow pattern and escape every denial, unless explicitly excepted. Without a write table the checkout is read-only.
+
+- Formalization writes the formal repository and contract writes the contract repository. Leaf writes the leaves repository. Its contract view is read-only and limited to the API, claims, Python, scenarios and README. It may receive the pinned `cas-peer` executable.
+- Test has no kernel sources. It writes the corpus, its named generators and checks, and the justfile. It may receive the built reader. Core writes the kernel, Lake inputs, toolchain, leaf pin and justfile. It receives built leaves and has no tests checkout.
+- Integration combines the six repositories. It leaves the kernel, tests, formal library, contract library and backends to their owners. Its one test exception is `tests/green.txt`. All roles see the catalogue read-only.
+
+The published examples explicitly assigned to core by the role contract are the only suite inputs in that view. T004 selects them from the suite tag under `.suite/` for the [corpus caller](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/specs/001-categorical-research-language/records/v1.2.md#L105-L107). Keep the full acceptance run and hidden evaluator outside the worker view. A sparse checkout alone cannot enforce [the evaluator boundary](../024-evaluator-workspace-boundary/spec.md). The independent run restores the tagged suite in [its own checkout](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/specs/001-categorical-research-language/architecture/protection-and-audit.md#L103-L120).
+
 ### User Story 3 - A commit outside its role is refused (Priority: P1)
 
 A worker of one role stages a file of another role. The commit step refuses the commit and names the file. If the commit is made with hooks and workflow bypassed, the same check reports it after the push.
@@ -124,12 +134,12 @@ Each worker pushes with a deploy key for its own repository. Rulesets refuse a f
 - **FR-001**: The used hours of a bound unit MUST be the time since binding, minus the intervals in which its run was blocked, minus the idle intervals that a `speckit-flow` command observed. An idle interval begins at the last activity when the next inspection finds at least 60 minutes without a change to the inputs listed under Reading one unit during work.
 - **FR-002**: The commit of a unit that has a budget MUST carry the trailer `Spec-Kit-Budget: <milestone> <used>h/<planned>h`, with one decimal for the used hours.
 - **FR-003**: `speckit-flow bind` MUST refuse a unit of a milestone whose landed and running units have used more hours than the sum of its budgets. The refusal MUST name the milestone, both numbers and the command that starts the replanning.
-- **FR-004**: `speckit-flow budget [CHECKOUT ...]` MUST print one row for each milestone and for each bound unit of the named checkouts, and MUST exit with status 1 when a row is `over` or `idle`. Milestones of different checkouts with the same number, with or without letters at the end of the label, MUST be summed.
-- **FR-005**: A timer on the owner's host MUST run the budget report every 30 minutes and MUST post each new finding once, as a comment on the issue that owns the run.
+- **FR-004**: `speckit-flow budget [CHECKOUT ...]` MUST show all planned units by their task IDs and all milestones including untouched, released, bound and finished work. The tab-separated columns in order are `milestone`, `unit`, `checkout`, `planned`, `used`, `state`. Group by milestone number across checkouts, ignoring trailing letters. Each milestone follows its units. Mark any overrun, even of a completed part. Exit 1 for an overrun or an idle unit and 0 otherwise.
+- **FR-005**: The owner’s timer MUST run every 30 minutes. Post a unit finding once on the owning run or task-list issue. For an aggregate notify each issue owning an overrun part once. Deduplicate by marker within each issue. A finished overrun still triggers notification. Only an unfinished overrun permits replanning.
 - **FR-006**: `roles.py` MUST materialize and check the working area of each of the six roles from one table, `roles.toml`.
 - **FR-012**: A working area MUST NOT contain the source of a component that its role may not read. A program built from such a component MAY be given to it: `cas-peer` to the leaf role, `cas-elaborator` to the test role, the compiled leaf package to the core role.
 - **FR-007**: The working area of every role MUST contain the category catalogue as a read-only checkout.
-- **FR-008**: Every materialized checkout MUST have exactly one remote, the push key of its role, and `speckit.nativeGit` set to `true`.
+- **FR-008**: Every checkout MUST have one remote, `origin`, and `speckit.nativeGit=true`. Use its role key for writable role checkouts. Integration uses HTTPS without a role key. Use HTTPS and an unusable push address for each read-only checkout, including the catalogue.
 - **FR-009**: `check_role_diff.py` MUST refuse a commit whose changed paths are outside the paths of its role. It MUST derive the role from the task record at the parent commit, and MUST refuse a commit that changes the role in an existing task record.
 - **FR-010**: The native commit step MUST run the role check for each repository that `roles.toml` names, before it creates the commit.
 - **FR-014**: The replanning command of FR-003 MUST be admitted while the milestone is over its sum and has an unfinished unit, and at no other time. Its run MUST change the plan only.
@@ -145,10 +155,10 @@ Each worker pushes with a deploy key for its own repository. Rulesets refuse a f
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: For a milestone that spans four checkouts, one command prints its planned and used hours, and the used hours equal the sum over the trailers of its commits.
+- **SC-001**: For a milestone that spans four checkouts, one command prints its planned and used hours, and the used hours equal the sum over the trailers of its commits. This equality applies after all units land. During work add active hours of current bindings and the previous releases of each unfinished unit once. A bound unit carries the latter in `earlier_hours`. An unbound unit retains them through its release events. An untouched unit contributes zero.
 - **SC-002**: A task or milestone that passes its budget, and a unit without activity for one hour, each lead to a comment on the owning issue within 90 minutes.
 - **SC-003**: A worker of each role can be started from the output of one command, and the listing of its working area contains no file that the role table excludes.
-- **SC-004**: For each role, one commit with an allowed path passes and one with a forbidden path is refused, before the commit and in the range check.
+- **SC-004**: For each role, one commit with an allowed path passes and one with a forbidden path is refused, before the commit and in the range check. Every role is forbidden to alter an existing role assignment, even in a repository where it may edit every ordinary source path. Exercise each role’s actual path restrictions and read-only repositories as well.
 - **SC-005**: On each of the four repositories a forced push to a protected branch and the move of a protected tag are refused by GitHub.
 - **SC-006**: In each of the four repositories the first unit of a task list can be bound although later units name tasks of other repositories.
 

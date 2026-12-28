@@ -48,7 +48,7 @@ An absent `paused` counts as zero seconds and an absent `stopped` leaves the clo
 
 ### Milestone sum (T009)
 
-The used hours of a milestone are the sum over the trailers `Spec-Kit-Budget: <milestone> …` of the commits that changed the task list of its feature, plus the used hours of bound units. When a push failure replaces a unit commit, the message and so the trailer is kept, and the old commit is no longer reachable.
+The used hours of a milestone are the sum over the trailers `Spec-Kit-Budget: <milestone> …` of the commits that changed the task list of its feature, plus active hours and releases of unfinished units. An unbound unit contributes its releases, a bound unit contributes its earlier hours and current work, and a landed unit contributes only its trailer. A release event records only its own interval. When a push failure replaces a unit commit, the message and so the trailer is kept, and the old commit is no longer reachable.
 
 At an overrun the unfinished units keep their tasks and acceptance, and the planning route decides anew how they are cut and budgeted. They are placed under a new milestone heading `<milestone>r` with its own budgets; the overrun milestone keeps its landed units. Budgets are never raised in place.
 
@@ -60,7 +60,7 @@ A role receives another component as a built program or package and never as sou
 
 ### Checks after the commit
 
-Three callers use `check_role_diff.py`: the native commit step in `Stage.commitIndex` (T005), the reusable workflow of `ai-review-ci` that runs at a push of cas-dsl, and the hourly watch of `ai-review-ci`, which covers all four repositories. The last two check out this repository at `main`.
+T005 supplies `check_role_diff.py` and its first caller, the native commit step in `Stage.commitIndex`. T006 needs both T004's key table and the native and range tests of T005 at milestone acceptance. The two later callers are planned in ai-review-ci. [005 T004](https://github.com/dzackgarza/ai-review-ci/blob/e806356a4c2594aa8b28101983a5b739648203dd/specs/005-lean-tiers-and-suite-guard/records/v1.1.md#L116-L139) runs the range check on a push. [005 T005](https://github.com/dzackgarza/ai-review-ci/blob/e806356a4c2594aa8b28101983a5b739648203dd/specs/005-lean-tiers-and-suite-guard/records/v1.1.md#L154-L172) checks history from the pins. Their [prerequisites](https://github.com/dzackgarza/ai-review-ci/blob/e806356a4c2594aa8b28101983a5b739648203dd/specs/005-lean-tiers-and-suite-guard/tasks.md#L91-L108) are 050 T005, then 005 T004 and 050 T006 respectively. Neither external caller is a premise of the local tests.
 
 ## Order
 
