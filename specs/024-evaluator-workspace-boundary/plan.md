@@ -20,6 +20,22 @@ T002 records the alternatives, the recommendation and the selected mechanism on 
 | The contents of the feedback, including actual values | #151 leaves this decision to #119 |
 | The retry route and the defect-escalation route | The motivating cases of T001; the research qualification in the analysis report of #119 |
 
+## What the implementer receives
+
+T002 writes the public implementation contract in `implementation.md`.
+Give the intended behavior, interfaces, selected isolation mechanism,
+authority checks on each access path, permitted feedback fields and
+retry and escalation rules. Include the public decisions that T004 and
+T005 need even when the corresponding discussion stays private.
+
+The host supplies only that contract from the approved T002 revision
+alongside the editable source. It checks the revision and content on
+entry, retry and handoff. A missing, altered or stale contract halts
+entry. T003 checks both that this input is available unchanged and that
+the workspace cannot reach the planning discussion, tests or evaluator
+evidence. Any change to a decision goes back to the planner for approval
+before the host supplies a new revision.
+
 ## Who can run the demonstration
 
 [Role separation](https://github.com/dzackgarza/ai/issues/120) applies to
@@ -46,7 +62,7 @@ The independent test author fixes the demonstration of T003 outside the implemen
 
 ## Order
 
-T001 gives the observed cases and the baseline. T002 selects the isolation mechanism before [025 T002](../025-workflow-controlled-feedback/plan.md) selects its control path. T003 lands the failing demonstration. T004 delivers the workspace boundary to 025 T005. After 025 T006 binds the candidate, T005 evaluates it at the transition and delivers opaque feedback for 025 T007. T006 runs the complete demonstration and evaluates effectiveness. If the selected mechanism needs more units than T004 and T005, the planner revises [tasks.md](tasks.md) before T003 starts.
+T001 gives the observed cases and the baseline. T002 selects the isolation mechanism before [025 T002](../025-workflow-controlled-feedback/plan.md) selects its control path. T003 lands the failing demonstration. T004 delivers the workspace boundary before 025 T004, the first restricted edit in that feature. Both 025 T004 and T005 require it. After 025 T006 binds the candidate, T005 evaluates it at the transition and delivers opaque feedback for 025 T007. T006 runs the complete demonstration and evaluates effectiveness. If the selected mechanism needs more units than T004 and T005, the planner revises [tasks.md](tasks.md) before T003 starts.
 
 
 ### First use in cas-dsl
