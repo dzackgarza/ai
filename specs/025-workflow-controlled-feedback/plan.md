@@ -23,7 +23,7 @@ T002 records the alternatives, the recommendation and the selected mechanism on 
 
 ## Test boundary
 
-The independent test author fixes the demonstration of T003 on a real task of the motivating kind. It has the entry cases of User Story 1, the four exercises of User Story 2, the three controls of User Story 3, the defect case and the reuse and invalidation cases. T004 to T006 pass the unchanged demonstration. T007 runs it through the existing workflow.
+The independent test author fixes the demonstration of T003 on a real task of the motivating kind. It has the entry cases of User Story 1, the four exercises of User Story 2, the three controls of User Story 3, the defect case, preparation stopping before any assertion, a provider refusing an authorized action, and the reuse and invalidation cases. T004 to T006 pass the unchanged demonstration. T007 runs it through the existing workflow.
 
 ## Order
 
