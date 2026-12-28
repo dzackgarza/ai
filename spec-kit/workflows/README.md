@@ -336,8 +336,11 @@ command below which nothing or only `...` is shown must exit 0. The step prints
 every command with its output. An acceptance in plain words is named in the
 result with no command, and the contribution review examines it. The files are
 read as the worktree has them, before the commit exists. So `HEAD` is still the
-parent, and planning refuses an acceptance whose command reads it: read the
-index (`git diff --cached`, `git show :PATH`) or the files.
+parent, and planning refuses an acceptance whose command reads it. Read the
+index (`git diff --cached`, `git show :PATH`) or the files. A Python fixture
+can pin a commit of its own with `rev-parse HEAD` when the command explicitly
+binds `git -C` to a child of its `TemporaryDirectory`. An ambiguous checkout
+or a second read of `HEAD` in that command still stops planning.
 
 The commit holds
 the listed files and `tasks.md`, taken from the index, and the timing records

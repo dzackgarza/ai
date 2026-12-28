@@ -378,12 +378,44 @@ def accepted (run : String) : IO Json := do
     seen := seen ++ [(task, toJson (blocks.flatten.map (·.command)))]
   return Json.mkObj [("accepted", Json.mkObj seen), ("corrected", corrected)]
 
-/-- A command that reads `HEAD` cannot be part of an acceptance: the unit is examined before its commit. -/
+/-- A Python fixture can pin a commit that it makes in a temporary repository. Recognize
+only the literal chain from TemporaryDirectory to a child path, git -C and rev-parse.
+An unknown target, a rebound argument list or a second HEAD still fails planning. -/
+private def fixtureRevision (command : String) : Option Unit := do
+  let [before, tail] := command.splitOn "HEAD" | none
+  guard (tail.startsWith "\"],")
+  let first :: body := lines before | none
+  let tag ← hereEnd first
+  guard (first.endsWith ("python3 - <<'" ++ tag ++ "'"))
+  let pin :: earlier := body.reverse | none
+  let [result, invocation] := (strip pin).splitOn " = subprocess.run([*" | none
+  let [argv, ""] := invocation.splitOn ", \"rev-parse\", \"" | none
+  guard (named result && named argv)
+  let inside := earlier.takeWhile fun line => line.isEmpty || line.startsWith " "
+  let some opening := earlier[inside.length]? | none
+  let binder ← after "with tempfile.TemporaryDirectory() as " opening
+  let [temp, ""] := binder.splitOn ":" | none
+  guard (named temp)
+  let used := inside.takeWhile fun line => !(strip line).startsWith (argv ++ " = ")
+  guard (used.all fun line => !(line.contains argv) || (strip line).startsWith ("subprocess.run([*" ++ argv ++ ", "))
+  let gitLine :: path :: prior := inside.drop used.length | none
+  guard (prior.all fun line => !(line.contains temp) || line.contains ("Path(" ++ temp ++ ")"))
+  let [dir, child] := (strip path).splitOn (" = Path(" ++ temp ++ ") / \"") | none
+  let [name, ""] := child.splitOn "\"" | none
+  guard (named dir && named name && name != "." && name != "..")
+  let options ← after (argv ++ " = [\"git\", \"-C\", str(" ++ dir ++ ")") (strip gitLine)
+  guard (options.endsWith "]")
+  let "" :: settings := (options.dropEnd 1).toString.splitOn ", \"-c\", \"" | none
+  guard (settings.all fun option =>
+    (option.startsWith "user.name=" || option.startsWith "user.email=") &&
+      option.endsWith "\"" && (option.dropEnd 1).toString.all (fun c => word c || c == '@' || c == '='))
+
+/-- A command cannot read the pending unit at `HEAD`: it is examined before its commit. -/
 def early (list : String) : IO (List String) := do
   let values := (lines list).filterMap fun line => after "acceptance = " (strip line)
   let blocks ← values.mapM fun value => do demands (text (← IO.ofExcept (Json.parse value)))
   return blocks.flatten.flatten.filterMap fun demand =>
-    if (demand.command.splitOn "HEAD").length > 1 then some demand.command else none
+    if demand.command.contains "HEAD" && (fixtureRevision demand.command).isNone then some demand.command else none
 
 /-- The task list that a run has planned, after the checks of `stage validate-tasks`. -/
 def planned (run : String) : IO Json := do

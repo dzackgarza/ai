@@ -252,7 +252,10 @@ PY
         self.assertEqual(plan.returncode, 0, plan.stderr)
         for unsafe in (
             fixture.replace('Path(tmp) / "peer"', 'Path(".")'),
+            fixture.replace('Path(tmp) / "peer"', 'Path(tmp) / ".."'),
+            fixture.replace('    repo =', '    tmp = "."\n    repo ='),
             fixture.replace('str(repo)', '"."'),
+            fixture.replace('str(repo)', 'str(repo), "-C", "/project"'),
             fixture.replace('    oid =', '    cmd = ["git"]\n    oid ='),
             fixture.replace('    assert oid.strip()', '    subprocess.run(["git", "show", "HEAD:made.txt"])'),
             fixture.replace('    assert oid.strip()', '    subprocess.run(["git", "-C", ".", "rev-parse", "HEAD"])'),
