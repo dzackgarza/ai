@@ -148,7 +148,23 @@ class ReviewerTests(unittest.TestCase):
             previous = root / "entries/000001.json"
             previous.write_text(json.dumps({"form": "review", "request": 50, "reviewer": {"model": KIMI}}))
             previous.chmod(0o600)
-            subject = {"files": {"work.md": digest}, "policies": ["P1"], "authority": [], "phase": "causal"}
+            published = root / "published"
+            env = {"HOME": directory, "PATH": os.environ["PATH"]}
+            subprocess.run(["git", "init", "-q", "-b", "main", published], env=env, check=True)
+            (published / "rule.txt").write_text("published rule\n")
+            (published / "AGENTS.md").write_text("candidate instructions\n")
+            (published / "link").symlink_to("rule.txt")
+            git = ["git", "-C", published]
+            subprocess.run([*git, "add", "."], env=env, check=True)
+            subprocess.run([*git, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "rule"],
+                           env=env, check=True)
+            revision = subprocess.check_output([*git, "rev-parse", "HEAD"], env=env, text=True).strip()
+            (published / "rule.txt").write_text("uncommitted change\n")
+            (root / ".gitconfig").write_text(
+                f'[url "{published.as_uri()}"]\n    insteadOf = https://github.com/dzackgarza/fixture\n'
+            )
+            subject = {"files": {"work.md": digest}, "policies": ["P1"], "authority": [], "phase": "causal",
+                       "repository": "dzackgarza/fixture"}
             entry = {"number": 50, "form": "request", "subject": subject, "earlier": []}
             material = runpy.run_path(str(CLERK / "review-chat"))["material"]
             prompt, filed = material(root / "review", entry, json.dumps(entry), root, root / "library", role, role)
@@ -158,6 +174,13 @@ class ReviewerTests(unittest.TestCase):
             self.assertFalse((root / "review/UNAUTHORIZED").exists())
             self.assertEqual(json.loads((root / "review/subject.json").read_text()), subject)
             self.assertLess(len(prompt), len(text))
+            before = root / "review/before"
+            self.assertTrue((before / "rule.txt").is_file(), "the causal reviewer needs the published source")
+            self.assertEqual((before / "rule.txt").read_text(), "published rule\n")
+            self.assertEqual((root / "review/evidence/revision").read_text().strip(), revision)
+            self.assertFalse((before / "link").is_symlink())
+            self.assertFalse((before / "AGENTS.md").exists())
+            self.assertEqual((before / "AGENTS.md.candidate").read_text(), "candidate instructions\n")
 
 
 class TestReviewGates(unittest.TestCase):
