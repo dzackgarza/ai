@@ -26,8 +26,8 @@ the diff and the run record. Never supply an intended verdict as evidence.
 | `question` | `Exchange` | Response obligation |
 | `catalogue` | `"tasks"` | [Task names, operations, outcomes and possible routes](#task-routing) |
 | `assignment` | [`Assignment`](#task-routing) with `first` and optional `rest` | Missing observations or selected workflows, intake, inputs, existing runs and Git checkpoint |
-| `score`, `rubric`, `estimate` | [Task estimates](#task-estimates) with optional [work observed since intake](task-complexity.md) | Historical lookup, task score or cost range with workflow decisions |
-| `predict`, `backtest` | [Comparable attempts](#predicting-from-past-attempts) | Historical outcomes or errors on a held-out task |
+| `predict`, `score`, `rubric`, `estimate` | [Task estimates](#task-estimates) with optional [work observed since intake](task-complexity.md) | Complexity, output tokens and elapsed seconds, or cost ranges with workflow decisions |
+| `history`, `backtest` | [Comparable attempts](#predicting-from-past-attempts) | Historical outcomes or errors on a held-out task |
 | `intake` | `assigned` and the native [observation](../spec-kit/workflows/formal/Intake.lean) | Earliest applicable software stage |
 | `review` | `ReviewRecord` with [scored findings](#workflow-obligations) | Review action, reviewer and disposition of each current finding |
 | `report` | `Report` | Whether to ask the owner and whether to send a message |
@@ -182,6 +182,12 @@ evidence at the point of use. Reassess if the assigned deliverable changes.
 
 ### Task estimates
 
+For a new task pass `predict` the initial `profile` and `factors`. It computes
+the complexity score and derives `estimate.outputTokens` and
+`estimate.elapsedSeconds` from that score alone. With a known score, pass
+`{"score":47}` directly. See [score to cost](task-complexity.md#score-to-cost)
+for a runnable example and calibration limits.
+
 From `spec-kit/workflows/formal`, pass the calculations to the policy.
 The numbers below illustrate the arithmetic.
 
@@ -281,7 +287,7 @@ ranges. Historical extremes can miss future costs.
 
 #### Predicting from past attempts
 
-Pass `predict` a source, a target task ID, a cohort and measured attempts.
+Pass `history` a source, a target task ID, a cohort and measured attempts.
 Use one accounting convention and one acceptance check for a cohort.
 Give each independent attempt a unique ID. Include failures. Keep all
 turns spent on the same outcome together, including recovery and verification.
