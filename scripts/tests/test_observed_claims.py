@@ -129,6 +129,24 @@ class ObservedClaimsTest(unittest.TestCase):
             (self.work / "made.txt").write_text(refused)
             self.assertEqual(self.observe("accepted").returncode, 1, refused)
 
+    def test_acceptance_runs_the_here_document_before_matching_its_output(self):
+        command = (
+            "PYTHONPATH=scripts python3 - <<'PY'\n"
+            "from pathlib import Path\n\n"
+            "assert Path('value').read_text() == 'right'\n"
+            "print('accepted')\nPY"
+        )
+        plan = f"```console\n$ {command}\naccepted\n$ cat value\nright\n```"
+        (self.work / "value").write_text("right")
+        seen = self.bound(plan)
+        self.assertEqual(seen.returncode, 0, seen.stderr)
+        self.assertEqual(json.loads(seen.stdout)["accepted"]["T001"], [command, "cat value"])
+        (self.work / "value").write_text("wrong")
+        failed = self.observe("accepted")
+        self.assertEqual(failed.returncode, 1, failed.stderr)
+        self.assertIn("AssertionError", failed.stderr)
+        self.assertIn("these lines:\naccepted", failed.stderr)
+
     def test_a_command_without_shown_lines_must_succeed(self):
         self.assertEqual(self.bound("```console\n$ true\n```").returncode, 0)
         self.assertEqual(self.bound("```console\n$ echo a\n...\n```").returncode, 0)
