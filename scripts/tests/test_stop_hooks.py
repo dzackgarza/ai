@@ -415,6 +415,23 @@ class StopHookTest(unittest.TestCase):
                 output = hook_output("process-narration.py", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertEqual(bool(output), blocked)
 
+    def test_open_codex_sessions_can_still_run_both_python_stop_commands(self) -> None:
+        for script, reply in (("unfinished-work.py", STOPPED_EARLY), ("process-narration.py", NARRATED)):
+            launcher = HOOKS / script
+            with self.subTest(launcher=launcher):
+                payload = {"session_id": uuid.uuid4().hex, "stop_hook_active": False, "last_assistant_message": reply}
+                result = subprocess.run(
+                    ["python3", str(launcher), "--codex"], input=json.dumps(payload),
+                    env=os.environ | {"TMPDIR": STATE.name, "XDG_STATE_HOME": STATE.name},
+                    capture_output=True, text=True, check=True,
+                )
+                feedback = json.loads(result.stdout)
+                self.assertEqual(feedback["decision"], "block")
+                if script == "unfinished-work.py":
+                    self.assertIn("submit-answer", feedback["reason"])
+                else:
+                    self.assertTrue(feedback["reason"].startswith("In your final reply,"))
+
     def test_install_keeps_one_copy_per_stop_handler(self) -> None:
         with tempfile.TemporaryDirectory() as home:
             alias = Path(home) / "alias"
