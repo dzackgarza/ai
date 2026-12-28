@@ -434,7 +434,7 @@ def dispatch (arguments : List String) : IO Unit := do
       let state ← current run
       let gate := get state "gate"
       let steps := (Table.sessionReviews.lookup (text (get state "workflow_id"))).getD []
-      if get state "status" != .str "paused" || !steps.contains (stepTail (text (get gate "step_id"))) then
+      if get state "status" != .str "paused" || !steps.contains (stepName (text (get gate "step_id"))) then
         refused "This run is not waiting for a session reviewer. Use the command of its gate."
       place := occurrence gate
     let program := (← definitions) / "clerk" / "reviewers.py"

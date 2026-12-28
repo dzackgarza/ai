@@ -251,7 +251,7 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
   state := state.mergeObj (Json.mkObj [("execution_state", .str execution)])
   if status == "paused" && truthy gate then
     state := state.mergeObj (Json.mkObj ([("occurrence_id", .str place)]
-      ++ reviewsOf run workflow (stepTail (text (get gate "step_id"))) (!holder.isEmpty)))
+      ++ reviewsOf run workflow (stepName (text (get gate "step_id"))) (!holder.isEmpty)))
     if get gate "step_id" == .str "clarify" then
       gate := gate.mergeObj (Json.mkObj [("message", .str (text (← needed gate "message") ++
         " Resolve ambiguity autonomously, with your best judgement, from existing evidence; do not invoke interactive questioning."))])
