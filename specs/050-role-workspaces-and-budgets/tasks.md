@@ -21,8 +21,8 @@ Budget: 4h
     acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_foreign_prerequisite_waits_until_published \\\n    test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first \\\n    test_unknown_foreign_prerequisite_waits_and_is_named \\\n    test_foreign_prerequisite_without_network \\\n    test_invalid_prerequisite_stops_task_publication; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe word `OK` is printed five times. In a clone of `lean-cas-dsl-leaf-contracts` at `main`, `speckit-flow bind` on a new run for feature 002 binds a unit or names an unpublished prerequisite in the form above, and does not print `local providers`."
 
 ## Milestone v1.1a: Used hours are measured and an overrun leads to replanning
-Deliverable: A command that prints the planned and used hours of every milestone and running task of several checkouts, a refusal of further work in a milestone that passed its sum, and a timer that reports both.
-Inspect: speckit-flow budget ~/ws/*/* prints one row for each milestone and each bound unit; git log -1 --format=%B of a landed unit shows its Spec-Kit-Budget trailer; systemctl --user list-timers budget-watch.timer shows the next run. A person sees from the planned and the used hours which milestone must be split or replanned
+Deliverable: A command that prints the planned and used hours of every milestone and every planned unit across the selected checkouts, a refusal of further work in a milestone that passed its sum, and a timer that reports both.
+Inspect: speckit-flow budget ~/ws/*/* prints one row for every milestone, including untouched ones, and every planned unit, whether unbound, released, bound or landed. For a landed unit, git log -1 --format=%B shows its Spec-Kit-Budget trailer. The output of systemctl --user list-timers budget-watch.timer shows the next run. A person sees from the planned and the used hours which milestone must be split or replanned
 Acceptance: just _accept-050-v1-1a
 
 ### Unit 8: T010

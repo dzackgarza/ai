@@ -93,11 +93,83 @@ The integration role materializes a role's working area with one command and sta
 
 #### Role boundaries
 
-The [role contract](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/specs/001-categorical-research-language/architecture/roles.md#L10-L30) and the literal `roles.toml` in [T004](records/v1.1.md#t004-materialize-the-working-area-of-each-role-from-one-table) govern these views. A path has to match an allow pattern and escape every denial, unless explicitly excepted. Without a write table the checkout is read-only.
+The [role contract](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/specs/001-categorical-research-language/architecture/roles.md#L10-L30) defines the work of each role. The following table specifies the checkout patterns, write permissions and key names. A path is allowed when it matches `allow` and does not match `deny`, or matches `except`. A checkout without a write table is read-only.
 
-- Formalization writes the formal repository and contract writes the contract repository. Leaf writes the leaves repository. Its contract view is read-only and limited to the API, claims, Python, scenarios and README. It may receive the pinned `cas-peer` executable.
-- Test has no kernel sources. It writes the corpus, its named generators and checks, and the justfile. It may receive the built reader. Core writes the kernel, Lake inputs, toolchain, leaf pin and justfile. It receives built leaves and has no tests checkout.
-- Integration combines the six repositories. It leaves the kernel, tests, formal library, contract library and backends to their owners. Its one test exception is `tests/green.txt`. All roles see the catalogue read-only.
+```toml
+owner = "dzackgarza"
+
+[catalogue]
+repository = "lean-categories"
+path = "specs/012-category-interfaces/items"
+
+# Role of a commit that completes no task, and of a task without a record.
+[default_role]
+cas-dsl = "integration"
+lean-categories = "formalization"
+lean-cas-dsl-leaf-contracts = "contract"
+lean-cas-dsl-leaves = "leaf"
+
+[roles.formalization]
+key = "lean-categories-formalization"
+checkouts = { lean-categories = ["/*"] }
+[roles.formalization.write.lean-categories]
+allow = ["**"]
+deny = []
+
+[roles.contract]
+key = "lean-cas-dsl-leaf-contracts-contract"
+checkouts = { lean-cas-dsl-leaf-contracts = ["/*"] }
+[roles.contract.write.lean-cas-dsl-leaf-contracts]
+allow = ["**"]
+deny = []
+
+[roles.leaf]
+key = "lean-cas-dsl-leaves-leaf"
+checkouts = { lean-cas-dsl-leaves = ["/*"], lean-cas-dsl-leaf-contracts = ["/api/", "/docs/claims.md", "/python/", "/tests/scenarios/", "/README.md"] }
+[roles.leaf.write.lean-cas-dsl-leaves]
+allow = ["**"]
+deny = []
+
+[roles.test]
+key = "cas-dsl-test"
+checkouts = { cas-dsl = ["/*", "!/CasElaborator/", "!/CasElaborator.lean"] }
+[roles.test.write.cas-dsl]
+allow = ["tests/**", "scripts/suite_generate.py", "scripts/SuiteValues.lean", "scripts/check_corpus.py", "scripts/run_corpus.py", "scripts/compare_audit.py", "justfile"]
+deny = []
+
+[roles.core]
+key = "cas-dsl-core"
+checkouts = { cas-dsl = ["/*", "!/tests/"] }
+suite_rows = true
+[roles.core.write.cas-dsl]
+allow = ["CasElaborator.lean", "CasElaborator/**", "lakefile.lean", "lake-manifest.json", "lean-toolchain", "leaves.pin", "justfile"]
+deny = []
+
+[roles.integration]
+key = ""
+checkouts = { cas-dsl = ["/*"], lean-categories = ["/*"], lean-cas-dsl-leaf-contracts = ["/*"], lean-cas-dsl-leaves = ["/*"], ai = ["/*"], ai-review-ci = ["/*"] }
+[roles.integration.write.cas-dsl]
+allow = ["**"]
+deny = ["CasElaborator.lean", "CasElaborator/**", "tests/**"]
+except = ["tests/green.txt"]
+[roles.integration.write.lean-categories]
+allow = ["**"]
+deny = ["LeanCategories/**"]
+[roles.integration.write.lean-cas-dsl-leaf-contracts]
+allow = ["**"]
+deny = ["CasContract/**"]
+[roles.integration.write.lean-cas-dsl-leaves]
+allow = ["**"]
+deny = ["backends/**"]
+[roles.integration.write.ai]
+allow = ["**"]
+deny = []
+[roles.integration.write.ai-review-ci]
+allow = ["**"]
+deny = []
+```
+
+Every role sees the catalogue read-only. Leaf may receive the pinned `cas-peer` executable. Test may receive the built reader. Core receives built leaves.
 
 The published examples explicitly assigned to core by the role contract are the only suite inputs in that view. T004 selects them from the suite tag under `.suite/` for the [corpus caller](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/specs/001-categorical-research-language/records/v1.2.md#L105-L107). Keep the full acceptance run and hidden evaluator outside the worker view. A sparse checkout alone cannot enforce [the evaluator boundary](../024-evaluator-workspace-boundary/spec.md). The independent run restores the tagged suite in [its own checkout](https://github.com/dzackgarza/cas-dsl/blob/618af73de11c818457d2d49fb503768ff6b8e537/specs/001-categorical-research-language/architecture/protection-and-audit.md#L103-L120).
 
@@ -133,7 +205,7 @@ Each worker pushes with a deploy key for its own repository. Rulesets refuse a f
 
 - **FR-001**: The used hours of a bound unit MUST be the time since binding, minus the intervals in which its run was blocked, minus the idle intervals that a `speckit-flow` command observed. An idle interval begins at the last activity when the next inspection finds at least 60 minutes without a change to the inputs listed under Reading one unit during work.
 - **FR-002**: The commit of a unit that has a budget MUST carry the trailer `Spec-Kit-Budget: <milestone> <used>h/<planned>h`, with one decimal for the used hours.
-- **FR-003**: `speckit-flow bind` MUST refuse a unit of a milestone whose landed and running units have used more hours than the sum of its budgets. The refusal MUST name the milestone, both numbers and the command that starts the replanning.
+- **FR-003**: `speckit-flow bind` MUST refuse a unit of a milestone when its total used hours exceed the sum of its budgets. Count each landed unit by its trailer, each bound unit by its earlier hours and current active time, and each unbound unit by its releases. Count each interval once. The refusal MUST name the milestone, both numbers and the command that starts the replanning.
 - **FR-004**: `speckit-flow budget [CHECKOUT ...]` MUST show all planned units by their task IDs and all milestones including untouched, released, bound and finished work. The tab-separated columns in order are `milestone`, `unit`, `checkout`, `planned`, `used`, `state`. Group by milestone number across checkouts, ignoring trailing letters. Each milestone follows its units. Mark any overrun, even of a completed part. Exit 1 for an overrun or an idle unit and 0 otherwise.
 - **FR-005**: The owner’s timer MUST run every 30 minutes. Post a unit finding once on the owning run or task-list issue. For an aggregate notify each issue owning an overrun part once. Deduplicate by marker within each issue. A finished overrun still triggers notification. Only an unfinished overrun permits replanning.
 - **FR-006**: `roles.py` MUST materialize and check the working area of each of the six roles from one table, `roles.toml`.

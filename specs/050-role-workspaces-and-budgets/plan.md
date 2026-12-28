@@ -54,7 +54,7 @@ At an overrun the unfinished units keep their tasks and acceptance, and the plan
 
 ### Roles (T004, T005)
 
-`roles.toml` is the only table. Its text is in the record of T004. The six role instructions are Markdown files in `docs/roles/`, one for each role. A repository that has a more specific `docs/roles/<role>.md` for a role that works in it takes precedence. `roles.py` copies the right one to `ROLE.md` of the working area.
+`roles.toml` is the only table. T004 copies its [exact contents](spec.md#role-boundaries) from the specification. The six role instructions are Markdown files in `docs/roles/`, one for each role. A repository that has a more specific `docs/roles/<role>.md` for a role that works in it takes precedence. `roles.py` copies the right one to `ROLE.md` of the working area.
 
 A role receives another component as a built program or package and never as source: the leaf role `cas-peer`, the test role `cas-elaborator`, the core role the compiled leaf package that `just leaves` of cas-dsl writes.
 
