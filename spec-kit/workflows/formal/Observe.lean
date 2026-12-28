@@ -97,12 +97,33 @@ private def hereEnd (command : String) : Option String := do
   guard (!tag.isEmpty && tag.toList.all (fun c => c.isAlphanum || c == '_'))
   return tag
 
+/-- A backslash can continue a prompt into a compound command. Let the same shell that
+runs it locate the end of that command, without executing the acceptance during planning. -/
+private def continues (command : String) : IO Bool := do
+  if ((command.toList.reverse.takeWhile (· == '\\')).length % 2) == 1 then return true
+  let parsed ← IO.Process.output {
+    cmd := "bash"
+    args := #["--noprofile", "--norc", "-n", "-c", command]
+    env := #[("LC_ALL", some "C"), ("BASH_ENV", none)] }
+  if parsed.exitCode == 0 then return false
+  if parsed.stderr.contains "unexpected end of file" then return true
+  throw (IO.userError parsed.stderr)
+
 /-- Keep input, including blank lines and literal prompts, in the command that reads it.
 Only the lines after its closing delimiter describe the expected output. -/
-private def consoleBlock (block : String) : Except String (List Demand) := do
+private def consoleBlock (block : String) : IO (List Demand) := do
   let mut found : List Demand := []
   let mut pending := none
+  let mut continued := false
   for line in block.splitOn "\n" do
+    if continued then
+      let last :: earlier := found | throw (IO.userError "Missing console prompt.")
+      if line.startsWith "$ " then throw (IO.userError "A continued command ends before the next prompt.")
+      let whole := last.command ++ "\n" ++ line
+      found := { last with command := whole } :: earlier
+      pending := hereEnd whole
+      continued ← if pending.isSome then pure false else continues whole
+      continue
     match pending, found with
     | some tag, last :: earlier =>
       found := { last with command := last.command ++ "\n" ++ line } :: earlier
@@ -111,13 +132,15 @@ private def consoleBlock (block : String) : Except String (List Demand) := do
       if let some command := after "$ " line then
         found := ⟨command, []⟩ :: found
         pending := hereEnd command
+        if command.endsWith "\\" then continued ← continues command
       else if let last :: earlier := found then
         found := { last with expected := last.expected ++ [line] } :: earlier
-  if let some tag := pending then throw s!"A console here-document has no closing {tag} line."
+  if let some tag := pending then throw (IO.userError s!"A console here-document has no closing {tag} line.")
+  if continued then throw (IO.userError "Incomplete continued console command.")
   return found.reverse
 
 /-- The commands in the `console` blocks of an acceptance, one list for each block. -/
-def demands (acceptance : String) : Except String (List (List Demand)) :=
+def demands (acceptance : String) : IO (List (List Demand)) :=
   ((acceptance.splitOn "```console\n").drop 1).mapM fun rest =>
     consoleBlock ((rest.splitOn "\n```").headD "")
 
@@ -342,7 +365,7 @@ def accepted (run : String) : IO Json := do
   let list ← plannedList binding
   let mut seen : List (String × Json) := []
   for task in Reap.names (get binding "tasks") do
-    let blocks ← IO.ofExcept (acceptanceOf list task >>= demands)
+    let blocks ← demands (← IO.ofExcept (acceptanceOf list task))
     for block in blocks do
       for (demand, code, printed) in block.zip (← performed block) do
         IO.eprintln s!"$ {demand.command}\n{"\n".intercalate printed}\nexit status {code}"
@@ -356,9 +379,9 @@ def accepted (run : String) : IO Json := do
   return Json.mkObj [("accepted", Json.mkObj seen), ("corrected", corrected)]
 
 /-- A command that reads `HEAD` cannot be part of an acceptance: the unit is examined before its commit. -/
-def early (list : String) : Except String (List String) := do
+def early (list : String) : IO (List String) := do
   let values := (lines list).filterMap fun line => after "acceptance = " (strip line)
-  let blocks ← values.mapM fun value => Json.parse value >>= fun raw => demands (text raw)
+  let blocks ← values.mapM fun value => do demands (text (← IO.ofExcept (Json.parse value)))
   return blocks.flatten.flatten.filterMap fun demand =>
     if (demand.command.splitOn "HEAD").length > 1 then some demand.command else none
 
@@ -366,7 +389,7 @@ def early (list : String) : Except String (List String) := do
 def planned (run : String) : IO Json := do
   let path ← taskList run (← stateOf run) none
   let list ← if (← destination).isSome then git ["show", "HEAD:" ++ path] else IO.FS.readFile path
-  let found ← IO.ofExcept (early list)
+  let found ← early list
   if !found.isEmpty then
     throw (IO.userError (s!"{path}: these commands of an acceptance read HEAD, but the unit is examined before its "
       ++ "commit, when HEAD does not hold it. Read the index (git diff --cached, git show :PATH) or the files instead:\n"
