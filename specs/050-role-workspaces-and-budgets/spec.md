@@ -55,6 +55,16 @@ A sparse checkout prevents accidental reading. It does not make a public file un
 
 A coordinator runs one command and sees, for each open task and each milestone, the planned and used hours and whether something needs replanning.
 
+#### Reading one unit during work
+
+The worker binds the unit and uses `speckit-flow next RUN` to see its used hours. Earlier work on the same tasks that the run released for replanning still counts. Compare the elapsed work with the planned hours **before** rounding. At the limit the unit is still within budget. Above it, `over_budget` gives `used_hours`, `budget_hours` and the result `task_too_large`. For example, three hours of uninterrupted work on a two-hour unit give 3.0 used hours and that result. A worker never enters hours by hand.
+
+At a gate or a failed step the worker can record an external dependency with `speckit-flow block`. The reading stays fixed until `unblock`. If a command observes an hour without activity, the pause begins at the last activity. For example, one hour of work followed by four hours away gives one used hour. Repeating the inspection leaves the reading and the start of the pause unchanged. A later change ends the pause at that change. A block during observed inactivity keeps the original start, and only `unblock` ends that pause.
+
+Activity means the latest of binding, changes to the run's `state.json`, `commit-message.txt` and `commit-paths.txt`, changes to the Git index and modification times of existing changed or untracked files reported by Git. Looking at the run must itself leave these times alone. Both `next` and the [lane listing](../../spec-kit/workflows/formal/SpeckitLanes.lean) show `idle_since` in the lane's timestamp format while an idle pause is open. The existing lane state retains its meaning. A gap no command observed counts as work. This rule avoids reconstructing a history from later file times or requiring a second timekeeping service.
+
+After landing, the planner can read the [Git trailers](https://git-scm.com/docs/git-interpret-trailers#Documentation/git-interpret-trailers.txt---parse) in another checkout. The budget follows the task identity, as in `Spec-Kit-Budget: v1.1 1.5h/2h`. The run's unit record gives the same milestone, used hours and budget hours, including when it recovers an already delivered commit. A unit without a budget keeps its existing record and carries no budget trailer.
+
 **Independent Test**: In a temporary repository with a two-unit milestone, bind a unit, move its recorded times, and read `speckit-flow budget`.
 
 **Acceptance Scenarios**:
