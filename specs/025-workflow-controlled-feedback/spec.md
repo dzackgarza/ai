@@ -35,7 +35,13 @@ Readers without that access can inspect the public artifacts.
 Keep private transcripts, credentials and account identifiers out of the study.
 
 For each case give the actor, starting revision, operation, candidate,
-archive locator and public artifact. Give the elapsed duration with its unit
+archive locator and public artifact. For a real task put the exact case,
+executable assertions, inputs and allowed side effects fixed before coding
+beside what actually ran and the effects it produced. Include signed-in
+operations and retries. Identify the evidence for permission separately
+from the evidence for each effect. Missing evidence proves neither
+permission nor the absence of an effect.
+Give the elapsed duration with its unit
 and clock source separately from the exit status, assertion result and
 caller-visible outcome. A timeout limit alone supplies no elapsed time.
 For a failure and a retry, cite each run and give its exact selector and
@@ -66,7 +72,11 @@ T007 compares each scenario below separately with its starting case.
 Record who could enter implementation, run or change a check and correct
 a defect. Identify the inputs actually checked, the feedback returned,
 the bytes delivered or refused, surviving local changes and the effects
-of reuse or invalidation. Where the provider refused an operation, compare
+of reuse or invalidation. Compare the case, executable assertions, inputs
+and side effects fixed before coding in T003 with the actual case,
+assertions, inputs and observed effects on each attempt. Include signed-in
+operations, even when permission existed and the provider refused.
+Where the provider refused an operation, compare
 the unfinished work and the original success criterion before and after
 the refusal. Mark a missing observation explicitly. Compare selectors and actual cases on each side
 of a correction. A shared task identifier cannot establish that the same
@@ -146,7 +156,7 @@ A later stage reuses a result when the plan allows it and no relevant input chan
 
 ## Requirements
 
-- **FR-001**: Planning and the independent test author MUST establish, before the first implementation edit, the executable acceptance of each task: the assertions, the fixtures, the scope of each selector, the hook conditions, the inputs that make retained evidence valid, and the checks at each boundary.
+- **FR-001**: Planning and the independent test author MUST establish, before the first implementation edit, the executable acceptance of each task: the exact case, allowed side effects, executable assertions, the fixtures, the scope of each selector, the hook conditions, the inputs that make retained evidence valid, and the checks at each boundary.
 - **FR-002**: A task that leaves its own acceptance setup to the implementer MUST NOT enter implementation on that basis.
 - **FR-003**: Advancing the native workflow MUST automatically produce the feedback appropriate to the bound task, with the necessary preparation, builds, suites, lints, live checks and delivery checks at their assigned boundaries. The implementer needs no manual sequence of commands. A preparation failure before any assertion MUST leave the regression unproved and prevent delivery.
 - **FR-004**: All implementation feedback, including a focused check, MUST originate in an authorized attempt to advance the native Spec Kit task. The workflow owns the commit attempt, which invokes the Git hook and the standardized and repository-specific `test-commit` recipes.
@@ -159,7 +169,7 @@ A later stage reuses a result when the plan allows it and no relevant input chan
 - **FR-011**: Valid evidence MUST be reused where the plan allows it, and it MUST become invalid after a relevant input changes. Required independent checks stay. An external side effect is not repeated only to reproduce a result for another stage.
 - **FR-012**: A signed-in action MUST stay within its existing authorization. On provider refusal the workflow MUST preserve the incomplete work and leave the original success criterion unchanged.
 - **FR-013**: The shared instructions, the runbook and the workflow definitions MUST state the rule of FR-004 with no manual exception.
-- **FR-014**: Each remediation MUST come from a traceable observed failure or inefficiency (#109). The original transcripts are analyzed and corroborated with the actual work, artifacts and outcomes. T001 records the baseline in `research.md` as specified in [the case comparison](#how-to-compare-the-original-cases). T007 records the new observations in the same file. Effectiveness is evaluated against the motivating cases and comparable actual work. Measured outcomes are distinguished from hypotheses.
+- **FR-014**: Each remediation MUST come from a traceable observed failure or inefficiency (#109). The original transcripts are analyzed and corroborated with the actual work, artifacts and outcomes. T001 records the baseline in `research.md` as specified in [the case comparison](#how-to-compare-the-original-cases). T007 records the new observations in the same file. Both records MUST compare the authorized and observed side effects of the real task, including signed-in operations. Effectiveness is evaluated against the motivating cases and comparable actual work. Measured outcomes are distinguished from hypotheses.
 
 ## Success Criteria
 
