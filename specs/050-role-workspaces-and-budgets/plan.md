@@ -42,9 +42,9 @@ Three pushes. `v1.1p` lets a task wait for a published task of another repositor
 | `stopped: {since, by}` | the open pause. `by` is `blocked` after `speckit-flow block`, and `idle` when a `speckit-flow` command that reads the run finds the last activity at least 60 minutes old. |
 | `paused` | the seconds of all closed pauses. `unblock` closes a `blocked` pause; the next command that finds later activity closes an `idle` one at the time of that activity. |
 
-The last activity is the newest of: `bound_at`; the modification times of `state.json`, `commit-message.txt` and `commit-paths.txt` of the run; the modification time of the Git index; the modification times of the changed and untracked files that `git --no-optional-locks status --porcelain -z` lists. One pure function `Clock.used` in `Stage.lean` computes the hours, and every command calls it. A gap that no command saw counts as work. The timer of T007 looks every 30 minutes, so only gaps shorter than 90 minutes can stay unseen.
+An absent `paused` counts as zero seconds and an absent `stopped` leaves the clock running. `Clock.observe` uses the newest of `bound_at`, changes to the run's `state.json`, `commit-message.txt` and `commit-paths.txt`, changes to the index and modification times of existing files reported by `git --no-optional-locks status --porcelain -z --untracked-files=all`. A gap whose last-activity time is superseded before inspection counts as work. Blocking during an idle pause preserves its start and changes its reason. Only unblocking closes a blocked pause.
 
-An idle run is shown by the additional field `idle_since`. The field `state` of the lane index keeps its values, because the cycle programs compare them.
+`SpeckitStart.describe` supplies `next` and `list`. `SpeckitLanes.lane` supplies `lanes` and `lanes.json`. Both expose `idle_since` only during an idle pause. The existing lane state keeps its meaning for cycle programs. Compute current hours with `Clock.used` and add any earlier hours once before comparing to the budget or recording the total. An overrun shows the two components separately.
 
 ### Milestone sum (T009)
 
