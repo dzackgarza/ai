@@ -99,7 +99,7 @@ class ObservedClaimsTest(unittest.TestCase):
         self.git("push", "-q", "origin", "main")
         self.assertEqual(self.observe("published").returncode, 0)
 
-    def bound(self, acceptance):
+    def bind(self, acceptance):
         (self.work / FEATURE / "tasks.md").write_text(
             "# Work unit [#7](https://github.com/dzackgarza/fixture/issues/7)\n"
             "### Unit 1: T001, T002\nPaths: made.txt\n"
@@ -110,6 +110,9 @@ class ObservedClaimsTest(unittest.TestCase):
         run = self.work / ".specify/workflows/runs" / RUN
         binding = {"unit": "1", "tasks": ["T001", "T002"], "feature": FEATURE, "base_sha": "HEAD"}
         (run / "binding.json").write_text(json.dumps(binding))
+
+    def bound(self, acceptance):
+        self.bind(acceptance)
         return self.observe("accepted")
 
     def test_the_acceptance_of_the_plan_is_carried_out(self):
@@ -214,15 +217,49 @@ class ObservedClaimsTest(unittest.TestCase):
         seen = self.observe("accepted")
         self.assertEqual(json.loads(seen.stdout)["corrected"]["command"], "grep -q green made.txt", seen.stderr)
 
-    def test_a_plan_whose_acceptance_reads_the_commit_is_refused(self):
-        self.bound("```console\n$ git show :made.txt\n```\nHEAD moves.")
+    def plan_feature(self):
         record = self.work / ".specify/workflows/runs" / RUN / "state.json"
         state = json.loads(record.read_text())
         state["step_results"] = {"intake": {"output": {"choice": "feature"}}}
         record.write_text(json.dumps(state))
+
+    def test_a_plan_whose_acceptance_reads_the_commit_is_refused(self):
+        self.plan_feature()
+        self.bound("```console\n$ git show :made.txt\n```\nHEAD moves.")
         self.assertEqual(self.observe("planned").returncode, 0, self.observe("planned").stderr)
         self.bound("```console\n$ git diff --stat HEAD~1\n```")
         self.assertIn("git diff --stat HEAD~1", self.observe("planned").stderr)
+
+    def test_planning_distinguishes_a_temporary_git_revision_from_the_unit(self):
+        self.plan_feature()
+        fixture = '''```console
+$ python3 - <<'PY'
+from pathlib import Path
+import subprocess, tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    repo = Path(tmp) / "peer"
+    cmd = ["git", "-C", str(repo), "-c", "user.name=test", "-c", "user.email=t@example.org"]
+    repo.mkdir()
+    for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "peer"]):
+        subprocess.run([*cmd, *args], check=True)
+    oid = subprocess.run([*cmd, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout
+    assert oid.strip()
+PY
+```'''
+        ran = self.bound(fixture)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        plan = self.observe("planned")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        for unsafe in (
+            fixture.replace('Path(tmp) / "peer"', 'Path(".")'),
+            fixture.replace('str(repo)', '"."'),
+            fixture.replace('    oid =', '    cmd = ["git"]\n    oid ='),
+            fixture.replace('    assert oid.strip()', '    subprocess.run(["git", "show", "HEAD:made.txt"])'),
+            fixture.replace('    assert oid.strip()', '    subprocess.run(["git", "-C", ".", "rev-parse", "HEAD"])'),
+        ):
+            with self.subTest(unsafe=unsafe):
+                self.bind(unsafe)
+                self.assertIn("read HEAD", self.observe("planned").stderr)
 
     def test_a_split_task_continues_only_on_the_published_split_of_a_finished_decomposition(self):
         runs = self.work / ".specify/workflows/runs"
