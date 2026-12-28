@@ -256,9 +256,12 @@ to planning. Neither budget grows during execution.
 For existing delivery, read `budget_trailer` from `speckit-flow next RUN_ID`
 immediately before committing a budgeted unit. Pass that line to Git with
 `--trailer "$budget_trailer"` after the task trailer. Native delivery adds it
-automatically. When a delivered commit has no budget trailer, recovery uses
-its committer time and the pauses and earlier work in the original binding.
-It writes one row with the original revision and leaves the commit intact.
+automatically. For new bindings a missing or mismatched line stops delivery
+before the ledger changes. The binding stays in place. Correct the worker
+commit before publication. For a binding made before the trailer requirement,
+recovery of a commit without that line uses the earlier of the committer time
+and the start of an open pause. It deducts closed pauses and includes earlier
+work once, leaving the original revision intact.
 
 #### Publication of a unit
 

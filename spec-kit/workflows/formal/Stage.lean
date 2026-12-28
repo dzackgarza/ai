@@ -1145,6 +1145,19 @@ structure Clock where
 def Clock.used (c : Clock) (now : Int) : Int :=
   (c.stopped.map Prod.fst).getD now - c.bound - c.paused
 
+def Clock.usageAt (c : Clock) (commit : Int) : Int :=
+  let finish := min commit ((c.stopped.map Prod.fst).getD commit)
+  max 0 (finish - c.bound - c.paused)
+
+theorem Clock.usage_active (c : Clock) (t : Int) (h : c.stopped = none) :
+    c.usageAt t = max 0 (c.used t) := by
+  simp [usageAt, used, h]
+
+theorem Clock.usage_stopped (c : Clock) (t since : Int) (byWhom : String)
+    (h : c.stopped = some (since, byWhom)) (before : since ≤ t) :
+    c.usageAt t = max 0 (c.used since) := by
+  simp [usageAt, used, h, Int.min_eq_right before]
+
 def Clock.stop (c : Clock) (now : Int) (reason : String) : Clock :=
   { c with stopped := some ((c.stopped.map Prod.fst).getD now, reason) }
 
@@ -1478,28 +1491,34 @@ def Clock.observe (run : String) (action : String := "") : IO Unit := do
     else lastActivity run c.bound
   if let some next := c.transition now last action then next.save path binding
 
-def budgetTrailer (budget : Json) (now : Int) : Option String := do
+private def budgetLine (budget : Json) (tenths : Int) : Option String := do
   let .num ⟨limit, places⟩ := get budget "hours" | none
-  let tenths := Clock.tenths (Clock.totalMillis budget now)
   let planned := Hours.shown ⟨limit.toNat, places⟩
   return s!"Spec-Kit-Budget: {text (get budget "milestone")} {tenths / 10}.{tenths % 10}h/{planned}h"
+
+def budgetTrailer (budget : Json) (now : Int) : Option String :=
+  budgetLine budget (Clock.tenths (Clock.totalMillis budget now))
 
 private def landedHours (binding revision : Json) : IO (List (String × Json)) := do
   let budget := get binding "budget"
   if !truthy budget then return []
   let value ← git ["show", "-s", "--format=%(trailers:key=Spec-Kit-Budget,valueonly)", text revision]
   if value.isEmpty then
+    if get budget "trailer_required" == .bool true then
+      throw (IO.userError "Missing Spec-Kit-Budget: use the budget_trailer from speckit-flow next.")
     let stamp ← git ["show", "-s", "--format=%ct", text revision]
     let some seconds := stamp.toInt? | throw (IO.userError s!"Invalid commit time: {stamp}")
-    let c := Clock.read budget
-    let elapsed := min (c.used (seconds * 1000)) (seconds * 1000 - c.bound - c.paused)
-    let used := Clock.tenths (max 0 elapsed + Clock.millis (get budget "earlier_hours") 3600000)
+    let elapsed := (Clock.read budget).usageAt (seconds * 1000)
+    let used := Clock.tenths (elapsed + Clock.millis (get budget "earlier_hours") 3600000)
     return [("milestone", get budget "milestone"), ("used_hours", .num ⟨used, 1⟩),
       ("budget_hours", get budget "hours")]
   let [milestone, fraction] := value.splitOn " " | throw (IO.userError s!"Invalid budget trailer: {value}")
   let [used, planned] := fraction.splitOn "h/" | throw (IO.userError s!"Invalid budget hours: {value}")
   let hours ← IO.ofExcept (Json.parse used)
   let some limit := budgeted ("Budget: " ++ planned) | throw (IO.userError s!"Invalid budget: {planned}")
+  let tenths := Clock.millis hours 10
+  if tenths < 0 || budgetLine budget tenths != some ("Spec-Kit-Budget: " ++ value) then
+    throw (IO.userError s!"Spec-Kit-Budget: {value} does not match the bound unit.")
   return [("milestone", .str milestone), ("used_hours", hours), ("budget_hours", limit.json)]
 
 def completedCommits (run : String) : IO Nat := do
@@ -1522,12 +1541,13 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
     | .ledger =>
       let revision := get payload.result "commit"
       if !((← landedUnits run).any fun row => get row "sha" == revision) then
+        let hours ← landedHours payload.binding revision
         let ledger ← IO.FS.Handle.mk (directory / "units.jsonl") .append
         let scope := if Reap.has payload.binding "derived_scope" then
           [("derived_scope", get payload.binding "derived_scope")] else []
         ledger.putStr (dumps (Json.mkObj ([("unit", get payload.binding "unit"), ("tasks", get payload.binding "tasks"),
           ("sha", revision), ("completed_commits", toJson (← completedCommits run))] ++ scope
-          ++ (← landedHours payload.binding revision))) ++ "\n")
+          ++ hours)) ++ "\n")
         ledger.flush
     | .event =>
       let stamp ← Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u"]
@@ -2027,7 +2047,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let stated ← IO.ofExcept (plannedBudget content name)
   let earlier ← earlierHours run tasks
   let budget ← if stated.isEmpty then pure [] else
-    pure [("budget", Json.mkObj (stated ++ [("bound_at", .num ⟨← Reap.clock, 3⟩)]
+    pure [("budget", Json.mkObj (stated ++ [("bound_at", .num ⟨← Reap.clock, 3⟩), ("trailer_required", .bool true)]
       ++ if earlier.mantissa == 0 then [] else [("earlier_hours", .num earlier)]))]
   let held := if back && !derived.isEmpty then [("derived_scope", toJson derived)] else []
   if let some remote ← destination then

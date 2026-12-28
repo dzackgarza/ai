@@ -102,7 +102,6 @@ owner = "dzackgarza"
 repository = "lean-categories"
 path = "specs/012-category-interfaces/items"
 
-# Role of a commit that completes no task, and of a task without a record.
 [default_role]
 cas-dsl = "integration"
 lean-categories = "formalization"

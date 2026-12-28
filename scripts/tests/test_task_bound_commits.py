@@ -3655,23 +3655,63 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("merge-base", "--is-ancestor", second, "FETCH_HEAD")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
 
-    def test_existing_delivery_recovers_hours_from_commit_time(self):
-        self.git("config", "speckit.nativeGit", "false")
-        run = self.budget_run(2)
-        _, state = self.flow("next", run.name)
-        binding = json.loads((run / "binding.json").read_text())
-        budget = binding["budget"]
-        budget.update(paused=900, earlier_hours=0.5)
-        (run / "binding.json").write_text(json.dumps(binding) + "\n")
+    def commit_worker_delivery(self, trailer=None):
         tasks = self.workspace / "specs/001-fixture/tasks.md"
         tasks.write_text(tasks.read_text().replace("- [ ] T001", "- [X] T001"))
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("first\n")
         self.git("add", str(tasks), "first/a.txt")
-        self.env["GIT_COMMITTER_DATE"] = f"@{int(budget['bound_at']) + 4500} +0000"
-        self.git("commit", "-qm", "T001 Write first/a.txt")
-        del self.env["GIT_COMMITTER_DATE"]
-        landed = self.git("rev-parse", "HEAD")
+        args = ["commit", "-qm", "T001 Write first/a.txt"]
+        if trailer:
+            args.extend(["--trailer", trailer])
+        self.git(*args)
+        return self.git("rev-parse", "HEAD")
+
+    def test_bound_existing_delivery_requires_budget_trailer(self):
+        self.git("config", "speckit.nativeGit", "false")
+        run = self.budget_run(2)
+        _, state = self.flow("next", run.name)
+        landed = self.commit_worker_delivery()
+        result, _ = self.flow("advance", run.name, state["occurrence_id"], "task_done")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Spec-Kit-Budget:", result.stdout + result.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD"), landed)
+        self.assertTrue((run / "binding.json").is_file())
+        self.assertFalse((run / "units.jsonl").exists())
+
+    def test_existing_delivery_with_trailer_keeps_hours(self):
+        self.git("config", "speckit.nativeGit", "false")
+        run = self.budget_run(2)
+        _, state = self.flow("next", run.name)
+        trailer = state["budget_trailer"]
+        self.assertEqual(trailer, "Spec-Kit-Budget: v1.1 2.0h/2h")
+        landed = self.commit_worker_delivery(trailer)
+        self.assertIn(trailer, self.git("show", "-s", "--format=%B", landed))
+        result, _ = self.flow("advance", run.name, state["occurrence_id"], "task_done")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads((run / "units.jsonl").read_text()), {
+            "unit": "1", "tasks": ["T001"], "sha": landed, "completed_commits": 0,
+            "milestone": "v1.1", "used_hours": 2.0, "budget_hours": 2,
+        })
+
+    def check_legacy_delivery(self, blocked):
+        self.git("config", "speckit.nativeGit", "false")
+        run = self.budget_run(2)
+        _, state = self.flow("next", run.name)
+        path = run / "binding.json"
+        binding = json.loads(path.read_text())
+        budget = binding["budget"]
+        budget.pop("trailer_required")
+        budget.update(paused=900, earlier_hours=0.5)
+        stop = int(budget["bound_at"]) + 4500
+        if blocked:
+            budget["stopped"] = {"since": stop, "by": "blocked"}
+        path.write_text(json.dumps(binding) + "\n")
+        self.env["GIT_COMMITTER_DATE"] = f"@{stop + (1800 if blocked else 0)} +0000"
+        try:
+            landed = self.commit_worker_delivery()
+        finally:
+            del self.env["GIT_COMMITTER_DATE"]
         self.assertNotIn("Spec-Kit-Budget:", self.git("show", "-s", "--format=%B", landed))
         result, _ = self.flow("advance", run.name, state["occurrence_id"], "task_done")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -3683,6 +3723,12 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.assertFalse((run / "binding.json").exists())
         self.assertEqual(state["budget_trailer"], "Spec-Kit-Budget: v1.1 2.0h/2h")
+
+    def test_existing_delivery_recovers_hours_from_commit_time(self):
+        self.check_legacy_delivery(blocked=False)
+
+    def test_legacy_delivery_during_open_pause(self):
+        self.check_legacy_delivery(blocked=True)
 
     def test_existing_delivery_records_each_unit_that_the_worker_committed(self):
         self.git("config", "speckit.nativeGit", "false")

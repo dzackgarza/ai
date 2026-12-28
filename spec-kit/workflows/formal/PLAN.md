@@ -156,6 +156,8 @@ Acceptance for each program of phase 5:
 ## Git stage port
 
 A unit can pause while it waits for a dependency or for its worker.
+The old `hoursSince` counted all time since binding. It now converts
+`Clock.used` to hours. `earlierHours` accounts for earlier attempts.
 `Clock.read` reconstructs `Stage.Clock` from the binding. `Clock.millis`
 converts decimal seconds or hours to milliseconds. `Clock.used` deducts
 closed pauses from the time between binding and the current instant or the
@@ -167,19 +169,28 @@ independent of the present time. `Clock.stop` preserves the first stop time.
 `statusPaths` reads both names of a Git rename or copy. `lastActivity` takes
 the latest evidence from the run, index and changed files. Under
 `SpeckitLanes.locked`, `Clock.observe` reads that evidence before the command
-can overwrite it. `Clock.transition` decides whether to write a change and
-`Clock.save` updates the binding. `Clock.idle_threshold` proves the hour
+can overwrite it. `SpeckitMain.step` handles command admission, evidence
+and workflow state for block and unblock. It calls `Clock.observe` with
+the command. That IO function skips the activity scan for an explicit block
+or an already blocked clock. It passes the sampled times and command to
+`Clock.transition`, which decides the change. `Clock.save` writes it. `Clock.idle_threshold` proves the hour
 threshold for an active clock. `Clock.idle_resume` proves that only later
 activity closes an idle pause and the interval ends at that activity.
 `Clock.block_start` proves promotion retains the original stop time.
 `Clock.block_resume` proves that only explicit unblock restarts a blocked unit.
 
 `Clock.totalMillis` adds earlier work once. `Clock.tenths` rounds to tenths
-of an hour. `budgetTrailer` supplies the same line to `commitUnit` and to
-workers using existing delivery. `landedHours` reads the line for
-`performWrites`. For an older commit without the line it measures through
-the earlier of the commit and the open pause. The row keeps the original
-revision, even when recording resumes much later.
+of an hour. `bind` marks new budgets with `trailer_required`. The old
+IO version of `budgetTrailer` now takes the instant as an argument.
+`budgetLine` formats the milestone, used tenths and limit for both
+`commitUnit` and existing delivery. `landedHours` checks the committed
+value against this format and binding before `performWrites` opens
+the ledger. Only historical bindings allow an absent line.
+`Clock.usageAt` ends that interval at the earlier of the commit and
+any open pause. `Clock.usage_active` proves agreement with nonnegative
+active use at the commit. `Clock.usage_stopped` proves the corresponding
+equality at the start of a pause spanning the commit. The row keeps
+the original revision, even when recording resumes much later.
 
 `Stage.lean` (`flow stage OPERATION`) is the Git stage program: the two Git guards, the commission guard, `bind`, `assign`, `admit-unit`, `validate-tasks`, `prepare-focused`, `stage-unit`, `commit` and `push` with the merge of the remote `main` and the replacement of a refused unit commit. `git-stage.py` only starts it, because frozen runs and the Git hooks name that path. `flow speckit` starts `flow stage` for `bind`, `assign`, `admit-unit` and `stage-unit`, and reads the task documents of another repository through `flow stage read task-documents`. `assign` takes the reading `assignment` of `itree_records.py` (slug, issue tree, pending closing pull requests, first ready work unit); that adapter stays Python because the itree library is Python.
 
@@ -192,9 +203,10 @@ The definitions call `"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage 
 ## speckit-flow port
 
 `Clock.idleSince` selects the start of an idle pause. `Clock.idle_visible`
-proves exactly when it returns a timestamp. `SpeckitLanes.idleSince` formats
-that instant for the lane and the command output. `SpeckitStart.describe`
-also shows the current `budget_trailer` for a budgeted binding.
+proves exactly when it returns a timestamp. In IO, `OpenMath.Speckit.idleSince` in `SpeckitLanes.lean`
+omits an absent instant and calls `isoTime` to format a present one.
+`lane` in that module and `describe` in `SpeckitStart.lean` both call this function.
+The latter also shows the current `budget_trailer` for a budgeted binding.
 
 `scripts/speckit-flow` is a two-line shell launcher of `flow speckit ARGS`. The program is Lean, in the order of the retired Python file:
 

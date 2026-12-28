@@ -215,7 +215,7 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
     if truthy budget then
       let now ← Reap.clock
       let used := Json.num ⟨Stage.Clock.tenths ((Stage.Clock.read budget).used now), 1⟩
-      state := state.mergeObj (Json.mkObj (("used_hours", used) :: (← idleSince budget)))
+      state := state.mergeObj (Json.mkObj (("used_hours", used) :: (← OpenMath.Speckit.idleSince budget)))
       if let some trailer := Stage.budgetTrailer budget now then
         state := state.mergeObj (Json.mkObj [("budget_trailer", .str trailer)])
       let limit ← needed budget "hours"
