@@ -813,6 +813,7 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
+    bun install --cwd "{{ justfile_directory() }}/spec-kit/workflows/clerk" --frozen-lockfile
     (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow flow-fixture)
     "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows verify "{{ justfile_directory() }}"
     mkdir -p "{{ home }}/.local/bin"

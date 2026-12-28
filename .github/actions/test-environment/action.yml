@@ -7,11 +7,14 @@ runs:
       with:
         python-version: "3.13"
     - uses: astral-sh/setup-uv@v6
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.2
     - name: Install the programs that the tests call
       shell: bash
       run: |
         sudo apt-get update -q
-        sudo apt-get install -y -q bubblewrap elan fuse3 gnupg graphviz jq lsof psmisc rootlesskit rsync squashfs-tools squashfuse strace trash-cli uidmap
+        sudo apt-get install -y -q bubblewrap elan fuse3 gnupg graphviz jq lsof psmisc ripgrep rootlesskit rsync socat squashfs-tools squashfuse strace trash-cli uidmap
         curl -fsSLo rclone.deb https://downloads.rclone.org/v1.75.2/rclone-v1.75.2-linux-amd64.deb
         echo "efbfe852181f7191eb3c9043ed1ab49c9b2d0ba045c61c926a5da111c939ec5c  rclone.deb" | sha256sum -c -
         sudo apt-get install -y -q ./rclone.deb
@@ -22,6 +25,7 @@ runs:
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
         sudo loginctl enable-linger "$USER"
         echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+        bun install --cwd spec-kit/workflows/clerk --frozen-lockfile
         uv tool install rust-just==1.59.0
         release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
         uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
