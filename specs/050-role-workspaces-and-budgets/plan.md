@@ -65,7 +65,7 @@ T005 supplies `check_role_diff.py` and its first caller, the native commit step 
 ## Order
 
 1. T008 binds a unit that uses a published prerequisite (v1.1p, 4 hours).
-2. T010 records the findings from that delivery. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the seven units of v1.1a, 22 hours in all. Each correction has its own budget. Count each landed unit once.
+2. T010 records the findings from that delivery. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T014 separates the private selections. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the eight units of v1.1a, 23 hours in all. Each correction has its own budget. Count each landed unit once.
 3. T004 defines the roles and creates their workspaces. T005 checks changes against that table. T006 requires both the table and T005 so it can enforce that check (v1.1b, 11 hours).
 
 ### Which checks apply to a returned unit?
@@ -73,3 +73,7 @@ T005 supplies `check_role_diff.py` and its first caller, the native commit step 
 The [planning correction](https://github.com/dzackgarza/ai/commit/77b1d299) kept the four clock cases and added the case for rebinding after a planning revision. The [plan before T003 bound](https://github.com/dzackgarza/ai/blob/15620bcf/specs/050-role-workspaces-and-budgets/records/v1.1.md#L65-L108) already requires all five. A changed record releases a binding only on the approved revision. Earlier hours carry forward.
 
 [T011](https://github.com/dzackgarza/ai/commit/ca142615) adds the existing delivery case to those five. Use the original commit time for a legacy delivery without a trailer. [T012](https://github.com/dzackgarza/ai/commit/b5c055dc) adds three cases. A new worker delivery needs its budget line. Keep the hours from a valid line. For a legacy binding, subtract any pause still open at commit time. Refusal keeps the binding and leaves the unit out of the ledger. [The rule for returns](https://github.com/dzackgarza/ai/blob/140d6b93/spec-kit/workflows/README.md#L290-L302) puts each correction in a separate unit before T009.
+
+The [analysis repair](https://github.com/dzackgarza/ai/commit/77b1d299ba5e7cfe4566747c6b985674b9a70b25) corrected the T004 inspection and T006 prerequisite before implementation. [The second repair](https://github.com/dzackgarza/ai/commit/15620bcf420c3f63b5446408d65844b816fa85bd) put the role table in one place. Compare [the five cases before implementation](https://github.com/dzackgarza/ai/blob/88eb2f5bd7404bb512c8779ce0f0d9f2d6b1a9d7/justfile#L212-L218) with [the task commit](https://github.com/dzackgarza/ai/commit/78d40a487308b0fcd8c64aeeff6fa13c62a5267c). Its only change to the task list checks T003. The T003 record, including recovery of the landed result, is unchanged.
+
+T014 gives each unit a separate selection in the private recipe. T003 stops after the five clock cases. T011 also checks existing delivery at commit time. T012 uses that selection and adds the three trailer and pause cases. Each result stays under its own task ID.

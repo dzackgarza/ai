@@ -153,7 +153,7 @@ test-native-unit-acceptance:
     fi
     if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
         case "$tasks" in
-            T008|T010|T003|T011|T012|T013|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
+            T008|T010|T003|T011|T012|T013|T014|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
             *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
         esac
         exit 0
@@ -199,6 +199,18 @@ _accept-050 task:
         [[ "$status" == 0 ]] || exit "$status"
     }
     bound() { run_case "$1" just test-task-bound-commits "TaskBoundCommitTest.test_$1"; }
+    clock_cases() {
+        run_case workflow-definitions just check-workflow-definitions
+        bound bound_unit_over_its_budget_is_visible
+        bound blocked_time_is_not_used
+        bound idle_time_is_not_used
+        bound landed_unit_carries_its_hours
+        bound planning_revision_rebinds_a_corrected_record
+    }
+    recovery_cases() {
+        clock_cases
+        bound existing_delivery_recovers_hours_from_commit_time
+    }
     case "{{task}}" in
         T008)
             run_case workflow-definitions just check-workflow-definitions
@@ -209,21 +221,18 @@ _accept-050 task:
             bound invalid_prerequisite_stops_task_publication ;;
         T010)
             run_case debt-rows test "$(grep -c 'Contribution review 1 (run 5903f907)' specs/050-role-workspaces-and-budgets/debt.md)" = 3 ;;
-        T003|T011|T012)
-            run_case workflow-definitions just check-workflow-definitions
-            bound bound_unit_over_its_budget_is_visible
-            bound blocked_time_is_not_used
-            bound idle_time_is_not_used
+        T003) clock_cases ;;
+        T011) recovery_cases ;;
+        T012)
+            recovery_cases
+            bound bound_existing_delivery_requires_budget_trailer
+            bound existing_delivery_with_trailer_keeps_hours
+            bound legacy_delivery_during_open_pause ;;
+        T014)
             bound landed_unit_carries_its_hours
             bound planning_revision_rebinds_a_corrected_record
-            if [[ "{{task}}" = T011 || "{{task}}" = T012 ]]; then
-                bound existing_delivery_recovers_hours_from_commit_time
-            fi
-            if [[ "{{task}}" = T012 ]]; then
-                bound bound_existing_delivery_requires_budget_trailer
-                bound existing_delivery_with_trailer_keeps_hours
-                bound legacy_delivery_during_open_pause
-            fi ;;
+            bound existing_delivery_recovers_hours_from_commit_time
+            bound bound_existing_delivery_requires_budget_trailer ;;
         T013)
             bound planning_revision_rebinds_a_corrected_record
             bound bound_existing_delivery_requires_budget_trailer ;;
