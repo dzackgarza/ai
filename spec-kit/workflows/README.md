@@ -237,12 +237,21 @@ and its central claims on a small real case, the next ones build what depends
 on it, and the long tail comes last. A milestone that a person cannot inspect,
 or one that shows nothing about the purpose of the work, is a planning defect.
 
-`speckit-flow next` reports `over_budget` when the bound unit has used more
-time than its budget, including the hours of an earlier binding of the same
-tasks that a [planning revision](#planning-revision) released. The implementer then submits `task_too_large`
-([Task decomposition](#task-decomposition)). An overrun of a milestone's total
-sends the rest of that milestone back to planning. Neither budget grows during
-execution.
+`speckit-flow next` reports `over_budget` when used hours exceed the one
+planned number, with no tolerance. Both `next` and `list` show `used_hours`
+for the current binding. Time stops on `block` and resumes on `unblock`.
+When an inspection finds an hour without activity, it stops the clock at
+the last activity. The next observed change to the run, commit inputs,
+index or files in Git status resumes it at the time of that change.
+A gap overwritten before inspection counts as work.
+
+The comparison uses unrounded hours and includes each earlier binding of
+these tasks released by a [planning revision](#planning-revision) once.
+The commit records the total to one decimal place, for example
+`Spec-Kit-Budget: v1.1 1.5h/2h`. Recovery keeps that figure. For an overrun
+of a unit submit `task_too_large` ([Task decomposition](#task-decomposition)).
+An overrun of a milestone's total sends the rest of that milestone back
+to planning. Neither budget grows during execution.
 
 #### Publication of a unit
 
@@ -2009,6 +2018,7 @@ runs.
 | `feature` | The run's `feature_directory` input, or FEATURE of a work unit `FEATURE:TASKS[:PATH]` |
 | `status`, `step` | Native status and current step |
 | `updated` | Time of the run's last advance (UTC) |
+| `idle_since` | Last activity in UTC, present only during an open idle pause |
 | `holder` | The chat or agent that `--holder NAME` of `start` or `next` recorded last |
 | `handed` | Number of `--holder` calls since the last advance |
 | `request` | The frozen review directory, when the run waits for a review |

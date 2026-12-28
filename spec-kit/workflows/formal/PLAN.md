@@ -155,6 +155,13 @@ Acceptance for each program of phase 5:
 
 ## Git stage port
 
+`Stage.Clock` measures active milliseconds. `Clock.frozen` proves that
+observing an open pause at two times yields the same use. `Clock.continuous`
+proves that stopping or resuming at an instant preserves the use at that
+instant, including promotion from idle to blocked. `SpeckitLanes.locked`
+observes activity before a command can overwrite it. The commit trailer
+supplies the hours for both initial recording and recovery in `performWrites`.
+
 `Stage.lean` (`flow stage OPERATION`) is the Git stage program: the two Git guards, the commission guard, `bind`, `assign`, `admit-unit`, `validate-tasks`, `prepare-focused`, `stage-unit`, `commit` and `push` with the merge of the remote `main` and the replacement of a refused unit commit. `git-stage.py` only starts it, because frozen runs and the Git hooks name that path. `flow speckit` starts `flow stage` for `bind`, `assign`, `admit-unit` and `stage-unit`, and reads the task documents of another repository through `flow stage read task-documents`. `assign` takes the reading `assignment` of `itree_records.py` (slug, issue tree, pending closing pull requests, first ready work unit); that adapter stays Python because the itree library is Python.
 
 `Tasks.lean` reads the prerequisites that name a task of another repository. `Tasks.mirror` keeps the bare, blob-less mirror of one branch under `SPECKIT_MIRRORS`, and `SpeckitOrder.owningFeature` uses it too. `Tasks.published` reads the task lists at the head of each mirror, pins that commit at `refs/speckit/published` with the time in `published-at`, and falls back to the pinned lists when a fetch fails. The decision is the pure `Tasks.publication` (`published`, `open` or `absent`), proved by `Tasks.publication_published`: a published prerequisite has a checked box in a list whose first line names its issue. `Tasks.validate` adds such a prerequisite as a node of no unit, so it stops only the unit that names it.

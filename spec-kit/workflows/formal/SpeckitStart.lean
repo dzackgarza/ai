@@ -158,11 +158,6 @@ def reviewsOf (run workflow step : String) (taken : Bool) : List (String × Json
     else if clerk.contains step then [("reviewer", Json.str byClerk)] else []
   ahead ++ here
 
-def number (value : Json) : Float :=
-  match value with
-  | .num found => found.toFloat
-  | _ => 0
-
 def describe (initial : Json) (context : Bool := false) (holder : String := "") : IO Json := do
   let mut state := initial
   let run := text (← needed state "run_id")
@@ -221,13 +216,14 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
     state := state.mergeObj (Json.mkObj [("bound_unit", unit)])
     let budget := get unit "budget"
     if truthy budget then
-      let now := (← instant "now").toNat.toFloat / 1000
-      let hours := (now - number (← needed budget "bound_at")) / 3600
-      let earlier := if Reap.has budget "earlier_hours" then [("earlier_hours", get budget "earlier_hours")] else []
-      if hours + number (get budget "earlier_hours") > number (← needed budget "hours") then
+      let now ← Reap.clock
+      let used := Json.num ⟨Stage.Clock.tenths ((Stage.Clock.read budget).used now), 1⟩
+      state := state.mergeObj (Json.mkObj (("used_hours", used) :: (← idleSince budget)))
+      let limit ← needed budget "hours"
+      if Stage.Clock.totalMillis budget now > Stage.Clock.millis limit 3600000 then
+        let earlier := if Reap.has budget "earlier_hours" then [("earlier_hours", get budget "earlier_hours")] else []
         state := state.mergeObj (Json.mkObj [("over_budget", Json.mkObj ([
-          ("hours_since_binding", toJson ((hours * 10).round / 10)), ("budget_hours", get budget "hours"),
-          ("result", .str "task_too_large")] ++ earlier))])
+          ("used_hours", used), ("budget_hours", limit), ("result", .str "task_too_large")] ++ earlier))])
   let status := text (← needed state "status")
   if status == "failed" then
     let failed := get (← needed (← loadJson (directory / "state.json")) "step_results") (text (get state "current_step_id"))

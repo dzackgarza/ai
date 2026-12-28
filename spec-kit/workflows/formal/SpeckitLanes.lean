@@ -210,6 +210,10 @@ def retiredGraph (state inputs : Json) : IO Bool := return (← retirement state
 def isoTime (seconds : Int) : IO String :=
   Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u", "-d", s!"@{seconds}"]
 
+def idleSince (budget : Json) : IO (List (String × Json)) := do
+  let some (since, "idle") := (Stage.Clock.read budget).stopped | return []
+  return [("idle_since", .str (← isoTime (since / 1000)))]
+
 def lane (state : Json) (reviews : List (String × String)) : IO Json := do
   let inputs ← needed state "inputs"
   let run := text (← needed state "run_id")
@@ -226,6 +230,8 @@ def lane (state : Json) (reviews : List (String × String)) : IO Json := do
     ("parent_run_id", get inputs "parent_run")]))
   if !parent.isEmpty then entry := entry ++ [("parent_run_id", .str parent)]
   entry := entry ++ [("updated", .str (← isoTime (← stamped (directory / "state.json")).1))]
+  if let some binding ← Stage.load (directory / "binding.json") then
+    entry := entry ++ (← idleSince (get binding "budget"))
   let mut handed := 0
   if ← Stage.isFile (directory / "holder") then
     handed ← handovers directory
@@ -579,7 +585,12 @@ def locked (allocate : Bool) (start : Option Start) (body : IO α) : IO α := do
       wide.lock
       pure (some wide)
     else pure none
-  let result ← body.toBaseIO
+  let result ← (do
+    let checkout ← IO.FS.realPath (← IO.currentDir)
+    for record in ← runRecords Stage.runs do
+      if (← IO.FS.realPath record) == checkout / record then
+        if let some run := record.parent.bind (·.fileName) then Stage.Clock.observe run
+    body).toBaseIO
   if let .error problem := result then
     if let some stated := start then
       let message := toString problem

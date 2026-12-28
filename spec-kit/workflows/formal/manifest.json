@@ -477,15 +477,15 @@
     "SpeckitBase.lean":
       "05fe02d236685f749dfec653ae6e9d7695c059e7043af0aeb0792232a815f124",
     "SpeckitLanes.lean":
-      "4d47087454df8cbaf3f5e3c26fe570365c6f066dc9f7d4393ac4f8f7fb06f0e8",
+      "705c2e0e388ed31b5a97c9d4d76a678b874996795c02fdf4d0fbe9e126146544",
     "SpeckitMain.lean":
-      "ef0223db15f84671b6536c8093fda3f8acb4435dc0f197a9c207c116916cbe63",
+      "86c695d6f32fba1084b9683989c51af483ba1d91ca3e42d23d10580badbced3d",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "b23ad7dfd12e5bb30c55a89a21907cd0646da3c152cf39f681aad906665a0dc9",
+      "3bfb921a35b7d961be7dd49eeb806a69b2d197e9bf36a43da7be3e343cc40129",
     "Stage.lean":
-      "f1afb42903a33083820983e6030483dd7e2b13229d00a1f79a367ea20cb69191",
+      "ecd92ff11519b1942d92376d27ca0abbbdcb0168980113806cb0461f592c196b",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":

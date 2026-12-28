@@ -1137,17 +1137,55 @@ def returnedRoute (run path : String) : String :=
   s!"Correct landed work as a returned unit: insert its new tasks in {path} before the first unfinished unit, "
     ++ s!"then: speckit-flow bind {run}"
 
+/-- Durations and instants use Reap.clock's milliseconds. Only the wire format uses seconds. -/
+structure Clock where
+  bound : Int
+  paused : Int
+  stopped : Option (Int × String)
+  deriving BEq
+
+def Clock.used (c : Clock) (now : Int) : Int :=
+  (c.stopped.map Prod.fst).getD now - c.bound - c.paused
+
+def Clock.stop (c : Clock) (now : Int) (reason : String) : Clock :=
+  { c with stopped := some ((c.stopped.map Prod.fst).getD now, reason) }
+
+def Clock.go (c : Clock) (now : Int) : Clock :=
+  { c with stopped := none, paused := c.paused + (now - (c.stopped.map Prod.fst).getD now) }
+
+theorem Clock.frozen (c : Clock) (a b : Int) (h : c.stopped.isSome) : c.used a = c.used b := by
+  cases e : c.stopped <;> simp [used, e] at *
+
+theorem Clock.continuous (c : Clock) (now : Int) (reason : String) :
+    (c.stop now reason).used now = c.used now ∧ (c.go now).used now = c.used now := by
+  simp [used, stop, go]
+  omega
+
+def Clock.millis (n : Json) (scale : Int := 1000) : Int :=
+  match n with
+  | .num ⟨v, p⟩ => (v * scale + 10 ^ p / 2) / 10 ^ p
+  | _ => 0
+
+def Clock.read (budget : Json) : Clock :=
+  let pause := get budget "stopped"
+  ⟨millis (get budget "bound_at"), millis (get budget "paused"),
+    if truthy pause then some (millis (get pause "since"), text (get pause "by")) else none⟩
+
+def Clock.totalMillis (budget : Json) (now : Int) : Int :=
+  (Clock.read budget).used now + millis (get budget "earlier_hours") 3600000
+
+def Clock.tenths (duration : Int) : Int := (duration + 180000) / 360000
+
 def hoursSince (binding : Json) : IO JsonNumber := do
-  let .num ⟨start, digits⟩ := get (get binding "budget") "bound_at" | return 0
-  let elapsed := (← Reap.clock) * 10 ^ digits - start * 1000
-  return ⟨elapsed * 1000 / (3600000 * 10 ^ digits), 3⟩
+  let used := (Clock.read (get binding "budget")).used (← Reap.clock)
+  return ⟨(used * 1000000000 + 1800000) / 3600000, 9⟩
 
 def earlierHours (run : String) (tasks : List String) : IO JsonNumber := do
   let mut sum : Int := 0
   for event in ← jsonLines (runs / run / "log.jsonl") do
     if get event "event" == .str "unit_released" && sameSet (Reap.names (get event "tasks")) tasks then
-      if let .num ⟨used, digits⟩ := get event "used_hours" then sum := sum + used * 1000 / 10 ^ digits
-  return ⟨sum, 3⟩
+      sum := sum + Clock.millis (get event "used_hours") 1000000000
+  return ⟨sum, 9⟩
 
 def parts (output : String) : List String := (output.splitOn "\x00").filter (· != "")
 
@@ -1359,6 +1397,72 @@ def settle (path : System.FilePath) (content : String) : IO Unit := do
   IO.FS.writeFile draft content
   IO.FS.rename draft path
 
+/-- Git -z writes a second, unprefixed path after a rename or copy. -/
+private def statusPaths : List String → List String
+  | [] => []
+  | line :: rest =>
+    let path := (line.drop 3).toString
+    if (line.take 2).any (fun ch => ch == 'R' || ch == 'C') then
+      match rest with
+      | old :: tail => path :: old :: statusPaths tail
+      | [] => [path]
+    else path :: statusPaths rest
+
+def lastActivity (run : String) (bound : Int) : IO Int := do
+  let dir := runs / run
+  let status ← quietly ["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all"]
+  if status.exitCode != 0 then throw (IO.userError status.stderr)
+  let index := System.FilePath.mk (← git ["rev-parse", "--git-path", "index"])
+  let mut last := bound
+  for path in [dir / "state.json", dir / "commit-message.txt", dir / "commit-paths.txt", index] ++
+      (statusPaths (parts status.stdout)).map System.FilePath.mk do
+    if let .ok data ← path.symlinkMetadata.toBaseIO then
+      last := max last (data.modified.sec * 1000 + data.modified.nsec.toNat / 1000000)
+  return last
+
+def Clock.save (path : System.FilePath) (binding : Json) (c : Clock) : IO Unit := do
+  let other := (entries (get binding "budget")).filter fun (key, _) => key != "stopped" && key != "paused"
+  let pause := match c.stopped with
+    | none => []
+    | some (since, reason) => [("stopped", Json.mkObj [("since", .num ⟨since, 3⟩), ("by", .str reason)])]
+  let budget := Json.mkObj (other ++ [("paused", .num ⟨c.paused, 3⟩)] ++ pause)
+  settle path (dumps (binding.mergeObj (Json.mkObj [("budget", budget)])) ++ "\n")
+
+/-- Called with the checkout lock, before the operation can overwrite evidence of inactivity. -/
+def Clock.observe (run : String) (action : String := "") : IO Unit := do
+  let path := runs / run / "binding.json"
+  let some binding ← load path | return
+  let budget := get binding "budget"
+  if !truthy budget then return
+  let c := Clock.read budget
+  let now ← Reap.clock
+  if action == "block" then return ← (c.stop now "blocked").save path binding
+  if c.stopped.map Prod.snd == some "blocked" then
+    if action == "unblock" then (c.go now).save path binding
+    return
+  let last ← lastActivity run c.bound
+  match c.stopped with
+  | some (since, _) => if last > since then (c.go last).save path binding
+  | none => if now - last ≥ 3600000 then (c.stop last "idle").save path binding
+
+private def budgetTrailer (budget : Json) : IO (List String) := do
+  let .num ⟨limit, places⟩ := get budget "hours" | return []
+  let tenths := Clock.tenths (Clock.totalMillis budget (← Reap.clock))
+  let planned := Hours.shown ⟨limit.toNat, places⟩
+  return [s!"Spec-Kit-Budget: {text (get budget "milestone")} {tenths / 10}.{tenths % 10}h/{planned}h"]
+
+/-- Read the landed value even on first delivery. A retry must never charge the intervening delay. -/
+private def landedHours (binding revision : Json) : IO (List (String × Json)) := do
+  let budget := get binding "budget"
+  if !truthy budget then return []
+  let value ← git ["show", "-s", "--format=%(trailers:key=Spec-Kit-Budget,valueonly)", text revision]
+  if value.isEmpty then return []
+  let [milestone, fraction] := value.splitOn " " | throw (IO.userError s!"Invalid budget trailer: {value}")
+  let [used, planned] := fraction.splitOn "h/" | throw (IO.userError s!"Invalid budget hours: {value}")
+  let hours ← IO.ofExcept (Json.parse used)
+  let some limit := budgeted ("Budget: " ++ planned) | throw (IO.userError s!"Invalid budget: {planned}")
+  return [("milestone", .str milestone), ("used_hours", hours), ("budget_hours", limit.json)]
+
 def completedCommits (run : String) : IO Nat := do
   return ((← jsonLines (runs / run / "log.jsonl")).filter fun event =>
     get event "event" == .str "step_completed" && get event "step_id" == .str "git-commit-execute"
@@ -1383,7 +1487,8 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
         let scope := if Reap.has payload.binding "derived_scope" then
           [("derived_scope", get payload.binding "derived_scope")] else []
         ledger.putStr (dumps (Json.mkObj ([("unit", get payload.binding "unit"), ("tasks", get payload.binding "tasks"),
-          ("sha", revision), ("completed_commits", toJson (← completedCommits run))] ++ scope)) ++ "\n")
+          ("sha", revision), ("completed_commits", toJson (← completedCommits run))] ++ scope
+          ++ (← landedHours payload.binding revision))) ++ "\n")
         ledger.flush
     | .event =>
       let stamp ← Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u"]
@@ -1434,6 +1539,7 @@ def commitUnit (run step : String) (binding : Json) (staged : Staged)
   let message := strip (← IO.FS.readFile (runs / run / "commit-message.txt"))
   let bound := ", ".intercalate (Reap.names (get binding "tasks"))
   let trailers := ["Spec-Kit-Run: " ++ run, "Spec-Kit-Step: " ++ step, "Spec-Kit-Tasks: " ++ bound]
+    ++ (← budgetTrailer (get binding "budget"))
     ++ (if staged.undeclared.isEmpty then [] else ["Spec-Kit-Undeclared: " ++ ", ".intercalate staged.undeclared])
   let result ← commitPaths (message ++ "\n\n" ++ "\n".intercalate trailers ++ "\n")
     (staged.paths ++ (← publishTiming extra)) none extra

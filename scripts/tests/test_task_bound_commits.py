@@ -6,6 +6,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 import clerk_fixture
 from intake_fixture import observe_route
@@ -1730,7 +1731,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"), planned
         )
 
-    def test_bound_unit_over_its_budget_is_visible(self):
+    def budget_run(self, hours):
         feature = "specs/001-fixture"
         path = self.workspace / feature / "tasks.md"
         path.write_text(with_milestone(TASKS))
@@ -1740,17 +1741,87 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
         run = self.native_run(feature)
-        self.flow("bind", run.name)
-        _, state = self.flow("next", run.name)
-        self.assertNotIn("over_budget", state)
-        binding = json.loads((run / "binding.json").read_text())
-        binding["budget"]["bound_at"] -= 3 * 3600
+        result, binding = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for key in ("paused", "stopped"):
+            binding["budget"].pop(key, None)
+        binding["budget"]["bound_at"] -= hours * 3600
         (run / "binding.json").write_text(json.dumps(binding) + "\n")
+        return run
+
+    def test_bound_unit_over_its_budget_is_visible(self):
+        run = self.budget_run(3)
+        (run / "state.json").touch()
         _, state = self.flow("next", run.name)
+        self.assertEqual(state["used_hours"], 3.0)
         self.assertEqual(
             state["over_budget"],
-            {"hours_since_binding": 3.0, "budget_hours": 2.0, "result": "task_too_large"},
+            {"used_hours": 3.0, "budget_hours": 2.0, "result": "task_too_large"},
         )
+
+    def test_blocked_time_is_not_used(self):
+        run = self.budget_run(3)
+        _, state = self.flow("next", run.name)
+        result, state = self.flow("block", run.name, state["occurrence_id"], "Missing provider")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        path = run / "binding.json"
+        binding = json.loads(path.read_text())
+        stop = binding["budget"]["stopped"]
+        self.assertEqual(stop["by"], "blocked")
+        stop["since"] -= 5400
+        path.write_text(json.dumps(binding) + "\n")
+        result, state = self.flow("unblock", run.name, state["occurrence_id"], "Provider landed")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(state["used_hours"], 1.5)
+        self.assertNotIn("over_budget", state)
+        self.assertNotIn("stopped", json.loads(path.read_text())["budget"])
+
+        self.age_activity(run, 1)
+        _, state = self.flow("next", run.name)
+        self.assertIn("idle_since", state)
+        since = json.loads(path.read_text())["budget"]["stopped"]["since"]
+        result, state = self.flow("block", run.name, state["occurrence_id"], "Provider withdrawn")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.workspace / "change").touch()
+        _, state = self.flow("next", run.name)
+        self.assertNotIn("idle_since", state)
+        self.assertEqual(json.loads(path.read_text())["budget"]["stopped"],
+                         {"since": since, "by": "blocked"})
+        _, resumed = self.flow("unblock", run.name, state["occurrence_id"], "New provider")
+        self.assertEqual(resumed["used_hours"], state["used_hours"])
+
+    def age_activity(self, run, hours):
+        old = int(time.time()) - 3600 * hours
+        for path in [run / "state.json", run / "commit-message.txt", run / "commit-paths.txt",
+                     self.workspace / self.git("rev-parse", "--git-path", "index")]:
+            if path.exists():
+                os.utime(path, (old, old))
+        return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(old))
+
+    def test_idle_time_is_not_used(self):
+        run = self.budget_run(5)
+        _, initial = self.flow("lanes")
+        def lane(index):
+            return next(row for rows in index.values() for row in rows if row["run_id"] == run.name)
+
+        expected = self.age_activity(run, 4)
+        for _ in range(2):
+            _, state = self.flow("next", run.name)
+            self.assertEqual(state["idle_since"], expected)
+            self.assertEqual(state["used_hours"], 1.0)
+        _, listing = self.flow("list")
+        self.assertEqual(next(r for r in listing["runs"] if r["run_id"] == run.name)["idle_since"], expected)
+        _, index = self.flow("lanes")
+        saved = json.loads((run.parent.parent / "lanes.json").read_text())
+        for view in (index, saved):
+            self.assertEqual(lane(view)["idle_since"], expected)
+            self.assertEqual(lane(view)["state"], lane(initial)["state"])
+        (self.workspace / "new file").write_text("work\n")
+        _, state = self.flow("next", run.name)
+        self.assertNotIn("idle_since", state)
+        self.assertTrue(0.9 <= state["used_hours"] <= 1.2)
+        self.assertNotIn("over_budget", state)
+        self.assertNotIn("idle_since", lane(self.flow("lanes")[1]))
 
     def test_grouped_returned_work(self):
         feature = "specs/004-returned"
@@ -1817,10 +1888,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(unit["tasks"], ["T001"])
         self.assertIn("returned", unit)
 
-    def plan_unscoped_feature(self, feature, rows):
+    def plan_unscoped_feature(self, feature, rows, *, budget=None):
         path = self.workspace / feature / "tasks.md"
         path.parent.mkdir()
-        path.write_text(task_document(202, rows))
+        content = task_document(202, rows)
+        path.write_text(with_milestone(content, budget) if budget else content)
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
         self.git("commit", "-qm", f"Plan {feature}")
@@ -2326,7 +2398,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, state = self.flow("next", run.name)
         with self.subTest("the earlier hours count against the corrected budget"):
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(state["over_budget"]["hours_since_binding"], 1.5)
+            self.assertEqual(state["over_budget"]["used_hours"], 1.5)
+            self.assertEqual(state["used_hours"], 1.5)
+            self.assertAlmostEqual(state["used_hours"] + state["over_budget"]["earlier_hours"], 3.5, delta=0.1)
             self.assertAlmostEqual(state["over_budget"]["earlier_hours"], 2.0, delta=0.1)
             self.assertEqual(state["over_budget"]["budget_hours"], 3.0)
             self.assertEqual(state["over_budget"]["result"], "task_too_large")
@@ -3373,10 +3447,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
         self.assertFalse((run / "binding.json").exists())
 
-    def commit_step_that_stopped(self):
+    def commit_step_that_stopped(self, *, budget=None):
         feature = "specs/025-stopped-commit"
         tasks = self.plan_unscoped_feature(
-            feature, [("T001", " ", "first/**", [], "Write first/a.txt", "Read first/a.txt")]
+            feature, [("T001", " ", "first/**", [], "Write first/a.txt", "Read first/a.txt")],
+            budget=budget,
         )
         run = self.native_run(
             feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001"
@@ -3384,6 +3459,10 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, _ = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         binding = json.loads((run / "binding.json").read_text())
+        if budget:
+            binding["budget"]["bound_at"] -= 3600
+            binding["budget"]["earlier_hours"] = 0.5
+            (run / "binding.json").write_text(json.dumps(binding) + "\n")
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("T001\n")
         self.git("add", "first/a.txt")
@@ -3410,6 +3489,19 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual([row["sha"] for row in rows], [landed])
         for name in ("binding.json", "commit-paths.txt", "commit-message.txt"):
             self.assertFalse((run / name).exists(), name)
+
+    def test_landed_unit_carries_its_hours(self):
+        run, binding, landed = self.commit_step_that_stopped(budget="2h")
+        lines = self.git("show", "-s", "--format=%B", landed).splitlines()
+        self.assertEqual(lines[lines.index("Spec-Kit-Tasks: T001") + 1],
+                         "Spec-Kit-Budget: v1.1 1.5h/2h")
+        self.assertFalse((run / "units.jsonl").exists())
+        binding["budget"]["bound_at"] -= 3600
+        (run / "binding.json").write_text(json.dumps(binding) + "\n")
+        self.assert_commit_step_finished(run, landed)
+        row = json.loads((run / "units.jsonl").read_text())
+        self.assertEqual((row["milestone"], row["used_hours"], row["budget_hours"]),
+                         ("v1.1", 1.5, 2))
 
     def test_a_commit_step_that_stopped_before_its_record_finishes_on_resume(self):
         run, _, landed = self.commit_step_that_stopped()

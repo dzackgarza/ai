@@ -193,6 +193,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         refused "An existing blocker and specific resolution evidence are required."
       IO.FS.writeFile (directory / "block-resolved") ((← IO.FS.readFile failedBlock) ++ stated ++ "\n")
       IO.FS.removeFile failedBlock
+    Stage.Clock.observe run command
     IO.println (indented 0 (← describe state))
     return
   if command == "resume" && (revised.isSome || authority.isSome) then
@@ -309,6 +310,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   let options := fun (fields : List (String × String)) => fields.flatMap fun (name, value) => ["--input", s!"{name}={value}"]
   let failedAt := if status == "failed" then some (get state "current_step_id") else none
   let mut resumed ← engine (["resume", run] ++ options inputs)
+  if command == "block" || command == "unblock" then Stage.Clock.observe run command
   let repeats := directory / "failed-resumes"
   if failedAt.isSome && get resumed "status" == .str "failed" && some (get resumed "current_step_id") == failedAt then
     let count ← if ← Stage.isFile repeats then pure ((← counted repeats) + 1) else pure 1
