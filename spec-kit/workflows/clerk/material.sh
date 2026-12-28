@@ -5,7 +5,7 @@ jq .subject request-entry.json > subject.json
 jq .facts request-entry.json > facts.json
 revision=$(field '.subject.revision // empty')
 base=$(field '.facts.base // empty')
-if [ "$(field '.subject.policies | length')" = 0 ]; then
+if [ "$(field '.subject.policies | length')" = 0 ] || [ "$(field .subject.phase)" = causal ]; then
   [[ $(field .subject.repository) =~ ^dzackgarza/[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]]
   [[ -z $revision || $revision =~ ^[0-9a-f]{40}$ ]]
   candidate() { git --git-dir=../candidate "$@"; }
@@ -14,6 +14,7 @@ if [ "$(field '.subject.policies | length')" = 0 ]; then
   candidate fetch -q --filter=blob:none origin "${revision:-HEAD}"
   revision=${revision:-FETCH_HEAD}
   base=${base:-$revision}
+  candidate rev-parse --verify "$base^{commit}" > evidence/revision
   candidate archive "$base" | tar -x -C before
   field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
   if [ "$(field .subject.phase)" = contribution ]; then
