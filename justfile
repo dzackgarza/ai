@@ -153,7 +153,7 @@ test-native-unit-acceptance:
     fi
     if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
         case "$tasks" in
-            T008|T010|T003|T011|T012|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
+            T008|T010|T003|T011|T012|T013|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
             *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
         esac
         exit 0
@@ -224,6 +224,9 @@ _accept-050 task:
                 bound existing_delivery_with_trailer_keeps_hours
                 bound legacy_delivery_during_open_pause
             fi ;;
+        T013)
+            bound planning_revision_rebinds_a_corrected_record
+            bound bound_existing_delivery_requires_budget_trailer ;;
         T009)
             run_case workflow-definitions just check-workflow-definitions
             bound overrun_milestone_is_planned_again

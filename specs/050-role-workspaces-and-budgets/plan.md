@@ -10,7 +10,7 @@ Three pushes. `v1.1p` lets a task wait for a published task of another repositor
 
 | Part | Language | Reason |
 | --- | --- | --- |
-| T008, T003, T009, T007 | Lean 4, in `spec-kit/workflows/formal/` | The Git stage program (`flow stage`) and the `speckit-flow` program (`flow speckit`) are Lean. `git-stage.py` and `scripts/speckit-flow` only start them. |
+| T008, T003, T011, T012, T009, T007 | Lean 4, in `spec-kit/workflows/formal/` | The Git stage program (`flow stage`) and the `speckit-flow` program (`flow speckit`) are Lean. `git-stage.py` and `scripts/speckit-flow` only start them. |
 | `roles.py`, `check_role_diff.py`, `protect.py` (T004, T005, T006) | Python, standard library only: `tomllib` reads `roles.toml`, `git` and `gh` do the work | The CI guard on GitHub's runners and the hourly watch of `ai-review-ci` execute them from a plain checkout, in which `flow` is not built. |
 | The call of the role check in the commit step (T005) | Lean, `Stage.commitIndex` | It is part of the Git stage program. |
 
@@ -64,4 +64,12 @@ T005 supplies `check_role_diff.py` and its first caller, the native commit step 
 
 ## Order
 
-T008, T003, T009, T007, then T004, T005, T006. T009 reads the trailers of T003. T007 prints the hours of T003 and the decision of T009. T005 and T006 read the table of T004. The parts are v1.1p 4 hours, v1.1a 12 hours and v1.1b 11 hours.
+1. T008 binds a unit that uses a published prerequisite (v1.1p, 4 hours).
+2. T010 records the findings from that delivery. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the seven units of v1.1a, 22 hours in all. Each correction has its own budget. Count each landed unit once.
+3. T004 defines the roles and creates their workspaces. T005 checks changes against that table. T006 requires both the table and T005 so it can enforce that check (v1.1b, 11 hours).
+
+### Which checks apply to a returned unit?
+
+The [planning correction](https://github.com/dzackgarza/ai/commit/77b1d299) kept the four clock cases and added the case for rebinding after a planning revision. The [plan before T003 bound](https://github.com/dzackgarza/ai/blob/15620bcf/specs/050-role-workspaces-and-budgets/records/v1.1.md#L65-L108) already requires all five. A changed record releases a binding only on the approved revision. Earlier hours carry forward.
+
+[T011](https://github.com/dzackgarza/ai/commit/ca142615) adds the existing delivery case to those five. Use the original commit time for a legacy delivery without a trailer. [T012](https://github.com/dzackgarza/ai/commit/b5c055dc) adds three cases. A new worker delivery needs its budget line. Keep the hours from a valid line. For a legacy binding, subtract any pause still open at commit time. Refusal keeps the binding and leaves the unit out of the ledger. [The rule for returns](https://github.com/dzackgarza/ai/blob/140d6b93/spec-kit/workflows/README.md#L290-L302) puts each correction in a separate unit before T009.
