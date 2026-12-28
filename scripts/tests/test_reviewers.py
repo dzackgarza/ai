@@ -206,6 +206,17 @@ class TestReviewGates(unittest.TestCase):
                 reason = "not waiting for a session reviewer" if verdict == "accepted" else "fixed review prompt"
                 self.assertIn(reason, refused.stderr)
                 if verdict == "consistent":
+                    for decision in ("repair", "repaired"):
+                        result, state = project.flow("advance", run, state["occurrence_id"], decision)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("analysis-loop:analyze:1", state["occurrence_id"])
+                    repeated = subprocess.run(
+                        ["speckit-flow", "reviewer", run], input="", text=True,
+                        cwd=project.workspace, env=project.env, capture_output=True, timeout=30
+                    )
+                    self.assertNotEqual(repeated.returncode, 0)
+                    self.assertIn("fixed review prompt", repeated.stderr)
+                    self.assertIn(f"speckit-flow reviewer {run}", state["reviewer"])
                     return
             result, state = project.flow("advance", run, state["occurrence_id"], verdict)
             self.assertEqual(result.returncode, 0, result.stderr)
