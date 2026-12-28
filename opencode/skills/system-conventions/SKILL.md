@@ -96,6 +96,11 @@ Problem → canonical system convention.
 
 ## CLI Tool Routing
 
+Use `fd --glob NAME ROOT` to match filenames and `rg PATTERN ROOT` to search text.
+Add `--hidden --no-ignore` to include hidden and ignored paths.
+
+### Choosing a tool by task
+
 Prefer tool-routing skills over memorized commands:
 
 - Memory and agent-facing documentation: [[agent-memory/SKILL|agent-memory]]
@@ -104,7 +109,6 @@ Prefer tool-routing skills over memorized commands:
 - Local structure and debugging surfaces: [[reality-grounded-debugging/SKILL|reality-grounded-debugging]]
 - External docs, Context7, DeepWiki, package/API/compiler/provider errors:
   [[known-solution-first/SKILL|known-solution-first]]
-- Name/text discovery: `rg` and `fd`
 - Semantic narrowing after broad discovery: `probe`
 - Structural search and syntax-aware rewrites: `ast-grep`
 - Workspace symbols/references/rename when the language server is known-good: `lsp-cli`

@@ -188,6 +188,12 @@ and can drift from the check. Keep guidance for choices the hook leaves
 open. When a repair needs judgment, report what the hook observed and
 point to the policy that governs that decision.
 
+Map every command rule to the policy or Markdown section that governs it.
+When the rule fires, inject the policy text and its source into the message.
+The agent must have the instruction even if it never opens the link.
+Keep the instruction, including any alternative action, in that source alone.
+Replay the block and read the whole message, including anything the harness appends.
+
 When the program owns the decision, as in the
 [Stop exchange](../../../../docs/stop-hook-obligations.md), ask for the
 facts it needs. Reflect the relevant answers and give the next instruction.

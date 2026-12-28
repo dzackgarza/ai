@@ -235,6 +235,11 @@ gh issue comment 42 --body "Investigated — root cause is in auth middleware."
 
 ### Closing and Reopening
 
+To retire an issue and preserve its history, explain the disposition in a
+comment and run `gh issue close NUMBER` once closure is authorized.
+
+#### Examples of closing and reopening
+
 ```bash
 gh issue close 42
 gh issue close 42 --reason "not planned"

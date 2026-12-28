@@ -71,9 +71,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-test",
@@ -82,9 +80,7 @@
         "command_path": [
           "test"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-check",
@@ -93,9 +89,7 @@
         "command_path": [
           "check"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-clippy",
@@ -104,9 +98,7 @@
         "command_path": [
           "clippy"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-nextest",
@@ -115,9 +107,7 @@
         "command_path": [
           "nextest"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-bench",
@@ -126,9 +116,7 @@
         "command_path": [
           "bench"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-doc",
@@ -137,9 +125,7 @@
         "command_path": [
           "doc"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-install",
@@ -148,9 +134,7 @@
         "command_path": [
           "install"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-b",
@@ -159,9 +143,7 @@
         "command_path": [
           "b"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-t",
@@ -170,9 +152,7 @@
         "command_path": [
           "t"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-cargo-c",
@@ -181,9 +161,7 @@
         "command_path": [
           "c"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-test",
@@ -192,9 +170,7 @@
         "command_path": [
           "test"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-build",
@@ -203,9 +179,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-build",
@@ -215,9 +189,7 @@
           "run",
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-test",
@@ -227,9 +199,7 @@
           "run",
           "test"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-lint",
@@ -239,9 +209,7 @@
           "run",
           "lint"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-typecheck",
@@ -251,9 +219,7 @@
           "run",
           "typecheck"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-check",
@@ -263,9 +229,7 @@
           "run",
           "check"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-verify",
@@ -275,9 +239,7 @@
           "run",
           "verify"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-ci",
@@ -287,9 +249,7 @@
           "run",
           "ci"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-fmt",
@@ -299,9 +259,7 @@
           "run",
           "fmt"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-format",
@@ -311,9 +269,7 @@
           "run",
           "format"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-cos-build",
@@ -323,9 +279,7 @@
           "run",
           "cos:build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-api-check",
@@ -335,9 +289,7 @@
           "run",
           "api:check"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-bun-run-verify-privacy",
@@ -347,9 +299,7 @@
           "run",
           "verify:privacy"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-pnpm-test",
@@ -358,9 +308,7 @@
         "command_path": [
           "test"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-pnpm-build",
@@ -369,9 +317,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-pnpm-lint",
@@ -380,9 +326,7 @@
         "command_path": [
           "lint"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-pnpm-typecheck",
@@ -391,9 +335,7 @@
         "command_path": [
           "typecheck"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-yarn-test",
@@ -402,9 +344,7 @@
         "command_path": [
           "test"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-yarn-build",
@@ -413,9 +353,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-yarn-lint",
@@ -424,9 +362,7 @@
         "command_path": [
           "lint"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-yarn-typecheck",
@@ -435,9 +371,7 @@
         "command_path": [
           "typecheck"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-vite-build",
@@ -446,9 +380,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-tauri-build",
@@ -457,9 +389,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-go-build",
@@ -468,9 +398,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-go-test",
@@ -479,9 +407,7 @@
         "command_path": [
           "test"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-go-vet",
@@ -490,9 +416,7 @@
         "command_path": [
           "vet"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-go-install",
@@ -501,9 +425,7 @@
         "command_path": [
           "install"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-docker-build",
@@ -512,9 +434,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-docker-buildx",
@@ -523,9 +443,7 @@
         "command_path": [
           "buildx"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python-m-pytest",
@@ -537,9 +455,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python-m-unittest",
@@ -551,9 +467,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python-m-mypy",
@@ -565,9 +479,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python-m-basedpyright",
@@ -579,9 +491,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python-m-pyright",
@@ -593,9 +503,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python-m-ruff",
@@ -607,9 +515,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python-m-build",
@@ -621,9 +527,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python3-m-pytest",
@@ -635,9 +539,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python3-m-unittest",
@@ -649,9 +551,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python3-m-mypy",
@@ -663,9 +563,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python3-m-basedpyright",
@@ -677,9 +575,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python3-m-pyright",
@@ -691,9 +587,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python3-m-ruff",
@@ -705,9 +599,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-python3-m-build",
@@ -719,9 +611,7 @@
         "any_args": [
           "-m"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-test",
@@ -730,9 +620,7 @@
         "command_path": [
           "test"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-test-ci",
@@ -741,9 +629,7 @@
         "command_path": [
           "test-ci"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-test-prepare",
@@ -752,9 +638,7 @@
         "command_path": [
           "test-prepare"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-test-commit",
@@ -763,9 +647,7 @@
         "command_path": [
           "test-commit"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-test-push",
@@ -774,9 +656,7 @@
         "command_path": [
           "test-push"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-build",
@@ -785,9 +665,7 @@
         "command_path": [
           "build"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-build-server",
@@ -796,9 +674,7 @@
         "command_path": [
           "build-server"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-install",
@@ -807,9 +683,7 @@
         "command_path": [
           "install"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     },
     {
       "name": "block-just-ambient",
@@ -818,9 +692,7 @@
         "command_path": [
           "ambient"
         ]
-      },
-      "intent": "use_alternative",
-      "reason": "Before retrying, read ~/ai/opencode/skills/justfile/SKILL.md (Public vs private discipline) and apply it to the requested operation."
+      }
     }
   ],
   "tests": [

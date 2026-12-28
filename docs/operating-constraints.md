@@ -437,7 +437,11 @@ Before starting work in any repo:
 
 ## Packages and privileges
 
-Use `uv` or `bun` for project dependencies in the managed environment. Commit manifests and lockfiles, including dev and test dependencies. Prefer `uvx` or `bunx` for one-off tools. Download or build a system tool from source only when neither temporary execution nor a system package is available.
+Use `uv` or `bun` for project dependencies in the managed environment. Commit manifests and lockfiles, including dev and test dependencies. Prefer `uvx` or `bunx` for one-off tools.
+
+### System tools
+
+Download or build a system tool from source only when neither temporary execution nor a system package is available.
 
 ### Command privileges
 
@@ -449,10 +453,17 @@ For a removal, delete the material completely. Keep explanations in Git history 
 
 - **Formatter output is canonical:** re-stage and commit hook rewrites; never amend away, restore, or tune formatter config.
 - A Git operation that can discard work or rewrite history requires my literal request. When an uncommitted edit blocks an update, commit that edit as it is, then merge the remote `main` without waiting for confirmation.
-- Use `trash <path>` for authorized deletions. Stop the deletion and tell me if `trash` is missing.
 - **No upstream PRs.** A change that a third-party dependency or vendored library needs goes into a `dzackgarza` fork of it, or is absorbed into my repository. Pick the one that fits; this is not a question for me. Never open a pull request against an upstream or third-party repository, and never offer one as an option in a plan, an escalation or a decision put to me.
 - Edit JSON/YAML with `jq`, `yq`, or a script, never by hand.
 - **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
+
+### Recoverable deletion
+
+Use `trash <path>` for authorized deletions. Stop the deletion and tell me if `trash` is missing.
+
+### Emptying the trash
+
+Leave the trash intact so the owner can recover deleted files. Only the owner can empty it manually.
 
 ## Writing and rendering
 

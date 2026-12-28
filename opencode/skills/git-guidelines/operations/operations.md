@@ -68,10 +68,10 @@ Route `delete` for those paths under the [file and history constraints](../../..
 
 ## Destructive Git Operations
 
-Keep work visible in the working tree or in forward commits. An operation
-that discards or hides work requires the user's literal request for that operation.
+Keep work visible in the working tree or in forward commits.
+Stashing, hiding or discarding work requires the user's literal request for that operation.
 
-If you need to recover an old state:
+### Recovering an old state
 
 - inspect the old content with read-only commands such as `git show`
 - apply forward edits that restore the desired content

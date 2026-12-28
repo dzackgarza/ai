@@ -24,8 +24,10 @@ any repo:
 
 ## Public vs private discipline
 
-Recipe visibility is a policy of this system. It is not a way to keep `just --list` short.
-The owner uses it to direct agent work into one workflow:
+Use `just --list` to choose a public recipe for one file or case.
+Leave private builds and suites to the workflow.
+
+### Who runs each check
 
 1. The agent edits.
 2. The agent gets feedback from one focused test: one small file or one exact case.
