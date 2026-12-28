@@ -31,6 +31,14 @@ def pool(provider, *rows, status="ok"):
 
 
 class ReviewerTests(unittest.TestCase):
+    def test_standalone_openmath_provider(self):
+        environment = reviewers.openmath(KIMI, "test-only")
+        argv, _ = reviewers.command("opencode", KIMI, "")
+        provider = json.loads(environment["OPENCODE_CONFIG_CONTENT"])["provider"]["openmathos"]
+        self.assertEqual(provider["options"]["apiKey"], "test-only")
+        self.assertNotIn("test-only", " ".join(argv))
+        self.assertEqual(argv[-1], "openmathos/" + KIMI)
+
     def plan(self, providers, **facts):
         snapshot = {"providers": providers, "clients": ["agy", "codex", "claude", "opencode"], **facts}
         reply = subprocess.run(
@@ -103,18 +111,21 @@ class ReviewerTests(unittest.TestCase):
         real = reviewers.call
 
         def run(argv, **options):
-            if argv[0] == FLOW:
-                return real(argv, **options)
             if argv[0] == "/usr/bin/direnv":
-                self.assertEqual(argv[-1], KIMI)
+                return subprocess.CompletedProcess(argv, 0, "test-only", "")
+            return real(argv, **options)
+
+        def read(client, folder, argv, body, timeout, **options):
+            if client == "opencode":
+                self.assertEqual(argv[-1], "openmathos/" + KIMI)
                 return subprocess.CompletedProcess(argv, 1, "", "429 quota exceeded: private diagnostic")
             self.assertEqual(argv[0], "claude")
-            self.assertIn("--restricted", argv)
+            self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
             return subprocess.CompletedProcess(argv, 0, '{"is_error":false,"subtype":"success","result":"report"}', "")
 
         with patch.object(reviewers, "usage", side_effect=[before, after]), patch.object(reviewers, "ready", return_value=True), \
-                patch.object(reviewers, "call", side_effect=run):
-            report = reviewers.review(FLOW, CLERK, "Read only.", [], [], failures)
+                patch.object(reviewers, "call", side_effect=run), patch.object(reviewers, "sandbox", side_effect=read):
+            report = reviewers.review(FLOW, CLERK, "Review the source.", [], [], failures)
         self.assertEqual((report["client"], report["answer"]), ("claude", "report"))
         self.assertEqual(failures, [{"client": "opencode", "model": KIMI, "pool": "openmath", "reason": "quota exhausted"}])
 
@@ -177,10 +188,95 @@ class ReviewerTests(unittest.TestCase):
             before = root / "review/before"
             self.assertTrue((before / "rule.txt").is_file(), "the causal reviewer needs the published source")
             self.assertEqual((before / "rule.txt").read_text(), "published rule\n")
+            self.assertEqual((root / "review/after/rule.txt").read_text(), "published rule\n")
+            self.assertIn(revision, prompt)
             self.assertEqual((root / "review/evidence/revision").read_text().strip(), revision)
             self.assertFalse((before / "link").is_symlink())
             self.assertFalse((before / "AGENTS.md").exists())
             self.assertEqual((before / "AGENTS.md.candidate").read_text(), "candidate instructions\n")
+
+            subprocess.run([*git, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qam",
+                            "Update rule"], env=env, check=True)
+            head = subprocess.check_output([*git, "rev-parse", "HEAD"], env=env, text=True).strip()
+            (published / "rule.txt").write_text("later commit\n")
+            subprocess.run([*git, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qam",
+                            "Unrelated later work"], env=env, check=True)
+            subject.update(phase="result", revision=head, commits=[head])
+            entry["facts"] = {"base": revision, "commits": [head], "others": []}
+            result = root / "second/review"
+            result.mkdir(parents=True)
+            (result.parent / ".gitconfig").write_bytes((root / ".gitconfig").read_bytes())
+            material(result, entry, json.dumps(entry), root, root / "library", role, role)
+            self.assertEqual((result / "before/rule.txt").read_text(), "published rule\n")
+            self.assertEqual((result / "after/rule.txt").read_text(), "uncommitted change\n")
+            self.assertEqual((result / "evidence/revision").read_text().strip(), head)
+            self.assertIn("+uncommitted change", (result / "contribution.patch").read_text())
+            self.assertEqual((result / "others.txt").read_text(), "")
+
+    def test_reviewer_can_build_in_a_private_copy_and_leave_the_original_untouched(self):
+        with tempfile.TemporaryDirectory() as parent:
+            root = Path(parent)
+            (root / "outside").write_text("private\n")
+            work = root / "work tree"
+            (work / "src").mkdir(parents=True)
+            (work / "src/input").write_text("current source\n")
+            (work / "outside-link").symlink_to("../outside")
+            (work / "request.md").write_text("withheld\n")
+            for _ in range(2):
+                result = reviewers.sandbox("opencode", work, ["/bin/sh", "-ec", """
+                    cat src/input
+                    test ! -e request.md
+                    test ! -e outside-link
+                    test ! -e "$1"
+                    test ! -e "$2"
+                    test ! -e new-file
+                    echo edit > src/input
+                    tr a-z A-Z < src/input > new-file
+                    cat new-file
+                    test ! -e "$HOME/previous"
+                    touch "$HOME/previous"
+                    echo "$HOME"
+                    pwd
+                """, "review", str(work), str(root / "outside")], "", 30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                source, built, home, copy = result.stdout.splitlines()
+                self.assertEqual(source, "current source")
+                self.assertEqual(built, "EDIT")
+                self.assertFalse(Path(home).exists())
+                self.assertFalse(Path(copy).exists())
+                self.assertEqual((work / "src/input").read_text(), "current source\n")
+                self.assertFalse((work / "new-file").exists())
+
+    def test_session_has_current_edits_and_its_own_gate_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=work, check=True)
+            (work / ".gitignore").write_text(".specify/workflows/runs/assigned/\n")
+            (work / "tracked").write_text("staged\n")
+            (work / "deleted").touch()
+            subprocess.run(["git", "add", "tracked", "deleted"], cwd=work, check=True)
+            (work / "deleted").unlink()
+            (work / "tracked").write_text("current\n")
+            (work / ".envrc").write_text("private\n")
+            (work / "new source").write_text("untracked\n")
+            for run in ("assigned", "other"):
+                gate = work / ".specify/workflows/runs" / run
+                gate.mkdir(parents=True)
+                (gate / "evidence").write_text(run + "\n")
+                (gate / "request.md").write_text("private\n")
+            subprocess.run(["git", "add", "-f", ".specify/workflows/runs/other/evidence"], cwd=work, check=True)
+            probe = ["/bin/sh", "-ec", """
+                cat tracked 'new source' .specify/workflows/runs/assigned/evidence
+                test ! -e .specify/workflows/runs/assigned/request.md
+                test ! -e .specify/workflows/runs/other
+                test ! -e .envrc
+                test ! -e deleted
+                test ! -e .git
+                cat
+            """]
+            result = reviewers.sandbox("opencode", work, probe, "prompt\n", 30, run="assigned")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "current\nuntracked\nassigned\nprompt\n")
 
 
 class TestReviewGates(unittest.TestCase):

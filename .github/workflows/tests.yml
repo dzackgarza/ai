@@ -84,6 +84,8 @@ jobs:
               test_review_register
               test_check_workflow_release.WorkflowReleaseTest.test_commit_prepares_a_changed_source_but_refuses_the_stale_index
               test_reviewers.ReviewerTests.test_large_filed_work_is_read_as_data_in_a_private_folder
+              test_reviewers.ReviewerTests.test_reviewer_can_build_in_a_private_copy_and_leave_the_original_untouched
+              test_reviewers.ReviewerTests.test_session_has_current_edits_and_its_own_gate_evidence
               test_research_premises
               test_statement_handoff
               test_systemic_investigation

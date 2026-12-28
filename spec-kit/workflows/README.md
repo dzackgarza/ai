@@ -2333,6 +2333,13 @@ specification, plan, contribution and registered research reviews use the
 [review register](../../docs/review-register.md). Only the clerk can file
 a verdict. The session command refuses these gates.
 
+Both paths start each reviewer in its own temporary copy inside Anthropic
+Sandbox Runtime. The reviewer can edit files and run checks. Its changes
+disappear when the client exits. A session copy includes the working tree
+with current edits, new files outside Git's ignore rules and the assigned
+run's evidence. For a registered review, the reader fetches the published
+source and supplies the filed evidence before starting the client.
+
 Both paths run `usage-limits` as the account that will start the client.
 The [Lean selection rule](formal/Reviewers.lean) ranks eligible clients by
 the smallest remaining percentage across the applicable windows. A missing,
