@@ -9,6 +9,17 @@
       "name": "command-limit",
       "source": "./hooks",
       "description": "Ends an agent shell command that runs longer than the limit in command-limit.sh."
+    },
+    {
+      "name": "cc-safety-net",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/dzackgarza/cc-safety-net.git",
+        "ref": "plugin",
+        "sha": "37ca98386d7cb7558bf0502ad0a52834b13a3a61"
+      },
+      "description": "Block destructive commands and secret access with full policy messages.",
+      "category": "security"
     }
   ]
 }
