@@ -28,7 +28,10 @@ supply evidence for the study. T001 writes the observations themselves
 in `research.md`. Issue comments can change independently. Each case in
 the index links to its entry in that file. A reader can inspect the pinned
 revision and follow its public links without running a signed-in operation.
-An authorized reader can also check the cited positions in the archive.
+For each local observation identify the archive session, message range,
+source and record number. Give failures and retries separate positions.
+An authorized reader can use those references to check the events.
+Readers without that access can inspect the public artifacts.
 Keep private transcripts, credentials and account identifiers out of the study.
 
 For each case give the actor, starting revision, operation, candidate,
@@ -63,7 +66,9 @@ T007 compares each scenario below separately with its starting case.
 Record who could enter implementation, run or change a check and correct
 a defect. Identify the inputs actually checked, the feedback returned,
 the bytes delivered or refused, surviving local changes and the effects
-of reuse or invalidation. Compare selectors and actual cases on each side
+of reuse or invalidation. Where the provider refused an operation, compare
+the unfinished work and the original success criterion before and after
+the refusal. Mark a missing observation explicitly. Compare selectors and actual cases on each side
 of a correction. A shared task identifier cannot establish that the same
 assertion ran. T007 appends its observations and comparison to `research.md`,
 retaining the original baseline. The evidence on #102 links to that revision
@@ -133,6 +138,7 @@ A later stage reuses a result when the plan allows it and no relevant input chan
 ### Edge Cases
 
 - A signed-in action stays within its existing authorization. The workflow owns the live operation at its authorized boundary. The author does not choose the exercise or decide what proves success.
+- If the provider refuses that action, the task stays incomplete. The independent test author fixes the refusal in T003. T007 must show the same unfinished changes can be recovered and the original criterion still applies. Retain a separate observation for the refusal and for each failed assertion. No extra access is authorized.
 - In the motivating incident, a recipe that the command listing did not show was invoked directly.
 - A focused pass before a required commit check can be legitimate, and a direct run can give useful information. The control requirement holds in those cases also.
 - In the motivating session the exit status 101 did not distinguish a compiler error, a bad fixture, an incorrect expectation and a product failure. Feature 024 decides the contents of the permitted feedback.
@@ -150,7 +156,7 @@ A later stage reuses a result when the plan allows it and no relevant input chan
 - **FR-009**: The implementer MUST receive only the workflow-controlled feedback that #119 permits. The full diagnostics of the evaluator stay with the authorized evaluator.
 - **FR-010**: A real defect of the acceptance MUST return to the authorized planning and test-author route. The implementing model can report the defect and gets no authority to change the standard. The task, the valid evidence and the original requirements are preserved through the repair.
 - **FR-011**: Valid evidence MUST be reused where the plan allows it, and it MUST become invalid after a relevant input changes. Required independent checks stay. An external side effect is not repeated only to reproduce a result for another stage.
-- **FR-012**: A signed-in action MUST stay within its existing authorization.
+- **FR-012**: A signed-in action MUST stay within its existing authorization. On provider refusal the workflow MUST preserve the incomplete work and leave the original success criterion unchanged.
 - **FR-013**: The shared instructions, the runbook and the workflow definitions MUST state the rule of FR-004 with no manual exception.
 - **FR-014**: Each remediation MUST come from a traceable observed failure or inefficiency (#109). The original transcripts are analyzed and corroborated with the actual work, artifacts and outcomes. T001 records the baseline in `research.md` as specified in [the case comparison](#how-to-compare-the-original-cases). T007 records the new observations in the same file. Effectiveness is evaluated against the motivating cases and comparable actual work. Measured outcomes are distinguished from hypotheses.
 
