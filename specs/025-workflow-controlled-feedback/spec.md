@@ -24,14 +24,21 @@ T001 records the baseline and a case index in `research.md`, following the
 [versioned timing study](https://github.com/dzackgarza/ai/blob/77b1d299ba5e7cfe4566747c6b985674b9a70b25/specs/000-feedback-loop/research.md#L3-L19).
 The [starting count](https://github.com/dzackgarza/ai/issues/102#issuecomment-8124387993)
 and the [outcomes](https://github.com/dzackgarza/ai/issues/102#issuecomment-7677576568)
-can change independently on the issue. A maintainer can reopen the task
-commit to recover both together. There is no need to replay a signed-in
-operation, publish private logs or maintain a second event store to read
-a past result.
+supply evidence for the study. T001 writes the observations themselves
+in `research.md`. Issue comments can change independently. Each case in
+the index links to its entry in that file. A reader can inspect the pinned
+revision and follow its public links without running a signed-in operation.
+An authorized reader can also check the cited positions in the archive.
+Keep private transcripts, credentials and account identifiers out of the study.
 
 For each case give the actor, starting revision, operation, candidate,
-archive locator, public artifact and observed outcome. Identify missing
-evidence and separate hypotheses from observations. A reader can take
+archive locator and public artifact. Give the elapsed duration with its unit
+and clock source separately from the exit status, assertion result and
+caller-visible outcome. A timeout limit alone supplies no elapsed time.
+For a failure and a retry, cite each run and give its exact selector and
+the actual case it ran. Distinguish a compilation failure before any
+assertion from an assertion failure. Mark missing observations as unknown.
+Keep hypotheses separate. A reader can take
 these paths in either order and return to the index after following a link.
 
 - Reconstruct the 26 direct invocations, including the counting rule and
@@ -42,22 +49,26 @@ these paths in either order and return to the index after following a link.
   and a regression even where the exit status is identical.
 - Find event `6463` of [#101](https://github.com/dzackgarza/ai/issues/101#issuecomment-7677274789).
   Compare command, target, time source, exit and whether an assertion
-  ran before and after preparation. For [#99](https://github.com/dzackgarza/ai/issues/99#issuecomment-7677564324),
-  check deployment and ordinary caller availability separately. Identify
+  ran before and after preparation. Write both results in the study. For [#99](https://github.com/dzackgarza/ai/issues/99#issuecomment-7677564324),
+  record deployment and ordinary caller availability separately. Identify
   any unresolved delivery or duplicate effect.
 - In the [isolated Git 2.47.3 example](https://github.com/dzackgarza/ai/issues/102#issuecomment-7678115806)
   the [hook](https://github.com/dzackgarza/ai-review-ci/blob/80daea83443866c1f263803c3bfd91c35075f7fe/repo-hooks/pre-commit#L15)
-  read `good`. The [index and commit tree](https://github.com/dzackgarza/ai/blob/26dcb0b71d4ffe4ec77f5f4ba5afb11b46b3cc15/spec-kit/workflows/git-stage.py#L174-L203)
-  agreed on `bad`. This establishes a possible divergence. The service
-  deployment has no such demonstrated mismatch.
+  read `good` in the working tree. The [staged index and commit tree](https://github.com/dzackgarza/ai/blob/26dcb0b71d4ffe4ec77f5f4ba5afb11b46b3cc15/spec-kit/workflows/git-stage.py#L174-L203)
+  agreed on `bad`. Hook success and equality of the staged and committed
+  trees therefore failed to establish acceptance of the committed candidate.
+  The service deployment has no such demonstrated mismatch.
 
 T007 compares each scenario below separately with its starting case.
 Record who could enter implementation, run or change a check and correct
 a defect. Identify the inputs actually checked, the feedback returned,
 the bytes delivered or refused, surviving local changes and the effects
-of reuse or invalidation. Link the new observations from #102 and retain
-the original baseline. Only an observed comparison establishes a change
-in effectiveness.
+of reuse or invalidation. Compare selectors and actual cases on each side
+of a correction. A shared task identifier cannot establish that the same
+assertion ran. T007 appends its observations and comparison to `research.md`,
+retaining the original baseline. The evidence on #102 links to that revision
+and states the earlier and later durations and outcomes separately. Only
+an observed comparison establishes a change in effectiveness.
 
 ## User Scenarios & Testing
 
@@ -141,7 +152,7 @@ A later stage reuses a result when the plan allows it and no relevant input chan
 - **FR-011**: Valid evidence MUST be reused where the plan allows it, and it MUST become invalid after a relevant input changes. Required independent checks stay. An external side effect is not repeated only to reproduce a result for another stage.
 - **FR-012**: A signed-in action MUST stay within its existing authorization.
 - **FR-013**: The shared instructions, the runbook and the workflow definitions MUST state the rule of FR-004 with no manual exception.
-- **FR-014**: Each remediation MUST come from a traceable observed failure or inefficiency (#109). The original transcripts are analyzed and corroborated with the actual work, artifacts and outcomes. A real baseline exists. Effectiveness is evaluated against the motivating cases and comparable actual work. Measured outcomes are distinguished from hypotheses.
+- **FR-014**: Each remediation MUST come from a traceable observed failure or inefficiency (#109). The original transcripts are analyzed and corroborated with the actual work, artifacts and outcomes. T001 records the baseline in `research.md` as specified in [the case comparison](#how-to-compare-the-original-cases). T007 records the new observations in the same file. Effectiveness is evaluated against the motivating cases and comparable actual work. Measured outcomes are distinguished from hypotheses.
 
 ## Success Criteria
 
@@ -152,7 +163,7 @@ A later stage reuses a result when the plan allows it and no relevant input chan
 - **SC-005**: A changed assertion, a narrower trigger or selector and an excluded changed input do not make the failing candidate pass. The authorized owner corrects a real defect of the acceptance.
 - **SC-006**: Valid evidence is reused where the plan allows it and is invalid after a relevant input changes. The required independent checks stay, and no external side effect is repeated only to reproduce a result.
 - **SC-007**: The three controls of User Story 3 hold with an unchanged standard.
-- **SC-008**: The requirement of #109 for historical evidence and for the evaluation of the remediation is satisfied.
+- **SC-008**: The reader can recover the original observations and the comparison for each case from the cited revision of `research.md`. The #102 evidence distinguishes elapsed times and outcomes before and after the change, as required by #109.
 
 ## Assumptions
 
