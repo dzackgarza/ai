@@ -157,6 +157,16 @@ class ObservedClaimsTest(unittest.TestCase):
         self.assertEqual(broken.returncode, 1, broken.stderr)
         self.assertIn("no closing END line", broken.stderr)
 
+    def test_a_continued_loop_is_one_command_with_its_own_expected_output(self):
+        command = "for case in one two \\\n    three four; do\n    echo \"$case\"; done"
+        plan = "```console\n$ " + command + "\none\ntwo\nthree\nfour\n$ echo $case\nfour\n```"
+        seen = self.bound(plan)
+        self.assertEqual(seen.returncode, 0, seen.stderr)
+        self.assertEqual(json.loads(seen.stdout)["accepted"]["T001"], [command, "echo $case"])
+        failed = self.bound(plan.replace("\nthree\n", "\nmissing\n"))
+        self.assertEqual(failed.returncode, 1, failed.stderr)
+        self.assertIn("missing", failed.stderr)
+
     def test_a_command_without_shown_lines_must_succeed(self):
         self.assertEqual(self.bound("```console\n$ true\n```").returncode, 0)
         self.assertEqual(self.bound("```console\n$ echo a\n...\n```").returncode, 0)
