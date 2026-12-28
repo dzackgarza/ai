@@ -18,6 +18,47 @@ The native Git step builds an isolated index from HEAD and the selected staged c
 
 #119 owns the isolation of the evaluator and the contents of the opaque feedback. #120 owns the separation of role authority. #50 owns the attribution of a commit to a task. This feature owns the control of the feedback and of the executable standard for a task that is already bound.
 
+### How to compare the original cases
+
+T001 records the baseline and a case index in `research.md`, following the
+[versioned timing study](https://github.com/dzackgarza/ai/blob/77b1d299ba5e7cfe4566747c6b985674b9a70b25/specs/000-feedback-loop/research.md#L3-L19).
+The [starting count](https://github.com/dzackgarza/ai/issues/102#issuecomment-8124387993)
+and the [outcomes](https://github.com/dzackgarza/ai/issues/102#issuecomment-7677576568)
+can change independently on the issue. A maintainer can reopen the task
+commit to recover both together. There is no need to replay a signed-in
+operation, publish private logs or maintain a second event store to read
+a past result.
+
+For each case give the actor, starting revision, operation, candidate,
+archive locator, public artifact and observed outcome. Identify missing
+evidence and separate hypotheses from observations. A reader can take
+these paths in either order and return to the index after following a link.
+
+- Reconstruct the 26 direct invocations, including the counting rule and
+  exclusions. Trace who changed the recovery assertion and its trigger
+  from the [original task](https://github.com/dzackgarza/chat-on-steroids/blob/b8b145d8986f096e4b0f629bb726037b3e737761/specs/012-direct-conversations/tasks.md#L27-L35)
+  to [the commit](https://github.com/dzackgarza/chat-on-steroids/commit/98ba46750713b27e4e804fd85b0b005d07f1f956).
+  Distinguish a compiler error, a fixture failure, a wrong expectation
+  and a regression even where the exit status is identical.
+- Find event `6463` of [#101](https://github.com/dzackgarza/ai/issues/101#issuecomment-7677274789).
+  Compare command, target, time source, exit and whether an assertion
+  ran before and after preparation. For [#99](https://github.com/dzackgarza/ai/issues/99#issuecomment-7677564324),
+  check deployment and ordinary caller availability separately. Identify
+  any unresolved delivery or duplicate effect.
+- In the [isolated Git 2.47.3 example](https://github.com/dzackgarza/ai/issues/102#issuecomment-7678115806)
+  the [hook](https://github.com/dzackgarza/ai-review-ci/blob/80daea83443866c1f263803c3bfd91c35075f7fe/repo-hooks/pre-commit#L15)
+  read `good`. The [index and commit tree](https://github.com/dzackgarza/ai/blob/26dcb0b71d4ffe4ec77f5f4ba5afb11b46b3cc15/spec-kit/workflows/git-stage.py#L174-L203)
+  agreed on `bad`. This establishes a possible divergence. The service
+  deployment has no such demonstrated mismatch.
+
+T007 compares each scenario below separately with its starting case.
+Record who could enter implementation, run or change a check and correct
+a defect. Identify the inputs actually checked, the feedback returned,
+the bytes delivered or refused, surviving local changes and the effects
+of reuse or invalidation. Link the new observations from #102 and retain
+the original baseline. Only an observed comparison establishes a change
+in effectiveness.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - The acceptance is in force before the first implementation edit (Priority: P1)
