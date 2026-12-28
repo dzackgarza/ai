@@ -253,6 +253,13 @@ of a unit submit `task_too_large` ([Task decomposition](#task-decomposition)).
 An overrun of a milestone's total sends the rest of that milestone back
 to planning. Neither budget grows during execution.
 
+For existing delivery, read `budget_trailer` from `speckit-flow next RUN_ID`
+immediately before committing a budgeted unit. Pass that line to Git with
+`--trailer "$budget_trailer"` after the task trailer. Native delivery adds it
+automatically. When a delivered commit has no budget trailer, recovery uses
+its committer time and the pauses and earlier work in the original binding.
+It writes one row with the original revision and leaves the commit intact.
+
 #### Publication of a unit
 
 The workflow validates the staged task graph before publication and the

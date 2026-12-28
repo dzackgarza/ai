@@ -155,12 +155,31 @@ Acceptance for each program of phase 5:
 
 ## Git stage port
 
-`Stage.Clock` measures active milliseconds. `Clock.frozen` proves that
-observing an open pause at two times yields the same use. `Clock.continuous`
-proves that stopping or resuming at an instant preserves the use at that
-instant, including promotion from idle to blocked. `SpeckitLanes.locked`
-observes activity before a command can overwrite it. The commit trailer
-supplies the hours for both initial recording and recovery in `performWrites`.
+A unit can pause while it waits for a dependency or for its worker.
+`Clock.read` reconstructs `Stage.Clock` from the binding. `Clock.millis`
+converts decimal seconds or hours to milliseconds. `Clock.used` deducts
+closed pauses from the time between binding and the current instant or the
+start of the open pause. `Clock.frozen` proves that an open pause makes use
+independent of the present time. `Clock.stop` preserves the first stop time.
+`Clock.go` adds the interval to closed pauses and restarts the clock.
+`Clock.continuous` proves that either operation preserves use at that instant.
+
+`statusPaths` reads both names of a Git rename or copy. `lastActivity` takes
+the latest evidence from the run, index and changed files. Under
+`SpeckitLanes.locked`, `Clock.observe` reads that evidence before the command
+can overwrite it. `Clock.transition` decides whether to write a change and
+`Clock.save` updates the binding. `Clock.idle_threshold` proves the hour
+threshold for an active clock. `Clock.idle_resume` proves that only later
+activity closes an idle pause and the interval ends at that activity.
+`Clock.block_start` proves promotion retains the original stop time.
+`Clock.block_resume` proves that only explicit unblock restarts a blocked unit.
+
+`Clock.totalMillis` adds earlier work once. `Clock.tenths` rounds to tenths
+of an hour. `budgetTrailer` supplies the same line to `commitUnit` and to
+workers using existing delivery. `landedHours` reads the line for
+`performWrites`. For an older commit without the line it measures through
+the earlier of the commit and the open pause. The row keeps the original
+revision, even when recording resumes much later.
 
 `Stage.lean` (`flow stage OPERATION`) is the Git stage program: the two Git guards, the commission guard, `bind`, `assign`, `admit-unit`, `validate-tasks`, `prepare-focused`, `stage-unit`, `commit` and `push` with the merge of the remote `main` and the replacement of a refused unit commit. `git-stage.py` only starts it, because frozen runs and the Git hooks name that path. `flow speckit` starts `flow stage` for `bind`, `assign`, `admit-unit` and `stage-unit`, and reads the task documents of another repository through `flow stage read task-documents`. `assign` takes the reading `assignment` of `itree_records.py` (slug, issue tree, pending closing pull requests, first ready work unit); that adapter stays Python because the itree library is Python.
 
@@ -171,6 +190,11 @@ Proved in `Stage.lean`: a commission that admits a claim is pending, names the c
 The definitions call `"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage OPERATION`. `git-stage.py` stays only as the path that frozen runs name (Frozen runs); `Stage.nativeSteps` reads both forms in a frozen definition.
 
 ## speckit-flow port
+
+`Clock.idleSince` selects the start of an idle pause. `Clock.idle_visible`
+proves exactly when it returns a timestamp. `SpeckitLanes.idleSince` formats
+that instant for the lane and the command output. `SpeckitStart.describe`
+also shows the current `budget_trailer` for a budgeted binding.
 
 `scripts/speckit-flow` is a two-line shell launcher of `flow speckit ARGS`. The program is Lean, in the order of the retired Python file:
 

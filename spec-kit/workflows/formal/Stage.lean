@@ -369,7 +369,6 @@ def jsonLines (path : System.FilePath) : IO (List Json) := do
     if !(strip line).isEmpty then found := found ++ [← IO.ofExcept (Json.parse line)]
   return found
 
-/-- The tasks whose commission a unit needs: the scope that its binding derived, else its own tasks. -/
 def unitScope (unit : Json) : List String :=
   Reap.names (get unit (if Reap.has unit "derived_scope" then "derived_scope" else "tasks"))
 
@@ -1137,7 +1136,6 @@ def returnedRoute (run path : String) : String :=
   s!"Correct landed work as a returned unit: insert its new tasks in {path} before the first unfinished unit, "
     ++ s!"then: speckit-flow bind {run}"
 
-/-- Durations and instants use Reap.clock's milliseconds. Only the wire format uses seconds. -/
 structure Clock where
   bound : Int
   paused : Int
@@ -1160,6 +1158,48 @@ theorem Clock.continuous (c : Clock) (now : Int) (reason : String) :
     (c.stop now reason).used now = c.used now ∧ (c.go now).used now = c.used now := by
   simp [used, stop, go]
   omega
+
+def Clock.transition (c : Clock) (now last : Int) (action : String) : Option Clock :=
+  if action = "block" then some (c.stop now "blocked")
+  else match c.stopped with
+  | some (since, reason) =>
+    if reason = "blocked" then
+      if action = "unblock" then some (c.go now) else none
+    else if last > since then some (c.go last) else none
+  | none => if now - last ≥ 3600000 then some (c.stop last "idle") else none
+
+def Clock.idleSince (c : Clock) : Option Int :=
+  match c.stopped with
+  | some (since, reason) => if reason = "idle" then some since else none
+  | none => none
+
+theorem Clock.idle_visible (c : Clock) (t : Int) :
+    c.idleSince = some t ↔ c.stopped = some (t, "idle") := by
+  unfold idleSince
+  split
+  · rename_i since reason h
+    by_cases e : reason = "idle" <;> simp [e, h]
+  · simp_all
+
+theorem Clock.idle_threshold (c : Clock) (now last : Int) (h : c.stopped = none) :
+    (c.transition now last "").isSome = true ↔ now - last ≥ 3600000 := by
+  by_cases e : now - last ≥ 3600000 <;> simp [transition, h, e]
+
+theorem Clock.idle_resume (c : Clock) (now last since : Int) (action : String)
+    (h : c.stopped = some (since, "idle")) (a : action ≠ "block") :
+    c.transition now last action = (if last > since then some (c.go last) else none) ∧
+    (c.go last).stopped = none ∧ (c.go last).paused = c.paused + (last - since) := by
+  simp [transition, go, a, h]
+
+theorem Clock.block_start (c : Clock) (now last since : Int) (reason : String)
+    (h : c.stopped = some (since, reason)) :
+    (c.transition now last "block").bind Clock.stopped = some (since, "blocked") := by
+  simp [transition, stop, h]
+
+theorem Clock.block_resume (c : Clock) (now last since : Int) (action : String)
+    (h : c.stopped = some (since, "blocked")) (a : action ≠ "block") :
+    c.transition now last action = (if action = "unblock" then some (c.go now) else none) := by
+  simp [transition, a, h]
 
 def Clock.millis (n : Json) (scale : Int := 1000) : Int :=
   match n with
@@ -1397,7 +1437,6 @@ def settle (path : System.FilePath) (content : String) : IO Unit := do
   IO.FS.writeFile draft content
   IO.FS.rename draft path
 
-/-- Git -z writes a second, unprefixed path after a rename or copy. -/
 private def statusPaths : List String → List String
   | [] => []
   | line :: rest =>
@@ -1428,7 +1467,6 @@ def Clock.save (path : System.FilePath) (binding : Json) (c : Clock) : IO Unit :
   let budget := Json.mkObj (other ++ [("paused", .num ⟨c.paused, 3⟩)] ++ pause)
   settle path (dumps (binding.mergeObj (Json.mkObj [("budget", budget)])) ++ "\n")
 
-/-- Called with the checkout lock, before the operation can overwrite evidence of inactivity. -/
 def Clock.observe (run : String) (action : String := "") : IO Unit := do
   let path := runs / run / "binding.json"
   let some binding ← load path | return
@@ -1436,27 +1474,28 @@ def Clock.observe (run : String) (action : String := "") : IO Unit := do
   if !truthy budget then return
   let c := Clock.read budget
   let now ← Reap.clock
-  if action == "block" then return ← (c.stop now "blocked").save path binding
-  if c.stopped.map Prod.snd == some "blocked" then
-    if action == "unblock" then (c.go now).save path binding
-    return
-  let last ← lastActivity run c.bound
-  match c.stopped with
-  | some (since, _) => if last > since then (c.go last).save path binding
-  | none => if now - last ≥ 3600000 then (c.stop last "idle").save path binding
+  let last ← if action == "block" || c.stopped.map Prod.snd == some "blocked" then pure c.bound
+    else lastActivity run c.bound
+  if let some next := c.transition now last action then next.save path binding
 
-private def budgetTrailer (budget : Json) : IO (List String) := do
-  let .num ⟨limit, places⟩ := get budget "hours" | return []
-  let tenths := Clock.tenths (Clock.totalMillis budget (← Reap.clock))
+def budgetTrailer (budget : Json) (now : Int) : Option String := do
+  let .num ⟨limit, places⟩ := get budget "hours" | none
+  let tenths := Clock.tenths (Clock.totalMillis budget now)
   let planned := Hours.shown ⟨limit.toNat, places⟩
-  return [s!"Spec-Kit-Budget: {text (get budget "milestone")} {tenths / 10}.{tenths % 10}h/{planned}h"]
+  return s!"Spec-Kit-Budget: {text (get budget "milestone")} {tenths / 10}.{tenths % 10}h/{planned}h"
 
-/-- Read the landed value even on first delivery. A retry must never charge the intervening delay. -/
 private def landedHours (binding revision : Json) : IO (List (String × Json)) := do
   let budget := get binding "budget"
   if !truthy budget then return []
   let value ← git ["show", "-s", "--format=%(trailers:key=Spec-Kit-Budget,valueonly)", text revision]
-  if value.isEmpty then return []
+  if value.isEmpty then
+    let stamp ← git ["show", "-s", "--format=%ct", text revision]
+    let some seconds := stamp.toInt? | throw (IO.userError s!"Invalid commit time: {stamp}")
+    let c := Clock.read budget
+    let elapsed := min (c.used (seconds * 1000)) (seconds * 1000 - c.bound - c.paused)
+    let used := Clock.tenths (max 0 elapsed + Clock.millis (get budget "earlier_hours") 3600000)
+    return [("milestone", get budget "milestone"), ("used_hours", .num ⟨used, 1⟩),
+      ("budget_hours", get budget "hours")]
   let [milestone, fraction] := value.splitOn " " | throw (IO.userError s!"Invalid budget trailer: {value}")
   let [used, planned] := fraction.splitOn "h/" | throw (IO.userError s!"Invalid budget hours: {value}")
   let hours ← IO.ofExcept (Json.parse used)
@@ -1539,7 +1578,7 @@ def commitUnit (run step : String) (binding : Json) (staged : Staged)
   let message := strip (← IO.FS.readFile (runs / run / "commit-message.txt"))
   let bound := ", ".intercalate (Reap.names (get binding "tasks"))
   let trailers := ["Spec-Kit-Run: " ++ run, "Spec-Kit-Step: " ++ step, "Spec-Kit-Tasks: " ++ bound]
-    ++ (← budgetTrailer (get binding "budget"))
+    ++ (budgetTrailer (get binding "budget") (← Reap.clock)).toList
     ++ (if staged.undeclared.isEmpty then [] else ["Spec-Kit-Undeclared: " ++ ", ".intercalate staged.undeclared])
   let result ← commitPaths (message ++ "\n\n" ++ "\n".intercalate trailers ++ "\n")
     (staged.paths ++ (← publishTiming extra)) none extra
@@ -2046,7 +2085,6 @@ structure Pushing where
 
 def conflictRecord (run : String) : System.FilePath := runs / run / "merge-conflict.json"
 
-/-- What `next` shows as `unpublished_unit` while a finished unit waits for its milestone. -/
 def unpublishedRecord (run : String) : System.FilePath := runs / run / "unpublished-unit.json"
 
 def replacementRecord (run : String) : System.FilePath := runs / run / "replacement.json"
@@ -2058,7 +2096,6 @@ def replacingNow (record : Json) (head : String) : IO Publish.Replacing := do
   throw (IO.userError (s!"The replacement of the unit commit {text (get record "replaced")} stopped, and main moved to {head} since. " ++
     s!"Put {text (get record "head")} back under it."))
 
-/-- The staged paths that belong to the unit commit that the push step refused, and the other staged paths. -/
 def stagedCorrection (run step : String) (state : Json) : IO (Option (String × List String × List String)) := do
   let attempt := runs / run / "push-attempt.json"
   let tried ← if ← isFile attempt then
@@ -2078,9 +2115,6 @@ def stagedCorrection (run step : String) (state : Json) : IO (Option (String × 
   let inside := order (staged.filter fun path => changed.contains path || matching.contains path)
   return some (unit, inside, order (staged.filter fun path => !inside.contains path))
 
-/-- Read what the push finds. A record of a conflict that no longer names the present pair of revisions is
-removed. Staged paths count as a correction (`corrects`) only when no record was there at the start of the push
-and no correction was committed in it, because the index then still holds what came from the remote main. -/
 def observePush (run step remote : String) (corrects : Bool) : IO Pushing := do
   let state ← stateOf run
   let head ← git ["rev-parse", "HEAD"]
@@ -2117,7 +2151,6 @@ def observePush (run step remote : String) (corrects : Bool) : IO Pushing := do
   return { seen with automatic, conflicts, life := { life with
     remote := if conflicts.isEmpty then .clean else .conflicting } }
 
-/-- Finish a replacement whose new commit is made: name it in the records of the run, then drop its intent. -/
 def recordReplacement (run : String) (replacement : Json) (head : String) : IO Unit := do
   let replaced := get replacement "replaced"
   let path := runs / run / "replaced-units.jsonl"
@@ -2195,8 +2228,6 @@ def performMove (run step : String) (seen : Pushing) (extra : Array (String × O
   | .wait => discard <| IO.ofExcept seen.resolution
   | .push => return
 
-/-- Take the moves that `Publish.next` names until the branch is ready to push, and say whether it is. By
-`Publish.moves_end` and `Publish.few_moves` three moves are enough. -/
 def readyToPush (run step remote : String) (extra : Array (String × Option String)) (corrects : Bool) : Nat → IO Bool
   | 0 => throw (IO.userError "The branch changed during every step of the push. Resume the run when no other writer is at work.")
   | left + 1 => do
@@ -2339,7 +2370,6 @@ def suffix (step : String) : String :=
 def messageOf (path : System.FilePath) : IO String := do
   if ← isFile path then return strip (← IO.FS.readFile path) else return ""
 
-/-- What a planning checkpoint finds in an owned repository that the workflow does not commit for. -/
 def publishedPlanning (operation run : String) : IO (Option String) := do
   let [remote] := ownedSlugs (← pushSlugs) | return none
   let route := s!"The workflow makes no commits in this repository, because speckit.nativeGit is not set here. Commit the planning files with the repository's own hooks, publish them with git push {remote} HEAD:main, then: speckit-flow resume {run}"

@@ -50,12 +50,25 @@ Token budget: 9592
     description = "Measure the used hours of a unit and record them on its commit. Role: integration. Agent: frontier. Proves: blocked and idle time is not counted as work. Full text: [records/v1.1.md](records/v1.1.md), section T003."
     acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe loop prints `OK` four times. The additional case below must also print `OK`. The private T003 acceptance runs these five cases and fails on the first error.\n\n```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n```"
 
+### Unit 9: T011
+Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitLanes.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, justfile, specs/050-role-workspaces-and-budgets/records/v1.1.md, specs/050-role-workspaces-and-budgets/tasks.md
+Budget: 4h
+Token budget: 9592
+- [x] T011 id = "T011"
+    order = 3
+    prerequisites = ["T003"]
+    requirements = ["FR-001", "FR-002", "SC-001"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Record hours at the existing commit, prove clock transitions and document the functions in the formal plan. Role: correction. Agent: frontier. Proves: recovery preserves the original commit and excludes any delay before recording it. Full text: [records/v1.1.md](records/v1.1.md), section T011."
+    acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_unit_over_its_budget_is_visible\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_blocked_time_is_not_used\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_idle_time_is_not_used\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_landed_unit_carries_its_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_recovers_hours_from_commit_time\n...\nOK\n```"
+
 ### Unit 3: T009
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 Token budget: 9592
 - [ ] T009 id = "T009"
-    order = 3
+    order = 4
     prerequisites = ["T003"]
     requirements = ["FR-003", "FR-014"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -67,7 +80,7 @@ Token budget: 9592
 Paths: spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_budget_report.py, scripts/tests/github_api.py, scripts/tests/github/**, dotfiles/systemd/budget-watch.service, dotfiles/systemd/budget-watch.timer, justfile, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T007 id = "T007"
-    order = 4
+    order = 5
     prerequisites = ["T009"]
     requirements = ["FR-004", "FR-005", "SC-001", "SC-002"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -84,7 +97,7 @@ Acceptance: just _accept-050-v1-1b
 Paths: spec-kit/workflows/roles.py, spec-kit/workflows/roles.toml, spec-kit/workflows/test_roles.py, docs/roles/*.md, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T004 id = "T004"
-    order = 5
+    order = 6
     prerequisites = []
     requirements = ["FR-006", "FR-007", "FR-008", "SC-003"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -96,7 +109,7 @@ Budget: 4h
 Paths: spec-kit/workflows/check_role_diff.py, spec-kit/workflows/test_role_diff.py, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_task_bound_commits.py, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T005 id = "T005"
-    order = 6
+    order = 7
     prerequisites = ["T004"]
     requirements = ["FR-009", "FR-010", "SC-004"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -108,7 +121,7 @@ Budget: 4h
 Paths: spec-kit/workflows/protect.py, spec-kit/workflows/protect.toml, spec-kit/workflows/test_protect.py, justfile, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 3h
 - [ ] T006 id = "T006"
-    order = 7
+    order = 8
     prerequisites = ["T004", "T005"]
     requirements = ["FR-011", "SC-005"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}

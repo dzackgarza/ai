@@ -477,15 +477,15 @@
     "SpeckitBase.lean":
       "05fe02d236685f749dfec653ae6e9d7695c059e7043af0aeb0792232a815f124",
     "SpeckitLanes.lean":
-      "705c2e0e388ed31b5a97c9d4d76a678b874996795c02fdf4d0fbe9e126146544",
+      "f1ef88759392af3d531d1245266690381ea6ea5d146d28ea1eca0f0d50e920b1",
     "SpeckitMain.lean":
       "86c695d6f32fba1084b9683989c51af483ba1d91ca3e42d23d10580badbced3d",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "3bfb921a35b7d961be7dd49eeb806a69b2d197e9bf36a43da7be3e343cc40129",
+      "7f3d593d859ad61815fb82cc6381e6cfeeb0fe24ac8bff4bf11869e2c8b1f046",
     "Stage.lean":
-      "ecd92ff11519b1942d92376d27ca0abbbdcb0168980113806cb0461f592c196b",
+      "8948173dd1e287f71aff016b16ac934b787ffc14aa2a1c4a63a5dbbebc9f199e",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":

@@ -211,7 +211,7 @@ def isoTime (seconds : Int) : IO String :=
   Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u", "-d", s!"@{seconds}"]
 
 def idleSince (budget : Json) : IO (List (String × Json)) := do
-  let some (since, "idle") := (Stage.Clock.read budget).stopped | return []
+  let some since := (Stage.Clock.read budget).idleSince | return []
   return [("idle_since", .str (← isoTime (since / 1000)))]
 
 def lane (state : Json) (reviews : List (String × String)) : IO Json := do

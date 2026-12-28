@@ -115,7 +115,6 @@ def turnOf (run : String) (state inputs : Json) : IO Turn.State := do
     spent := Successor.path (← stopOf run state inputs) == .supersede
   }
 
-/-- The options of `start` that carry each bound input to a successor. An owner-sdd run binds through its work unit alone. -/
 def bindingOptions : List (String × String) :=
   [("feature_directory", "feature"), ("task_ids", "tasks"), ("plan_revision", "plan-revision"), ("domain", "domain"),
    ("plan_authority", "authority"), ("allocation", "allocation"), ("lean_project", "lean-project"),
@@ -144,8 +143,6 @@ def bySession (run : String) : String :=
     ++ s!"Check capacity with speckit-flow reviewer {dashes}availability. The reviewer starts fresh using usage-limits. "
     ++ "Retain the complete independent report. If no reviewer finishes, keep the gate open."
 
-/-- The gates of the workflow that wait for a reviewer, for the one who takes the run, and at such a gate how the
-review comes about. -/
 def reviewsOf (run workflow step : String) (taken : Bool) : List (String × Json) :=
   let clerk := (Table.clerkReviews.lookup workflow).getD []
   let session := (Table.sessionReviews.lookup workflow).getD []
@@ -219,6 +216,8 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
       let now ← Reap.clock
       let used := Json.num ⟨Stage.Clock.tenths ((Stage.Clock.read budget).used now), 1⟩
       state := state.mergeObj (Json.mkObj (("used_hours", used) :: (← idleSince budget)))
+      if let some trailer := Stage.budgetTrailer budget now then
+        state := state.mergeObj (Json.mkObj [("budget_trailer", .str trailer)])
       let limit ← needed budget "hours"
       if Stage.Clock.totalMillis budget now > Stage.Clock.millis limit 3600000 then
         let earlier := if Reap.has budget "earlier_hours" then [("earlier_hours", get budget "earlier_hours")] else []
@@ -404,8 +403,6 @@ def introduced (state : Json) (workflow holder : String) : IO Json := do
 def disown (workflow run : String) : IO Unit := do
   if let some url ← ownedRemote workflow then Owners.drop url run
 
-/-- Creates the run after its work is entered in the table that all clones share, under the name that the
-table holds. -/
 def begun (claim : Stage.Claim) (replaces : List String) (arguments : List String) : IO Json := do
   let some url ← ownedRemote claim.workflow | engine arguments
   let run ← Owners.fresh

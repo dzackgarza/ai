@@ -3655,6 +3655,35 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("merge-base", "--is-ancestor", second, "FETCH_HEAD")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
 
+    def test_existing_delivery_recovers_hours_from_commit_time(self):
+        self.git("config", "speckit.nativeGit", "false")
+        run = self.budget_run(2)
+        _, state = self.flow("next", run.name)
+        binding = json.loads((run / "binding.json").read_text())
+        budget = binding["budget"]
+        budget.update(paused=900, earlier_hours=0.5)
+        (run / "binding.json").write_text(json.dumps(binding) + "\n")
+        tasks = self.workspace / "specs/001-fixture/tasks.md"
+        tasks.write_text(tasks.read_text().replace("- [ ] T001", "- [X] T001"))
+        (self.workspace / "first").mkdir()
+        (self.workspace / "first/a.txt").write_text("first\n")
+        self.git("add", str(tasks), "first/a.txt")
+        self.env["GIT_COMMITTER_DATE"] = f"@{int(budget['bound_at']) + 4500} +0000"
+        self.git("commit", "-qm", "T001 Write first/a.txt")
+        del self.env["GIT_COMMITTER_DATE"]
+        landed = self.git("rev-parse", "HEAD")
+        self.assertNotIn("Spec-Kit-Budget:", self.git("show", "-s", "--format=%B", landed))
+        result, _ = self.flow("advance", run.name, state["occurrence_id"], "task_done")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD"), landed)
+        self.assertEqual(
+            json.loads((run / "units.jsonl").read_text()),
+            {"unit": "1", "tasks": ["T001"], "sha": landed, "completed_commits": 0,
+             "milestone": "v1.1", "used_hours": 1.5, "budget_hours": 2},
+        )
+        self.assertFalse((run / "binding.json").exists())
+        self.assertEqual(state["budget_trailer"], "Spec-Kit-Budget: v1.1 2.0h/2h")
+
     def test_existing_delivery_records_each_unit_that_the_worker_committed(self):
         self.git("config", "speckit.nativeGit", "false")
         run = self.native_run("specs/001-fixture")
