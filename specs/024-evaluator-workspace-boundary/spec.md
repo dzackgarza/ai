@@ -80,15 +80,52 @@ An authorized evaluator or repairer reads the complete diagnostics and the compl
 - **FR-001**: The implementation workspace MUST contain the intended behavior, the public interfaces, the task-local source tree, ordinary source editing and the native Spec Kit commands that obtain and submit the assigned work.
 - **FR-002**: The implementer MUST NOT be able to read, write, search for or execute the tests, fixtures, reference implementations, expected outputs, scoring and selection logic, test runner, QC configuration, lint rules, hook and commit recipes of the evaluator, or information about how success is evaluated.
 - **FR-003**: FR-002 MUST hold also through the repository history, Git objects and remotes, logs, shared mounts, tools, the timing reader, a replacement harness and inherited context. Read-only access, hidden recipe names and prose restrictions do not satisfy FR-002.
-- **FR-004**: The material of the evaluator MUST stay with the independent planning, test and evaluation authority, outside the implementation workspace.
+- **FR-004**: The material of the evaluator MUST stay with the independent planning, test and evaluation authority, outside the implementation workspace. These roles MUST use separate identities, sessions, credentials and checkouts as specified by [the authority checks](plan.md#who-can-run-the-demonstration). The host MUST refuse a conflicting assignment on entry and on recovery.
 - **FR-005**: The evaluator MUST receive the attributable submitted candidate and apply the fixed tests and checks at the prescribed Spec Kit transition. The implementer MUST NOT choose or run its own feedback loop. #102 owns the control path.
-- **FR-006**: The worker MUST receive only opaque feedback that carries no answer: the statement that more implementation work is necessary, and authorized workflow-directed diagnostics that do not reveal the oracle. Failure messages, logs, stack traces, names of hidden cases, expected answers, fixture contents, scoring details and unrestricted repeated probing MUST NOT disclose the test contract. The filtering of #151 applies at the advance boundary.
+- **FR-006**: The worker MUST receive only opaque feedback that carries no answer: the statement that more implementation work is necessary, and authorized workflow-directed diagnostics that do not reveal the oracle. Failure messages, logs, stack traces, names of hidden cases, expected answers, fixture contents, scoring details and unrestricted repeated probing MUST NOT disclose the test contract. The host MUST apply the [diagnostic rules](#what-the-worker-can-read) at the advance boundary.
 - **FR-007**: The complete diagnostics and evidence MUST be preserved outside the worker for authorized evaluation and repair.
 - **FR-008**: A genuine defect of the specification or of the acceptance MUST go to its independent authorized owner.
-- **FR-009**: Authorized roles MUST keep the complete tracked timing records and the evaluator evidence of feature 000 FR-007 to FR-010. The feature MUST NOT add a second history system, remove required timing evidence or reduce the scope of the evaluation.
+- **FR-009**: Authorized roles MUST keep the complete tracked timing records and the evaluator evidence of feature 000 FR-007 to FR-010. The [authorized history](#what-the-authorized-reader-can-reconstruct) MUST satisfy those fields, retention and reader rules. The feature MUST NOT add a second history system, remove required timing evidence or reduce the scope of the evaluation.
 - **FR-010**: The boundary MUST use the existing Spec Kit workflows, the existing ownership of repository checks and the role workspaces. It MUST NOT be a second scoring system.
 - **FR-011**: Each remediation MUST come from a traceable observed failure or inefficiency (#109). The original transcripts are analyzed and corroborated with the actual work, artifacts and outcomes. A real baseline exists. Effectiveness is evaluated against the motivating cases. Measured outcomes are distinguished from hypotheses.
 - **FR-012**: The design MUST account for the evaluation environments of lab benchmarks and for the evidence of #69. It MUST NOT reduce the intended behavioral requirements or the power of the evaluator.
+
+### What the worker can read
+
+Under [#151, Fixed feedback loop and output filtering](https://github.com/dzackgarza/ai/issues/151#fixed-feedback-loop-and-output-filtering)
+(16 December 2026, issue body SHA-256
+`ee85dc8fb08ba353f301c4244848ed9caacec518531118b05ced26b3461a005b`),
+the planner fixes a deterministic formatter per check and the evaluator
+reviews it with the acceptance. Only the host runs the fixed checks.
+
+- Pass through diagnostics in editable files, including compiler and type errors, lint rule IDs and local traceback frames.
+- Strip hidden paths, source lines and frames, including test, fixture and configuration references in mixed traces.
+- Give each hidden case a stable opaque ID and its planner-approved behavior description. Report exit status, pass and fail counts and resource stops.
+- Never return expected assertion or fixture values. T002 decides from evidence whether an actual value can pass FR-006. Complete diagnostics stay with the evaluator.
+
+### What the authorized reader can reconstruct
+
+Use [feature 000 FR-007 through FR-010](https://github.com/dzackgarza/ai/blob/386bdd04db95f98b56451fc06402b00b84a132ed/specs/000-feedback-loop/spec.md#L144-L169).
+For every supported profile and work kind preserve the source revision and
+dirty state, environment and tool versions, command or native test or step,
+relevant input identity, run and parent/child IDs, measured duration, result
+and interruption state. Measure setup, fixtures and nested computations
+separately. Missing measurements stay missing. Do not infer them from a
+parent or substitute zero. Preserve native status, selection and tier scope
+without installing during focused checks, imposing a timing threshold or
+requiring pytest in other profiles.
+
+Reuse native reports and JSONL recorders. The authorized reader shows
+pending local observations in the Git common directory or run workspace
+alongside published history. Two local runs must be comparable without
+rerun, manual archival or forced publication. At the evidence cut the normal
+workflow publishes finalized records under tracked `records/timing/`.
+The next publication carries later hook observations. CI artifacts can
+transport records but expiry cannot remove the history. The recorder makes
+no commits and needs no separate archive. An authorized fresh clone must
+allow comparison of two real runs including a failed or interrupted run
+and nested setup or construction. FR-003 excludes all these channels from
+the restricted view.
 
 ## Success Criteria
 

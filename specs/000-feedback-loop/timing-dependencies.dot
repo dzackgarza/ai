@@ -12,6 +12,7 @@ digraph FeedbackTiming {
   "ai024:T004";
   "ai024:T006";
   "cas001:T056";
+  "cas001:T197";
   "cas001:T160";
   "cas001:T168";
   "cas001:T180" [label="CAS T180: independent fixed C11 source"];
@@ -156,5 +157,5 @@ digraph FeedbackTiming {
   "ai000:T004" -> "ai024:T004" [label="native checkpoint publication"];
   "ai000:T004" -> "qc000:T009" [label="native checkpoint publication in the adopter tuple"];
   "ai024:T004" -> "ai024:T006";
-  "ai024:T006" -> "cas001:T160" [label="evaluator boundary before first core check"];
+  "ai024:T006" -> "cas001:T197" [label="evaluator boundary before first core check"];
 }
