@@ -40,11 +40,20 @@ def projection(repo: str, plans: list[PlanDocument], revision: str) -> dict:
     return indexed
 
 
+def unchanged(old: str, head: str) -> bool:
+    """A documentation or implementation-only commit leaves the task index intact."""
+    return not git("diff", "--name-only", old, head, "--", ":(glob)specs/*/plan.json").strip() and not git(
+        "log", "-1", "--format=%H", "--extended-regexp",
+        "--grep=^Spec-Kit-Tasks:|^This reverts commit ", old + "..." + head,
+    ).strip()
+
+
 def require_ancestor(old: str, head: str) -> None:
     if old != head and subprocess.run(
         ["git", "merge-base", "--is-ancestor", old, head], stderr=subprocess.DEVNULL
     ).returncode:
-        raise ValueError(f"Checkout lacks indexed revision {old}")
+        if not unchanged(old, head):
+            raise ValueError(f"Checkout lacks indexed revision {old}")
 
 
 def verify_unit(repo: str, plan: PlanDocument, unit: PlanUnit, sha: str) -> tuple[str, dict]:
@@ -62,10 +71,14 @@ def refresh(store, repo: str, feature: str | None, *, rebuild: bool = False) -> 
         return
     head = git("rev-parse", "HEAD").strip()
     plans = []
+    changes = {}
     for row in store.status(repo=repo, feature=feature):
         old = row["plan_sha"]
-        if old == head and not rebuild:
-            continue
+        if not rebuild:
+            if old not in changes:
+                changes[old] = old != head and not unchanged(old, head)
+            if not changes[old]:
+                continue
         require_ancestor(old, head)
         path = "specs/" + row["feature"]
         if not git("ls-tree", "--name-only", head, "--", path + "/plan.json").strip():
