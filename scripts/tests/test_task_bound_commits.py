@@ -1616,6 +1616,34 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
         self.assertEqual(self.git(*bare, "rev-parse", "main"), before)
 
+    def test_finished_assignment_preserves_the_unfinished_milestone(self):
+        feature = "specs/014-milestone"
+        path = self.plan_unscoped_feature(feature, [
+            ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
+            ("T002", " ", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
+        ], budget="2h")
+        run = self.native_run(feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001")
+        bare = ("--git-dir", str(self.hosted), "rev-parse")
+        before = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git(*bare, "main"), before)
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.workspace / "first.txt").write_text("first\n")
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", "first.txt", str(path))
+        (run / "commit-paths.txt").write_text("first.txt\n")
+        (run / "commit-message.txt").write_text("Land T001\n")
+        _, state = self.flow("next", run.name)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, state)
+        head = self.git("rev-parse", "HEAD")
+        self.assertNotEqual(head, before)
+        self.assertEqual(self.git("rev-parse", "HEAD^"), before)
+        self.assertEqual(self.git(*bare, "main"), before)
+        self.assertEqual(self.git(*bare, "refs/heads/held-units/" + run.name), head)
+        self.assertFalse(state["unpublished_unit"]["on_main"])
+        self.assertIn(head, state["unpublished_unit"]["kept_at"])
+
     def test_milestone_push_publishes_its_units_together(self):
         feature = "specs/014-milestone"
         path = self.workspace / feature / "tasks.md"
