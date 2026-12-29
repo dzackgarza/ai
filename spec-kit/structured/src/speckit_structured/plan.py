@@ -162,7 +162,10 @@ def _hours(obj: dict[str, Any]) -> int | float:
     raise PlanSchemaError("Expected a positive finite number for budget_hours")
 
 
-def _check_acyclic(nodes: list[str], edges: list[tuple[str, str]], kind: str) -> None:
+def _check_acyclic(
+    nodes: list[str], edges: list[tuple[str, str]], kind: str,
+    members: dict[str, tuple[str, ...]] | None = None,
+) -> None:
     indegree: dict[str, int] = {n: 0 for n in nodes}
     adj: dict[str, list[str]] = {n: [] for n in nodes}
     for src, dst in edges:
@@ -179,6 +182,8 @@ def _check_acyclic(nodes: list[str], edges: list[tuple[str, str]], kind: str) ->
                 queue.append(nxt)
     if visited != len(nodes):
         cyclic = [n for n in nodes if indegree[n] > 0]
+        if members is not None:
+            cyclic = [f"{n} ({', '.join(members[n])})" for n in cyclic]
         raise PlanCycleError(f"{kind} cycle involving {', '.join(cyclic)}")
 
 
@@ -368,7 +373,7 @@ def validate_plan_integrity(plan: PlanDocument) -> None:
                     unit_edges_set.add((dep_unit, cur_unit))
 
     _check_acyclic(sorted(task_ids), task_edges, "Task")
-    _check_acyclic(sorted(unit_ids), sorted(unit_edges_set), "Unit")
+    _check_acyclic(sorted(unit_ids), sorted(unit_edges_set), "Unit", {u.id: u.task_ids for u in plan.units})
 
 
 def parse_plan_json(source: str) -> PlanDocument:

@@ -320,8 +320,10 @@ def convert_itree_tasks_md(
                 fields[c_match.group("key")] = json.loads(c_match.group("raw"))
                 idx += 1
 
+            if not isinstance(fields.get("prerequisites"), list):
+                raise PlanSchemaError(f"{tid} requires an explicit list of prerequisites")
             prereqs: list[Any] = []
-            for p in fields.get("prerequisites", []):
+            for p in fields["prerequisites"]:
                 q_match = QUALIFIED_RE.match(p)
                 if q_match:
                     prereqs.append({"issue": q_match.group("issue"), "task": q_match.group("task")})

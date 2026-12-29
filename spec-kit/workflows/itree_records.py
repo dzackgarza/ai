@@ -90,8 +90,11 @@ def checkpoint(name: str, source: str | dict) -> Reading:
     if (source.count(START_MARKER) != 1 or source.count(END_MARKER) != 1
             or source.index(START_MARKER) > source.index(END_MARKER)):
         raise PlanValidationError(f"{name}: invalid task document markers")
-    data, states = convert_itree_tasks_md(source, feature or "base")
-    return document(json.dumps(data), {tid for tid, row in states.items() if row["status"] == "completed"})
+    try:
+        data, states = convert_itree_tasks_md(source, feature or "base")
+        return document(json.dumps(data), {tid for tid, row in states.items() if row["status"] == "completed"})
+    except ValueError as error:
+        raise PlanValidationError(f"{name}: {error}") from error
 
 
 def issue(node: TreeNode) -> Issue:
