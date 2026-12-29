@@ -55,6 +55,24 @@ def test_generated_view_is_not_work_or_evidence(checkout):
     assert result["features"][0]["inspect"][0]["edits"] == []
 
 
+def test_render_uncommitted_plan_uses_only_matching_git_receipts(checkout):
+    from speckit_structured.checkout import completion_states
+    from speckit_structured.plan import load_plan
+
+    git("commit", "--allow-empty", "-qm", "Done\n\nSpec-Kit-Tasks: T001\nSpec-Kit-Step: git-commit-execute\nSpec-Kit-Feature: specs/001-first")
+    path = Path("specs/001-first/plan.json")
+    plan = json.loads(path.read_text())
+    plan["milestones"][0]["title"] = "Read the result"
+    path.write_text(json.dumps(plan))
+    states = completion_states(Path.cwd(), load_plan(path))
+    assert set(states) == {"T001"}
+    assert states["T001"]["status"] == "completed"
+    assert completion_states(Path.cwd(), load_plan(Path("specs/002-second/plan.json"))) == {}
+    plan["tasks"][0]["acceptance"] = "Changed requirement"
+    path.write_text(json.dumps(plan))
+    assert completion_states(Path.cwd(), load_plan(path)) == {}
+
+
 def test_migration_preserves_historical_git_evidence(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     git("init", "-q")
@@ -75,6 +93,10 @@ def test_migration_preserves_historical_git_evidence(tmp_path, monkeypatch):
     git("add", "specs")
     git("commit", "-qm", "Convert")
     assert next_work()["features"][0]["task_commits"] == {"T001": before}
+    from speckit_structured.checkout import completion_states
+    from speckit_structured.plan import load_plan
+
+    assert set(completion_states(Path.cwd(), load_plan(feature / "plan.json"))) == {"T001"}
     plan["tasks"][0]["acceptance"] = "New check"
     (feature / "plan.json").write_text(json.dumps(plan))
     git("commit", "-qam", "Change migrated requirement")
