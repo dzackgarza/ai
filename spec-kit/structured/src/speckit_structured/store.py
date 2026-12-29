@@ -496,7 +496,15 @@ class SqliteWorkflowStore:
     def task_states_for(self, repo: str, feature: str) -> dict[str, dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT task_id, status, completed_sha, evidence_json FROM task_states WHERE repo = ? AND feature = ?",
+                """
+                WITH latest AS (
+                    SELECT repo, feature, plan_json FROM plan_snapshots
+                    WHERE repo = ? AND feature = ? ORDER BY loaded_at DESC, rowid DESC LIMIT 1
+                )
+                SELECT s.task_id, s.status, s.completed_sha, s.evidence_json
+                FROM latest JOIN task_states s USING (repo, feature)
+                JOIN json_each(latest.plan_json, '$.tasks') t ON json_extract(t.value, '$.id') = s.task_id
+                """,
                 (repo, feature),
             ).fetchall()
         return {
@@ -922,7 +930,16 @@ class PostgresWorkflowStore:
     def task_states_for(self, repo: str, feature: str) -> dict[str, dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT task_id, status, completed_sha, evidence_json FROM workflow.task_states WHERE repo = %s AND feature = %s",
+                """
+                WITH latest AS (
+                    SELECT repo, feature, plan_json FROM workflow.plan_snapshots
+                    WHERE repo = %s AND feature = %s ORDER BY loaded_at DESC LIMIT 1
+                )
+                SELECT s.task_id, s.status, s.completed_sha, s.evidence_json
+                FROM latest CROSS JOIN LATERAL jsonb_array_elements(latest.plan_json->'tasks') t
+                JOIN workflow.task_states s ON s.repo = latest.repo AND s.feature = latest.feature
+                    AND s.task_id = t.value->>'id'
+                """,
                 (repo, feature),
             ).fetchall()
         return {

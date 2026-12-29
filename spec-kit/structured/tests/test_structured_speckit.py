@@ -2,6 +2,16 @@ from __future__ import annotations
 
 
 
+def test_state_listing_tracks_latest_plan_membership(tmp_path: Path) -> None:
+    provider, _ = _two_feature_plans()
+    store = SqliteWorkflowStore(tmp_path / "membership.db")
+    original = parse_plan_json(json.dumps(provider))
+    replacement = parse_plan_json(json.dumps(provider).replace("T001", "T121"))
+    store.load_plan("provider", "aaabbbb", original)
+    store.load_plan("provider", "cccdddd", replacement)
+    assert set(store.task_states_for("provider", original.feature)) == {"T121"}
+
+
 def test_binding_round_trip_and_expiry(tmp_path: Path) -> None:
     from speckit_structured.store import RunNotFoundError, WorkflowStoreError
     provider, _ = _two_feature_plans()
