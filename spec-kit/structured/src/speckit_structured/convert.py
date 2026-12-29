@@ -196,6 +196,7 @@ def convert_itree_tasks_md(
 
     current_milestone: dict[str, Any] | None = None
     current_unit: dict[str, Any] | None = None
+    limits: dict[str, int] = {}
 
     def ensure_default_milestone() -> dict[str, Any]:
         nonlocal current_milestone
@@ -285,6 +286,14 @@ def convert_itree_tasks_md(
             idx += 1
             continue
 
+        if current_unit is not None and line.startswith("Token budget:"):
+            limit = line.partition(":")[2].strip()
+            if not re.fullmatch(r"[1-9][0-9]*", limit) or current_unit["id"] in limits:
+                raise PlanSchemaError("Expected a single positive token budget")
+            limits[current_unit["id"]] = int(limit)
+            idx += 1
+            continue
+
         t_match = TASK_HEAD_RE.match(line)
         if t_match:
             ms = ensure_default_milestone()
@@ -357,6 +366,12 @@ def convert_itree_tasks_md(
 
         idx += 1
 
+    by_id = {row["id"]: row for row in tasks}
+    for unit in units:
+        if unit["id"] in limits:
+            if len(unit["task_ids"]) != 1:
+                raise PlanSchemaError("An unqualified token budget requires one task")
+            by_id[unit["task_ids"][0]]["token_budget"] = limits[unit["id"]]
     units = [u for u in units if u["task_ids"]]
     for ms in milestones:
         ms["budget_hours"] = _total_hours([u for u in units if u["milestone_id"] == ms["id"]])

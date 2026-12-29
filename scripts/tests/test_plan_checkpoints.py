@@ -48,6 +48,67 @@ class PlanCheckpointTest(unittest.TestCase):
         self.file.write_text(self.ledger)
         self.assert_next()
 
+    def test_migrated_checkpoint_keeps_only_the_original_resolution(self):
+        import sys
+        sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
+        self.addCleanup(sys.path.pop, 0)
+        from speckit_structured.convert import convert_itree_tasks_md
+        from speckit_structured.plan import parse_plan_dict
+        from speckit_structured.render import render_tasks_markdown
+
+        def git(*args):
+            return subprocess.check_output(
+                ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", *args],
+                cwd=self.root, text=True,
+            ).strip()
+
+        git("config", "core.hooksPath", ".git/hooks")
+        git("commit", "-qm", "Published provider", "--allow-empty")
+        sha = git("rev-parse", "HEAD")
+        receipt = {"resolved": [{"kind": "commit", "repository": "dzackgarza/fixture", "sha": sha,
+                                 "url": f"https://github.com/dzackgarza/fixture/commit/{sha}"}]}
+        source = self.ledger.replace('{"pending":"service exercise"}', json.dumps(receipt), 1)
+        self.file.write_text(source)
+        git("add", "specs")
+        git("commit", "-qm", "Record acceptance")
+        other = git("rev-parse", "HEAD")
+        data, states = convert_itree_tasks_md(source, self.file.parent.name)
+        self.file.with_name("plan.json").write_text(json.dumps(data))
+        plan = parse_plan_dict(data)
+        view = render_tasks_markdown(plan, states)
+        self.assertIn("evidence = " + json.dumps(receipt), view)
+        self.file.write_text(view)
+        self.assert_next()
+        git("add", "specs")
+        git("commit", "-qm", "Move to plan.json")
+        self.assert_next("HEAD")
+
+        self.file.write_text(view.replace(sha, other))
+        self.assertNotEqual(self.read().returncode, 0)
+        data["tasks"][0]["acceptance"] = "Different claim"
+        self.file.with_name("plan.json").write_text(json.dumps(data))
+        self.file.write_text(render_tasks_markdown(parse_plan_dict(data), states))
+        self.assertNotEqual(self.read().returncode, 0)
+        states["T001"]["status"] = "open"
+        self.assertNotIn(sha, render_tasks_markdown(plan, states))
+
+    def test_import_preserves_the_stated_limit_on_a_single_task(self):
+        import sys
+        sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
+        self.addCleanup(sys.path.pop, 0)
+        from speckit_structured.convert import convert_itree_tasks_md
+        from speckit_structured.plan import PlanSchemaError
+
+        source = self.ledger.replace("Budget: 2h", "Budget: 2h\nToken budget: 14571", 1)
+        data, _ = convert_itree_tasks_md(source, self.file.parent.name)
+        self.assertEqual(data["tasks"][0]["token_budget"], 14571)
+        self.assertNotIn("token_budget", data["tasks"][1])
+        self.assertEqual(data["tasks"][0]["description"], "Read a receipt")
+        with self.assertRaisesRegex(PlanSchemaError, "requires one task"):
+            convert_itree_tasks_md(source.replace("### Unit 2: T002", ""), self.file.parent.name)
+        with self.assertRaisesRegex(PlanSchemaError, "single positive"):
+            convert_itree_tasks_md(source.replace("14571", "0"), self.file.parent.name)
+
     def test_checkpoint_preserves_fractional_hours(self):
         import sys
         sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))

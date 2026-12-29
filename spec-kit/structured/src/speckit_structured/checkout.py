@@ -4,14 +4,42 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .plan import CrossRepoRef, parse_plan_json
+from .plan import CrossRepoRef, PlanDocument, parse_plan_json
+
+
+def original_checklist(git: Callable[..., str], path: str, head: str) -> tuple[str, str, str] | None:
+    """Find the last authored checklist, including a migration staged for the first time."""
+    source = f"{path}/tasks.md"
+    intro = git("log", "-1", "--diff-filter=A", "--format=%H", head, "--", f"{path}/plan.json").strip()
+    if intro and not git("show", "-s", "--format=%P", intro).strip():
+        return None
+    parent = intro + "^" if intro else head
+    if not git("ls-tree", "--name-only", parent, "--", source).strip():
+        return None
+    old = git("show", f"{parent}:{source}")
+    if old.startswith("<!-- GENERATED") or not re.search(r"(?m)^\s*- \[[xX]\]", old):
+        return None
+    return intro, parent, old
+
+
+def imported_completions(plan: PlanDocument, old: str) -> dict[str, dict[str, Any]]:
+    """Only identical tasks can inherit a historical completion or its evidence."""
+    from .convert import convert_itree_tasks_md
+    from .plan import parse_plan_dict
+
+    data, seeds = convert_itree_tasks_md(old, feature=plan.feature, workflow=plan.workflow)
+    current = {task.id: task for task in plan.tasks}
+    return {t.id: seeds[t.id] for t in parse_plan_dict(data).tasks
+            if seeds[t.id]["status"] == "completed" and t == current.get(t.id)}
 
 
 def next_work(feature: str | None = None) -> dict[str, Any]:
+    """Use actual trailers and the last original checklist. Ignore prose and generated views."""
     root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
 
     def git(*args: str) -> str:
@@ -41,7 +69,6 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
             for task in plan.tasks:
                 issue_tasks.setdefault((plan.issue.lower(), task.id), []).append(path)
 
-    # Read actual trailers, excluding mentions in ordinary commit prose.
     fmt = "%H%x00%(trailers:key=Spec-Kit-Feature,valueonly)%x00%(trailers:key=Spec-Kit-Tasks,valueonly)%x00%(trailers:key=Spec-Kit-Step,valueonly)%x00%B"
     records = git("log", "--topo-order", "-z", "--format=" + fmt, "--extended-regexp",
                   "--grep=^Spec-Kit-Tasks:|^This reverts commit ", head).split("\0")
@@ -74,7 +101,6 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
             continue
         at_commit = git("ls-tree", "--name-only", sha, "--", f"{path}/plan.json").strip()
         if not at_commit:
-            # Compare the final pre-migration contract below, including any reopening.
             continue
         prior = {t.id: t for t in document(sha, path).tasks}
         for tid in ids:
@@ -82,31 +108,20 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
             if key in tasks and prior.get(tid) == tasks[key]:
                 evidence.setdefault(key, sha)
 
-    # Import evidence from the last original checklist. Never read the rendered view.
-    from .convert import convert_itree_tasks_md
-    from .plan import parse_plan_dict
-
     for path, plan in plans.items():
         if all((path, t.id) in evidence for t in plan.tasks):
             continue
         source = f"{path}/tasks.md"
-        intro = git("log", "-1", "--diff-filter=A", "--format=%H", head, "--", f"{path}/plan.json").strip()
-        if not intro or not git("show", "-s", "--format=%P", intro).strip():
+        original = original_checklist(git, path, head)
+        if original is None:
             continue
-        parent = intro + "^"
-        if not git("ls-tree", "--name-only", parent, "--", source).strip():
-            continue
-        old = git("show", f"{parent}:{source}")
-        if old.startswith("<!-- GENERATED") or not re.search(r"(?m)^\s*- \[[xX]\]", old):
-            continue
+        intro, parent, old = original
         try:
-            data, seeds = convert_itree_tasks_md(old, feature=plan.feature, workflow=plan.workflow)
-            historical = parse_plan_dict(data)
+            seeds = imported_completions(plan, old)
         except ValueError:
             ambiguous.append(intro)
             continue
-        checked = {t.id for t in historical.tasks if seeds[t.id]["status"] == "completed"
-                   and t == tasks.get((path, t.id)) and (path, t.id) not in evidence}
+        checked = {tid for tid in seeds if (path, tid) not in evidence}
         if not checked:
             continue
         blame = git("blame", "--line-porcelain", parent, "--", source)

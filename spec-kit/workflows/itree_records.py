@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from itree.tasks import PlanValidationError, parse_plan_json
 from itree.validate import is_grouping_issue
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "structured/src"))
+from speckit_structured.checkout import imported_completions, original_checklist
 from speckit_structured.convert import END_MARKER, START_MARKER, convert_itree_tasks_md
 from speckit_structured.plan import parse_plan_json as validated_plan
 from speckit_structured.render import render_tasks_markdown
@@ -59,6 +61,15 @@ def checkpoint(name: str, source: str | dict) -> Reading:
             raise PlanValidationError(f"{name}: plan belongs to {plan.feature}")
         completed = set(source["completed"])
         states = {tid: {"status": "completed"} for tid in completed}
+        if '    evidence = {"resolved":' in source["source"]:
+            def git(*args: str) -> str:
+                """Read imported receipts from Git, never from the generated view."""
+                return subprocess.check_output(["git", *args], text=True, errors="surrogateescape")
+
+            original = original_checklist(git, f"specs/{feature}", "HEAD")
+            if original:
+                prior = imported_completions(plan, original[2])
+                states.update({tid: prior[tid] for tid in completed & prior.keys()})
         expected = render_tasks_markdown(plan, states)
         if expected.rstrip("\n") != source["source"].rstrip("\n"):
             raise PlanValidationError(f"{name}: view does not match plan.json")
