@@ -521,15 +521,9 @@ def planned (text : String) : Except String (List Planned) := do
 
 def units (text : String) : Except String (List Json) := (planned text).map fun found => found.map Planned.json
 
-structure Hours where
-  mantissa : Nat
-  exponent : Nat
-
 def Hours.scaled (hours : Hours) (exponent : Nat) : Nat := hours.mantissa * 10 ^ (exponent - hours.exponent)
 
 def Hours.within (hours : Hours) (limit : Nat) : Bool := hours.mantissa ≤ limit * 10 ^ hours.exponent
-
-def Hours.json (hours : Hours) : Json := .num ⟨Int.ofNat hours.mantissa, hours.exponent⟩
 
 def total (budgets : List Hours) : Hours :=
   let exponent := budgets.foldl (fun most hours => max most hours.exponent) 0
@@ -583,7 +577,7 @@ def gathered (text : String) : Except String (List Milestone × List String) := 
     let doc ← OpenMath.Plan.parseText text
     let entries : List Milestone := doc.milestones.map fun m =>
       { id := m.id, name := m.title,
-        budgets := (doc.units.filter (·.milestone_id == m.id)).map fun u => (u.id, ⟨u.budget_hours, 0⟩),
+        budgets := (doc.units.filter (·.milestone_id == m.id)).map fun u => (u.id, u.budget_hours),
         fields := [("Deliverable", m.deliverable), ("Inspect", m.inspect), ("Acceptance", m.acceptance_cmd)] }
     return (entries, [])
   let mut found : List Milestone := []

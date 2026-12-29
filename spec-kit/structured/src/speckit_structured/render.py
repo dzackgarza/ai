@@ -46,6 +46,11 @@ def render_tasks_markdown(
             if unit.paths:
                 lines.append(f"Paths: {', '.join(unit.paths)}")
             lines.append(f"Budget: {unit.budget_hours}h")
+            for tid in unit.task_ids:
+                limit = task_map[tid].token_budget
+                if limit is not None:
+                    qualifier = f" ({tid})" if len(unit.task_ids) > 1 else ""
+                    lines.append(f"Token budget{qualifier}: {limit}")
             if unit.focused_preparation:
                 lines.append(f"Focused preparation: {unit.focused_preparation}")
             lines.append(f"Agent: {unit.agent_class}")

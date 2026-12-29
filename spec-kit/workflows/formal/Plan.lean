@@ -3,6 +3,30 @@ import Tasks
 
 open Lean
 
+namespace OpenMath.Stage
+
+structure Hours where
+  mantissa : Nat
+  exponent : Nat
+  deriving BEq, Repr
+
+def Hours.json (hours : Hours) : Json := .num ⟨Int.ofNat hours.mantissa, hours.exponent⟩
+
+instance : FromJson Hours where
+  fromJson? json := do
+    let number ← json.getNum?
+    if number.mantissa ≤ 0 then throw "budget_hours must be positive"
+    return ⟨number.mantissa.toNat, number.exponent⟩
+
+instance : ToJson Hours := ⟨Hours.json⟩
+instance : ToString Hours := ⟨fun hours => hours.json.compress⟩
+
+#guard ((fromJson? (α := Hours) (.num ⟨5, 1⟩)).toOption.map Hours.json) == some (.num ⟨5, 1⟩)
+#guard (fromJson? (α := Hours) (.num ⟨-5, 1⟩)).toOption.isNone
+#guard (fromJson? (α := Hours) (.num 0)).toOption.isNone
+
+end OpenMath.Stage
+
 namespace OpenMath.Plan
 
 structure CrossRepoRef where
@@ -42,14 +66,14 @@ structure Milestone where
   deliverable : String
   inspect : String
   acceptance_cmd : String
-  budget_hours : Nat
+  budget_hours : Stage.Hours
   deriving BEq, Repr, FromJson, ToJson
 
 structure UnitDef where
   id : String
   milestone_id : String
   paths : List String
-  budget_hours : Nat
+  budget_hours : Stage.Hours
   agent_class : String := "standard"
   task_ids : List String
   deriving BEq, Repr
@@ -59,7 +83,7 @@ instance : FromJson UnitDef where
     let id ← j.getObjValAs? String "id"
     let milestone_id ← j.getObjValAs? String "milestone_id"
     let paths ← j.getObjValAs? (List String) "paths"
-    let budget_hours ← j.getObjValAs? Nat "budget_hours"
+    let budget_hours ← j.getObjValAs? Stage.Hours "budget_hours"
     let agent_class := (j.getObjValAs? String "agent_class").toOption.getD "standard"
     let task_ids ← j.getObjValAs? (List String) "task_ids"
     return { id, milestone_id, paths, budget_hours, agent_class, task_ids }
