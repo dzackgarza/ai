@@ -48,6 +48,31 @@ class PlanCheckpointTest(unittest.TestCase):
         self.file.write_text(self.ledger)
         self.assert_next()
 
+    def test_checkpoint_preserves_fractional_hours(self):
+        import sys
+        sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
+        self.addCleanup(sys.path.pop, 0)
+        from speckit_structured.convert import convert_itree_tasks_md
+        from speckit_structured.plan import PlanSchemaError, parse_plan_dict
+        from speckit_structured.render import render_tasks_markdown
+
+        source = self.ledger.replace("Budget: 2h", "Budget: 0.5h", 1).replace("Budget: 2h", "Budget: 1.5h")
+        data, states = convert_itree_tasks_md(source, self.file.parent.name)
+        self.assertEqual([row["budget_hours"] for row in data["units"]], [0.5, 1.5])
+        self.assertEqual(data["milestones"][0]["budget_hours"], 2)
+        self.file.with_name("plan.json").write_text(json.dumps(data))
+        view = render_tasks_markdown(parse_plan_dict(data), states)
+        self.assertIn("Budget: 0.5h", view)
+        self.assertIn("Budget: 1.5h", view)
+        self.file.write_text(view)
+        self.assert_next()
+        for rows in ("milestones", "units"):
+            for invalid in (False, True, 0, -0.5, "1.5", float("nan"), float("inf")):
+                wrong = json.loads(json.dumps(data))
+                wrong[rows][0]["budget_hours"] = invalid
+                with self.assertRaisesRegex(PlanSchemaError, "budget_hours"):
+                    parse_plan_dict(wrong)
+
     def test_structured_checkpoint_requires_the_matching_plan(self):
         import sys
         sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
