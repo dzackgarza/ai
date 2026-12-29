@@ -1,27 +1,28 @@
+<!-- GENERATED FROM plan.json — DO NOT EDIT -->
+
 # Tasks: Writing workflow
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md)
+- **Feature:** `001-writing-workflow`
+- **Workflow:** `owner-sdd`
 
-## Phase 1: One command for both workflows (US4)
+## Milestone v1.0: Tasks: Writing workflow
+- **Deliverable:** Tasks: Writing workflow
+- **Inspect:** `see plan.md`
+- **Acceptance:** `just test`
+- **Budget:** 4h
 
+### U01 (T003) — 1h [standard]
 - [x] T003 [US4] `scripts/speckit-flow`: `start --workflow ID`, default
-  `owner-sdd`; identifiers from the `*.yml` files in `spec-kit/workflows/`;
-  match an existing run inside the selected workflow only; every other command
-  accepts a run of any shared workflow.
+  - Acceptance: see spec.md and plan.md
 
-## Phase 2: The definition (US1, US2, US3)
-
+### U02 (T004) — 1h [standard]
 - [x] T004 [US1] [US2] [US3] `spec-kit/workflows/writing.yml` with the stages,
-  routes, results and instructions of the plan's stage table.
+  - Acceptance: see spec.md and plan.md
 
-## Phase 3: The instructions (FR-012)
-
+### U03 (T007) — 1h [standard]
 - [x] T007 `spec-kit/workflows/README.md`: two shared definitions; a "Writing
-  workflow" section; the skills that the independent reader of a text applies.
+  - Acceptance: see spec.md and plan.md
+
+### U04 (T008) — 1h [standard]
 - [x] T008 `AGENTS.global.md`, section "Spec Kit workflows": route writing
-  assignments to the writing workflow. `.specify/memory/constitution.md`: the
-  sentence that names the workflow.
-
-## Dependencies
-
-T007 and T008 need T004 for the stage names.
+  - Acceptance: see spec.md and plan.md
