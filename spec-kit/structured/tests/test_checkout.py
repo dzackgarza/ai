@@ -107,6 +107,52 @@ def test_migration_preserves_historical_git_evidence(tmp_path, monkeypatch):
     assert next_work()["features"][0]["task_commits"] == {}
 
 
+def test_combined_graph_reads_the_receipt_from_its_owning_checkout(checkout, tmp_path, tmp_path_factory):
+    from speckit_structured.plan import parse_plan_dict
+    from speckit_structured.render import render_tasks_markdown
+
+    path = Path("specs/003-proof/tasks.md")
+    path.parent.mkdir()
+    source = """# Proof [#3](https://github.com/owner/project/issues/3)
+<!-- itree-task-document:v1:start -->
+## Milestone v1.1: Prove the result
+Deliverable: A theorem
+Inspect: Read the proof
+Acceptance: just test
+### Unit U01: T001
+Paths: Proof.lean
+Budget: 1h
+- [x] T001 id = "T001"
+    order = 0
+    prerequisites = []
+    requirements = []
+    evidence = {"resolved": [{"kind": "commit", "sha": "abc"}]}
+    goals = []
+    description = "Prove the theorem"
+    acceptance = "The proof compiles"
+<!-- itree-task-document:v1:end -->
+"""
+    path.write_text(source)
+    git("add", str(path))
+    git("commit", "-qm", "Prove the result")
+    plan, states = convert_itree_tasks_md(source, feature=path.parent.name)
+    view = render_tasks_markdown(parse_plan_dict(plan), states)
+    assert '"resolved"' in view
+    group = tmp_path_factory.mktemp("graph")
+    (group / "project").symlink_to(tmp_path, target_is_directory=True)
+    name = f"project/{path}"
+    entry = {"source": view, "completed": ["T001"], "plan": json.dumps(plan)}
+    request = group / "request.json"
+    request.write_text(json.dumps({"sources": {name: entry}}))
+    workflows = Path(__file__).resolve().parents[2] / "workflows"
+    result = subprocess.run(
+        ["uv", "run", "--locked", "--project", workflows, "python", workflows / "itree_records.py", request],
+        cwd=group, text=True, capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["documents"][name]["tasks"][0]["state"] == "complete"
+
+
 def test_feature_scoping_and_revert(checkout):
     trailers = "Spec-Kit-Tasks: T001\nSpec-Kit-Step: git-commit-execute"
     git("commit", "--allow-empty", "-qm", "Ambiguous\n\n" + trailers)
