@@ -2,6 +2,7 @@ import Successor
 import SpeckitBase
 import Ordered
 import Turn
+import Plan
 
 open Lean
 open OpenMath.Wire
@@ -561,10 +562,13 @@ def publishLanes : IO Unit := do
       ("tasks", get refusal "tasks"), ("feature", get refusal "feature"), ("status", .str "refused"), ("step", .str ""),
       ("state", .str "blocked"), ("block", get refusal "reason"), ("binding", get refusal "binding"),
       ("updated", get refusal "time")]]
+  let slug := (← Stage.originSlug).getD ""
+  let dbRuns ← OpenMath.Plan.queryActiveRuns slug
+  let allRuns := runs ++ dbRuns
   let handle ← IO.FS.Handle.mk ((common : System.FilePath) / "speckit-lanes.lock") .append
   handle.lock
   let here := relative (← IO.currentDir).toString root
-  for (name, value) in [("lanes.json", runs), ("bindings.json", bindings)] do
+  for (name, value) in [("lanes.json", allRuns), ("bindings.json", bindings)] do
     let index ← privateFile root common name
     let published ← if ← Stage.isFile index then IO.ofExcept (Json.parse (← IO.FS.readFile index)) else pure (Json.mkObj [])
     let mut kept : List (String × Json) := []

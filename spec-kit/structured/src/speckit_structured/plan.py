@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections import deque
 from dataclasses import dataclass
@@ -56,7 +57,7 @@ class PlanMilestone:
     deliverable: str
     inspect: str
     acceptance_cmd: str
-    budget_hours: int
+    budget_hours: int | float
 
 
 @dataclass(frozen=True)
@@ -64,9 +65,10 @@ class PlanUnit:
     id: str
     milestone_id: str
     paths: tuple[str, ...]
-    budget_hours: int
+    budget_hours: int | float
     agent_class: str
     task_ids: tuple[str, ...]
+    focused_preparation: str | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,7 @@ class PlanTask:
     requirements: tuple[str, ...]
     acceptance: str
     expected_evidence: str
+    token_budget: int | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +124,7 @@ class PlanDocument:
                     "budget_hours": u.budget_hours,
                     "agent_class": u.agent_class,
                     "task_ids": list(u.task_ids),
+                    **({"focused_preparation": u.focused_preparation} if u.focused_preparation else {}),
                 }
                 for u in self.units
             ],
@@ -135,6 +139,7 @@ class PlanDocument:
                     "requirements": list(t.requirements),
                     "acceptance": t.acceptance,
                     "expected_evidence": t.expected_evidence,
+                    **({"token_budget": t.token_budget} if t.token_budget is not None else {}),
                 }
                 for t in self.tasks
             ],
@@ -148,11 +153,13 @@ def _nonempty_str(obj: dict[str, Any], key: str) -> str:
     return val
 
 
-def _pos_int(obj: dict[str, Any], key: str) -> int:
-    val = obj.get(key)
-    if not isinstance(val, int) or isinstance(val, bool) or val < 1:
-        raise PlanSchemaError(f"Expected positive integer for {key!r}")
-    return val
+def _hours(obj: dict[str, Any]) -> int | float:
+    val = obj.get("budget_hours")
+    if type(val) is int and val > 0:
+        return val
+    if isinstance(val, float) and math.isfinite(val) and val > 0:
+        return val
+    raise PlanSchemaError("Expected a positive finite number for budget_hours")
 
 
 def _check_acyclic(nodes: list[str], edges: list[tuple[str, str]], kind: str) -> None:
@@ -236,7 +243,7 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
             deliverable=_nonempty_str(m, "deliverable"),
             inspect=_nonempty_str(m, "inspect"),
             acceptance_cmd=_nonempty_str(m, "acceptance_cmd"),
-            budget_hours=_pos_int(m, "budget_hours"),
+            budget_hours=_hours(m),
         )
         for m in raw_milestones
     )
@@ -249,6 +256,9 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
         if agent_class not in VALID_AGENT_CLASSES:
             raise PlanSchemaError(f"Invalid agent_class: {agent_class!r}")
         paths = u.get("paths")
+        preparation = _nonempty_str(u, "focused_preparation") if "focused_preparation" in u else None
+        if preparation and not re.fullmatch(r"just [^\s=-][^\r\n]*", preparation):
+            raise PlanSchemaError("Focused preparation must name a just recipe on one line")
         task_ids = u.get("task_ids")
         if not isinstance(paths, list) or not all(isinstance(p, str) and p for p in paths):
             raise PlanSchemaError("Unit paths must be a list of non-empty strings")
@@ -262,9 +272,10 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
                 id=_nonempty_str(u, "id"),
                 milestone_id=_nonempty_str(u, "milestone_id"),
                 paths=tuple(paths),
-                budget_hours=_pos_int(u, "budget_hours"),
+                budget_hours=_hours(u),
                 agent_class=agent_class,
                 task_ids=tuple(task_ids),
+                focused_preparation=preparation,
             )
         )
     if not units:
@@ -279,6 +290,9 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
         reqs_raw = t.get("requirements")
         if not isinstance(prereqs_raw, list) or not isinstance(reqs_raw, list):
             raise PlanSchemaError("Task prerequisites and requirements must be lists")
+        limit = t.get("token_budget")
+        if "token_budget" in t and (type(limit) is not int or limit <= 0):
+            raise PlanSchemaError(f"{tid} requires a positive integer token_budget")
         tasks.append(
             PlanTask(
                 id=tid,
@@ -287,6 +301,7 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
                 requirements=tuple(str(r) for r in reqs_raw),
                 acceptance=_nonempty_str(t, "acceptance"),
                 expected_evidence=_nonempty_str(t, "expected_evidence"),
+                token_budget=limit,
             )
         )
     if not tasks:

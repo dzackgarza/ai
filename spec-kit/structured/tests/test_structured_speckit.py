@@ -1,5 +1,62 @@
 from __future__ import annotations
 
+
+
+def test_state_listing_tracks_latest_plan_membership(tmp_path: Path, empty_history) -> None:
+    provider, _ = _two_feature_plans()
+    store = SqliteWorkflowStore(tmp_path / "membership.db")
+    original = parse_plan_json(json.dumps(provider))
+    replacement = parse_plan_json(json.dumps(provider).replace("T001", "T121"))
+    store.load_plan("provider", "aaabbbb", original)
+    store.load_plan("provider", "cccdddd", replacement)
+    assert set(store.task_states_for("provider", original.feature)) == {"T121"}
+
+
+def test_binding_round_trip_and_expiry(tmp_path: Path, empty_history) -> None:
+    from speckit_structured.store import RunNotFoundError, WorkflowStoreError
+    provider, _ = _two_feature_plans()
+    plan = parse_plan_json(json.dumps(provider))
+    store = SqliteWorkflowStore(tmp_path / "leases.db")
+    store.load_plan("provider", "aaa1111", plan)
+    unit = store.ready_units()[0]
+    binding = {
+        "unit": unit["unit_id"], "tasks": unit["task_ids"], "paths": unit["paths"],
+        "feature": f"specs/{plan.feature}", "base_sha": "aaa1111",
+    }
+    with pytest.raises(WorkflowStoreError, match="does not match"):
+        store.bind_unit("provider", plan.feature, unit["unit_id"], "worker", binding={**binding, "tasks": []})
+    lease = store.bind_unit("provider", plan.feature, unit["unit_id"], "worker", binding=binding)
+    assert store.status()[0]["active_runs"][0]["binding"] == {**binding, "workflow_run_id": lease["run_id"]}
+    store.release_run(lease["run_id"])
+    stale = store.bind_unit("provider", plan.feature, unit["unit_id"], "worker", ttl_seconds=-1)
+    with pytest.raises(RunNotFoundError):
+        store.complete_run(stale["run_id"], completed_sha="bad")
+    assert store.ready_units() == [unit]
+
+
+def test_shared_issue_resolves_by_task_and_blocks_ambiguous_ids(tmp_path: Path, empty_history) -> None:
+    provider, consumer = _two_feature_plans()
+    store = SqliteWorkflowStore(tmp_path / "shared.db")
+    plan = parse_plan_json(json.dumps(provider))
+    store.load_plan("first", "aaa1111", plan)
+    store.load_plan("consumer", "bbb2222", parse_plan_json(json.dumps(consumer)))
+    for repo, feature in [("first", plan.feature), ("consumer", "010-shared-memory-database")]:
+        run = store.bind_unit(repo, feature, "U01", holder="test")
+        store.complete_run(run["run_id"], completed_sha="abc1234", evidence={})
+    other = parse_plan_json(json.dumps(provider).replace("T001", "T121"))
+    store.load_plan("second", "ccc3333", other)
+    assert [u["unit_id"] for u in store.ready_units(repo="consumer")] == ["U02"]
+    store.load_plan("third", "ddd4444", plan)
+    assert store.ready_units(repo="consumer") == []
+
+
+def test_generated_ids_reserve_later_explicit_ids() -> None:
+    plan, states = convert_itree_tasks_md(
+        "# Mixed\n- [ ] Unnumbered\n- [X] T001 Explicit\n", feature="005-mixed"
+    )
+    assert [task["id"] for task in plan["tasks"]] == ["T002", "T001"]
+    assert states["T001"]["status"] == "completed"
+    assert states["T002"]["status"] == "open"
 import json
 import subprocess
 import sys
@@ -138,7 +195,7 @@ def _two_feature_plans() -> tuple[dict[str, object], dict[str, object]]:
     return provider, consumer
 
 
-def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> None:
+def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path, empty_history) -> None:
     provider_dict, consumer_dict = _two_feature_plans()
     provider_plan = parse_plan_json(json.dumps(provider_dict))
     consumer_plan = parse_plan_json(json.dumps(consumer_dict))
@@ -147,28 +204,26 @@ def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> No
     store.load_plan("dzackgarza/agent-conversations", "aaaa111", provider_plan)
     store.load_plan("dzackgarza/coordinator", "bbbb222", consumer_plan)
 
-    # Initially, coordinator U01 is ready; U02 is blocked on local T001 AND cross-repo #8:T001
     ready = store.ready_units(repo="dzackgarza/coordinator")
     assert [u["unit_id"] for u in ready] == ["U01"]
 
-    # Binding U02 while blocked is rejected
     with pytest.raises(UnitNotReadyError):
         store.bind_unit("dzackgarza/coordinator", "010-shared-memory-database", "U02", holder="agent-a")
 
-    # Binding U01 succeeds; a second concurrent bind on U01 is rejected by lease constraint
     run1 = store.bind_unit(
         "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-a"
     )
+    live = store.status(repo="dzackgarza/coordinator")[0]
+    assert live["active_runs"][0]["started_at"]
+    assert sum(m["total"] for m in live["milestones"].values()) == live["total"]
     with pytest.raises(UnitAlreadyBoundError):
         store.bind_unit(
             "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-b"
         )
 
-    # Complete coordinator U01; U02 is STILL blocked on cross-repo provider T001
     store.complete_run(run1["run_id"], completed_sha="cccc333", evidence={"run": "worker-1"})
     assert store.ready_units(repo="dzackgarza/coordinator") == []
 
-    # Complete provider U01 (T001); now coordinator U02 becomes ready!
     prov_run = store.bind_unit(
         "dzackgarza/agent-conversations", "002-memory-database", "U01", holder="agent-db"
     )
@@ -177,7 +232,6 @@ def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> No
     ready_after = store.ready_units(repo="dzackgarza/coordinator")
     assert [u["unit_id"] for u in ready_after] == ["U02"]
 
-    # Bind U02, record structured verdict, complete it
     run2 = store.bind_unit(
         "dzackgarza/coordinator", "010-shared-memory-database", "U02", holder="agent-c"
     )
@@ -218,9 +272,12 @@ def test_plan_rejects_cycles_and_unassigned_tasks() -> None:
 def test_one_way_renderers_reflect_live_task_states(tmp_path: Path) -> None:
     _, consumer_dict = _two_feature_plans()
     plan = parse_plan_json(json.dumps(consumer_dict))
-    states = {"T001": {"status": "completed", "completed_sha": "abc1234", "evidence": {}}}
+    evidence = {"resolved": [{"kind": "commit", "sha": "abc1234"}]}
+    states = {"T001": {"status": "completed", "completed_sha": "abc1234", "evidence": evidence}}
 
     md = render_tasks_markdown(plan, states)
+    records = [json.loads(line.partition(" = ")[2]) for line in md.splitlines() if line.startswith("    evidence = ")]
+    assert records == [evidence, {"pending": plan.tasks[1].expected_evidence}]
     assert "GENERATED FROM plan.json" in md
     assert "- [x] T001" in md
     assert "- [ ] T002" in md
@@ -265,6 +322,7 @@ Acceptance: just _accept-plans
 ### Unit 1: T001
 Paths: specs/010-shared-memory-database/tasks.md
 Budget: 2h
+Focused preparation: just _prepare-test first
 - [x] T001 id = "T001"
     order = 0
     prerequisites = []
@@ -313,6 +371,11 @@ Budget: 2h
     assert plan.milestones[1].acceptance_cmd == "just _accept-second"
     assert [u.id for u in plan.units] == ["U01", "U02", "U03"]
     assert plan.units[0].budget_hours == 2
+    wire = plan.to_dict()
+    assert wire["units"][0]["focused_preparation"] == "just _prepare-test first"
+    assert "focused_preparation" not in wire["units"][1]
+    view = render_tasks_markdown(parse_plan_json(json.dumps(wire)), initial_states)
+    assert view.splitlines().count("Focused preparation: just _prepare-test first") == 1
     assert len(plan.tasks[1].prerequisites) == 2
     assert initial_states["T001"]["status"] == "completed"
     assert initial_states["T002"]["status"] == "open"
@@ -320,13 +383,27 @@ Budget: 2h
 
 def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     provider_dict, _ = _two_feature_plans()
-    plan_path = tmp_path / "plan.json"
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "core.hooksPath", "/dev/null")
+    git("config", "commit.gpgsign", "false")
+    git("remote", "add", "origin", "git@github.com:dzackgarza/agent-conversations.git")
+    plan_path = tmp_path / "specs/002-memory-database/plan.json"
+    plan_path.parent.mkdir(parents=True)
     plan_path.write_text(json.dumps(provider_dict), encoding="utf-8")
+    git("add", "specs")
+    git("commit", "-qm", "Plan")
+    base = git("rev-parse", "HEAD")
     db_url = f"sqlite:///{tmp_path / 'cli.db'}"
 
     def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, "-m", "speckit_structured.cli", "--db", db_url, *args],
+            cwd=tmp_path,
             capture_output=True,
             text=True,
             check=False,
@@ -334,7 +411,8 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
 
     assert run_cli("validate", str(plan_path)).returncode == 0
     assert (
-        run_cli("load", str(plan_path), "--repo", "dzackgarza/agent-conversations", "--sha", "abc123")
+        run_cli("load", str(plan_path), "--repo", "dzackgarza/agent-conversations", "--sha", base,
+                "--states-json", '{"T001":{"status":"completed"}}')
         .returncode
         == 0
     )
@@ -350,7 +428,13 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     assert bind_proc.returncode == 0, bind_proc.stderr
     run_id = json.loads(bind_proc.stdout)["run_id"]
 
-    done_proc = run_cli("complete", run_id, "--sha", "def456")
+    assert run_cli("complete", run_id, "--sha", base).returncode != 0
+    trailers = "\n\nSpec-Kit-Step: git-commit-execute\nSpec-Kit-Tasks: T001\nSpec-Kit-Feature: specs/"
+    git("commit", "--allow-empty", "-qm", "Other" + trailers + "other")
+    assert run_cli("complete", run_id, "--sha", git("rev-parse", "HEAD")).returncode != 0
+    git("commit", "--allow-empty", "-qm", "Implement" + trailers + "002-memory-database")
+    done = git("rev-parse", "HEAD")
+    done_proc = run_cli("complete", run_id, "--sha", done)
     assert done_proc.returncode == 0, done_proc.stderr
 
     status_proc = run_cli("status", "--repo", "dzackgarza/agent-conversations")
@@ -358,3 +442,47 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     status_payload = json.loads(status_proc.stdout)
     assert status_payload[0]["completed"] == 1
     assert status_payload[0]["total"] == 1
+    git("commit", "--allow-empty", "-qm", "Unrelated change")
+    status = run_cli("status", "--repo", "dzackgarza/agent-conversations")
+    assert json.loads(status.stdout)[0]["plan_sha"] == done
+    git("commit", "--allow-empty", "-qm", "Reopen\n\nThis reverts commit " + done + ".")
+    status = run_cli("status", "--repo", "dzackgarza/agent-conversations")
+    assert json.loads(status.stdout)[0]["completed"] == 0
+    git("commit", "--allow-empty", "-qm", "Restore" + trailers + "002-memory-database")
+    assert json.loads(run_cli("ready", "--repo", "dzackgarza/agent-conversations").stdout) == []
+
+
+def test_convert_uppercase_checkbox_and_unnumbered_checklist() -> None:
+    itree_upper = """# Tasks for uppercase check
+
+<!-- itree-task-document:v1:start -->
+## Milestone v1.0: Uppercase
+Deliverable: uppercase check
+Inspect: echo ok
+Acceptance: echo ok
+### Unit 1: T121
+Paths: src/a.py
+Budget: 1h
+- [X] T121 id = "T121"
+    order = 0
+    prerequisites = []
+    requirements = []
+    evidence = {"pending":"ok"}
+    goals = []
+    description = "Completed task with uppercase X"
+    acceptance = "done"
+<!-- itree-task-document:v1:end -->
+"""
+    plan_u, states_u = convert_itree_tasks_md(itree_upper, feature="003-shared-rendering")
+    assert len(plan_u["tasks"]) == 1
+    assert states_u["T121"]["status"] == "completed"
+
+    unnumbered = """# Tasks for plain checklist
+
+- [x] First unnumbered item
+- [ ] Second unnumbered item
+"""
+    plan_p, states_p = convert_itree_tasks_md(unnumbered, feature="004-platform-api-only")
+    assert [t["id"] for t in plan_p["tasks"]] == ["T001", "T002"]
+    assert states_p["T001"]["status"] == "completed"
+    assert states_p["T002"]["status"] == "open"

@@ -3,6 +3,30 @@ import Tasks
 
 open Lean
 
+namespace OpenMath.Stage
+
+structure Hours where
+  mantissa : Nat
+  exponent : Nat
+  deriving BEq, Repr
+
+def Hours.json (hours : Hours) : Json := .num ⟨Int.ofNat hours.mantissa, hours.exponent⟩
+
+instance : FromJson Hours where
+  fromJson? json := do
+    let number ← json.getNum?
+    if number.mantissa ≤ 0 then throw "budget_hours must be positive"
+    return ⟨number.mantissa.toNat, number.exponent⟩
+
+instance : ToJson Hours := ⟨Hours.json⟩
+instance : ToString Hours := ⟨fun hours => hours.json.compress⟩
+
+#guard ((fromJson? (α := Hours) (.num ⟨5, 1⟩)).toOption.map Hours.json) == some (.num ⟨5, 1⟩)
+#guard (fromJson? (α := Hours) (.num ⟨-5, 1⟩)).toOption.isNone
+#guard (fromJson? (α := Hours) (.num 0)).toOption.isNone
+
+end OpenMath.Stage
+
 namespace OpenMath.Plan
 
 structure CrossRepoRef where
@@ -42,14 +66,14 @@ structure Milestone where
   deliverable : String
   inspect : String
   acceptance_cmd : String
-  budget_hours : Nat
+  budget_hours : Stage.Hours
   deriving BEq, Repr, FromJson, ToJson
 
 structure UnitDef where
   id : String
   milestone_id : String
   paths : List String
-  budget_hours : Nat
+  budget_hours : Stage.Hours
   agent_class : String := "standard"
   task_ids : List String
   deriving BEq, Repr
@@ -59,7 +83,7 @@ instance : FromJson UnitDef where
     let id ← j.getObjValAs? String "id"
     let milestone_id ← j.getObjValAs? String "milestone_id"
     let paths ← j.getObjValAs? (List String) "paths"
-    let budget_hours ← j.getObjValAs? Nat "budget_hours"
+    let budget_hours ← j.getObjValAs? Stage.Hours "budget_hours"
     let agent_class := (j.getObjValAs? String "agent_class").toOption.getD "standard"
     let task_ids ← j.getObjValAs? (List String) "task_ids"
     return { id, milestone_id, paths, budget_hours, agent_class, task_ids }
@@ -262,15 +286,111 @@ def queryTaskStates (repo feature : String) : IO (Option (List (String × Bool))
       return some pairs
     | _ => return none
 
-def syncVerdict (runId subjectSha model outcome reportRef signedBy : String) : IO Unit := do
-  if runId.isEmpty || subjectSha.isEmpty || model.isEmpty then return ()
+def syncVerdict (repo runId subjectSha model outcome reportRef : String) (commits : List String) : IO Unit := do
+  if commits.isEmpty || subjectSha.isEmpty then return ()
   let mapped := if outcome == "aligned" then "accepted" else "needs_changes"
-  let _ ← (IO.Process.output {
+  let result ← (IO.Process.output {
     cmd := "speckit",
-    args := #["verdict", runId, "--subject-sha", subjectSha, "--model", model,
-      "--outcome", mapped, "--report-ref", reportRef, "--signed-by", signedBy]
+    args := #["verdict", runId, "--native-repo", repo, "--subject-sha", subjectSha, "--model", model,
+      "--outcome", mapped, "--report-ref", reportRef, "--signed-by", "clerk",
+      "--reviewed-commits", ",".intercalate commits]
   }).toBaseIO
-  return ()
+  match result with
+  | .error problem => IO.eprintln s!"{reportRef} is signed but workflow indexing failed: {problem}"
+  | .ok proc =>
+    unless proc.exitCode == 0 do
+      IO.eprintln s!"{reportRef} is signed but workflow indexing failed: {proc.stderr}"
+
+def openTaskIds (repo feature planJson : String) : IO (Option (List String)) := do
+  match parseText planJson with
+  | .error _ => return none
+  | .ok plan =>
+    match ← queryTaskStates repo feature with
+    | none => throw (IO.userError s!"Cannot read task states for {repo}/{feature}")
+    | some states =>
+      return some ((plan.tasks.map (·.id)).filter fun tid => states.lookup tid != some true)
+
+def unitIdForTasks (plan : PlanDocument) (taskIds : List String) : Option String :=
+  (plan.units.find? fun u => u.task_ids == taskIds).map (·.id)
+
+def bindUnitInStore (repo feature unitId holder : String) (binding : Option Json := none) : IO (Option String) := do
+  if repo.isEmpty || feature.isEmpty || unitId.isEmpty then return none
+  let out ← (IO.Process.output {
+    cmd := "speckit",
+    args := #["bind", repo, feature, unitId, "--holder", holder] ++
+      (match binding with | some record => #["--binding", record.compress] | none => #[])
+  }).toBaseIO
+  match out with
+  | .error _ => return none
+  | .ok proc =>
+    if proc.exitCode != 0 then return none
+    match Json.parse proc.stdout with
+    | .ok j => return (j.getObjValAs? String "run_id").toOption
+    | _ => return none
+
+def completeRunInStore (workflowRunId sha : String) : IO Unit := do
+  if workflowRunId.isEmpty || sha.isEmpty then return ()
+  let proc ← IO.Process.output { cmd := "speckit", args := #["complete", workflowRunId, "--sha", sha] }
+  unless proc.exitCode == 0 do
+    throw (IO.userError s!"Cannot complete lease {workflowRunId}: {proc.stderr}")
+
+def queryActiveRuns (repo : String) : IO (List Json) := do
+  if repo.isEmpty then return []
+  let out ← (IO.Process.output {
+    cmd := "speckit",
+    args := #["status", "--repo", repo]
+  }).toBaseIO
+  match out with
+  | .error _ => return []
+  | .ok proc =>
+    if proc.exitCode != 0 then return []
+    match Json.parse proc.stdout with
+    | .ok (.arr features) =>
+      return features.toList.flatMap fun feat =>
+        match feat.getObjVal? "active_runs" with
+        | .ok (.arr runs) =>
+          let fname := (feat.getObjValAs? String "feature").toOption.getD ""
+          runs.toList.map fun r =>
+            Json.mkObj [
+              ("run_id", (r.getObjVal? "run_id").toOption.getD .null),
+              ("workflow", .str "owner-sdd"),
+              ("work_unit", .str s!"specs/{fname}"),
+              ("feature", .str s!"specs/{fname}"),
+              ("unit", (r.getObjVal? "unit_id").toOption.getD .null),
+              ("holder", (r.getObjVal? "holder").toOption.getD .null),
+              ("binding", (r.getObjVal? "binding").toOption.getD .null),
+              ("status", .str "running"),
+              ("state", .str "active"),
+              ("source", .str "workflow.runs")
+            ]
+        | _ => []
+    | _ => return []
+
+def planJsonToGraphJson (repo feature path planJson : String) : IO (Option Json) := do
+  match parseText planJson with
+  | .error _ => return none
+  | .ok plan =>
+    let some offered ← queryReadyUnits repo feature
+      | throw (IO.userError s!"Cannot read ready units for {repo}/{feature}")
+    let some unfinished ← openTaskIds repo feature planJson
+      | throw (IO.userError s!"Cannot read tasks for {repo}/{feature}")
+    let mut ready : List Json := []
+    let mut waiting : List String := []
+    for u in plan.units do
+      if offered.contains u.task_ids then
+        ready := ready ++ [Json.mkObj [
+          ("unit", .str u.id), ("tasks", toJson u.task_ids), ("paths", toJson u.paths)]]
+      else if u.task_ids.any unfinished.contains then
+        waiting := waiting ++ [s!"{path} unit {u.id} is leased or has unmet prerequisites"]
+    let byIssue := match plan.issue, ready.head? with
+      | some iss, some first =>
+        Json.mkObj [(iss.toLower, first.mergeObj (Json.mkObj [("feature", .str s!"specs/{plan.feature}")]))]
+      | _, _ => Json.mkObj []
+    return some (Json.mkObj [
+      ("ready", .arr ready.toArray),
+      ("waiting", toJson waiting),
+      ("ready_by_issue", byIssue)
+    ])
 
 def main (args : List String) : IO UInt32 := do
   match args with

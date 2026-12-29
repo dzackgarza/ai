@@ -1106,10 +1106,15 @@ check-orchestrator-model:
     done
     exit $status
 
-[doc("Run one Python test file, or one case of it, within the seconds that AI_REVIEW_CI_LOCAL_BUDGET gives the tests of a push (60 without it).")]
+[private]
+_prepare-test:
+    @test -x .venv/bin/python || uv venv --python 3.14 .venv
+    @uv pip install --python .venv/bin/python pytest pyyaml graphql-core==3.2.6 "pydantic>=2" tomlkit ./spec-kit/structured
+    @cd spec-kit/workflows/formal && lake build --quiet flow flow-fixture
+
+[doc("Run one Python test file or exact pytest case in the prepared environment.")]
 test-file file case="":
-    @! grep -qE 'clerk_fixture|speckit-flow|bin/flow' "{{ file }}" || (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build --quiet flow flow-fixture)
-    @timeout --signal=TERM --kill-after=5s "${AI_REVIEW_CI_LOCAL_BUDGET:-60}s" uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" --with tomlkit python "{{ file }}" {{ replace(case, "::", ".") }}
+    @PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/tests:$PWD/spec-kit/structured/src" ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}} --timeout "${AI_REVIEW_CI_LOCAL_BUDGET:-60}"
 
 rack_test_modules := "rack_home_clean test_orchestrator_permissions test_searxng_measure test_systemic_operational"
 

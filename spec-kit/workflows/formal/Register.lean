@@ -561,9 +561,10 @@ def review (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
     ("answer", answer), ("outcome", .str outcomeStr),
     ("unverified", .arr remaining.toArray)]
   let subj := get asked "subject"
-  let runId := text (get subj "run_id")
-  let commitSha := text (get subj "commit")
-  OpenMath.Plan.syncVerdict runId commitSha model outcomeStr s!"clerk:entry:{entryNum}" "clerk"
+  let commits := (rows (get (get asked "facts") "commits")).map text
+  for run in rows (get subj "runs") do
+    OpenMath.Plan.syncVerdict (text (get subj "repository")) (text run) (text (get subj "revision"))
+      model outcomeStr s!"clerk:entry:{entryNum}" commits
   return entryNum
 
 /-- The text that the assignment names as its authority, as GitHub has it. -/

@@ -38,9 +38,10 @@ def main() -> int:
         **manifest["installed"],
         **manifest["generated"],
     }
-    lean = {path for path in listed if path.startswith(FORMAL) and path.endswith(".lean")} - {FORMAL + "Table.lean"}
+    sources = {FORMAL + name for name in manifest["sources"]}
+    sources |= {path for path in listed if path.startswith(FORMAL) and path.endswith(".lean")} - {FORMAL + "Table.lean"}
     shared = {path for path in listed if "/" not in path.removeprefix(WORKFLOWS)}
-    names = lean | shared | recorded.keys()
+    names = sources | shared | recorded.keys()
     changed = set(git("diff", "--cached", "--name-only", "--no-renames").decode().splitlines())
     if not changed & (names | {MANIFEST}):
         return 0
@@ -50,9 +51,8 @@ def main() -> int:
     if not stale:
         return 0
     print(f"{MANIFEST} records other content for {', '.join(stale)}.", file=sys.stderr)
-    inputs = lean | {FORMAL + name for name in ("lakefile.toml", "lean-toolchain", "check.sh", "ordered-model.sh")}
-    outputs = (names - inputs) | {MANIFEST, WORKFLOWS + "breaches.tsv"} | manifest.get("sections", {}).keys()
-    if (sys.argv[1:] == ["--prepare"] and set(stale) <= inputs and not changed & outputs
+    outputs = (names - sources) | {MANIFEST, WORKFLOWS + "breaches.tsv"} | manifest.get("sections", {}).keys()
+    if (sys.argv[1:] == ["--prepare"] and set(stale) <= sources and not changed & outputs
             and not git("diff", "--name-only") and not git("ls-files", "--others", "--exclude-standard")):
         if subprocess.run(["just", "generate-workflows"]).returncode:
             print("Workflow generation failed. Correct the error before retrying.", file=sys.stderr)

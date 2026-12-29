@@ -48,10 +48,23 @@ class WorkflowReleaseTest(unittest.TestCase):
                               capture_output=True, text=True, timeout=60)
 
     def test_commit_prepares_a_changed_source_but_refuses_the_stale_index(self):
+        self.assert_prepares_only_source(SOURCE)
+
+    def test_recorded_lake_input_triggers_release_preparation(self):
+        path = f"{FORMAL}/lakefile.toml"
+        manifest = json.loads((self.repo / MANIFEST).read_text())
+        manifest["sources"]["lakefile.toml"] = hashlib.sha256(b"first\n").hexdigest()
+        self.write(path, "first\n")
+        self.write(MANIFEST, json.dumps(manifest))
+        self.git("add", path, MANIFEST)
+        self.git("commit", "-qm", "Record the build input")
+        self.assert_prepares_only_source(path)
+
+    def assert_prepares_only_source(self, path):
         self.write("justfile", "[private]\ngenerate-workflows:\n    @echo prepared > generated\n")
         self.git("add", "justfile")
         self.git("commit", "-qm", "Provide the release generator")
-        self.write(SOURCE, "second\n")
+        self.write(path, "second\n")
         self.assertEqual(self.check("--prepare").returncode, 1)
         self.assertTrue((self.repo / "generated").is_file())
         self.git("diff", "--cached", "--exit-code", "--", MANIFEST, "generated")
@@ -60,22 +73,6 @@ class WorkflowReleaseTest(unittest.TestCase):
         self.assertEqual(self.check("--prepare").returncode, 1)
         self.assertFalse((self.repo / "generated").exists())
         self.assertEqual((self.repo / SHARED).read_text(), "handwritten\n")
-
-    def test_build_configuration_is_a_source_and_still_requires_regeneration(self):
-        config = f"{FORMAL}/lakefile.toml"
-        self.write("justfile", "[private]\ngenerate-workflows:\n    @echo prepared > generated\n")
-        self.write(config, "first\n")
-        manifest = json.loads((self.repo / MANIFEST).read_text())
-        manifest["sources"]["lakefile.toml"] = manifest["sources"]["Author.lean"]
-        self.write(MANIFEST, json.dumps(manifest))
-        self.git("add", "-A")
-        self.git("commit", "-qm", "Record build inputs")
-        self.write(config, "second\n")
-        result = self.check("--prepare")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn(config, result.stderr)
-        self.assertTrue((self.repo / "generated").is_file())
-        self.git("diff", "--cached", "--exit-code", "--", MANIFEST, "generated")
 
     def test_a_definition_changed_by_hand_is_refused(self):
         for path in (SOURCE, SHARED, INSTALLED):

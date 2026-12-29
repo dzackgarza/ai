@@ -8,9 +8,11 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
+from . import history
 from .convert import convert_itree_tasks_md
 from .plan import load_plan, parse_plan_json
 from .render import (
@@ -48,10 +50,13 @@ def _open_store(db_url: str | None) -> SqliteWorkflowStore | PostgresWorkflowSto
     return None
 
 
+RACK_SSH = ("ssh", "-o", "ClearAllForwardings=yes", "rack")
+
+
 def _forward_ssh(argv: list[str], stdin_data: str | None = None) -> int:
     remote_cmd = " ".join(shlex.quote(part) for part in ["speckit", *argv])
     proc = subprocess.run(
-        ["ssh", "rack", remote_cmd],
+        [*RACK_SSH, remote_cmd],
         input=stdin_data,
         text=True,
         check=False,
@@ -74,12 +79,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_conv.add_argument("--out", default=None)
     p_conv.add_argument("--states-out", default=None)
 
-    p_load = sub.add_parser("load", help="Snapshot plan.json and seed task states in workflow store")
+    p_load = sub.add_parser("load", help="Index the committed plan and reachable task commits")
     p_load.add_argument("plan_path", help="Path to plan.json, or '-' to read JSON from stdin")
     p_load.add_argument("--repo", required=True)
     p_load.add_argument("--sha", required=True)
-    p_load.add_argument("--states", default=None, help="Optional initial task states JSON path")
-    p_load.add_argument("--states-json", default=None, help="Optional initial task states JSON string")
+    p_load.add_argument("--states", default=None, help="Optional evidence from an older task export")
+    p_load.add_argument("--states-json", default=None, help="Optional evidence from an older task export as JSON")
 
     p_ready = sub.add_parser("ready", help="List ready units as JSON")
     p_ready.add_argument("--repo", default=None)
@@ -90,9 +95,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bind.add_argument("feature")
     p_bind.add_argument("unit_id")
     p_bind.add_argument("--holder", required=True)
+    p_bind.add_argument("--binding", type=json.loads, help="Native unit binding for cross-host recovery")
     p_bind.add_argument("--ttl", type=int, default=3600)
 
-    p_done = sub.add_parser("complete", help="Mark bound unit completed and release lease")
+    p_done = sub.add_parser("complete", help="Verify the unit commit, refresh the index and release its lease")
     p_done.add_argument("run_id")
     p_done.add_argument("--sha", required=True)
     p_done.add_argument("--evidence", default="{}")
@@ -102,6 +108,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_ver = sub.add_parser("verdict", help="Record a structured review verdict")
     p_ver.add_argument("run_id")
+    p_ver.add_argument("--native-repo")
+    p_ver.add_argument("--reviewed-commits")
     p_ver.add_argument("--subject-sha", required=True)
     p_ver.add_argument("--model", required=True)
     p_ver.add_argument("--outcome", required=True, choices=["accepted", "rejected", "needs_changes"])
@@ -131,6 +139,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_states.add_argument("repo")
     p_states.add_argument("feature")
 
+    p_next = sub.add_parser("next", help="Inspect unfinished work in the current Git checkout")
+    p_next.add_argument("feature", nargs="?", help="specs/FEATURE")
     return parser
 
 
@@ -141,6 +151,15 @@ def _print_json(data: Any) -> None:
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     args = _build_parser().parse_args(raw_argv)
+
+    if args.command == "next":
+        from .checkout import next_work
+
+        try:
+            _print_json(next_work(args.feature))
+        except (ValueError, subprocess.CalledProcessError) as exc:
+            raise SystemExit(str(exc)) from exc
+        return 0
 
     if args.command == "validate":
         plan = load_plan(Path(args.plan_path))
@@ -173,6 +192,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     store = _open_store(args.db)
+    # The originating checkout may contain commits that have not been pushed.
+    # Keep Git reads on that host, even for an SSH client of the shared store.
+    repo = getattr(args, "repo", None)
+    if not repo and args.command in {"ready", "status"}:
+        repo = history.origin()
+    local = args.command in {"complete", "load"} or (
+        args.command in {"bind", "status", "ready", "task-states", "render"}
+        and repo and history.origin() == repo
+    )
+    if local and store is None:
+        with tempfile.TemporaryDirectory(prefix="speckit-") as directory:
+            sock = f"{directory}/.s.PGSQL.5432"
+            command = ["ssh", "-S", "none", "-o", "ExitOnForwardFailure=yes", "-o", "BatchMode=yes",
+                       "-L", f"{sock}:/run/user/1000/memory-db/.s.PGSQL.5432",
+                       "rack", "echo ready && cat >/dev/null"]
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as tunnel:
+                if tunnel.stdout.readline().strip() != "ready":
+                    raise SystemExit("Could not open the workflow database on rack")
+                return main(["--db", f"host={directory} dbname=memory", *raw_argv])
+    if local and args.command not in {"complete", "load"}:
+        history.refresh(store, repo, getattr(args, "feature", None))
 
     if args.command == "render":
         if args.render_kind == "workstreams":
@@ -183,12 +223,18 @@ def main(argv: list[str] | None = None) -> int:
 
         plan = load_plan(Path(args.plan_path))
         states: dict[str, dict[str, Any]] = {}
+        if not args.repo:
+            from .checkout import completion_states
+
+            root = Path(args.plan_path).resolve().parent.parent.parent
+            if (root / ".git").exists():
+                states = completion_states(root, plan)
         if args.repo:
             if store is not None:
                 states = store.task_states_for(args.repo, plan.feature)
             else:
                 proc = subprocess.run(
-                    ["ssh", "rack", f"speckit task-states {shlex.quote(args.repo)} {shlex.quote(plan.feature)}"],
+                    [*RACK_SSH, shlex.join(["speckit", "task-states", args.repo, plan.feature])],
                     capture_output=True,
                     text=True,
                     check=True,
@@ -203,14 +249,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if store is None:
-        if args.command == "load" and args.plan_path != "-":
-            plan_text = Path(args.plan_path).read_text(encoding="utf-8")
-            fwd = ["load", "-", "--repo", args.repo, "--sha", args.sha]
-            if args.states:
-                fwd.extend(["--states-json", Path(args.states).read_text(encoding="utf-8")])
-            elif args.states_json:
-                fwd.extend(["--states-json", args.states_json])
-            return _forward_ssh(fwd, stdin_data=plan_text)
         return _forward_ssh(raw_argv)
 
     if args.command == "load":
@@ -233,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "bind":
         _print_json(
-            store.bind_unit(args.repo, args.feature, args.unit_id, holder=args.holder, ttl_seconds=args.ttl)
+            store.bind_unit(args.repo, args.feature, args.unit_id, holder=args.holder, ttl_seconds=args.ttl, binding=args.binding)
         )
         return 0
 
@@ -246,16 +284,22 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "verdict":
-        _print_json(
+        if bool(args.native_repo) != bool(args.reviewed_commits):
+            raise SystemExit("Supply the native repository and reviewed commits together")
+        targets = (store.reviewed_runs(args.native_repo, args.run_id, set(args.reviewed_commits.split(",")))
+                   if args.native_repo else [args.run_id])
+        indexed = [
             store.record_verdict(
-                args.run_id,
+                target,
                 subject_sha=args.subject_sha,
                 reviewer_model=args.model,
                 outcome=args.outcome,
                 report_ref=args.report_ref,
                 signed_by=args.signed_by,
             )
-        )
+            for target in targets
+        ]
+        _print_json(indexed if args.native_repo else indexed[0])
         return 0
 
     if args.command == "status":

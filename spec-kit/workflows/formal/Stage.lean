@@ -3,6 +3,7 @@ import Tasks
 import UnitLife
 import Publish
 import Owners
+import Plan
 
 open Lean
 
@@ -106,6 +107,8 @@ def derivedIssue (identity : String) (feature : Option String) : IO (Option Stri
   let directory := feature.orElse fun _ =>
     if identity.startsWith "specs/" && !identity.contains ':' then some identity else none
   let some place := directory | return none
+  if ← isFile (place ++ "/plan.json") then
+    return (← OpenMath.Plan.loadFile (place ++ "/plan.json")).issue
   let path : System.FilePath := place ++ "/tasks.md"
   if !(← isFile path) then return none
   return cited (String.ofList ((← IO.FS.readFile path).toList.take 4000))
@@ -420,7 +423,7 @@ def taskRoutes : List String := ["feature", "revise", "plan", "checklist", "task
 
 def milestoneFields : List String := ["Deliverable", "Inspect", "Acceptance"]
 
-def bindingFields : List String := ["feature", "base_sha", "returned", "budget", "derived_scope"]
+def bindingFields : List String := ["feature", "base_sha", "returned", "budget", "derived_scope", "workflow_run_id"]
 
 def marker : String := "<!-- itree-task-document:v1:end -->"
 
@@ -492,6 +495,10 @@ def Planned.json (unit : Planned) : Json :=
 def commas (value : String) : List String := (value.splitOn ",").map strip
 
 def planned (text : String) : Except String (List Planned) := do
+  if (strip text).startsWith "{" then
+    let doc ← OpenMath.Plan.parseText text
+    return doc.units.map fun u =>
+      { name := u.id, tasks := u.task_ids, paths := u.paths, preparation := none, members := u.task_ids }
   let mut found : List Planned := []
   for line in lines text do
     if let some (name, tasks) := unitHeading line then
@@ -514,15 +521,9 @@ def planned (text : String) : Except String (List Planned) := do
 
 def units (text : String) : Except String (List Json) := (planned text).map fun found => found.map Planned.json
 
-structure Hours where
-  mantissa : Nat
-  exponent : Nat
-
 def Hours.scaled (hours : Hours) (exponent : Nat) : Nat := hours.mantissa * 10 ^ (exponent - hours.exponent)
 
 def Hours.within (hours : Hours) (limit : Nat) : Bool := hours.mantissa ≤ limit * 10 ^ hours.exponent
-
-def Hours.json (hours : Hours) : Json := .num ⟨Int.ofNat hours.mantissa, hours.exponent⟩
 
 def total (budgets : List Hours) : Hours :=
   let exponent := budgets.foldl (fun most hours => max most hours.exponent) 0
@@ -572,6 +573,13 @@ def milestoneChecks (entry : Milestone) : List (Bool × String) :=
   [capCheck entry]
 
 def gathered (text : String) : Except String (List Milestone × List String) := do
+  if (strip text).startsWith "{" then
+    let doc ← OpenMath.Plan.parseText text
+    let entries : List Milestone := doc.milestones.map fun m =>
+      { id := m.id, name := m.title,
+        budgets := (doc.units.filter (·.milestone_id == m.id)).map fun u => (u.id, u.budget_hours),
+        fields := [("Deliverable", m.deliverable), ("Inspect", m.inspect), ("Acceptance", m.acceptance_cmd)] }
+    return (entries, [])
   let mut found : List Milestone := []
   let mut loose : List String := []
   let mut unit : Option String := none
@@ -676,6 +684,13 @@ def parentOf (path : String) : String :=
   let parts := (normal path).splitOn "/"
   if parts.length ≤ 1 then "." else "/".intercalate parts.dropLast
 
+def featurePlan (feature : String) : IO String := do
+  if ← isFile (feature ++ "/plan.json") then return feature ++ "/plan.json"
+  return feature ++ "/tasks.md"
+
+def bindingPlan (binding : Json) : String :=
+  text (get binding "feature") ++ if Reap.has binding "workflow_run_id" then "/plan.json" else "/tasks.md"
+
 def taskList (run : String) (state : Json) (supplied : Option String) : IO String := do
   if !hasTaskList state then
     throw (IO.userError s!"Run {run} is on the {Driver.said (route state)} route, which has no task list and needs no binding.")
@@ -684,14 +699,14 @@ def taskList (run : String) (state : Json) (supplied : Option String) : IO Strin
   if let some selected := filled (text (get inputs "feature_directory")) then
     if let some stated := supplied then
       if normal stated != normal selected then throw (IO.userError s!"Run {run} owns {selected}, not {stated}.")
-    return normal selected ++ "/tasks.md"
+    return ← featurePlan (normal selected)
   if let some stated := supplied then IO.FS.writeFile record (stated ++ "\n")
   let unit := text (get inputs "work_unit")
-  if !unit.startsWith "/" && (← isFile (normal unit ++ "/tasks.md")) then return normal unit ++ "/tasks.md"
+  if !unit.startsWith "/" && (← isFile (← featurePlan (normal unit))) then return ← featurePlan (normal unit)
   if !(← isFile record) then
     let hint := "speckit-flow bind " ++ run ++ " --feature FEATURE_DIRECTORY"
     throw (IO.userError s!"Run {run} names no feature directory. Supply it: {hint}")
-  let path := normal (strip (← IO.FS.readFile record)) ++ "/tasks.md"
+  let path ← featurePlan (normal (strip (← IO.FS.readFile record)))
   if !(← isFile path) then throw (IO.userError s!"Run {run} has no task list: {path} does not exist.")
   return path
 
@@ -723,10 +738,16 @@ def taskDocuments (revision : String) (wanted : Option String := none) (candidat
   for path in paths.mergeSort fun a b => !decide (b < a) do
     let source ← if some path == wanted && candidate.isSome then pure (candidate.getD "")
       else revisionText revision path
-    if some path != wanted && !within "<!-- itree-task-document:" source then continue
+    let generated := within "<!-- GENERATED FROM plan.json" source
+    if some path != wanted && !generated && !within "<!-- itree-task-document:" source then continue
     let source := if existing then lowered source else source
+    let paired ← if generated then do
+        let plan ← revisionText revision (Tasks.feature path ++ "/plan.json")
+        pure [("plan", Json.str plan), ("completed", toJson (checked source))]
+      else pure []
     match units source with
-    | .ok found => documents := documents ++ [(path, Json.mkObj [("source", .str source), ("units", .arr found.toArray)])]
+    | .ok found => documents := documents ++ [(path, Json.mkObj
+        ([("source", .str source), ("units", .arr found.toArray)] ++ paired))]
     | .error reason => throw (IO.userError s!"{path} {reason}. Check the itree v1 plan.")
   return Json.mkObj documents
 
@@ -739,11 +760,63 @@ def asked (data : Json) : IO Json := do
 
 def ownSlug : IO Json := do return ((← originSlug).map Json.str).getD .null
 
+def planJsonAt (revision featureDir : String) : IO (Option String) := do
+  let planFile := featureDir ++ "/plan.json"
+  if revision == "worktree" then
+    if ← isFile planFile then return some (← IO.FS.readFile planFile)
+    return none
+  let shown ← quietly ["show", revision ++ ":" ++ planFile]
+  if shown.exitCode == 0 then return some shown.stdout else return none
+
+def pendingIds (path content : String) : IO (List String) := do
+  if !path.endsWith "/plan.json" then return unchecked content
+  let slug := (← originSlug).getD ""
+  let feature := ((parentOf path).splitOn "/").getLastD ""
+  let some ids ← OpenMath.Plan.openTaskIds slug feature content
+    | throw (IO.userError s!"Invalid plan {path}")
+  return ids
+
 def taskGraph (run path revision : String) (candidate : Option String := none) : IO Json := do
+  if candidate.isNone then
+    let featureDir := parentOf path
+    let featureSlug := (featureDir.splitOn "/").getLastD featureDir
+    let slug := (← originSlug).getD ""
+    if let some raw ← planJsonAt revision featureDir then
+      if let some graph ← OpenMath.Plan.planJsonToGraphJson slug featureSlug path raw then
+        return graph
   asked (Json.mkObj [("target", .str path), ("documents", ← taskDocuments revision (some path) candidate),
     ("output", .str (runs / run / "dependencies.dot").toString), ("repository", ← ownSlug)])
 
 def assignmentGraph (revision : String) : IO Json := do
+  let paths := (outputLines (← git ["ls-tree", "-r", "--name-only", revision, "--", "specs"])).filter
+    fun path => path.endsWith "/plan.json" && (path.splitOn "/").length == 3
+  if !paths.isEmpty then
+    let some slug ← originSlug | throw (IO.userError "A structured assignment requires a repository origin")
+    let proc ← IO.Process.output { cmd := "speckit", args := #["status", "--repo", slug] }
+    if proc.exitCode != 0 then throw (IO.userError proc.stderr)
+    let statuses := rows (← IO.ofExcept (Json.parse proc.stdout))
+    let mut owners : List (String × Json) := []
+    let mut first : List (String × Json) := []
+    let mut ready : List (String × Json) := []
+    let mut waiting : List (String × Json) := []
+    for path in paths do
+      let source ← git ["show", revision ++ ":" ++ path]
+      let plan ← IO.ofExcept (OpenMath.Plan.parseText source)
+      let issue := plan.issue.getD ("specs/" ++ plan.feature)
+      let key := issue.toLower
+      if owners.any (·.1 == key) then throw (IO.userError s!"Multiple features own {issue}")
+      let feature := parentOf path
+      owners := (key, Json.str feature) :: owners
+      let status := (statuses.find? fun row => get row "feature" == .str plan.feature).getD .null
+      let names := Reap.names (get status "ready_units")
+      let offered := (← IO.ofExcept (units source)).filter fun u => names.contains (text (get u "unit"))
+      ready := (feature, toJson offered) :: ready
+      if let some unit := offered.head? then
+        first := (key, unit.mergeObj (Json.mkObj [("feature", .str feature)])) :: first
+      else if status == .null || get status "total" != get status "completed" then
+        waiting := (key, toJson ["No available unit in the workflow store"]) :: waiting
+    return Json.mkObj [("feature_by_issue", Json.mkObj owners), ("ready_by_issue", Json.mkObj first),
+      ("ready", Json.mkObj ready), ("waiting", Json.mkObj waiting)]
   let directory ← IO.FS.createTempDir
   try
     asked (Json.mkObj [("target", .null), ("documents", ← taskDocuments revision),
@@ -843,10 +916,12 @@ def assignmentOwner (feature issue : String) (unit : Json) (ready : List Json) (
 
 def admitUnit (issue feature tasks : String) : IO Unit := do
   let graph ← assignmentGraph (← git ["rev-parse", "HEAD"])
-  let first := get (get graph "ready_by_issue") issue.toLower
+  let key := if issue.startsWith "specs/" then feature else issue
+  let first := get (get graph "ready_by_issue") key.toLower
   if first == .null || get first "feature" != .str feature then
     throw (IO.userError s!"{issue} has no ready plan at {feature}")
-  let some listing := ((get graph "ready").getObjVal? (feature ++ "/tasks.md")).toOption
+  let some listing := ((get graph "ready").getObjVal? feature).toOption.orElse fun _ =>
+      ((get graph "ready").getObjVal? (feature ++ "/tasks.md")).toOption
     | throw (IO.userError s!"'{feature}/tasks.md'")
   let ready := rows listing
   let some unit := ready.find? fun unit => Reap.names (get unit "tasks") == tasks.splitOn ","
@@ -944,11 +1019,13 @@ def assign (repository : String) (busy : List String) : IO Json := do
         | none => shell ["speckit-flow", "start", "--workflow", "systemic-investigation", issue]
       return Json.mkObj (base ++ [("run_id", (tied.map Json.str).getD .null), ("command", .str command)])
   if busy.contains feature then return idle [(issue, toJson [feature ++ " unavailable"])]
-  let some listing := ((get graph "ready").getObjVal? (feature ++ "/tasks.md")).toOption
+  let some listing := ((get graph "ready").getObjVal? feature).toOption.orElse fun _ =>
+      ((get graph "ready").getObjVal? (feature ++ "/tasks.md")).toOption
     | throw (IO.userError s!"'{feature}/tasks.md'")
   let ready := rows listing
   let own := featureOwners feature issue owners
-  let pending := unchecked (← git ["show", revision ++ ":" ++ feature ++ "/tasks.md"])
+  let path ← featurePlan feature
+  let pending ← pendingIds path (← git ["show", revision ++ ":" ++ path])
   let waiting := get (get graph "waiting") issue
   for owner in own do
     if owner.occupied || !owner.reason.isEmpty || owner.binding.isSome || owner.landed.isEmpty then continue
@@ -1322,21 +1399,32 @@ def absolute (path : String) : IO String := do
   if path.startsWith "/" then return path
   return (← IO.currentDir).toString ++ "/" ++ path
 
+def leaseCurrent (run : String) (binding : Json) : IO Bool := do
+  let active ← OpenMath.Plan.queryActiveRuns ((← originSlug).getD "")
+  return active.any fun row =>
+    get row "run_id" == get binding "workflow_run_id" && get row "unit" == get binding "unit" &&
+    get row "feature" == get binding "feature" && get row "holder" == .str ("speckit-flow:" ++ run)
+
 def checkUnit (run : String) (binding : Json) (listing : List String) (before : String) (change : List String)
     (afterTasks subject correction : String) : IO (Option String × List (String × List Json)) := do
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let bound := Reap.names (get binding "tasks")
   let head ← git ["show", before ++ ":" ++ path]
-  let expected := tick afterTasks bound " "
-  let returned ← returnedUnit head expected
-  if returned.lookup "returned" != (binding.getObjVal? "returned").toOption || afterTasks != tick expected bound "x" then
-    throw (IO.userError s!"{subject} changes more than the boxes of {", ".intercalate bound}.")
-  let left := (bound.filter (unchecked afterTasks).contains).mergeSort fun a b => !decide (b < a)
-  if !left.isEmpty then throw (IO.userError s!"{subject} does not check {", ".intercalate left}.")
-  let graph ← taskGraph run path before (some expected)
-  if !(rows (get graph "ready")).contains (unbound binding) then
-    let waiting := " ".intercalate (Reap.names (get graph "waiting"))
-    return (some s!"{path} {quoted bound} is no longer ready. {waiting}", [])
+  if path.endsWith "/plan.json" then
+    if !(← leaseCurrent run binding) then return (some "The bound lease is no longer active.", [])
+    unless afterTasks == head && (← IO.ofExcept (units head)).contains (unbound binding) do
+      throw (IO.userError s!"{subject} must preserve the committed plan and bound unit")
+  else
+    let expected := tick afterTasks bound " "
+    let returned ← returnedUnit head expected
+    if returned.lookup "returned" != (binding.getObjVal? "returned").toOption || afterTasks != tick expected bound "x" then
+      throw (IO.userError s!"{subject} changes more than the boxes of {", ".intercalate bound}.")
+    let left := (bound.filter (unchecked afterTasks).contains).mergeSort fun a b => !decide (b < a)
+    if !left.isEmpty then throw (IO.userError s!"{subject} does not check {", ".intercalate left}.")
+    let graph ← taskGraph run path before (some expected)
+    if !(rows (get graph "ready")).contains (unbound binding) then
+      let waiting := " ".intercalate (Reap.names (get graph "waiting"))
+      return (some s!"{path} {quoted bound} is no longer ready. {waiting}", [])
   if listing.any fun name => planPath name && name != path then
     throw (IO.userError s!"The unit can change only its own task list {path}.")
   let changed := outputLines (← git (["diff"] ++ change ++ ["--name-only", "--no-renames"]))
@@ -1344,7 +1432,7 @@ def checkUnit (run : String) (binding : Json) (listing : List String) (before : 
     if !changed.contains name then
       throw (IO.userError s!"{name} is listed in commit-paths.txt and has no staged change.")
   let own ← changedMatching change (Reap.names (get binding "paths"))
-  let pending := unchecked head
+  let pending ← pendingIds path head
   let mut owners : List (String × List Json) := listing.map fun name => (name, [])
   for unit in ← IO.ofExcept (units afterTasks) do
     let touched ← changedMatching change (Reap.names (get unit "paths"))
@@ -1371,10 +1459,10 @@ def unitPaths (run : String) (binding : Json) : IO Staged := do
       s!"Write the files of unit {unit}, one per line, in {listing}, then: speckit-flow resume {run}")
   let named := (unique (((lines (← IO.FS.readFile listing)).map strip).filter (· != ""))).mergeSort
     fun a b => !decide (b < a)
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let (waiting, owners) ← checkUnit run binding named "HEAD" ["--cached"] (← git ["show", ":" ++ path])
     ("The staged " ++ path) "Remove it from commit-paths.txt and unstage it."
-  return { paths := unique (named ++ [path]), undeclared := (owners.filter (·.2.isEmpty)).map (·.1), waiting }
+  return { paths := if path.endsWith "/plan.json" then named else unique (named ++ [path]), undeclared := (owners.filter (·.2.isEmpty)).map (·.1), waiting }
 
 def commitIndex (message : String) (index : Option String := none) (extra : Array (String × Option String) := #[]) :
     IO Json := do
@@ -1540,6 +1628,9 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
     | .commit => payload := { payload with result := ← commit }
     | .ledger =>
       let revision := get payload.result "commit"
+      let wfRunId := text (get payload.binding "workflow_run_id")
+      if !wfRunId.isEmpty then
+        OpenMath.Plan.completeRunInStore wfRunId (text revision)
       if !((← landedUnits run).any fun row => get row "sha" == revision) then
         let hours ← landedHours payload.binding revision
         let ledger ← IO.FS.Handle.mk (directory / "units.jsonl") .append
@@ -1562,8 +1653,15 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
   return payload
 
 def landedCommit (run : String) (binding : Json) (delivered : Bool) : IO (Option (Option String × Bool)) := do
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let bound := Reap.names (get binding "tasks")
+  if path.endsWith "/plan.json" then
+    let base := text (get binding "base_sha")
+    for sha in outputLines (← git ["rev-list", "--no-merges", base ++ "..HEAD"]) do
+      let body := lines (← git ["show", "-s", "--format=%B", sha])
+      if body.any (strip · == "Spec-Kit-Run: " ++ run) && body.any (strip · == "Spec-Kit-Tasks: " ++ ", ".intercalate bound) then
+        return some (some sha, true)
+    return none
   if !bound.all (checked (← git ["show", "HEAD:" ++ path])).contains then return none
   let base := text (get binding "base_sha")
   for commit in outputLines (← git ["rev-list", "--topo-order", "--no-merges", base ++ "..HEAD", "--", path]) do
@@ -1579,7 +1677,7 @@ def commitRecord (revision : String) (fields : List (String × Json)) : IO Json 
     ("parent", .str (← git ["rev-parse", revision ++ "^"]))] ++ fields)
 
 def landedResult (run : String) (binding : Json) (revision : String) : IO Json := do
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let bound := Reap.names (get binding "tasks")
   let parent ← git ["rev-parse", revision ++ "^"]
   let after ← git ["show", revision ++ ":" ++ path]
@@ -1598,6 +1696,7 @@ def commitUnit (run step : String) (binding : Json) (staged : Staged)
   let message := strip (← IO.FS.readFile (runs / run / "commit-message.txt"))
   let bound := ", ".intercalate (Reap.names (get binding "tasks"))
   let trailers := ["Spec-Kit-Run: " ++ run, "Spec-Kit-Step: " ++ step, "Spec-Kit-Tasks: " ++ bound]
+    ++ ["Spec-Kit-Feature: " ++ text (get binding "feature"), "Spec-Kit-Unit: " ++ text (get binding "unit")]
     ++ (budgetTrailer (get binding "budget") (← Reap.clock)).toList
     ++ (if staged.undeclared.isEmpty then [] else ["Spec-Kit-Undeclared: " ++ ", ".intercalate staged.undeclared])
   let result ← commitPaths (message ++ "\n\n" ++ "\n".intercalate trailers ++ "\n")
@@ -1688,7 +1787,7 @@ def restOf (run : String) (state : Json) : IO (UnitLife.Rest × String) := do
   let path ← taskList run state none
   let committed ← git ["show", "HEAD:" ++ path]
   let assigned := listed (text (get (get state "inputs") "task_ids"))
-  let left := (unchecked committed).filter fun task => assigned.isEmpty || assigned.contains task
+  let left := (← pendingIds path committed).filter fun task => assigned.isEmpty || assigned.contains task
   if !left.isEmpty then
     return (.ready, s!"No unit is bound. Run speckit-flow bind {run}, then speckit-flow resume {run}.")
   if (← isFile (runs / run / "commit-paths.txt")) || (← isFile (runs / run / "commit-message.txt")) then
@@ -1725,7 +1824,7 @@ structure Seen where
 
 def planOf (state binding : Json) : IO UnitLife.Plan := do
   let feature := text (get binding "feature")
-  let path := feature ++ "/tasks.md"
+  let path := bindingPlan binding
   let committed ← git ["show", "HEAD:" ++ path]
   let present ← IO.ofExcept (units committed)
   if present.contains (unbound binding) then
@@ -1735,7 +1834,7 @@ def planOf (state binding : Json) : IO UnitLife.Plan := do
   return if ← replacedByDecomposition state binding feature present then .split else .replaced
 
 def unrestored (binding : Json) : IO (Option String) := do
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let unit := text (get binding "unit")
   if (← quietly ["diff", "--quiet", "HEAD", "--", path]).exitCode != 0
       || (← quietly ["diff", "--cached", "--quiet", "--", path]).exitCode != 0 then
@@ -1746,7 +1845,10 @@ def unrestored (binding : Json) : IO (Option String) := do
   return some s!"There is a staged change to a path of the bound unit {unit}: {", ".intercalate staged}."
 
 def waitingAtHead (run : String) (binding : Json) : IO (Option String) := do
-  let path := text (get binding "feature") ++ "/tasks.md"
+  if Reap.has binding "workflow_run_id" then
+    if ← leaseCurrent run binding then return none
+    return some "The bound lease is no longer active."
+  let path := bindingPlan binding
   let committed ← git ["show", "HEAD:" ++ path]
   if !(← IO.ofExcept (units committed)).contains (unbound binding) then return none
   let graph ← taskGraph run path "HEAD" (some committed)
@@ -1761,7 +1863,7 @@ def gateOf (state : Json) : UnitLife.Gate :=
   else .execute
 
 def observeHeld (run : String) (state binding : Json) (delivered : Bool) (life : UnitLife.State) : IO Seen := do
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let bound := Reap.names (get binding "tasks")
   let base := text (get binding "base_sha")
   let revision ← releasedRevision run (some binding)
@@ -1817,7 +1919,18 @@ def observeFree (run : String) (state : Json) : IO Seen := do
 
 def boundRecord (run : String) : IO (Option Json) := do
   let file := runs / run / "binding.json"
-  if ← isFile file then return some (← IO.ofExcept (Json.parse (← IO.FS.readFile file))) else return none
+  if ← isFile file then return some (← IO.ofExcept (Json.parse (← IO.FS.readFile file)))
+  let some slug ← originSlug | return none
+  let leases ← OpenMath.Plan.queryActiveRuns slug
+  let matching := leases.filter fun row => get row "holder" == .str ("speckit-flow:" ++ run)
+  if matching.length > 1 then throw (IO.userError s!"Multiple active leases for run {run}")
+  let some lease := matching.head? | return none
+  let binding := get lease "binding"
+  unless get binding "workflow_run_id" == get lease "run_id" && get binding "feature" == get lease "feature"
+      && get binding "unit" == get lease "unit" do
+    throw (IO.userError s!"Missing or inconsistent stored binding for {run}")
+  settle file (dumps binding ++ "\n")
+  return some binding
 
 def observe (run : String) (state : Json) (delivered : Bool) : IO Seen := do
   let seen ← observeFree run state
@@ -1829,7 +1942,7 @@ def observe (run : String) (state : Json) (delivered : Bool) : IO Seen := do
 
 def instruct (run : String) (seen : Seen) (asked act : UnitLife.Act) : String :=
   let binding := seen.binding.getD .null
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let unit := text (get binding "unit")
   let again := if seen.life.gate == .execute then
       s!"speckit-flow next {run}, then speckit-flow advance {run} OCCURRENCE executed"
@@ -1933,7 +2046,7 @@ def stageUnit (run message : String) (supplied : List String) : IO Unit := do
   let seen ← observe run state (← destination).isNone
   discard <| permit run seen .stage
   let binding := seen.binding.getD .null
-  let tasks := normal (text (get binding "feature")) ++ "/tasks.md"
+  let tasks := bindingPlan binding
   let paths := unique supplied
   if (strip message).isEmpty || paths.isEmpty then throw (IO.userError "Supply changed file paths and a commit message.")
   let root ← Driver.resolved (← IO.currentDir).toString
@@ -1953,13 +2066,18 @@ def stageUnit (run message : String) (supplied : List String) : IO Unit := do
         throw (IO.userError s!"Path is outside the worker's editable directories: {name}")
   let content ← IO.FS.readFile tasks
   let bound := Reap.names (get binding "tasks")
-  let original := tick content bound " "
-  let returned ← returnedUnit (← git ["show", "HEAD:" ++ tasks]) (strip original)
-  if returned.lookup "returned" != (binding.getObjVal? "returned").toOption then
-    throw (IO.userError s!"{tasks} has changed outside the bound unit. Restore its other lines to HEAD first.")
+  if tasks.endsWith "/plan.json" then
+    unless strip content == (← git ["show", "HEAD:" ++ tasks]) do
+      throw (IO.userError s!"The bound plan changed: {tasks}")
+  else
+    let original := tick content bound " "
+    let returned ← returnedUnit (← git ["show", "HEAD:" ++ tasks]) (strip original)
+    if returned.lookup "returned" != (binding.getObjVal? "returned").toOption then
+      throw (IO.userError s!"{tasks} has changed outside the bound unit. Restore its other lines to HEAD first.")
   discard <| git (["--literal-pathspecs", "add", "--"] ++ paths)
-  IO.FS.writeFile tasks (tick original bound "x")
-  discard <| git ["--literal-pathspecs", "add", "-f", "--", tasks]
+  unless tasks.endsWith "/plan.json" do
+    IO.FS.writeFile tasks (tick content bound "x")
+    discard <| git ["--literal-pathspecs", "add", "-f", "--", tasks]
   IO.FS.writeFile (directory / "commit-paths.txt") ("\n".intercalate paths ++ "\n")
   IO.FS.writeFile (directory / "commit-message.txt") (message ++ "\n")
 
@@ -1987,7 +2105,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     && truthy (get inputs "block_reason") && supplied.isSome
   if suppliedTasks.isSome && !recover && suppliedTasks != some assigned then
     throw (IO.userError "Use the exact task scope of the native assignment.")
-  let path ← if recover then pure (normal (supplied.getD "") ++ "/tasks.md")
+  let path ← if recover then featurePlan (normal (supplied.getD ""))
     else taskList run state (if previous.isSome then none else supplied)
   let feature := parentOf path
   let content := strip (← IO.FS.readFile path)
@@ -2004,10 +2122,13 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     discard <| permit run { seen with life := { seen.life with held := none, rest }, reason } .bind
   let base ← git ["rev-parse", "HEAD"]
   let committed ← git ["show", base ++ ":" ++ path]
-  let returned ← returnedUnit committed content
+  if path.endsWith "/plan.json" && committed != content then
+    throw (IO.userError s!"Commit {path} before binding")
+  let pending ← pendingIds path committed
+  let returned ← if path.endsWith "/plan.json" then pure [] else returnedUnit committed content
   let existing ← IO.ofExcept (units committed)
   let inserted := plan.find? fun unit => !existing.contains unit
-  let graph ← taskGraph run path base (some content)
+  let graph ← taskGraph run path base (if returned.isEmpty then none else some content)
   if (rows (get graph "ready")).isEmpty then
     let waiting := "\n".intercalate (Reap.names (get graph "waiting"))
     if waiting.isEmpty then unready .done s!"{path} has no unfinished unit."
@@ -2018,15 +2139,15 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let offered := rows (get graph "ready")
   let first := offered.take 1
   let reviewed ← if derived.isEmpty || returned.isEmpty then pure false else reviewReturned run state
-  let back := (!scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") (unchecked committed))
-    || (reviewed && !overlap derived (unchecked committed))
+  let back := (!scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") pending)
+    || (reviewed && !overlap derived pending)
   let within := if scope.isEmpty then derived else scope.splitOn ","
   let ready := if back then first.filter fun unit => some unit == inserted
     else if within.isEmpty then first
     else offered.filter fun unit => (Reap.names (get unit "tasks")).all within.contains
   let chosen := if scope.isEmpty && !back then ready.head?.orElse fun _ => first.head? else ready.head?
   if chosen.isNone then
-    let unfinished := scope.isEmpty || overlap (scope.splitOn ",") (unchecked committed)
+    let unfinished := scope.isEmpty || overlap (scope.splitOn ",") pending
     unready (if unfinished then .waiting else .stray) (s!"{path}: the assigned tasks {",".intercalate within} are not ready."
       ++ if unfinished then " " ++ " ".intercalate (Reap.names (get graph "waiting"))
         else s!" They are checked. {returnedRoute run path}")
@@ -2052,7 +2173,20 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let held := if back && !derived.isEmpty then [("derived_scope", toJson derived)] else []
   if let some remote ← destination then
     keepOwned (← git ["remote", "get-url", "--push", remote]) { claim with feature := some feature, tasks }
-  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
+  let featureSlug := (feature.splitOn "/").getLastD feature
+  let slug := (← originSlug).getD ""
+  let native := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
+  let wfRunField ← do
+    match ← planJsonAt base feature with
+    | none => pure []
+    | some raw =>
+      let p ← IO.ofExcept (OpenMath.Plan.parseText raw)
+      let some unitId := OpenMath.Plan.unitIdForTasks p tasks
+        | throw (IO.userError s!"No committed unit matches {tasks} in {feature}")
+      let some rid ← OpenMath.Plan.bindUnitInStore slug featureSlug unitId ("speckit-flow:" ++ run) (some native)
+        | throw (IO.userError s!"Cannot acquire lease for {slug}/{featureSlug}/{unitId}")
+      pure [("workflow_run_id", Json.str rid)]
+  let record := native.mergeObj (Json.mkObj wfRunField)
   discard <| performWrites run (return .null) taken.writes { binding := record }
   IO.println (dumps record)
 
@@ -2063,7 +2197,7 @@ def pushedTogether (run : String) (state : Json) (unit : String) : IO (List Stri
   let claim ← runContext run state
   match own.head?, claim.feature with
   | some first, some feature =>
-    let content ← git ["show", unit ++ ":" ++ feature ++ "/tasks.md"]
+    let content ← git ["show", unit ++ ":" ++ (← featurePlan feature)]
     let together := match ← IO.ofExcept (unitMilestone content first) with
       | some entry => own ++ ((landed.map fun row => text (get row "unit")).filter fun name => entry.budgets.any (·.1 == name))
       | none => own
@@ -2080,9 +2214,10 @@ def heldMilestone (run step : String) : IO (Option Json) := do
   match landed.getLast?, claim.feature with
   | some last, some feature =>
     if !(step.splitOn ":").contains "git-push-execute" || choice != .str "task_done" then return none
-    let content ← git ["show", "HEAD:" ++ feature ++ "/tasks.md"]
+    let path ← featurePlan feature
+    let content ← git ["show", "HEAD:" ++ path]
     let some entry ← IO.ofExcept (unitMilestone content (text (get last "unit"))) | return none
-    let pending := unchecked content
+    let pending ← pendingIds path content
     let left := ((← IO.ofExcept (planned content)).filter fun unit =>
       entry.budgets.any (·.1 == unit.name) && overlap unit.tasks pending).map (·.name)
     if left.isEmpty then return none

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from decimal import Decimal
 from typing import Any
 
 from .plan import PlanSchemaError, parse_plan_dict
@@ -13,13 +14,24 @@ END_MARKER = "<!-- itree-task-document:v1:end -->"
 GITHUB_ISSUE_RE = re.compile(r"https://github\.com/([^/\s#]+/[^/\s#]+)/issues/([1-9][0-9]*)\b")
 MILESTONE_RE = re.compile(r"^##\s+Milestone\s+([^:\s]+)\s*:\s*(.+)$")
 UNIT_RE = re.compile(r"^###\s+Unit\s+([0-9]+[a-zA-Z0-9_-]*)\s*:\s*(.+)$")
-BUDGET_RE = re.compile(r"^Budget:\s*([0-9]+)h\b")
-TASK_HEAD_RE = re.compile(r"^- \[(?P<box>[ x])\] (?P<tid>T[0-9]+[a-z]?) id = (?P<raw>.+)$")
+BUDGET_RE = re.compile(r"^Budget:\s*([0-9]+(?:\.[0-9]+)?)h\b")
+TASK_HEAD_RE = re.compile(r"^- \[(?P<box>[ xX])\] (?P<tid>T[0-9]+[a-z]?) id = (?P<raw>.+)$")
 CONT_RE = re.compile(r"^    (?P<key>[a-z]+) = (?P<raw>.+)$")
 QUALIFIED_RE = re.compile(r"^(?P<issue>[^/\s#]+/[^/\s#]+#[1-9][0-9]*):(?P<task>T[0-9]+[a-z]?)$")
 
 
 PLAIN_TASK_RE = re.compile(r"^- \[(?P<box>[ xX])\] (?:\*\*)?(?P<tid>T[0-9]+[a-z]?)(?:\*\*)?\s+(?P<desc>.+)$")
+UNNUMBERED_TASK_RE = re.compile(r"^- \[(?P<box>[ xX])\] (?P<desc>.+)$")
+
+
+def _hours(value: Decimal) -> int | float:
+    return int(value) if value == value.to_integral_value() else float(value)
+
+
+def _total_hours(units: list[dict[str, Any]]) -> int | float:
+    if not units:
+        return 1
+    return _hours(sum((Decimal(str(unit["budget_hours"])) for unit in units), Decimal(0)))
 
 
 def _convert_plain_markdown_tasks(
@@ -40,6 +52,10 @@ def _convert_plain_markdown_tasks(
     tasks: list[dict[str, Any]] = []
     initial_states: dict[str, dict[str, Any]] = {}
     seen_ids: set[str] = set()
+    reserved = {
+        match["tid"] for line in source.splitlines()
+        if (match := PLAIN_TASK_RE.match(line.strip()))
+    }
     current_unit: dict[str, Any] | None = None
 
     for line in source.splitlines():
@@ -71,17 +87,28 @@ def _convert_plain_markdown_tasks(
 
         b_match = BUDGET_RE.match(line)
         if current_unit is not None and b_match:
-            current_unit["budget_hours"] = max(1, int(b_match.group(1)))
+            current_unit["budget_hours"] = _hours(Decimal(b_match.group(1)))
             continue
 
         t_match = PLAIN_TASK_RE.match(line.strip())
-        if t_match:
-            tid = t_match.group("tid")
+        u_task_match = None if t_match else UNNUMBERED_TASK_RE.match(line.strip())
+        if t_match or u_task_match:
+            if t_match:
+                tid = t_match.group("tid")
+                completed = t_match.group("box").lower() == "x"
+                desc = t_match.group("desc").strip()
+            else:
+                assert u_task_match is not None
+                next_idx = len(tasks) + 1
+                tid = f"T{next_idx:03d}"
+                while tid in seen_ids or tid in reserved:
+                    next_idx += 1
+                    tid = f"T{next_idx:03d}"
+                completed = u_task_match.group("box").lower() == "x"
+                desc = u_task_match.group("desc").strip()
             if tid in seen_ids:
                 continue
             seen_ids.add(tid)
-            completed = t_match.group("box").lower() == "x"
-            desc = t_match.group("desc").strip()
             if current_unit is None:
                 unit_id = f"U{len(units) + 1:02d}"
                 unit = {
@@ -115,7 +142,7 @@ def _convert_plain_markdown_tasks(
     if not tasks or not units:
         raise PlanSchemaError("Source contains no recognizable Spec Kit tasks")
 
-    total_budget = max(1, sum(u["budget_hours"] for u in units))
+    total_budget = _total_hours(units)
     plan_dict: dict[str, Any] = {
         "schema_version": "speckit.plan.v1",
         "feature": feature,
@@ -169,6 +196,7 @@ def convert_itree_tasks_md(
 
     current_milestone: dict[str, Any] | None = None
     current_unit: dict[str, Any] | None = None
+    limits: dict[str, int] = {}
 
     def ensure_default_milestone() -> dict[str, Any]:
         nonlocal current_milestone
@@ -245,9 +273,24 @@ def convert_itree_tasks_md(
             idx += 1
             continue
 
+        if current_unit is not None and line.startswith("Focused preparation:"):
+            if "focused_preparation" in current_unit:
+                raise PlanSchemaError("Declare one focused preparation recipe per unit")
+            current_unit["focused_preparation"] = line.partition(":")[2].strip()
+            idx += 1
+            continue
+
         b_match = BUDGET_RE.match(line)
         if current_unit is not None and b_match:
-            current_unit["budget_hours"] = max(1, int(b_match.group(1)))
+            current_unit["budget_hours"] = _hours(Decimal(b_match.group(1)))
+            idx += 1
+            continue
+
+        if current_unit is not None and line.startswith("Token budget:"):
+            limit = line.partition(":")[2].strip()
+            if not re.fullmatch(r"[1-9][0-9]*", limit) or current_unit["id"] in limits:
+                raise PlanSchemaError("Expected a single positive token budget")
+            limits[current_unit["id"]] = int(limit)
             idx += 1
             continue
 
@@ -267,7 +310,7 @@ def convert_itree_tasks_md(
                 units.append(current_unit)
 
             tid = json.loads(t_match.group("raw"))
-            completed = t_match.group("box") == "x"
+            completed = t_match.group("box").lower() == "x"
             fields: dict[str, Any] = {}
             idx += 1
             while idx < len(lines):
@@ -323,11 +366,15 @@ def convert_itree_tasks_md(
 
         idx += 1
 
+    by_id = {row["id"]: row for row in tasks}
+    for unit in units:
+        if unit["id"] in limits:
+            if len(unit["task_ids"]) != 1:
+                raise PlanSchemaError("An unqualified token budget requires one task")
+            by_id[unit["task_ids"][0]]["token_budget"] = limits[unit["id"]]
     units = [u for u in units if u["task_ids"]]
-    # Recompute milestone budget_hours as sum of its unit budgets (minimum 1)
     for ms in milestones:
-        total = sum(u["budget_hours"] for u in units if u["milestone_id"] == ms["id"])
-        ms["budget_hours"] = max(1, total)
+        ms["budget_hours"] = _total_hours([u for u in units if u["milestone_id"] == ms["id"]])
 
     requirements = [
         {
@@ -349,6 +396,5 @@ def convert_itree_tasks_md(
         "units": units,
         "tasks": tasks,
     }
-    # Validate converted plan immediately so conversion never produces invalid output
     parse_plan_dict(plan_dict)
     return plan_dict, initial_states
