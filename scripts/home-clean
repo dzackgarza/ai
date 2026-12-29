@@ -678,12 +678,13 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
     with operation(disposable):
         empty = ["trash-empty", "--trash-dir", disposable, "-f"]
         rootless_pid = Path(f"/run/user/{uid}/dockerd-rootless/child_pid")
-        if not sage and account_home and rootless_pid.is_file():
+        if not sage and rootless_pid.is_file():
             pid = rootless_pid.read_text().strip()
             empty = ["nsenter", "--target", pid, "--user", "--", *empty]
         subprocess.run(empty, check=True)
 
-if sage:
+host_repos = os.environ.get("HOME_CLEAN_SHARED_REPOS")
+if sage and not (host_repos and Path(host_repos).samefile("/repos")):
     for repo in sorted(Path("/repos").iterdir()):
         with operation(repo):
             if not repository(repo):
@@ -729,6 +730,7 @@ with operation(docker):
                         entry.write_bytes(b"#!/sage/.venv/bin/python\n" + body)
                         entry.chmod(0o700)
                     subprocess.run([*client, "exec", "-e", f"PYTHONPATH={tools}",
+                                    "-e", f"HOME_CLEAN_SHARED_REPOS={shared}",
                                     "-e", f"PATH={tools}:/sage/.venv/bin:/usr/local/bin:/usr/bin:/bin",
                                     running, "/sage/.venv/bin/python", Path(__file__).resolve(), "--sage"], check=True)
 after = shutil.disk_usage(home).free

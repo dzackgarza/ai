@@ -101,6 +101,13 @@ class RackHomeCleanTest(unittest.TestCase):
                 "--entrypoint", "/bin/sh", image, "-c",
                 'exec /sage/.venv/bin/python /clean --sage 3<"$ELAN_HOME/tmp/$1"', "sh", opened.name,
             ]
+            shared = command.copy()
+            shared[shared.index("--entrypoint"):shared.index("--entrypoint")] = [
+                "-e", "HOME_CLEAN_SHARED_REPOS=/fixture/repos",
+            ]
+            subprocess.run(shared, check=True)
+            self.assertTrue(loose.is_file(), "the host owns maintenance of the shared checkout")
+            self.assertFalse(stale.exists())
             subprocess.run(command, check=True)
             self.assertEqual(marker.read_bytes(), b"keep")
             for path in (stale, metadata, loose):

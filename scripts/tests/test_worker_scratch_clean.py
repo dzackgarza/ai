@@ -44,6 +44,39 @@ class WorkerScratchCleanTest(unittest.TestCase):
         done = subprocess.run(["python3", SCRIPT], env=env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_worker_links_expire_only_run_directories(self) -> None:
+        state = self.home / ".local/state"
+        shared = self.home / "Dropbox/repos/.local/state/chat-on-steroids"
+        state.mkdir(parents=True)
+        review = shared / "pr-review"
+        audit = shared / "issue-audit"
+        (state / "hourly-pr-review").symlink_to(review)
+        (state / "github-issue-spec-audit").symlink_to(audit)
+        external = self.home / "other"
+        (state / "hourly-implementation-worktrees").symlink_to(external)
+        expired = [review / "tmp/pr-review-123", review / "run.abc", audit / "run.xyz"]
+        kept = [review / "cache", review / "playwright-browsers", review / "tmp/unknown",
+                review / "run.locked", audit / "state", external / "run.xyz", review / "run.nested",
+                audit / "run.unfinished"]
+        for path in expired + kept:
+            path.mkdir(parents=True, exist_ok=True)
+            (path / "data").touch()
+        (review / "run.locked/worker.lock").touch()
+        (audit / "run.unfinished/state.json").touch()
+        self.clone(str(review / "run.nested/checkout"))
+        (review / "state.json").touch()
+        old = time.time() - 7200
+        for path in self.home.rglob("*"):
+            os.utime(path, (old, old), follow_symlinks=False)
+        (audit / "run.fresh").mkdir()
+        self.clean()
+        for path in expired:
+            self.assertFalse(path.exists(), path)
+        for path in kept:
+            self.assertTrue((path / "data").exists(), path)
+        self.assertTrue((review / "state.json").exists())
+        self.assertTrue((audit / "run.fresh").is_dir())
+
     def test_expired_worker_checkouts_outside_gitclones(self) -> None:
         state = self.home / ".local/state"
         paths = [state / "hourly-implementation-local/project-42-job",
