@@ -73,6 +73,29 @@ class PlanCheckpointTest(unittest.TestCase):
                 with self.assertRaisesRegex(PlanSchemaError, "budget_hours"):
                     parse_plan_dict(wrong)
 
+    def test_plan_retains_only_the_task_limits_that_were_supplied(self):
+        import sys
+        sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
+        self.addCleanup(sys.path.pop, 0)
+        from speckit_structured.convert import convert_itree_tasks_md
+        from speckit_structured.plan import PlanSchemaError, parse_plan_dict
+        from speckit_structured.render import render_tasks_markdown
+
+        data, states = convert_itree_tasks_md(self.ledger, self.file.parent.name)
+        data["tasks"][1]["token_budget"] = 14571
+        plan = parse_plan_dict(data)
+        tasks = plan.to_dict()["tasks"]
+        self.assertNotIn("token_budget", tasks[0])
+        self.assertEqual(tasks[1]["token_budget"], 14571)
+        view = render_tasks_markdown(plan, states)
+        self.assertEqual(view.count("Token budget:"), 1)
+        header = view.split("### Unit U02: T002")[1].split("- [ ] T002")[0]
+        self.assertIn("Token budget: 14571\n", header)
+        for invalid in (True, 0, -4, 2.5, "14571", None):
+            data["tasks"][1]["token_budget"] = invalid
+            with self.assertRaisesRegex(PlanSchemaError, "token_budget"):
+                parse_plan_dict(data)
+
     def test_structured_checkpoint_requires_the_matching_plan(self):
         import sys
         sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
