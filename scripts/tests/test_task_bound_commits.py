@@ -1680,6 +1680,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, resumed = self.flow("next", first.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("converge", resumed["gate"]["step_id"].split(":"))
+        self.assertNotIn("unpublished_unit", resumed)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "for-each-ref", "--format=%(objectname)", "refs/heads/held-units/" + first.name),
+            "",
+        )
         result, reviewed = self.flow("advance", first.name, resumed["occurrence_id"], "converged")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("audit-contribution", reviewed["gate"]["step_id"].split(":"))
