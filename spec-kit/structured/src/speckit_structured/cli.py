@@ -8,9 +8,11 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
+from . import history
 from .convert import convert_itree_tasks_md
 from .plan import load_plan, parse_plan_json
 from .render import (
@@ -77,12 +79,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_conv.add_argument("--out", default=None)
     p_conv.add_argument("--states-out", default=None)
 
-    p_load = sub.add_parser("load", help="Snapshot plan.json and seed task states in workflow store")
+    p_load = sub.add_parser("load", help="Index the committed plan and reachable task commits")
     p_load.add_argument("plan_path", help="Path to plan.json, or '-' to read JSON from stdin")
     p_load.add_argument("--repo", required=True)
     p_load.add_argument("--sha", required=True)
-    p_load.add_argument("--states", default=None, help="Optional initial task states JSON path")
-    p_load.add_argument("--states-json", default=None, help="Optional initial task states JSON string")
+    p_load.add_argument("--states", default=None, help="Optional evidence from an older task export")
+    p_load.add_argument("--states-json", default=None, help="Optional evidence from an older task export as JSON")
 
     p_ready = sub.add_parser("ready", help="List ready units as JSON")
     p_ready.add_argument("--repo", default=None)
@@ -96,7 +98,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bind.add_argument("--binding", type=json.loads, help="Native unit binding for cross-host recovery")
     p_bind.add_argument("--ttl", type=int, default=3600)
 
-    p_done = sub.add_parser("complete", help="Mark bound unit completed and release lease")
+    p_done = sub.add_parser("complete", help="Verify the unit commit, refresh the index and release its lease")
     p_done.add_argument("run_id")
     p_done.add_argument("--sha", required=True)
     p_done.add_argument("--evidence", default="{}")
@@ -190,6 +192,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     store = _open_store(args.db)
+    # The originating checkout may contain commits that have not been pushed.
+    # Keep Git reads on that host, even for an SSH client of the shared store.
+    repo = getattr(args, "repo", None)
+    if not repo and args.command in {"ready", "status"}:
+        repo = history.origin()
+    local = args.command in {"complete", "load"} or (
+        args.command in {"bind", "status", "ready", "task-states", "render"}
+        and repo and history.origin() == repo
+    )
+    if local and store is None:
+        with tempfile.TemporaryDirectory(prefix="speckit-") as directory:
+            sock = f"{directory}/.s.PGSQL.5432"
+            command = ["ssh", "-S", "none", "-o", "ExitOnForwardFailure=yes", "-o", "BatchMode=yes",
+                       "-L", f"{sock}:/run/user/1000/memory-db/.s.PGSQL.5432",
+                       "rack", "echo ready && cat >/dev/null"]
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as tunnel:
+                if tunnel.stdout.readline().strip() != "ready":
+                    raise SystemExit("Could not open the workflow database on rack")
+                return main(["--db", f"host={directory} dbname=memory", *raw_argv])
+    if local and args.command not in {"complete", "load"}:
+        history.refresh(store, repo, getattr(args, "feature", None))
 
     if args.command == "render":
         if args.render_kind == "workstreams":
@@ -200,6 +223,12 @@ def main(argv: list[str] | None = None) -> int:
 
         plan = load_plan(Path(args.plan_path))
         states: dict[str, dict[str, Any]] = {}
+        if not args.repo:
+            from .checkout import completion_states
+
+            root = Path(args.plan_path).resolve().parent.parent.parent
+            if (root / ".git").exists():
+                states = completion_states(root, plan)
         if args.repo:
             if store is not None:
                 states = store.task_states_for(args.repo, plan.feature)
@@ -220,14 +249,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if store is None:
-        if args.command == "load" and args.plan_path != "-":
-            plan_text = Path(args.plan_path).read_text(encoding="utf-8")
-            fwd = ["load", "-", "--repo", args.repo, "--sha", args.sha]
-            if args.states:
-                fwd.extend(["--states-json", Path(args.states).read_text(encoding="utf-8")])
-            elif args.states_json:
-                fwd.extend(["--states-json", args.states_json])
-            return _forward_ssh(fwd, stdin_data=plan_text)
         return _forward_ssh(raw_argv)
 
     if args.command == "load":

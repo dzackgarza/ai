@@ -93,6 +93,10 @@ def test_migration_preserves_historical_git_evidence(tmp_path, monkeypatch):
     git("add", "specs")
     git("commit", "-qm", "Convert")
     assert next_work()["features"][0]["task_commits"] == {"T001": before}
+    plan["tasks"][0]["token_budget"] = 1200
+    (feature / "plan.json").write_text(json.dumps(plan))
+    git("commit", "-qam", "Change resource allowance")
+    assert next_work()["features"][0]["task_commits"] == {"T001": before}
     from speckit_structured.checkout import completion_states
     from speckit_structured.plan import load_plan
 

@@ -11,9 +11,9 @@ from typing import Any
 
 import psycopg
 
+from . import history
 from .plan import CrossRepoRef, PlanDocument, parse_plan_dict
 
-VALID_TASK_STATUSES = frozenset({"open", "in_progress", "completed", "blocked"})
 VALID_OUTCOMES = frozenset({"accepted", "rejected", "needs_changes"})
 
 
@@ -187,8 +187,20 @@ CREATE TABLE IF NOT EXISTS verdicts (
 """
 
 
-class ReviewIndex:
-    """Map a signed clerk request to its reviewed workflow units."""
+class WorkflowIndex:
+    """Index Git task commits and the independent clerk's signed reviews."""
+
+    def load_plan(self, repo, git_sha, plan, initial_states=None):
+        self.index_plans(repo, git_sha, [plan], initial_states)
+
+    def index_plans(self, repo, git_sha, plans, initial_states=None):
+        receipts = history.projection(repo, plans, git_sha)
+        with self._connect() as conn:
+            if isinstance(conn, sqlite3.Connection):
+                conn.execute("BEGIN IMMEDIATE")
+            for plan in sorted(plans, key=lambda p: p.feature):
+                self._save_index(conn, repo, git_sha, plan, receipts[plan.feature], initial_states)
+            conn.commit()
 
     def reviewed_runs(self, repo: str, native_run: str, commits: set[str]) -> list[str]:
         if not commits:
@@ -217,7 +229,7 @@ class ReviewIndex:
             return sorted(matched)
 
 
-class SqliteWorkflowStore(ReviewIndex):
+class SqliteWorkflowStore(WorkflowIndex):
     """Single-host SQLite implementation with identical schema and lease semantics."""
 
     def __init__(self, path: Path) -> None:
@@ -288,42 +300,51 @@ class SqliteWorkflowStore(ReviewIndex):
         }
         return latest_plans, issue_index, task_statuses, active_leases
 
-    def load_plan(
+    def _save_index(
         self,
+        conn,
         repo: str,
         git_sha: str,
         plan: PlanDocument,
+        receipts: dict[str, dict[str, Any]],
         initial_states: dict[str, dict[str, Any]] | None = None,
     ) -> None:
         now_iso = _iso(_utc_now())
+        latest = conn.execute(
+            "SELECT git_sha FROM plan_snapshots WHERE repo = ? AND feature = ? ORDER BY loaded_at DESC LIMIT 1",
+            (repo, plan.feature),
+        ).fetchone()
+        if latest:
+            history.require_ancestor(latest[0], git_sha)
         payload = json.dumps(plan.to_dict(), sort_keys=True)
-        with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            """
+            INSERT INTO plan_snapshots (repo, feature, git_sha, issue_ref, plan_json, loaded_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (repo, feature, git_sha)
+            DO UPDATE SET issue_ref = excluded.issue_ref, plan_json = excluded.plan_json, loaded_at = excluded.loaded_at
+            """,
+            (repo, plan.feature, git_sha, plan.issue, payload, now_iso),
+        )
+        for task in plan.tasks:
+            init = receipts.get(task.id, {})
+            status = "completed" if init else "open"
+            completed_sha = init.get("completed_sha")
+            supplied = (initial_states or {}).get(task.id, {})
+            evidence_json = json.dumps(supplied.get("evidence") or init.get("evidence", {}), sort_keys=True)
             conn.execute(
                 """
-                INSERT INTO plan_snapshots (repo, feature, git_sha, issue_ref, plan_json, loaded_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT (repo, feature, git_sha)
-                DO UPDATE SET issue_ref = excluded.issue_ref, plan_json = excluded.plan_json, loaded_at = excluded.loaded_at
+                INSERT INTO task_states (repo, feature, task_id, status, completed_sha, evidence_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (repo, feature, task_id) DO UPDATE SET
+                    status = excluded.status, completed_sha = excluded.completed_sha,
+                    updated_at = excluded.updated_at,
+                    evidence_json = CASE WHEN task_states.evidence_json = '{}'
+                        THEN excluded.evidence_json ELSE task_states.evidence_json END
+                WHERE task_states.status <> 'in_progress' OR excluded.status = 'completed'
                 """,
-                (repo, plan.feature, git_sha, plan.issue, payload, now_iso),
+                (repo, plan.feature, task.id, status, completed_sha, evidence_json, now_iso),
             )
-            for task in plan.tasks:
-                init = (initial_states or {}).get(task.id, {})
-                status = str(init.get("status", "open"))
-                if status not in VALID_TASK_STATUSES:
-                    raise WorkflowStoreError(f"Invalid initial task status: {status!r}")
-                completed_sha = init.get("completed_sha")
-                evidence_json = json.dumps(init.get("evidence", {}), sort_keys=True)
-                conn.execute(
-                    """
-                    INSERT INTO task_states (repo, feature, task_id, status, completed_sha, evidence_json, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (repo, feature, task_id) DO NOTHING
-                    """,
-                    (repo, plan.feature, task.id, status, completed_sha, evidence_json, now_iso),
-                )
-            conn.execute("COMMIT")
 
     def ready_units(
         self, repo: str | None = None, feature: str | None = None
@@ -413,7 +434,6 @@ class SqliteWorkflowStore(ReviewIndex):
         evidence: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         now_iso = _iso(_utc_now())
-        ev_json = json.dumps(evidence or {}, sort_keys=True)
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
@@ -431,15 +451,9 @@ class SqliteWorkflowStore(ReviewIndex):
             assert snap is not None
             plan = parse_plan_dict(json.loads(snap[0]))
             unit = next(u for u in plan.units if u.id == unit_id)
-            for tid in unit.task_ids:
-                conn.execute(
-                    """
-                    UPDATE task_states
-                    SET status = 'completed', completed_sha = ?, evidence_json = ?, updated_at = ?
-                    WHERE repo = ? AND feature = ? AND task_id = ?
-                    """,
-                    (completed_sha, ev_json, now_iso, repo, feature, tid),
-                )
+            head, receipts = history.verify_unit(repo, plan, unit, completed_sha)
+            details = {tid: {"evidence": evidence} for tid in unit.task_ids}
+            self._save_index(conn, repo, head, plan, receipts, details)
             conn.execute(
                 "UPDATE runs SET active = 0, stage = 'completed', updated_at = ? WHERE run_id = ?",
                 (now_iso, run_id),
@@ -644,7 +658,7 @@ class SqliteWorkflowStore(ReviewIndex):
         return out
 
 
-class PostgresWorkflowStore(ReviewIndex):
+class PostgresWorkflowStore(WorkflowIndex):
     """PostgreSQL 18 workflow.* schema backend (rack shared cluster)."""
 
     def __init__(self, conninfo: str) -> None:
@@ -720,42 +734,53 @@ class PostgresWorkflowStore(ReviewIndex):
         }
         return latest_plans, issue_index, task_statuses, active_leases
 
-    def load_plan(
+    def _save_index(
         self,
+        conn,
         repo: str,
         git_sha: str,
         plan: PlanDocument,
+        receipts: dict[str, dict[str, Any]],
         initial_states: dict[str, dict[str, Any]] | None = None,
     ) -> None:
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (repo + "/" + plan.feature,))
+        latest = conn.execute(
+            "SELECT git_sha FROM workflow.plan_snapshots WHERE repo = %s AND feature = %s ORDER BY loaded_at DESC LIMIT 1",
+            (repo, plan.feature),
+        ).fetchone()
+        if latest:
+            history.require_ancestor(latest[0], git_sha)
         payload = json.dumps(plan.to_dict(), sort_keys=True)
-        with self._connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO workflow.plan_snapshots (repo, feature, git_sha, issue_ref, plan_json, loaded_at)
+            VALUES (%s, %s, %s, %s, %s::jsonb, clock_timestamp())
+            ON CONFLICT (repo, feature, git_sha)
+            DO UPDATE SET issue_ref = EXCLUDED.issue_ref,
+                          plan_json = EXCLUDED.plan_json,
+                          loaded_at = clock_timestamp()
+            """,
+            (repo, plan.feature, git_sha, plan.issue, payload),
+        )
+        for task in plan.tasks:
+            init = receipts.get(task.id, {})
+            status = "completed" if init else "open"
+            completed_sha = init.get("completed_sha")
+            supplied = (initial_states or {}).get(task.id, {})
+            evidence_json = json.dumps(supplied.get("evidence") or init.get("evidence", {}), sort_keys=True)
             conn.execute(
                 """
-                INSERT INTO workflow.plan_snapshots (repo, feature, git_sha, issue_ref, plan_json, loaded_at)
-                VALUES (%s, %s, %s, %s, %s::jsonb, now())
-                ON CONFLICT (repo, feature, git_sha)
-                DO UPDATE SET issue_ref = EXCLUDED.issue_ref,
-                              plan_json = EXCLUDED.plan_json,
-                              loaded_at = now()
+                INSERT INTO workflow.task_states (repo, feature, task_id, status, completed_sha, evidence_json, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s::jsonb, now())
+                ON CONFLICT (repo, feature, task_id) DO UPDATE SET
+                    status = excluded.status, completed_sha = excluded.completed_sha,
+                    updated_at = excluded.updated_at,
+                    evidence_json = CASE WHEN task_states.evidence_json = '{}'
+                        THEN excluded.evidence_json ELSE task_states.evidence_json END
+                WHERE task_states.status <> 'in_progress' OR excluded.status = 'completed'
                 """,
-                (repo, plan.feature, git_sha, plan.issue, payload),
+                (repo, plan.feature, task.id, status, completed_sha, evidence_json),
             )
-            for task in plan.tasks:
-                init = (initial_states or {}).get(task.id, {})
-                status = str(init.get("status", "open"))
-                if status not in VALID_TASK_STATUSES:
-                    raise WorkflowStoreError(f"Invalid initial task status: {status!r}")
-                completed_sha = init.get("completed_sha")
-                evidence_json = json.dumps(init.get("evidence", {}), sort_keys=True)
-                conn.execute(
-                    """
-                    INSERT INTO workflow.task_states (repo, feature, task_id, status, completed_sha, evidence_json, updated_at)
-                    VALUES (%s, %s, %s, %s, %s, %s::jsonb, now())
-                    ON CONFLICT (repo, feature, task_id) DO NOTHING
-                    """,
-                    (repo, plan.feature, task.id, status, completed_sha, evidence_json),
-                )
-            conn.commit()
 
     def ready_units(
         self, repo: str | None = None, feature: str | None = None
@@ -847,7 +872,6 @@ class PostgresWorkflowStore(ReviewIndex):
         completed_sha: str,
         evidence: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        ev_json = json.dumps(evidence or {}, sort_keys=True)
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT repo, feature, unit_id, plan_sha, active FROM workflow.runs WHERE run_id = %s AND lease_expires_at > now() FOR UPDATE",
@@ -864,15 +888,9 @@ class PostgresWorkflowStore(ReviewIndex):
             assert snap is not None
             plan = parse_plan_dict(snap[0])
             unit = next(u for u in plan.units if u.id == unit_id)
-            for tid in unit.task_ids:
-                conn.execute(
-                    """
-                    UPDATE workflow.task_states
-                    SET status = 'completed', completed_sha = %s, evidence_json = %s::jsonb, updated_at = now()
-                    WHERE repo = %s AND feature = %s AND task_id = %s
-                    """,
-                    (completed_sha, ev_json, repo, feature, tid),
-                )
+            head, receipts = history.verify_unit(repo, plan, unit, completed_sha)
+            details = {tid: {"evidence": evidence} for tid in unit.task_ids}
+            self._save_index(conn, repo, head, plan, receipts, details)
             conn.execute(
                 "UPDATE workflow.runs SET active = false, stage = 'completed', updated_at = now() WHERE run_id = %s",
                 (run_id,),

@@ -9,7 +9,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .plan import CrossRepoRef, PlanDocument, parse_plan_json
+from .plan import CrossRepoRef, PlanDocument, PlanTask, parse_plan_json
+
+
+def _contract(task: PlanTask) -> tuple:
+    """Only changes to what the task requires reopen completed work."""
+    return (task.id, task.description, task.prerequisites, task.requirements,
+            task.acceptance, task.expected_evidence)
 
 
 def original_checklist(git: Callable[..., str], path: str, head: str) -> tuple[str, str, str] | None:
@@ -33,9 +39,9 @@ def imported_completions(plan: PlanDocument, old: str) -> dict[str, dict[str, An
     from .plan import parse_plan_dict
 
     data, seeds = convert_itree_tasks_md(old, feature=plan.feature, workflow=plan.workflow)
-    current = {task.id: task for task in plan.tasks}
+    current = {task.id: _contract(task) for task in plan.tasks}
     return {t.id: seeds[t.id] for t in parse_plan_dict(data).tasks
-            if seeds[t.id]["status"] == "completed" and t == current.get(t.id)}
+            if seeds[t.id]["status"] == "completed" and _contract(t) == current.get(t.id)}
 
 
 def _document(git: Callable[..., str], revision: str, path: str) -> PlanDocument:
@@ -90,7 +96,7 @@ def _receipts(
         prior = {t.id: t for t in document(sha, path).tasks}
         for tid in ids:
             key = path, tid
-            if key in tasks and prior.get(tid) == tasks[key]:
+            if key in tasks and tid in prior and _contract(prior[tid]) == _contract(tasks[key]):
                 evidence.setdefault(key, {"status": "completed", "commit": sha})
 
     for path, plan in plans.items():

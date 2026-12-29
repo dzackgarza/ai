@@ -8,7 +8,7 @@ from speckit_structured.plan import parse_plan_dict
 from speckit_structured.store import SqliteWorkflowStore
 
 
-def test_clerk_projection_scopes_one_run_across_units(tmp_path, capsys):
+def test_clerk_projection_scopes_one_run_across_units(tmp_path, capsys, empty_history):
     path = tmp_path / "workflow.db"
     store = SqliteWorkflowStore(path)
     plan, _ = convert_itree_tasks_md("# Work\n- [ ] T001 A\n- [ ] T002 B\n", "001-check")
