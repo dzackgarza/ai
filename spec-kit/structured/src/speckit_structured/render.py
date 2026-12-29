@@ -56,14 +56,16 @@ def render_tasks_markdown(
             lines.append(f"Agent: {unit.agent_class}")
             for tid in unit.task_ids:
                 task = task_map[tid]
-                st = state_map.get(tid, {}).get("status", "open")
-                box = "x" if st == "completed" else " "
+                state = state_map.get(tid, {})
+                completed = state.get("status") == "completed"
+                box = "x" if completed else " "
+                evidence = state.get("evidence") if completed else None
                 lines.append(f"- [{box}] {tid} id = {json.dumps(tid)}")
                 fields = {
                     "order": order[tid],
                     "prerequisites": [_format_prereq(p) for p in task.prerequisites],
                     "requirements": task.requirements,
-                    "evidence": {"pending": task.expected_evidence},
+                    "evidence": evidence or {"pending": task.expected_evidence},
                     "goals": [],
                     "description": task.description,
                     "acceptance": task.acceptance,
