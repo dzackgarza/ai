@@ -1,0 +1,969 @@
+"""Transactional workflow state store (PostgreSQL workflow.* schema and SQLite fallback)."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import psycopg
+
+from .plan import CrossRepoRef, PlanDocument, parse_plan_dict
+
+VALID_TASK_STATUSES = frozenset({"open", "in_progress", "completed", "blocked"})
+VALID_OUTCOMES = frozenset({"accepted", "rejected", "needs_changes"})
+
+
+class WorkflowStoreError(RuntimeError):
+    """Base error for workflow state operations."""
+
+
+class UnitAlreadyBoundError(WorkflowStoreError):
+    """Raised when an active lease already holds the requested unit."""
+
+
+class UnitNotReadyError(WorkflowStoreError):
+    """Raised when a unit has unfinished prerequisites or non-open tasks."""
+
+
+class RunNotFoundError(WorkflowStoreError):
+    """Raised when a run ID does not exist or is no longer active."""
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(UTC).isoformat()
+
+
+def _parse_iso(raw: str | datetime) -> datetime:
+    if isinstance(raw, datetime):
+        return raw.astimezone(UTC)
+    return datetime.fromisoformat(raw).astimezone(UTC)
+
+
+def _compute_ready_units(
+    latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]],
+    issue_index: dict[str, tuple[str, str]],
+    task_statuses: dict[tuple[str, str, str], str],
+    active_unit_leases: set[tuple[str, str, str]],
+    repo_filter: str | None = None,
+    feature_filter: str | None = None,
+) -> list[dict[str, Any]]:
+    ready: list[dict[str, Any]] = []
+    for (repo, feature), (git_sha, plan) in sorted(latest_plans.items()):
+        if repo_filter is not None and repo != repo_filter:
+            continue
+        if feature_filter is not None and feature != feature_filter:
+            continue
+        task_map = {t.id: t for t in plan.tasks}
+        for unit in plan.units:
+            if (repo, feature, unit.id) in active_unit_leases:
+                continue
+            member_set = set(unit.task_ids)
+            if any(task_statuses.get((repo, feature, tid), "open") != "open" for tid in unit.task_ids):
+                continue
+            blocked = False
+            for tid in unit.task_ids:
+                for prereq in task_map[tid].prerequisites:
+                    if isinstance(prereq, str):
+                        if prereq in member_set:
+                            continue
+                        if task_statuses.get((repo, feature, prereq), "open") != "completed":
+                            blocked = True
+                            break
+                    elif isinstance(prereq, CrossRepoRef):
+                        target = issue_index.get(prereq.issue.lower())
+                        if target is None:
+                            blocked = True
+                            break
+                        t_repo, t_feature = target
+                        if task_statuses.get((t_repo, t_feature, prereq.task), "open") != "completed":
+                            blocked = True
+                            break
+                if blocked:
+                    break
+            if not blocked:
+                ready.append(
+                    {
+                        "repo": repo,
+                        "feature": feature,
+                        "plan_sha": git_sha,
+                        "unit_id": unit.id,
+                        "milestone_id": unit.milestone_id,
+                        "paths": list(unit.paths),
+                        "budget_hours": unit.budget_hours,
+                        "agent_class": unit.agent_class,
+                        "task_ids": list(unit.task_ids),
+                    }
+                )
+    return ready
+
+
+SQLITE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS plan_snapshots (
+    repo TEXT NOT NULL,
+    feature TEXT NOT NULL,
+    git_sha TEXT NOT NULL,
+    issue_ref TEXT,
+    plan_json TEXT NOT NULL,
+    loaded_at TEXT NOT NULL,
+    PRIMARY KEY (repo, feature, git_sha)
+);
+CREATE TABLE IF NOT EXISTS task_states (
+    repo TEXT NOT NULL,
+    feature TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'in_progress', 'completed', 'blocked')),
+    completed_sha TEXT,
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (repo, feature, task_id)
+);
+CREATE TABLE IF NOT EXISTS runs (
+    run_id TEXT PRIMARY KEY,
+    repo TEXT NOT NULL,
+    feature TEXT NOT NULL,
+    unit_id TEXT NOT NULL,
+    workflow TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    plan_sha TEXT NOT NULL,
+    holder TEXT NOT NULL,
+    lease_expires_at TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    state_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (repo, feature, plan_sha)
+        REFERENCES plan_snapshots (repo, feature, git_sha)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS runs_one_active_lease_per_unit
+    ON runs (repo, feature, unit_id)
+    WHERE active = 1;
+CREATE TABLE IF NOT EXISTS verdicts (
+    verdict_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES runs (run_id),
+    subject_sha TEXT NOT NULL,
+    reviewer_model TEXT NOT NULL,
+    outcome TEXT NOT NULL
+        CHECK (outcome IN ('accepted', 'rejected', 'needs_changes')),
+    report_ref TEXT NOT NULL DEFAULT '',
+    signed_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+"""
+
+
+class SqliteWorkflowStore:
+    """Single-host SQLite implementation with identical schema and lease semantics."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as conn:
+            conn.executescript(SQLITE_SCHEMA)
+            conn.commit()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.path, isolation_level=None)
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
+
+    def _expire_stale_leases(self, conn: sqlite3.Connection, now_iso: str) -> None:
+        stale = conn.execute(
+            "SELECT run_id, repo, feature, unit_id, plan_sha FROM runs WHERE active = 1 AND lease_expires_at <= ?",
+            (now_iso,),
+        ).fetchall()
+        for run_id, repo, feature, unit_id, plan_sha in stale:
+            conn.execute(
+                "UPDATE runs SET active = 0, stage = 'expired', updated_at = ? WHERE run_id = ?",
+                (now_iso, run_id),
+            )
+            snap = conn.execute(
+                "SELECT plan_json FROM plan_snapshots WHERE repo = ? AND feature = ? AND git_sha = ?",
+                (repo, feature, plan_sha),
+            ).fetchone()
+            if snap is not None:
+                plan = parse_plan_dict(json.loads(snap[0]))
+                for unit in plan.units:
+                    if unit.id == unit_id:
+                        for tid in unit.task_ids:
+                            conn.execute(
+                                "UPDATE task_states SET status = 'open', updated_at = ? "
+                                "WHERE repo = ? AND feature = ? AND task_id = ? AND status = 'in_progress'",
+                                (now_iso, repo, feature, tid),
+                            )
+
+    def _read_world(
+        self, conn: sqlite3.Connection
+    ) -> tuple[
+        dict[tuple[str, str], tuple[str, PlanDocument]],
+        dict[str, tuple[str, str]],
+        dict[tuple[str, str, str], str],
+        set[tuple[str, str, str]],
+    ]:
+        rows = conn.execute(
+            "SELECT repo, feature, git_sha, issue_ref, plan_json FROM plan_snapshots ORDER BY loaded_at ASC, rowid ASC"
+        ).fetchall()
+        latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {}
+        issue_index: dict[str, tuple[str, str]] = {}
+        for repo, feature, git_sha, issue_ref, plan_json in rows:
+            plan = parse_plan_dict(json.loads(plan_json))
+            latest_plans[(repo, feature)] = (git_sha, plan)
+            if issue_ref:
+                issue_index[issue_ref.lower()] = (repo, feature)
+
+        task_statuses: dict[tuple[str, str, str], str] = {
+            (r, f, t): s
+            for r, f, t, s in conn.execute(
+                "SELECT repo, feature, task_id, status FROM task_states"
+            ).fetchall()
+        }
+        active_leases: set[tuple[str, str, str]] = {
+            (r, f, u)
+            for r, f, u in conn.execute(
+                "SELECT repo, feature, unit_id FROM runs WHERE active = 1"
+            ).fetchall()
+        }
+        return latest_plans, issue_index, task_statuses, active_leases
+
+    def load_plan(
+        self,
+        repo: str,
+        git_sha: str,
+        plan: PlanDocument,
+        initial_states: dict[str, dict[str, Any]] | None = None,
+    ) -> None:
+        now_iso = _iso(_utc_now())
+        payload = json.dumps(plan.to_dict(), sort_keys=True)
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                """
+                INSERT INTO plan_snapshots (repo, feature, git_sha, issue_ref, plan_json, loaded_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (repo, feature, git_sha)
+                DO UPDATE SET issue_ref = excluded.issue_ref, plan_json = excluded.plan_json, loaded_at = excluded.loaded_at
+                """,
+                (repo, plan.feature, git_sha, plan.issue, payload, now_iso),
+            )
+            for task in plan.tasks:
+                init = (initial_states or {}).get(task.id, {})
+                status = str(init.get("status", "open"))
+                if status not in VALID_TASK_STATUSES:
+                    raise WorkflowStoreError(f"Invalid initial task status: {status!r}")
+                completed_sha = init.get("completed_sha")
+                evidence_json = json.dumps(init.get("evidence", {}), sort_keys=True)
+                conn.execute(
+                    """
+                    INSERT INTO task_states (repo, feature, task_id, status, completed_sha, evidence_json, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (repo, feature, task_id) DO NOTHING
+                    """,
+                    (repo, plan.feature, task.id, status, completed_sha, evidence_json, now_iso),
+                )
+            conn.execute("COMMIT")
+
+    def ready_units(
+        self, repo: str | None = None, feature: str | None = None
+    ) -> list[dict[str, Any]]:
+        now_iso = _iso(_utc_now())
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._expire_stale_leases(conn, now_iso)
+            latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            conn.execute("COMMIT")
+        return _compute_ready_units(
+            latest_plans, issue_index, task_statuses, active_leases, repo, feature
+        )
+
+    def bind_unit(
+        self,
+        repo: str,
+        feature: str,
+        unit_id: str,
+        holder: str,
+        ttl_seconds: int = 3600,
+    ) -> dict[str, Any]:
+        now = _utc_now()
+        now_iso = _iso(now)
+        expires_iso = _iso(now + timedelta(seconds=ttl_seconds))
+        run_id = uuid.uuid4().hex[:12]
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._expire_stale_leases(conn, now_iso)
+            existing = conn.execute(
+                "SELECT run_id, holder FROM runs WHERE repo = ? AND feature = ? AND unit_id = ? AND active = 1",
+                (repo, feature, unit_id),
+            ).fetchone()
+            if existing is not None:
+                conn.execute("ROLLBACK")
+                raise UnitAlreadyBoundError(
+                    f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
+                )
+            latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            ready = _compute_ready_units(
+                latest_plans, issue_index, task_statuses, active_leases, repo, feature
+            )
+            matching = [u for u in ready if u["unit_id"] == unit_id]
+            if not matching:
+                conn.execute("ROLLBACK")
+                raise UnitNotReadyError(
+                    f"Unit {repo}/{feature}:{unit_id} is not ready (missing prerequisites or non-open tasks)"
+                )
+            unit_info = matching[0]
+            git_sha, plan = latest_plans[(repo, feature)]
+            conn.execute(
+                """
+                INSERT INTO runs (
+                    run_id, repo, feature, unit_id, workflow, stage, plan_sha,
+                    holder, lease_expires_at, active, state_json, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, 'execute', ?, ?, ?, 1, '{}', ?, ?)
+                """,
+                (run_id, repo, feature, unit_id, plan.workflow, git_sha, holder, expires_iso, now_iso, now_iso),
+            )
+            for tid in unit_info["task_ids"]:
+                conn.execute(
+                    "UPDATE task_states SET status = 'in_progress', updated_at = ? WHERE repo = ? AND feature = ? AND task_id = ?",
+                    (now_iso, repo, feature, tid),
+                )
+            conn.execute("COMMIT")
+
+        return {
+            "run_id": run_id,
+            "repo": repo,
+            "feature": feature,
+            "unit_id": unit_id,
+            "plan_sha": git_sha,
+            "holder": holder,
+            "lease_expires_at": expires_iso,
+            "task_ids": unit_info["task_ids"],
+            "paths": unit_info["paths"],
+        }
+
+    def complete_run(
+        self,
+        run_id: str,
+        completed_sha: str,
+        evidence: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        now_iso = _iso(_utc_now())
+        ev_json = json.dumps(evidence or {}, sort_keys=True)
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT repo, feature, unit_id, plan_sha, active FROM runs WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+            if row is None or row[4] != 1:
+                conn.execute("ROLLBACK")
+                raise RunNotFoundError(f"Active run not found: {run_id}")
+            repo, feature, unit_id, plan_sha, _ = row
+            snap = conn.execute(
+                "SELECT plan_json FROM plan_snapshots WHERE repo = ? AND feature = ? AND git_sha = ?",
+                (repo, feature, plan_sha),
+            ).fetchone()
+            assert snap is not None
+            plan = parse_plan_dict(json.loads(snap[0]))
+            unit = next(u for u in plan.units if u.id == unit_id)
+            for tid in unit.task_ids:
+                conn.execute(
+                    """
+                    UPDATE task_states
+                    SET status = 'completed', completed_sha = ?, evidence_json = ?, updated_at = ?
+                    WHERE repo = ? AND feature = ? AND task_id = ?
+                    """,
+                    (completed_sha, ev_json, now_iso, repo, feature, tid),
+                )
+            conn.execute(
+                "UPDATE runs SET active = 0, stage = 'completed', updated_at = ? WHERE run_id = ?",
+                (now_iso, run_id),
+            )
+            conn.execute("COMMIT")
+        return {
+            "run_id": run_id,
+            "repo": repo,
+            "feature": feature,
+            "unit_id": unit_id,
+            "completed_sha": completed_sha,
+            "task_ids": list(unit.task_ids),
+        }
+
+    def release_run(self, run_id: str) -> dict[str, Any]:
+        now_iso = _iso(_utc_now())
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT repo, feature, unit_id, plan_sha, active FROM runs WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+            if row is None or row[4] != 1:
+                conn.execute("ROLLBACK")
+                raise RunNotFoundError(f"Active run not found: {run_id}")
+            repo, feature, unit_id, plan_sha, _ = row
+            snap = conn.execute(
+                "SELECT plan_json FROM plan_snapshots WHERE repo = ? AND feature = ? AND git_sha = ?",
+                (repo, feature, plan_sha),
+            ).fetchone()
+            assert snap is not None
+            plan = parse_plan_dict(json.loads(snap[0]))
+            unit = next(u for u in plan.units if u.id == unit_id)
+            for tid in unit.task_ids:
+                conn.execute(
+                    "UPDATE task_states SET status = 'open', updated_at = ? "
+                    "WHERE repo = ? AND feature = ? AND task_id = ? AND status = 'in_progress'",
+                    (now_iso, repo, feature, tid),
+                )
+            conn.execute(
+                "UPDATE runs SET active = 0, stage = 'released', updated_at = ? WHERE run_id = ?",
+                (now_iso, run_id),
+            )
+            conn.execute("COMMIT")
+        return {"run_id": run_id, "released": True}
+
+    def record_verdict(
+        self,
+        run_id: str,
+        subject_sha: str,
+        reviewer_model: str,
+        outcome: str,
+        report_ref: str = "",
+        signed_by: str = "",
+    ) -> dict[str, Any]:
+        if outcome not in VALID_OUTCOMES:
+            raise WorkflowStoreError(f"Invalid verdict outcome: {outcome!r}")
+        verdict_id = uuid.uuid4().hex[:12]
+        now_iso = _iso(_utc_now())
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            exists = conn.execute("SELECT 1 FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+            if exists is None:
+                conn.execute("ROLLBACK")
+                raise RunNotFoundError(f"Run not found: {run_id}")
+            conn.execute(
+                """
+                INSERT INTO verdicts (
+                    verdict_id, run_id, subject_sha, reviewer_model, outcome, report_ref, signed_by, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (verdict_id, run_id, subject_sha, reviewer_model, outcome, report_ref, signed_by, now_iso),
+            )
+            conn.execute("COMMIT")
+        return {
+            "verdict_id": verdict_id,
+            "run_id": run_id,
+            "subject_sha": subject_sha,
+            "reviewer_model": reviewer_model,
+            "outcome": outcome,
+        }
+
+    def task_states_for(self, repo: str, feature: str) -> dict[str, dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT task_id, status, completed_sha, evidence_json FROM task_states WHERE repo = ? AND feature = ?",
+                (repo, feature),
+            ).fetchall()
+        return {
+            tid: {
+                "status": status,
+                "completed_sha": sha,
+                "evidence": json.loads(ev),
+            }
+            for tid, status, sha, ev in rows
+        }
+
+    def status(
+        self, repo: str | None = None, feature: str | None = None
+    ) -> list[dict[str, Any]]:
+        now_iso = _iso(_utc_now())
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._expire_stale_leases(conn, now_iso)
+            latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            active_runs_rows = conn.execute(
+                "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at FROM runs WHERE active = 1"
+            ).fetchall()
+            verdict_rows = conn.execute(
+                """
+                SELECT v.verdict_id, r.repo, r.feature, v.run_id, v.subject_sha,
+                       v.reviewer_model, v.outcome, v.report_ref, v.signed_by, v.created_at
+                FROM verdicts v
+                JOIN runs r ON r.run_id = v.run_id
+                ORDER BY v.created_at DESC
+                """
+            ).fetchall()
+            conn.execute("COMMIT")
+
+        ready = _compute_ready_units(
+            latest_plans, issue_index, task_statuses, active_leases, repo, feature
+        )
+        ready_by_key: dict[tuple[str, str], list[str]] = {}
+        for item in ready:
+            ready_by_key.setdefault((item["repo"], item["feature"]), []).append(item["unit_id"])
+
+        runs_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for run_id, r_repo, r_feat, unit_id, holder, stage, exp in active_runs_rows:
+            runs_by_key.setdefault((r_repo, r_feat), []).append(
+                {
+                    "run_id": run_id,
+                    "unit_id": unit_id,
+                    "holder": holder,
+                    "stage": stage,
+                    "lease_expires_at": exp,
+                }
+            )
+
+        verdicts_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for vid, v_repo, v_feat, rid, sha, model, outcome, ref, signed, created in verdict_rows:
+            verdicts_by_key.setdefault((v_repo, v_feat), []).append(
+                {
+                    "verdict_id": vid,
+                    "run_id": rid,
+                    "subject_sha": sha,
+                    "reviewer_model": model,
+                    "outcome": outcome,
+                    "report_ref": ref,
+                    "signed_by": signed,
+                    "created_at": created,
+                }
+            )
+
+        out: list[dict[str, Any]] = []
+        for (r_repo, r_feat), (git_sha, plan) in sorted(latest_plans.items()):
+            if repo is not None and r_repo != repo:
+                continue
+            if feature is not None and r_feat != feature:
+                continue
+            counts = {"open": 0, "in_progress": 0, "completed": 0, "blocked": 0}
+            for t in plan.tasks:
+                st = task_statuses.get((r_repo, r_feat, t.id), "open")
+                counts[st] = counts.get(st, 0) + 1
+            out.append(
+                {
+                    "repo": r_repo,
+                    "feature": r_feat,
+                    "title": plan.title,
+                    "issue": plan.issue,
+                    "plan_sha": git_sha,
+                    "total": len(plan.tasks),
+                    **counts,
+                    "ready_units": ready_by_key.get((r_repo, r_feat), []),
+                    "active_runs": runs_by_key.get((r_repo, r_feat), []),
+                    "latest_verdicts": verdicts_by_key.get((r_repo, r_feat), [])[:5],
+                }
+            )
+        return out
+
+
+class PostgresWorkflowStore:
+    """PostgreSQL 18 workflow.* schema backend (rack shared cluster)."""
+
+    def __init__(self, conninfo: str) -> None:
+        self.conninfo = conninfo
+
+    def _connect(self) -> psycopg.Connection[Any]:
+        return psycopg.connect(self.conninfo, autocommit=False)
+
+    def _expire_stale_leases(self, conn: psycopg.Connection[Any]) -> None:
+        stale = conn.execute(
+            """
+            SELECT run_id, repo, feature, unit_id, plan_sha
+            FROM workflow.runs
+            WHERE active AND lease_expires_at <= now()
+            FOR UPDATE
+            """
+        ).fetchall()
+        for run_id, repo, feature, unit_id, plan_sha in stale:
+            conn.execute(
+                "UPDATE workflow.runs SET active = false, stage = 'expired', updated_at = now() WHERE run_id = %s",
+                (run_id,),
+            )
+            snap = conn.execute(
+                "SELECT plan_json FROM workflow.plan_snapshots WHERE repo = %s AND feature = %s AND git_sha = %s",
+                (repo, feature, plan_sha),
+            ).fetchone()
+            if snap is not None:
+                plan = parse_plan_dict(snap[0])
+                for unit in plan.units:
+                    if unit.id == unit_id:
+                        for tid in unit.task_ids:
+                            conn.execute(
+                                """
+                                UPDATE workflow.task_states
+                                SET status = 'open', updated_at = now()
+                                WHERE repo = %s AND feature = %s AND task_id = %s AND status = 'in_progress'
+                                """,
+                                (repo, feature, tid),
+                            )
+
+    def _read_world(
+        self, conn: psycopg.Connection[Any]
+    ) -> tuple[
+        dict[tuple[str, str], tuple[str, PlanDocument]],
+        dict[str, tuple[str, str]],
+        dict[tuple[str, str, str], str],
+        set[tuple[str, str, str]],
+    ]:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT ON (repo, feature) repo, feature, git_sha, issue_ref, plan_json
+            FROM workflow.plan_snapshots
+            ORDER BY repo, feature, loaded_at DESC
+            """
+        ).fetchall()
+        latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {}
+        issue_index: dict[str, tuple[str, str]] = {}
+        for repo, feature, git_sha, issue_ref, plan_json in rows:
+            plan = parse_plan_dict(plan_json)
+            latest_plans[(repo, feature)] = (git_sha, plan)
+            if issue_ref:
+                issue_index[issue_ref.lower()] = (repo, feature)
+
+        task_statuses: dict[tuple[str, str, str], str] = {
+            (r, f, t): s
+            for r, f, t, s in conn.execute(
+                "SELECT repo, feature, task_id, status FROM workflow.task_states"
+            ).fetchall()
+        }
+        active_leases: set[tuple[str, str, str]] = {
+            (r, f, u)
+            for r, f, u in conn.execute(
+                "SELECT repo, feature, unit_id FROM workflow.runs WHERE active"
+            ).fetchall()
+        }
+        return latest_plans, issue_index, task_statuses, active_leases
+
+    def load_plan(
+        self,
+        repo: str,
+        git_sha: str,
+        plan: PlanDocument,
+        initial_states: dict[str, dict[str, Any]] | None = None,
+    ) -> None:
+        payload = json.dumps(plan.to_dict(), sort_keys=True)
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO workflow.plan_snapshots (repo, feature, git_sha, issue_ref, plan_json, loaded_at)
+                VALUES (%s, %s, %s, %s, %s::jsonb, now())
+                ON CONFLICT (repo, feature, git_sha)
+                DO UPDATE SET issue_ref = EXCLUDED.issue_ref,
+                              plan_json = EXCLUDED.plan_json,
+                              loaded_at = now()
+                """,
+                (repo, plan.feature, git_sha, plan.issue, payload),
+            )
+            for task in plan.tasks:
+                init = (initial_states or {}).get(task.id, {})
+                status = str(init.get("status", "open"))
+                if status not in VALID_TASK_STATUSES:
+                    raise WorkflowStoreError(f"Invalid initial task status: {status!r}")
+                completed_sha = init.get("completed_sha")
+                evidence_json = json.dumps(init.get("evidence", {}), sort_keys=True)
+                conn.execute(
+                    """
+                    INSERT INTO workflow.task_states (repo, feature, task_id, status, completed_sha, evidence_json, updated_at)
+                    VALUES (%s, %s, %s, %s, %s, %s::jsonb, now())
+                    ON CONFLICT (repo, feature, task_id) DO NOTHING
+                    """,
+                    (repo, plan.feature, task.id, status, completed_sha, evidence_json),
+                )
+            conn.commit()
+
+    def ready_units(
+        self, repo: str | None = None, feature: str | None = None
+    ) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            self._expire_stale_leases(conn)
+            latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            conn.commit()
+        return _compute_ready_units(
+            latest_plans, issue_index, task_statuses, active_leases, repo, feature
+        )
+
+    def bind_unit(
+        self,
+        repo: str,
+        feature: str,
+        unit_id: str,
+        holder: str,
+        ttl_seconds: int = 3600,
+    ) -> dict[str, Any]:
+        run_id = uuid.uuid4().hex[:12]
+        expires = _utc_now() + timedelta(seconds=ttl_seconds)
+
+        with self._connect() as conn:
+            self._expire_stale_leases(conn)
+            existing = conn.execute(
+                """
+                SELECT run_id, holder FROM workflow.runs
+                WHERE repo = %s AND feature = %s AND unit_id = %s AND active
+                FOR UPDATE
+                """,
+                (repo, feature, unit_id),
+            ).fetchone()
+            if existing is not None:
+                conn.rollback()
+                raise UnitAlreadyBoundError(
+                    f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
+                )
+            latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            ready = _compute_ready_units(
+                latest_plans, issue_index, task_statuses, active_leases, repo, feature
+            )
+            matching = [u for u in ready if u["unit_id"] == unit_id]
+            if not matching:
+                conn.rollback()
+                raise UnitNotReadyError(
+                    f"Unit {repo}/{feature}:{unit_id} is not ready (missing prerequisites or non-open tasks)"
+                )
+            unit_info = matching[0]
+            git_sha, plan = latest_plans[(repo, feature)]
+            conn.execute(
+                """
+                INSERT INTO workflow.runs (
+                    run_id, repo, feature, unit_id, workflow, stage, plan_sha,
+                    holder, lease_expires_at, active, state_json
+                )
+                VALUES (%s, %s, %s, %s, %s, 'execute', %s, %s, %s, true, '{}'::jsonb)
+                """,
+                (run_id, repo, feature, unit_id, plan.workflow, git_sha, holder, expires),
+            )
+            for tid in unit_info["task_ids"]:
+                conn.execute(
+                    """
+                    UPDATE workflow.task_states
+                    SET status = 'in_progress', updated_at = now()
+                    WHERE repo = %s AND feature = %s AND task_id = %s
+                    """,
+                    (repo, feature, tid),
+                )
+            conn.commit()
+
+        return {
+            "run_id": run_id,
+            "repo": repo,
+            "feature": feature,
+            "unit_id": unit_id,
+            "plan_sha": git_sha,
+            "holder": holder,
+            "lease_expires_at": _iso(expires),
+            "task_ids": unit_info["task_ids"],
+            "paths": unit_info["paths"],
+        }
+
+    def complete_run(
+        self,
+        run_id: str,
+        completed_sha: str,
+        evidence: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        ev_json = json.dumps(evidence or {}, sort_keys=True)
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT repo, feature, unit_id, plan_sha, active FROM workflow.runs WHERE run_id = %s FOR UPDATE",
+                (run_id,),
+            ).fetchone()
+            if row is None or not row[4]:
+                conn.rollback()
+                raise RunNotFoundError(f"Active run not found: {run_id}")
+            repo, feature, unit_id, plan_sha, _ = row
+            snap = conn.execute(
+                "SELECT plan_json FROM workflow.plan_snapshots WHERE repo = %s AND feature = %s AND git_sha = %s",
+                (repo, feature, plan_sha),
+            ).fetchone()
+            assert snap is not None
+            plan = parse_plan_dict(snap[0])
+            unit = next(u for u in plan.units if u.id == unit_id)
+            for tid in unit.task_ids:
+                conn.execute(
+                    """
+                    UPDATE workflow.task_states
+                    SET status = 'completed', completed_sha = %s, evidence_json = %s::jsonb, updated_at = now()
+                    WHERE repo = %s AND feature = %s AND task_id = %s
+                    """,
+                    (completed_sha, ev_json, repo, feature, tid),
+                )
+            conn.execute(
+                "UPDATE workflow.runs SET active = false, stage = 'completed', updated_at = now() WHERE run_id = %s",
+                (run_id,),
+            )
+            conn.commit()
+        return {
+            "run_id": run_id,
+            "repo": repo,
+            "feature": feature,
+            "unit_id": unit_id,
+            "completed_sha": completed_sha,
+            "task_ids": list(unit.task_ids),
+        }
+
+    def release_run(self, run_id: str) -> dict[str, Any]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT repo, feature, unit_id, plan_sha, active FROM workflow.runs WHERE run_id = %s FOR UPDATE",
+                (run_id,),
+            ).fetchone()
+            if row is None or not row[4]:
+                conn.rollback()
+                raise RunNotFoundError(f"Active run not found: {run_id}")
+            repo, feature, unit_id, plan_sha, _ = row
+            snap = conn.execute(
+                "SELECT plan_json FROM workflow.plan_snapshots WHERE repo = %s AND feature = %s AND git_sha = %s",
+                (repo, feature, plan_sha),
+            ).fetchone()
+            assert snap is not None
+            plan = parse_plan_dict(snap[0])
+            unit = next(u for u in plan.units if u.id == unit_id)
+            for tid in unit.task_ids:
+                conn.execute(
+                    """
+                    UPDATE workflow.task_states
+                    SET status = 'open', updated_at = now()
+                    WHERE repo = %s AND feature = %s AND task_id = %s AND status = 'in_progress'
+                    """,
+                    (repo, feature, tid),
+                )
+            conn.execute(
+                "UPDATE workflow.runs SET active = false, stage = 'released', updated_at = now() WHERE run_id = %s",
+                (run_id,),
+            )
+            conn.commit()
+        return {"run_id": run_id, "released": True}
+
+    def record_verdict(
+        self,
+        run_id: str,
+        subject_sha: str,
+        reviewer_model: str,
+        outcome: str,
+        report_ref: str = "",
+        signed_by: str = "",
+    ) -> dict[str, Any]:
+        if outcome not in VALID_OUTCOMES:
+            raise WorkflowStoreError(f"Invalid verdict outcome: {outcome!r}")
+        verdict_id = uuid.uuid4().hex[:12]
+        with self._connect() as conn:
+            exists = conn.execute(
+                "SELECT 1 FROM workflow.runs WHERE run_id = %s", (run_id,)
+            ).fetchone()
+            if exists is None:
+                conn.rollback()
+                raise RunNotFoundError(f"Run not found: {run_id}")
+            conn.execute(
+                """
+                INSERT INTO workflow.verdicts (
+                    verdict_id, run_id, subject_sha, reviewer_model, outcome, report_ref, signed_by
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (verdict_id, run_id, subject_sha, reviewer_model, outcome, report_ref, signed_by),
+            )
+            conn.commit()
+        return {
+            "verdict_id": verdict_id,
+            "run_id": run_id,
+            "subject_sha": subject_sha,
+            "reviewer_model": reviewer_model,
+            "outcome": outcome,
+        }
+
+    def task_states_for(self, repo: str, feature: str) -> dict[str, dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT task_id, status, completed_sha, evidence_json FROM workflow.task_states WHERE repo = %s AND feature = %s",
+                (repo, feature),
+            ).fetchall()
+        return {
+            tid: {"status": status, "completed_sha": sha, "evidence": ev}
+            for tid, status, sha, ev in rows
+        }
+
+    def status(
+        self, repo: str | None = None, feature: str | None = None
+    ) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            self._expire_stale_leases(conn)
+            latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            active_runs_rows = conn.execute(
+                "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at FROM workflow.runs WHERE active"
+            ).fetchall()
+            verdict_rows = conn.execute(
+                """
+                SELECT v.verdict_id, r.repo, r.feature, v.run_id, v.subject_sha,
+                       v.reviewer_model, v.outcome, v.report_ref, v.signed_by, v.created_at
+                FROM workflow.verdicts v
+                JOIN workflow.runs r ON r.run_id = v.run_id
+                ORDER BY v.created_at DESC
+                """
+            ).fetchall()
+            conn.commit()
+
+        ready = _compute_ready_units(
+            latest_plans, issue_index, task_statuses, active_leases, repo, feature
+        )
+        ready_by_key: dict[tuple[str, str], list[str]] = {}
+        for item in ready:
+            ready_by_key.setdefault((item["repo"], item["feature"]), []).append(item["unit_id"])
+
+        runs_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for run_id, r_repo, r_feat, unit_id, holder, stage, exp in active_runs_rows:
+            runs_by_key.setdefault((r_repo, r_feat), []).append(
+                {
+                    "run_id": run_id,
+                    "unit_id": unit_id,
+                    "holder": holder,
+                    "stage": stage,
+                    "lease_expires_at": _iso(_parse_iso(exp)),
+                }
+            )
+
+        verdicts_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for vid, v_repo, v_feat, rid, sha, model, outcome, ref, signed, created in verdict_rows:
+            verdicts_by_key.setdefault((v_repo, v_feat), []).append(
+                {
+                    "verdict_id": vid,
+                    "run_id": rid,
+                    "subject_sha": sha,
+                    "reviewer_model": model,
+                    "outcome": outcome,
+                    "report_ref": ref,
+                    "signed_by": signed,
+                    "created_at": _iso(_parse_iso(created)),
+                }
+            )
+
+        out: list[dict[str, Any]] = []
+        for (r_repo, r_feat), (git_sha, plan) in sorted(latest_plans.items()):
+            if repo is not None and r_repo != repo:
+                continue
+            if feature is not None and r_feat != feature:
+                continue
+            counts = {"open": 0, "in_progress": 0, "completed": 0, "blocked": 0}
+            for t in plan.tasks:
+                st = task_statuses.get((r_repo, r_feat, t.id), "open")
+                counts[st] = counts.get(st, 0) + 1
+            out.append(
+                {
+                    "repo": r_repo,
+                    "feature": r_feat,
+                    "title": plan.title,
+                    "issue": plan.issue,
+                    "plan_sha": git_sha,
+                    "total": len(plan.tasks),
+                    **counts,
+                    "ready_units": ready_by_key.get((r_repo, r_feat), []),
+                    "active_runs": runs_by_key.get((r_repo, r_feat), []),
+                    "latest_verdicts": verdicts_by_key.get((r_repo, r_feat), [])[:5],
+                }
+            )
+        return out

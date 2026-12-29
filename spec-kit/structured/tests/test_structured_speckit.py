@@ -1,0 +1,360 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from speckit_structured.convert import convert_itree_tasks_md
+from speckit_structured.plan import (
+    PlanCycleError,
+    PlanIntegrityError,
+    parse_plan_json,
+)
+from speckit_structured.render import (
+    render_graph_dot,
+    render_graph_mermaid,
+    render_tasks_markdown,
+    render_workstreams_markdown,
+)
+from speckit_structured.store import (
+    SqliteWorkflowStore,
+    UnitAlreadyBoundError,
+    UnitNotReadyError,
+)
+
+
+def _two_feature_plans() -> tuple[dict[str, object], dict[str, object]]:
+    provider = {
+        "schema_version": "speckit.plan.v1",
+        "feature": "002-memory-database",
+        "title": "Memory database",
+        "issue": "dzackgarza/agent-conversations#8",
+        "workflow": "owner-sdd",
+        "requirements": [
+            {
+                "id": "FR-DB-1",
+                "statement": "Cluster serves PostgreSQL 18 on rack.",
+                "acceptance": "memory status exits 0",
+            }
+        ],
+        "milestones": [
+            {
+                "id": "v1.1",
+                "title": "Cluster live",
+                "deliverable": "PG18 cluster on rack",
+                "inspect": "ssh rack memory status",
+                "acceptance_cmd": "just _accept-db",
+                "budget_hours": 4,
+            }
+        ],
+        "units": [
+            {
+                "id": "U01",
+                "milestone_id": "v1.1",
+                "paths": ["src/memory_db/storage.py"],
+                "budget_hours": 2,
+                "agent_class": "standard",
+                "task_ids": ["T001"],
+            }
+        ],
+        "tasks": [
+            {
+                "id": "T001",
+                "description": "Provision PostgreSQL 18 cluster",
+                "prerequisites": [],
+                "requirements": ["FR-DB-1"],
+                "acceptance": "memory status exits 0",
+                "expected_evidence": "status output",
+            }
+        ],
+    }
+
+    consumer = {
+        "schema_version": "speckit.plan.v1",
+        "feature": "010-shared-memory-database",
+        "title": "Shared memory database",
+        "issue": "dzackgarza/coordinator#17",
+        "workflow": "owner-sdd",
+        "requirements": [
+            {
+                "id": "FR-001",
+                "statement": "Coordinator accepts cluster delivery.",
+                "acceptance": "just _accept-010-cluster",
+            }
+        ],
+        "milestones": [
+            {
+                "id": "v1.1",
+                "title": "Cluster accepted",
+                "deliverable": "Verified cluster",
+                "inspect": "ssh rack memory status",
+                "acceptance_cmd": "just _accept-010-cluster",
+                "budget_hours": 4,
+            }
+        ],
+        "units": [
+            {
+                "id": "U01",
+                "milestone_id": "v1.1",
+                "paths": ["specs/010-shared-memory-database/plan.json"],
+                "budget_hours": 1,
+                "agent_class": "standard",
+                "task_ids": ["T001"],
+            },
+            {
+                "id": "U02",
+                "milestone_id": "v1.1",
+                "paths": ["specs/010-shared-memory-database/plan.json"],
+                "budget_hours": 1,
+                "agent_class": "standard",
+                "task_ids": ["T002"],
+            },
+        ],
+        "tasks": [
+            {
+                "id": "T001",
+                "description": "Dispatch cluster provisioning",
+                "prerequisites": [],
+                "requirements": ["FR-001"],
+                "acceptance": "worker run created",
+                "expected_evidence": "run id",
+            },
+            {
+                "id": "T002",
+                "description": "Accept cluster after upstream T001 lands",
+                "prerequisites": [
+                    "T001",
+                    {"issue": "dzackgarza/agent-conversations#8", "task": "T001"},
+                ],
+                "requirements": ["FR-001"],
+                "acceptance": "memory status exits 0",
+                "expected_evidence": "status output",
+            },
+        ],
+    }
+    return provider, consumer
+
+
+def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> None:
+    provider_dict, consumer_dict = _two_feature_plans()
+    provider_plan = parse_plan_json(json.dumps(provider_dict))
+    consumer_plan = parse_plan_json(json.dumps(consumer_dict))
+
+    store = SqliteWorkflowStore(tmp_path / "workflow.db")
+    store.load_plan("dzackgarza/agent-conversations", "aaaa111", provider_plan)
+    store.load_plan("dzackgarza/coordinator", "bbbb222", consumer_plan)
+
+    # Initially, coordinator U01 is ready; U02 is blocked on local T001 AND cross-repo #8:T001
+    ready = store.ready_units(repo="dzackgarza/coordinator")
+    assert [u["unit_id"] for u in ready] == ["U01"]
+
+    # Binding U02 while blocked is rejected
+    with pytest.raises(UnitNotReadyError):
+        store.bind_unit("dzackgarza/coordinator", "010-shared-memory-database", "U02", holder="agent-a")
+
+    # Binding U01 succeeds; a second concurrent bind on U01 is rejected by lease constraint
+    run1 = store.bind_unit(
+        "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-a"
+    )
+    with pytest.raises(UnitAlreadyBoundError):
+        store.bind_unit(
+            "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-b"
+        )
+
+    # Complete coordinator U01; U02 is STILL blocked on cross-repo provider T001
+    store.complete_run(run1["run_id"], completed_sha="cccc333", evidence={"run": "worker-1"})
+    assert store.ready_units(repo="dzackgarza/coordinator") == []
+
+    # Complete provider U01 (T001); now coordinator U02 becomes ready!
+    prov_run = store.bind_unit(
+        "dzackgarza/agent-conversations", "002-memory-database", "U01", holder="agent-db"
+    )
+    store.complete_run(prov_run["run_id"], completed_sha="dddd444", evidence={"status": "ok"})
+
+    ready_after = store.ready_units(repo="dzackgarza/coordinator")
+    assert [u["unit_id"] for u in ready_after] == ["U02"]
+
+    # Bind U02, record structured verdict, complete it
+    run2 = store.bind_unit(
+        "dzackgarza/coordinator", "010-shared-memory-database", "U02", holder="agent-c"
+    )
+    store.record_verdict(
+        run_id=run2["run_id"],
+        subject_sha="eeee555",
+        reviewer_model="claude-opus",
+        outcome="accepted",
+        report_ref="clerk:v-1",
+        signed_by="clerk",
+    )
+    store.complete_run(run2["run_id"], completed_sha="eeee555", evidence={"status": "verified"})
+
+    summary = store.status(repo="dzackgarza/coordinator", feature="010-shared-memory-database")
+    assert len(summary) == 1
+    row = summary[0]
+    assert row["completed"] == 2
+    assert row["total"] == 2
+    assert row["latest_verdicts"][0]["outcome"] == "accepted"
+
+
+def test_plan_rejects_cycles_and_unassigned_tasks() -> None:
+    _, consumer = _two_feature_plans()
+    tasks = consumer["tasks"]
+    assert isinstance(tasks, list)
+    tasks[0]["prerequisites"] = ["T002"]
+    with pytest.raises(PlanCycleError):
+        parse_plan_json(json.dumps(consumer))
+
+    _, broken = _two_feature_plans()
+    units = broken["units"]
+    assert isinstance(units, list)
+    units.pop()
+    with pytest.raises(PlanIntegrityError):
+        parse_plan_json(json.dumps(broken))
+
+
+def test_one_way_renderers_reflect_live_task_states(tmp_path: Path) -> None:
+    _, consumer_dict = _two_feature_plans()
+    plan = parse_plan_json(json.dumps(consumer_dict))
+    states = {"T001": {"status": "completed", "completed_sha": "abc1234", "evidence": {}}}
+
+    md = render_tasks_markdown(plan, states)
+    assert "GENERATED FROM plan.json" in md
+    assert "- [x] T001" in md
+    assert "- [ ] T002" in md
+    assert "dzackgarza/agent-conversations#8:T001" in md
+
+    dot = render_graph_dot(plan, states)
+    assert "digraph" in dot
+    assert '"T001" -> "T002"' in dot
+
+    mmd = render_graph_mermaid(plan, states)
+    assert "flowchart TD" in mmd
+    assert "T001 --> T002" in mmd
+
+    board = render_workstreams_markdown(
+        [
+            {
+                "repo": "dzackgarza/coordinator",
+                "feature": "010-shared-memory-database",
+                "title": "Shared memory database",
+                "issue": "dzackgarza/coordinator#17",
+                "completed": 1,
+                "total": 2,
+                "in_progress": 0,
+                "ready_units": ["U02"],
+                "active_runs": [],
+            }
+        ]
+    )
+    assert "GENERATED FROM workflow database" in board
+    assert "1/2" in board
+    assert "U02" in board
+
+
+def test_convert_itree_v1_tasks_md_losslessly() -> None:
+    sample_md = """# Tasks for [one shared memory database](https://github.com/dzackgarza/coordinator/issues/17)
+
+<!-- itree-task-document:v1:start -->
+## Milestone v1.1: Plans updated
+Deliverable: four plans updated
+Inspect: read each issue body
+Acceptance: just _accept-plans
+### Unit 1: T001
+Paths: specs/010-shared-memory-database/tasks.md
+Budget: 2h
+- [x] T001 id = "T001"
+    order = 0
+    prerequisites = []
+    requirements = ["FR-001"]
+    evidence = {"pending":"issue comment"}
+    goals = []
+    description = "Update first plan"
+    acceptance = "First plan updated"
+### Unit 2: T002
+Paths: specs/010-shared-memory-database/tasks.md
+Budget: 1h
+- [ ] T002 id = "T002"
+    order = 1
+    prerequisites = ["T001","dzackgarza/agent-conversations#8:T004"]
+    requirements = ["FR-001"]
+    evidence = {"pending":"status output"}
+    goals = []
+    description = "Verify cluster"
+    acceptance = "Cluster verified"
+## Milestone v1.2: Second milestone
+Deliverable: second deliverable
+Inspect: ssh rack second-check
+Acceptance: just _accept-second
+### Unit 3: T003
+Paths: specs/010-shared-memory-database/tasks.md
+Budget: 2h
+- [ ] T003 id = "T003"
+    order = 2
+    prerequisites = ["T002"]
+    requirements = ["FR-001"]
+    evidence = {"pending":"second output"}
+    goals = []
+    description = "Run second check"
+    acceptance = "Second check passes"
+<!-- itree-task-document:v1:end -->
+"""
+    plan_dict, initial_states = convert_itree_tasks_md(
+        sample_md, feature="010-shared-memory-database"
+    )
+    plan = parse_plan_json(json.dumps(plan_dict))
+
+    assert plan.issue == "dzackgarza/coordinator#17"
+    assert [m.id for m in plan.milestones] == ["v1.1", "v1.2"]
+    assert plan.milestones[1].deliverable == "second deliverable"
+    assert plan.milestones[1].inspect == "ssh rack second-check"
+    assert plan.milestones[1].acceptance_cmd == "just _accept-second"
+    assert [u.id for u in plan.units] == ["U01", "U02", "U03"]
+    assert plan.units[0].budget_hours == 2
+    assert len(plan.tasks[1].prerequisites) == 2
+    assert initial_states["T001"]["status"] == "completed"
+    assert initial_states["T002"]["status"] == "open"
+
+
+def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
+    provider_dict, _ = _two_feature_plans()
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(provider_dict), encoding="utf-8")
+    db_url = f"sqlite:///{tmp_path / 'cli.db'}"
+
+    def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-m", "speckit_structured.cli", "--db", db_url, *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    assert run_cli("validate", str(plan_path)).returncode == 0
+    assert (
+        run_cli("load", str(plan_path), "--repo", "dzackgarza/agent-conversations", "--sha", "abc123")
+        .returncode
+        == 0
+    )
+
+    ready_proc = run_cli("ready", "--repo", "dzackgarza/agent-conversations")
+    assert ready_proc.returncode == 0, ready_proc.stderr
+    ready_payload = json.loads(ready_proc.stdout)
+    assert [u["unit_id"] for u in ready_payload] == ["U01"]
+
+    bind_proc = run_cli(
+        "bind", "dzackgarza/agent-conversations", "002-memory-database", "U01", "--holder", "cli-test"
+    )
+    assert bind_proc.returncode == 0, bind_proc.stderr
+    run_id = json.loads(bind_proc.stdout)["run_id"]
+
+    done_proc = run_cli("complete", run_id, "--sha", "def456")
+    assert done_proc.returncode == 0, done_proc.stderr
+
+    status_proc = run_cli("status", "--repo", "dzackgarza/agent-conversations")
+    assert status_proc.returncode == 0, status_proc.stderr
+    status_payload = json.loads(status_proc.stdout)
+    assert status_payload[0]["completed"] == 1
+    assert status_payload[0]["total"] == 1

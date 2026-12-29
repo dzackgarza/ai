@@ -806,6 +806,7 @@ install:
     just --justfile {{ repo }}/justfile _update-shell-rc
     just --justfile {{ repo }}/justfile _install-skill-cli
     just --justfile {{ repo }}/justfile _install-specify-cli
+    just --justfile {{ repo }}/justfile _install-speckit-structured
     just --justfile {{ repo }}/justfile install-speckit-flow
     just --justfile {{ repo }}/justfile install-plugins
 
@@ -829,6 +830,10 @@ _install-skill-cli:
 [private]
 _install-specify-cli:
     uv tool install --force specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@{{ specify_cli_release }}"
+
+[private]
+_install-speckit-structured:
+    uv tool install --force "{{ justfile_directory() }}/spec-kit/structured"
 
 [private]
 install-speckit-flow:

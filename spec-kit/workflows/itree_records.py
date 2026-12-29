@@ -1,11 +1,4 @@
-"""Print the itree reading of task documents and of one issue tree, as JSON.
-
-Argument: a JSON file with "sources" (name to task-document text), an optional "tree"
-(the output of itree tree --json) and an optional "assignment" (a repository). Output:
-"documents" (name to the parsed task records, or to the parse failure), "tree" (each issue
-with its URL, state and itree classification) and "assignment" (the repository's slug, its
-issue tree, the issues with a pending closing pull request and its first ready work unit).
-"""
+"""Print the itree reading of canonical plan.json documents and of one issue tree, as JSON."""
 
 import json
 import re
@@ -15,7 +8,7 @@ from pathlib import Path
 from itree.cli import GithubApi, build_dag, get_repo_root
 from itree.models import QualifiedTaskRef, TaskPrerequisite, TreeNode
 from itree.readiness import ready_work_units
-from itree.tasks import TaskWireFailure, parse_task_document
+from itree.tasks import PlanValidationError, parse_plan_json
 from itree.validate import is_grouping_issue
 
 type Reading = dict[str, str | bool | list[dict[str, str | int | list | dict | None]]]
@@ -25,18 +18,28 @@ type Assignment = dict[str, str | list[int] | dict | None]
 
 def reference(ref: TaskPrerequisite) -> dict[str, str | None]:
     issue = ref.issue_ref.slug.lower() if isinstance(ref, QualifiedTaskRef) else None
-    return {"task": ref.task_id, "issue": issue, "text": str(ref)}
+    text = f"{ref.issue_ref.slug}:{ref.task_id}" if isinstance(ref, QualifiedTaskRef) else ref.task_id
+    return {"task": ref.task_id, "issue": issue, "text": text}
 
 
 def document(source: str) -> Reading:
-    parsed = parse_task_document(source)
-    if isinstance(parsed, TaskWireFailure):
-        return {"failure": f"{parsed.task_id or ''} {parsed.reason}: {parsed.detail}"}
+    plan = parse_plan_json(source)
     return {
-        "wrapped": parsed.wrapped,
+        "wrapped": True,
+        "schema_version": plan.schema_version,
+        "feature": plan.feature,
+        "issue": plan.issue.slug.lower() if plan.issue is not None else None,
         "tasks": [
-            {**task.model_dump(mode="json"), "prerequisites": [reference(ref) for ref in task.prerequisites]}
-            for task in parsed.tasks
+            {
+                "id": task.id,
+                "order": index,
+                "prerequisites": [reference(ref) for ref in task.prerequisites],
+                "requirements": list(task.requirements),
+                "description": task.description,
+                "acceptance": task.acceptance,
+                "expected_evidence": task.expected_evidence,
+            }
+            for index, task in enumerate(plan.tasks)
         ],
     }
 

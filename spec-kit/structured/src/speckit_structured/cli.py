@@ -1,0 +1,273 @@
+"""CLI entrypoint for canonical structured Spec Kit operations."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from .convert import convert_itree_tasks_md
+from .plan import load_plan, parse_plan_json
+from .render import (
+    render_graph_dot,
+    render_graph_mermaid,
+    render_tasks_markdown,
+    render_workstreams_markdown,
+)
+from .store import PostgresWorkflowStore, SqliteWorkflowStore
+
+
+def _local_rack_socket() -> Path | None:
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    candidates = []
+    if runtime:
+        candidates.append(Path(runtime) / "memory-db")
+    candidates.append(Path(f"/run/user/{os.getuid()}/memory-db"))
+    for cand in candidates:
+        if (cand / ".s.PGSQL.5432").exists():
+            return cand
+    return None
+
+
+def _open_store(db_url: str | None) -> SqliteWorkflowStore | PostgresWorkflowStore | None:
+    resolved = db_url or os.environ.get("SPECKIT_DB")
+    if resolved:
+        if resolved.startswith("sqlite:///"):
+            return SqliteWorkflowStore(Path(resolved.removeprefix("sqlite:///")))
+        if resolved.startswith("postgresql://") or resolved.startswith("postgres://") or "dbname=" in resolved:
+            return PostgresWorkflowStore(resolved)
+        raise SystemExit(f"Unsupported --db URL: {resolved}")
+    sock = _local_rack_socket()
+    if sock is not None:
+        return PostgresWorkflowStore(f"host={sock} dbname=memory")
+    return None
+
+
+def _forward_ssh(argv: list[str], stdin_data: str | None = None) -> int:
+    remote_cmd = " ".join(shlex.quote(part) for part in ["speckit", *argv])
+    proc = subprocess.run(
+        ["ssh", "rack", remote_cmd],
+        input=stdin_data,
+        text=True,
+        check=False,
+    )
+    return proc.returncode
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="speckit", description="Structured Spec Kit CLI")
+    parser.add_argument("--db", default=None, help="sqlite:///PATH or postgresql://... (defaults to rack PG)")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_val = sub.add_parser("validate", help="Validate a speckit.plan.v1 JSON file")
+    p_val.add_argument("plan_path")
+
+    p_conv = sub.add_parser("convert", help="Convert legacy itree-task-document:v1 tasks.md to plan.json")
+    p_conv.add_argument("tasks_md")
+    p_conv.add_argument("--feature", required=True)
+    p_conv.add_argument("--workflow", default="owner-sdd")
+    p_conv.add_argument("--out", default=None)
+    p_conv.add_argument("--states-out", default=None)
+
+    p_load = sub.add_parser("load", help="Snapshot plan.json and seed task states in workflow store")
+    p_load.add_argument("plan_path", help="Path to plan.json, or '-' to read JSON from stdin")
+    p_load.add_argument("--repo", required=True)
+    p_load.add_argument("--sha", required=True)
+    p_load.add_argument("--states", default=None, help="Optional initial task states JSON path")
+    p_load.add_argument("--states-json", default=None, help="Optional initial task states JSON string")
+
+    p_ready = sub.add_parser("ready", help="List ready units as JSON")
+    p_ready.add_argument("--repo", default=None)
+    p_ready.add_argument("--feature", default=None)
+
+    p_bind = sub.add_parser("bind", help="Acquire transactional lease on a ready unit")
+    p_bind.add_argument("repo")
+    p_bind.add_argument("feature")
+    p_bind.add_argument("unit_id")
+    p_bind.add_argument("--holder", required=True)
+    p_bind.add_argument("--ttl", type=int, default=3600)
+
+    p_done = sub.add_parser("complete", help="Mark bound unit completed and release lease")
+    p_done.add_argument("run_id")
+    p_done.add_argument("--sha", required=True)
+    p_done.add_argument("--evidence", default="{}")
+
+    p_rel = sub.add_parser("release", help="Release an active unit lease without completing")
+    p_rel.add_argument("run_id")
+
+    p_ver = sub.add_parser("verdict", help="Record a structured review verdict")
+    p_ver.add_argument("run_id")
+    p_ver.add_argument("--subject-sha", required=True)
+    p_ver.add_argument("--model", required=True)
+    p_ver.add_argument("--outcome", required=True, choices=["accepted", "rejected", "needs_changes"])
+    p_ver.add_argument("--report-ref", default="")
+    p_ver.add_argument("--signed-by", default="")
+
+    p_st = sub.add_parser("status", help="Goal-relative feature status summary as JSON")
+    p_st.add_argument("--repo", default=None)
+    p_st.add_argument("--feature", default=None)
+
+    p_ren = sub.add_parser("render", help="One-way human views (tasks, graph, workstreams)")
+    rsub = p_ren.add_subparsers(dest="render_kind", required=True)
+
+    r_tasks = rsub.add_parser("tasks")
+    r_tasks.add_argument("plan_path")
+    r_tasks.add_argument("--repo", default=None)
+
+    r_graph = rsub.add_parser("graph")
+    r_graph.add_argument("plan_path")
+    r_graph.add_argument("--format", dest="fmt", choices=["dot", "mermaid"], default="dot")
+    r_graph.add_argument("--repo", default=None)
+
+    r_ws = rsub.add_parser("workstreams")
+    r_ws.add_argument("--repo", default=None)
+
+    p_states = sub.add_parser("task-states", help="Print task states JSON for a repo/feature")
+    p_states.add_argument("repo")
+    p_states.add_argument("feature")
+
+    return parser
+
+
+def _print_json(data: Any) -> None:
+    print(json.dumps(data, indent=2))
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args = _build_parser().parse_args(raw_argv)
+
+    if args.command == "validate":
+        plan = load_plan(Path(args.plan_path))
+        _print_json(
+            {
+                "valid": True,
+                "feature": plan.feature,
+                "issue": plan.issue,
+                "milestones": len(plan.milestones),
+                "units": len(plan.units),
+                "tasks": len(plan.tasks),
+            }
+        )
+        return 0
+
+    if args.command == "convert":
+        source = Path(args.tasks_md).read_text(encoding="utf-8")
+        plan_dict, initial_states = convert_itree_tasks_md(
+            source, feature=args.feature, workflow=args.workflow
+        )
+        plan_text = json.dumps(plan_dict, indent=2) + "\n"
+        if args.out:
+            Path(args.out).write_text(plan_text, encoding="utf-8")
+        else:
+            print(plan_text, end="")
+        if args.states_out:
+            Path(args.states_out).write_text(
+                json.dumps(initial_states, indent=2) + "\n", encoding="utf-8"
+            )
+        return 0
+
+    store = _open_store(args.db)
+
+    if args.command == "render":
+        if args.render_kind == "workstreams":
+            if store is None:
+                return _forward_ssh(raw_argv)
+            print(render_workstreams_markdown(store.status(repo=args.repo)), end="")
+            return 0
+
+        plan = load_plan(Path(args.plan_path))
+        states: dict[str, dict[str, Any]] = {}
+        if args.repo:
+            if store is not None:
+                states = store.task_states_for(args.repo, plan.feature)
+            else:
+                proc = subprocess.run(
+                    ["ssh", "rack", f"speckit task-states {shlex.quote(args.repo)} {shlex.quote(plan.feature)}"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                states = json.loads(proc.stdout)
+        if args.render_kind == "tasks":
+            print(render_tasks_markdown(plan, states), end="")
+        elif args.fmt == "dot":
+            print(render_graph_dot(plan, states), end="")
+        else:
+            print(render_graph_mermaid(plan, states), end="")
+        return 0
+
+    if store is None:
+        if args.command == "load" and args.plan_path != "-":
+            plan_text = Path(args.plan_path).read_text(encoding="utf-8")
+            fwd = ["load", "-", "--repo", args.repo, "--sha", args.sha]
+            if args.states:
+                fwd.extend(["--states-json", Path(args.states).read_text(encoding="utf-8")])
+            elif args.states_json:
+                fwd.extend(["--states-json", args.states_json])
+            return _forward_ssh(fwd, stdin_data=plan_text)
+        return _forward_ssh(raw_argv)
+
+    if args.command == "load":
+        if args.plan_path == "-":
+            plan = parse_plan_json(sys.stdin.read())
+        else:
+            plan = load_plan(Path(args.plan_path))
+        init_states = None
+        if args.states:
+            init_states = json.loads(Path(args.states).read_text(encoding="utf-8"))
+        elif args.states_json:
+            init_states = json.loads(args.states_json)
+        store.load_plan(args.repo, args.sha, plan, initial_states=init_states)
+        _print_json({"loaded": True, "repo": args.repo, "feature": plan.feature, "sha": args.sha})
+        return 0
+
+    if args.command == "ready":
+        _print_json(store.ready_units(repo=args.repo, feature=args.feature))
+        return 0
+
+    if args.command == "bind":
+        _print_json(
+            store.bind_unit(args.repo, args.feature, args.unit_id, holder=args.holder, ttl_seconds=args.ttl)
+        )
+        return 0
+
+    if args.command == "complete":
+        _print_json(store.complete_run(args.run_id, completed_sha=args.sha, evidence=json.loads(args.evidence)))
+        return 0
+
+    if args.command == "release":
+        _print_json(store.release_run(args.run_id))
+        return 0
+
+    if args.command == "verdict":
+        _print_json(
+            store.record_verdict(
+                args.run_id,
+                subject_sha=args.subject_sha,
+                reviewer_model=args.model,
+                outcome=args.outcome,
+                report_ref=args.report_ref,
+                signed_by=args.signed_by,
+            )
+        )
+        return 0
+
+    if args.command == "status":
+        _print_json(store.status(repo=args.repo, feature=args.feature))
+        return 0
+
+    if args.command == "task-states":
+        _print_json(store.task_states_for(args.repo, args.feature))
+        return 0
+
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
