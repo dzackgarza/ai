@@ -48,10 +48,13 @@ def _open_store(db_url: str | None) -> SqliteWorkflowStore | PostgresWorkflowSto
     return None
 
 
+RACK_SSH = ("ssh", "-o", "ClearAllForwardings=yes", "rack")
+
+
 def _forward_ssh(argv: list[str], stdin_data: str | None = None) -> int:
     remote_cmd = " ".join(shlex.quote(part) for part in ["speckit", *argv])
     proc = subprocess.run(
-        ["ssh", "rack", remote_cmd],
+        [*RACK_SSH, remote_cmd],
         input=stdin_data,
         text=True,
         check=False,
@@ -189,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
                 states = store.task_states_for(args.repo, plan.feature)
             else:
                 proc = subprocess.run(
-                    ["ssh", "rack", f"speckit task-states {shlex.quote(args.repo)} {shlex.quote(plan.feature)}"],
+                    [*RACK_SSH, shlex.join(["speckit", "task-states", args.repo, plan.feature])],
                     capture_output=True,
                     text=True,
                     check=True,
