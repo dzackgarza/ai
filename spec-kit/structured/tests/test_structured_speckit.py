@@ -272,9 +272,12 @@ def test_plan_rejects_cycles_and_unassigned_tasks() -> None:
 def test_one_way_renderers_reflect_live_task_states(tmp_path: Path) -> None:
     _, consumer_dict = _two_feature_plans()
     plan = parse_plan_json(json.dumps(consumer_dict))
-    states = {"T001": {"status": "completed", "completed_sha": "abc1234", "evidence": {}}}
+    evidence = {"resolved": [{"kind": "commit", "sha": "abc1234"}]}
+    states = {"T001": {"status": "completed", "completed_sha": "abc1234", "evidence": evidence}}
 
     md = render_tasks_markdown(plan, states)
+    records = [json.loads(line.partition(" = ")[2]) for line in md.splitlines() if line.startswith("    evidence = ")]
+    assert records == [evidence, {"pending": plan.tasks[1].expected_evidence}]
     assert "GENERATED FROM plan.json" in md
     assert "- [x] T001" in md
     assert "- [ ] T002" in md
