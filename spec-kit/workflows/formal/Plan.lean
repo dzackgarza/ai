@@ -284,11 +284,12 @@ def openTaskIds (repo feature planJson : String) : IO (Option (List String)) := 
 def unitIdForTasks (plan : PlanDocument) (taskIds : List String) : Option String :=
   (plan.units.find? fun u => u.task_ids == taskIds).map (·.id)
 
-def bindUnitInStore (repo feature unitId holder : String) : IO (Option String) := do
+def bindUnitInStore (repo feature unitId holder : String) (binding : Option Json := none) : IO (Option String) := do
   if repo.isEmpty || feature.isEmpty || unitId.isEmpty then return none
   let out ← (IO.Process.output {
     cmd := "speckit",
-    args := #["bind", repo, feature, unitId, "--holder", holder]
+    args := #["bind", repo, feature, unitId, "--holder", holder] ++
+      (match binding with | some record => #["--binding", record.compress] | none => #[])
   }).toBaseIO
   match out with
   | .error _ => return none
@@ -328,6 +329,7 @@ def queryActiveRuns (repo : String) : IO (List Json) := do
               ("feature", .str s!"specs/{fname}"),
               ("unit", (r.getObjVal? "unit_id").toOption.getD .null),
               ("holder", (r.getObjVal? "holder").toOption.getD .null),
+              ("binding", (r.getObjVal? "binding").toOption.getD .null),
               ("status", .str "running"),
               ("state", .str "active"),
               ("source", .str "workflow.runs")

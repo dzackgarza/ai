@@ -2,6 +2,28 @@ from __future__ import annotations
 
 
 
+def test_binding_round_trip_and_expiry(tmp_path: Path) -> None:
+    from speckit_structured.store import RunNotFoundError, WorkflowStoreError
+    provider, _ = _two_feature_plans()
+    plan = parse_plan_json(json.dumps(provider))
+    store = SqliteWorkflowStore(tmp_path / "leases.db")
+    store.load_plan("provider", "aaa1111", plan)
+    unit = store.ready_units()[0]
+    binding = {
+        "unit": unit["unit_id"], "tasks": unit["task_ids"], "paths": unit["paths"],
+        "feature": f"specs/{plan.feature}", "base_sha": "aaa1111",
+    }
+    with pytest.raises(WorkflowStoreError, match="does not match"):
+        store.bind_unit("provider", plan.feature, unit["unit_id"], "worker", binding={**binding, "tasks": []})
+    lease = store.bind_unit("provider", plan.feature, unit["unit_id"], "worker", binding=binding)
+    assert store.status()[0]["active_runs"][0]["binding"] == {**binding, "workflow_run_id": lease["run_id"]}
+    store.release_run(lease["run_id"])
+    stale = store.bind_unit("provider", plan.feature, unit["unit_id"], "worker", ttl_seconds=-1)
+    with pytest.raises(RunNotFoundError):
+        store.complete_run(stale["run_id"], completed_sha="bad")
+    assert store.ready_units() == [unit]
+
+
 def test_shared_issue_resolves_by_task_and_blocks_ambiguous_ids(tmp_path: Path) -> None:
     provider, consumer = _two_feature_plans()
     store = SqliteWorkflowStore(tmp_path / "shared.db")

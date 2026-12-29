@@ -166,9 +166,7 @@ def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := d
     let parts := step.splitOn ":"
     if workflow == "owner-sdd" then
       if parts.contains "await-decomposition" then return
-      let path := (← runDirectory run) / "binding.json"
-      if ← Stage.isFile path then
-        let bound ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+      if let some bound ← Stage.boundRecord run then
         if Reap.has bound "workflow_run_id" then
           inputs := inputs.mergeObj (Json.mkObj [("structured_binding", bound), ("native_run", .str run)])
         let delivered := parts.any Stage.deliveringSteps.contains

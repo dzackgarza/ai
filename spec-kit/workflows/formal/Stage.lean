@@ -1917,7 +1917,18 @@ def observeFree (run : String) (state : Json) : IO Seen := do
 
 def boundRecord (run : String) : IO (Option Json) := do
   let file := runs / run / "binding.json"
-  if ← isFile file then return some (← IO.ofExcept (Json.parse (← IO.FS.readFile file))) else return none
+  if ← isFile file then return some (← IO.ofExcept (Json.parse (← IO.FS.readFile file)))
+  let some slug ← originSlug | return none
+  let leases ← OpenMath.Plan.queryActiveRuns slug
+  let matching := leases.filter fun row => get row "holder" == .str ("speckit-flow:" ++ run)
+  if matching.length > 1 then throw (IO.userError s!"Multiple active leases for run {run}")
+  let some lease := matching.head? | return none
+  let binding := get lease "binding"
+  unless get binding "workflow_run_id" == get lease "run_id" && get binding "feature" == get lease "feature"
+      && get binding "unit" == get lease "unit" do
+    throw (IO.userError s!"Missing or inconsistent stored binding for {run}")
+  settle file (dumps binding ++ "\n")
+  return some binding
 
 def observe (run : String) (state : Json) (delivered : Bool) : IO Seen := do
   let seen ← observeFree run state
@@ -2162,6 +2173,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     keepOwned (← git ["remote", "get-url", "--push", remote]) { claim with feature := some feature, tasks }
   let featureSlug := (feature.splitOn "/").getLastD feature
   let slug := (← originSlug).getD ""
+  let native := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
   let wfRunField ← do
     match ← planJsonAt base feature with
     | none => pure []
@@ -2169,10 +2181,10 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
       let p ← IO.ofExcept (OpenMath.Plan.parseText raw)
       let some unitId := OpenMath.Plan.unitIdForTasks p tasks
         | throw (IO.userError s!"No committed unit matches {tasks} in {feature}")
-      let some rid ← OpenMath.Plan.bindUnitInStore slug featureSlug unitId ("speckit-flow:" ++ run)
+      let some rid ← OpenMath.Plan.bindUnitInStore slug featureSlug unitId ("speckit-flow:" ++ run) (some native)
         | throw (IO.userError s!"Cannot acquire lease for {slug}/{featureSlug}/{unitId}")
       pure [("workflow_run_id", Json.str rid)]
-  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ wfRunField ++ [("base_sha", .str base), ("feature", .str feature)]))
+  let record := native.mergeObj (Json.mkObj wfRunField)
   discard <| performWrites run (return .null) taken.writes { binding := record }
   IO.println (dumps record)
 

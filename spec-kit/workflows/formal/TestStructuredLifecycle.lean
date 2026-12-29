@@ -18,8 +18,15 @@ def main (args : List String) : IO Unit := do
   unless accept == task.acceptance do throw (IO.userError "acceptance")
   let some ready ← Plan.queryReadyUnits repo plan.feature | throw (IO.userError "store")
   unless ready.contains u.task_ids do throw (IO.userError "missing ready unit")
-  let some rid ← Plan.bindUnitInStore repo plan.feature u.id "speckit-flow:fixture" | throw (IO.userError "bind")
+  let binding := Json.mkObj [("unit", .str u.id), ("tasks", toJson u.task_ids), ("paths", toJson u.paths),
+    ("feature", .str ("specs/" ++ plan.feature)), ("base_sha", .str "abcd1111")]
+  let some rid ← Plan.bindUnitInStore repo plan.feature u.id "speckit-flow:fixture" (some binding)
+    | throw (IO.userError "bind")
   let active ← Plan.queryActiveRuns repo
+  let some lease := active.head? | throw (IO.userError "missing lease")
+  let stored ← IO.ofExcept (lease.getObjVal? "binding")
+  unless Stage.unbound stored == Stage.unbound binding && (stored.getObjValAs? String "workflow_run_id").toOption == some rid do
+    throw (IO.userError "binding recovery")
   unless active.any (fun row => (row.getObjValAs? String "run_id").toOption == some rid) do
     throw (IO.userError "active run missing")
   if (← Plan.bindUnitInStore repo plan.feature u.id "other").isSome then throw (IO.userError "duplicate lease")

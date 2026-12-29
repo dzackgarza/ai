@@ -90,6 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bind.add_argument("feature")
     p_bind.add_argument("unit_id")
     p_bind.add_argument("--holder", required=True)
+    p_bind.add_argument("--binding", type=json.loads, help="Native unit binding for cross-host recovery")
     p_bind.add_argument("--ttl", type=int, default=3600)
 
     p_done = sub.add_parser("complete", help="Mark bound unit completed and release lease")
@@ -233,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "bind":
         _print_json(
-            store.bind_unit(args.repo, args.feature, args.unit_id, holder=args.holder, ttl_seconds=args.ttl)
+            store.bind_unit(args.repo, args.feature, args.unit_id, holder=args.holder, ttl_seconds=args.ttl, binding=args.binding)
         )
         return 0
 
