@@ -30,6 +30,26 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") 
   if feature.isEmpty || scope.isEmpty || !(refusable ++ ["owner-sdd", "decompose"]).contains workflow then return
   if !featureNamed feature then refused s!"Invalid owning feature {feature}"
   let cwd ← here
+  if workflow == "owner-sdd" then
+    if let some raw ← shownAt cwd s!"{feature}/plan.json" then
+      let plan ← IO.ofExcept (OpenMath.Plan.parseText raw)
+      let assigned := scope.splitOn ","
+      let some unit := OpenMath.Plan.unitIdForTasks plan assigned
+        | refused s!"{feature}:{scope} is not an exact committed unit"
+      let binding := get inputs "structured_binding"
+      if binding != .null then
+        if get binding "unit" != .str unit || !(← Stage.leaseCurrent (text (get inputs "native_run")) binding) then
+          refused s!"{feature}:{scope} has no matching active lease"
+        return
+      let slug := (← Stage.originSlug).getD ""
+      let some states ← OpenMath.Plan.queryTaskStates slug plan.feature
+        | refused s!"Cannot read task states for {feature}"
+      if assigned.all (fun tid => states.lookup tid == some true) &&
+          (finishingSteps.contains (stepName step) || assigned.all (Reap.names (get inputs "landed")).contains) then return
+      let some ready ← OpenMath.Plan.queryReadyUnits slug plan.feature
+        | refused s!"Cannot read ready units for {feature}"
+      unless ready.contains assigned do refused s!"{feature}:{scope} is not ready"
+      return
   let some committed ← shownAt cwd s!"{feature}/tasks.md"
     | refused s!"{feature} has no committed task list. Reconcile the assigned plan."
   let mut listing := committed
@@ -149,6 +169,8 @@ def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := d
       let path := (← runDirectory run) / "binding.json"
       if ← Stage.isFile path then
         let bound ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+        if Reap.has bound "workflow_run_id" then
+          inputs := inputs.mergeObj (Json.mkObj [("structured_binding", bound), ("native_run", .str run)])
         let delivered := parts.any Stage.deliveringSteps.contains
         inputs := inputs.mergeObj (Json.mkObj [("feature_directory", ← needed bound "feature"),
           ("task_ids", .str (",".intercalate (Reap.names (← needed bound "tasks")))),

@@ -464,10 +464,10 @@ def readyTasks (repository feature : String) (candidate : Option String := none)
   let origin ← IO.Process.output { cmd := "git", args := #["-C", repository, "remote", "get-url", "origin"] }
   let slugStr := if origin.exitCode == 0 then Stage.remoteSlug origin.stdout else ""
   let featureSlug := (feature.splitOn "/").getLastD feature
-  if candidate.isNone && !slugStr.isEmpty then
-    if let some units ← OpenMath.Plan.queryReadyUnits slugStr featureSlug then
-      if !units.isEmpty then
-        return units.map fun ids => ",".intercalate ids
+  if candidate.isNone && (← shownAt repository s!"{feature}/plan.json").isSome then
+    let some units ← OpenMath.Plan.queryReadyUnits slugStr featureSlug
+      | stop s!"Cannot read workflow readiness for {feature}"
+    return units.map fun ids => ",".intercalate ids
   let documents ← match ← (taskDocumentsAt repository feature candidate).toBaseIO with
     | .ok found => pure found
     | .error problem => match invalidOf problem with

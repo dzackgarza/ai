@@ -1,0 +1,29 @@
+import Observe
+open Lean OpenMath
+def main (args : List String) : IO Unit := do
+  let db := (← IO.getEnv "SPECKIT_DB").getD ""
+  unless db.startsWith "sqlite:///" do throw (IO.userError "Use a disposable SQLite database")
+  let path := args.headD ""
+  let raw ← IO.FS.readFile path
+  let plan ← IO.ofExcept (Plan.parseText raw)
+  let repo := "test/structured"
+  let some u := plan.units.head? | throw (IO.userError "no unit")
+  let some tid := u.task_ids.head? | throw (IO.userError "no task")
+  let units ← IO.ofExcept (Stage.units raw)
+  let milestones ← IO.ofExcept (Stage.milestones raw)
+  unless milestones.length == plan.milestones.length do throw (IO.userError "milestones")
+  unless units.length == plan.units.length do throw (IO.userError "membership")
+  let accept ← IO.ofExcept (Observe.acceptanceOf raw tid)
+  let some task := plan.tasks.find? (·.id == tid) | throw (IO.userError "task")
+  unless accept == task.acceptance do throw (IO.userError "acceptance")
+  let some ready ← Plan.queryReadyUnits repo plan.feature | throw (IO.userError "store")
+  unless ready.contains u.task_ids do throw (IO.userError "missing ready unit")
+  let some rid ← Plan.bindUnitInStore repo plan.feature u.id "speckit-flow:fixture" | throw (IO.userError "bind")
+  let active ← Plan.queryActiveRuns repo
+  unless active.any (fun row => (row.getObjValAs? String "run_id").toOption == some rid) do
+    throw (IO.userError "active run missing")
+  if (← Plan.bindUnitInStore repo plan.feature u.id "other").isSome then throw (IO.userError "duplicate lease")
+  Plan.completeRunInStore rid "abcd1234"
+  let some pending ← Plan.openTaskIds repo plan.feature raw | throw (IO.userError "states")
+  if pending.contains tid then throw (IO.userError "completion")
+  IO.println s!"passed {plan.feature}: {units.length} units, {tid} completed"

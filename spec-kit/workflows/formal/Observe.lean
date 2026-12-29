@@ -49,8 +49,8 @@ def kept (path : String) : IO Kept := do
 def features (claim : Claim) : IO (List String) := do
   if let some feature := claim.feature then return [normal feature]
   let lists ← git ["ls-tree", "-r", "--name-only", "HEAD", "--", "specs"]
-  ((lists.splitOn "\n").filter (·.endsWith "/tasks.md")).filterMapM fun path => do
-    let feature := parentOf path
+  let paths := (lists.splitOn "\n").filter fun p => p.endsWith "/plan.json" || p.endsWith "/tasks.md"
+  (unique (paths.map parentOf)).filterMapM fun feature => do
     return if (← derivedIssue "" (some feature)) == some claim.identity then some feature else none
 
 /-- The run says that the file of its feature stays as it is. -/
@@ -235,6 +235,10 @@ theorem follows_reads {expected printed : List String} (ok : follows expected pr
 
 /-- The acceptance of one task in the text of its list. -/
 def acceptanceOf (list task : String) : Except String String := do
+  if (strip list).startsWith "{" then
+    let plan ← OpenMath.Plan.parseText list
+    let some found := plan.tasks.find? (·.id == task) | throw s!"Unknown planned task {task}"
+    return found.acceptance
   let _ :: body := (lines list).dropWhile fun line => (boxed line).all (·.id != task)
     | throw s!"The planned task list does not hold {task}."
   let own := body.takeWhile fun line => (boxed line).isNone
@@ -314,7 +318,7 @@ def corrected (run : String) (state : Json) : IO Json := do
 /-- The task list that planned a bound unit: the committed one, or for a returned unit, which its own commit
 brings, the addition whose hash the binding holds. -/
 def plannedList (binding : Json) : IO String := do
-  let path := text (get binding "feature") ++ "/tasks.md"
+  let path := bindingPlan binding
   let committed ← git ["show", "HEAD:" ++ path]
   if !Reap.has binding "returned" then return committed
   let list := strip (tick (← IO.FS.readFile path) (Reap.names (get binding "tasks")) " ")
@@ -425,7 +429,10 @@ private def fixtureRevision (command : String) : Option Unit := do
 
 /-- A command cannot read the pending unit at `HEAD`: it is examined before its commit. -/
 def early (list : String) : IO (List String) := do
-  let values := (lines list).filterMap fun line => after "acceptance = " (strip line)
+  let values ← if (strip list).startsWith "{" then do
+      let doc ← IO.ofExcept (OpenMath.Plan.parseText list)
+      pure (doc.tasks.map fun t => (Json.str t.acceptance).compress)
+    else pure ((lines list).filterMap fun line => after "acceptance = " (strip line))
   let blocks ← values.mapM fun value => do demands (text (← IO.ofExcept (Json.parse value)))
   return blocks.flatten.flatten.filterMap fun demand =>
     if demand.command.contains "HEAD" && (fixtureRevision demand.command).isNone then some demand.command else none
