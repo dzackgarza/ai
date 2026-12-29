@@ -843,6 +843,9 @@ install-speckit-flow:
     "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows verify "{{ justfile_directory() }}"
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
+    if [ "$(hostname)" = bahamut ] || [ "$(hostname)" = racknerd-dd7c4e1 ]; then
+        "{{ home }}/.local/bin/speckit-flow" check-review-host
+    fi
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
     mkdir -p "$(dirname "$exclude")"
     touch "$exclude"

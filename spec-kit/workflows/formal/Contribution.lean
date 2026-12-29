@@ -153,7 +153,7 @@ def settled (asked : Json) : List Json := ["phase", "repository", "runs", "unit"
 
 /-- The newest filed review of this work, when no commit of the work came after the revision that it read. -/
 def standing (asked : Json) : IO (Option (Json × Json)) := do
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   let runs := (rows (get asked "runs")).map text
   for entry in register.reverse do
     if get entry "form" != .str "request" || settled (get entry "subject") != settled asked then continue
@@ -167,7 +167,7 @@ def standing (asked : Json) : IO (Option (Json × Json)) := do
   return none
 
 def standingDocuments (asked : Json) : IO (Option (Json × Json)) := do
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   let some entry := Clerk.requestOf register asked | return none
   return (Clerk.reviewOf register entry).map ((entry, ·))
 
@@ -187,7 +187,7 @@ def reviewDocuments (run : String) (kind : Documents) : IO Json := do
 
 /-- The verdicts on documents of this phase in the present run. -/
 def verdictsOn (run phase : String) : IO Nat := do
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   return (register.filter fun entry => get entry "form" == .str "request"
     && get (get entry "subject") "phase" == .str phase && (rows (get (get entry "subject") "runs")).contains (.str run)
     && (Clerk.reviewOf register entry).isSome).length

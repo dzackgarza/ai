@@ -61,6 +61,22 @@ class WorkflowReleaseTest(unittest.TestCase):
         self.assertFalse((self.repo / "generated").exists())
         self.assertEqual((self.repo / SHARED).read_text(), "handwritten\n")
 
+    def test_build_configuration_is_a_source_and_still_requires_regeneration(self):
+        config = f"{FORMAL}/lakefile.toml"
+        self.write("justfile", "[private]\ngenerate-workflows:\n    @echo prepared > generated\n")
+        self.write(config, "first\n")
+        manifest = json.loads((self.repo / MANIFEST).read_text())
+        manifest["sources"]["lakefile.toml"] = manifest["sources"]["Author.lean"]
+        self.write(MANIFEST, json.dumps(manifest))
+        self.git("add", "-A")
+        self.git("commit", "-qm", "Record build inputs")
+        self.write(config, "second\n")
+        result = self.check("--prepare")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(config, result.stderr)
+        self.assertTrue((self.repo / "generated").is_file())
+        self.git("diff", "--cached", "--exit-code", "--", MANIFEST, "generated")
+
     def test_a_definition_changed_by_hand_is_refused(self):
         for path in (SOURCE, SHARED, INSTALLED):
             with self.subTest(path=path):

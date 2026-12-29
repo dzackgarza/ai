@@ -423,7 +423,7 @@ def filing (directory : String) (record : Json) : IO Json := do
 def filedVerdict (directory : String) (record : Json) : IO Json := do
   reviewFiles directory record
   let subject := get (← filing directory record) "subject"
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   let some request := Clerk.requestOf register subject
     | refused s!"The register has no review request for this work. File it with flow review obtain {directory}"
   let some review := Clerk.reviewOf register request

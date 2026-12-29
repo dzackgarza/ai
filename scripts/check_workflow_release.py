@@ -50,8 +50,9 @@ def main() -> int:
     if not stale:
         return 0
     print(f"{MANIFEST} records other content for {', '.join(stale)}.", file=sys.stderr)
-    outputs = (names - lean) | {MANIFEST, WORKFLOWS + "breaches.tsv"} | manifest.get("sections", {}).keys()
-    if (sys.argv[1:] == ["--prepare"] and set(stale) <= lean and not changed & outputs
+    inputs = lean | {FORMAL + name for name in ("lakefile.toml", "lean-toolchain", "check.sh", "ordered-model.sh")}
+    outputs = (names - inputs) | {MANIFEST, WORKFLOWS + "breaches.tsv"} | manifest.get("sections", {}).keys()
+    if (sys.argv[1:] == ["--prepare"] and set(stale) <= inputs and not changed & outputs
             and not git("diff", "--name-only") and not git("ls-files", "--others", "--exclude-standard")):
         if subprocess.run(["just", "generate-workflows"]).returncode:
             print("Workflow generation failed. Correct the error before retrying.", file=sys.stderr)

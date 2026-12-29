@@ -95,6 +95,47 @@ class ReviewRegisterTests(unittest.TestCase):
     def entry(self, number, suffix=""):
         return self.place / f"register/entries/{number:06}.json{suffix}"
 
+    def test_laptop_uses_one_remote_clerk_and_checks_its_signature(self):
+        ssh = self.place / "ssh"
+        ssh.write_text("""#!/usr/bin/env python3
+import os, pathlib, sys
+place = pathlib.Path(os.environ["CLERK_FIXTURE"])
+assert sys.argv[1:6] == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "rack"]
+command = sys.argv[6:]
+if command == ["sh", "-s"]:
+    checks = sys.stdin.read()
+    assert "sudo -n -l -u clerk /usr/local/bin/clerk request" in checks
+    assert "sudo -n -l -u agent-reviewer /usr/local/bin/review-request 1" in checks
+elif command == ["python3", "-"]:
+    source = sys.stdin.read().replace("/var/lib/clerk/entries", str(place / "register/entries"))
+    os.execl(sys.executable, sys.executable, "-c", source)
+elif command == ["sudo", "-n", "-u", "clerk", "/usr/local/bin/clerk", "request"]:
+    binary = os.environ["TEST_FLOW"]
+    os.execl(binary, binary, "fixture", "worker", "request")
+elif command == ["sudo", "-n", "-u", "agent-reviewer", "/usr/local/bin/review-request", "1"]:
+    os.execl(place / "reviewer", "reviewer", "1")
+else:
+    sys.exit(str(command))
+""")
+        ssh.chmod(0o755)
+        clerk_fixture.answer(self.place, answer=ALIGNED)
+        env = dict(os.environ, PATH=f"{self.place}:{os.environ['PATH']}",
+                   CLERK_FIXTURE=str(self.place), TEST_FLOW=str(clerk_fixture.BINARY))
+
+        def client():
+            return subprocess.run(
+                [clerk_fixture.BINARY, "laptop"], env=env, capture_output=True, text=True,
+                input=json.dumps({"subject": self.subject(), "files": {}}), timeout=15,
+            )
+
+        result = client()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([e["form"] for e in clerk_fixture.entries(self.place)], ["request", "review", "review"])
+        self.entry(3, ".asc").write_text("invalid")
+        self.refused(client(), "signature")
+        ssh.write_text("#!/bin/sh\nexit 255\n")
+        self.refused(client(), "status 255")
+
     def test_a_request_is_filed_once_and_takes_one_review_from_each_of_two_models(self):
         self.filed(self.request(), 1)
         self.filed(self.request(), 1)
