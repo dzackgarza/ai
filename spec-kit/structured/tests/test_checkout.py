@@ -1,0 +1,104 @@
+"""Recovery uses only Git and the current checkout."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from speckit_structured.checkout import next_work
+from speckit_structured.convert import convert_itree_tasks_md
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+@pytest.fixture
+def checkout(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git("init", "-q")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "fixture@example.invalid")
+    git("config", "core.hooksPath", "/dev/null")
+    git("config", "commit.gpgsign", "false")
+    for name in ("001-first", "002-second"):
+        p = Path("specs") / name
+        p.mkdir(parents=True)
+        plan, _ = convert_itree_tasks_md("# Example\n- [ ] T001 Write\n- [ ] T002 Check\n", feature=name)
+        plan["units"][0]["paths"] = [name + ".py"]
+        plan["tasks"][1]["prerequisites"] = ["T001"]
+        (p / "plan.json").write_text(json.dumps(plan))
+    git("add", "specs")
+    git("commit", "-qm", "Define work")
+
+
+def test_fresh_checkout_and_uncommitted_work(checkout):
+    path = Path("001-first.py")
+    path.write_text("pass\n")
+    git("add", str(path))
+    path.write_text("value = 1\n")
+    work = next_work()
+    assert work["changes"] == ["AM 001-first.py"]
+    assert work["features"][0]["inspect"][0]["edits"] == [str(path)]
+    assert work["features"][0]["inspect"][0]["contract"][0]["description"] == "Write"
+    assert work["features"][0]["blocked"] == {"U02": ["T001"]}
+    assert not Path(".specify").exists()
+
+
+def test_generated_view_is_not_work_or_evidence(checkout):
+    path = Path("specs/001-first/tasks.md")
+    path.write_text("- [x] T001 Write\n")
+    result = next_work("specs/001-first")
+    assert result["unmatched_paths"] == [str(path)]
+    assert result["features"][0]["task_commits"] == {}
+    assert result["features"][0]["inspect"][0]["edits"] == []
+
+
+def test_migration_preserves_historical_git_evidence(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git("init", "-q")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "fixture@example.invalid")
+    git("config", "core.hooksPath", "/dev/null")
+    git("config", "commit.gpgsign", "false")
+    feature = Path("specs/001-first")
+    feature.mkdir(parents=True)
+    original = "# Work\n- [x] T001 Write\n- [ ] T002 Test\n"
+    (feature / "tasks.md").write_text(original)
+    git("add", "specs")
+    git("commit", "-qm", "Existing work")
+    before = git("rev-parse", "HEAD")
+    plan, _ = convert_itree_tasks_md(original, feature=feature.name)
+    (feature / "plan.json").write_text(json.dumps(plan))
+    (feature / "tasks.md").write_text("<!-- GENERATED -->\n- [x] T002 Test\n")
+    git("add", "specs")
+    git("commit", "-qm", "Convert")
+    assert next_work()["features"][0]["task_commits"] == {"T001": before}
+
+
+def test_feature_scoping_and_revert(checkout):
+    trailers = "Spec-Kit-Tasks: T001\nSpec-Kit-Step: git-commit-execute"
+    git("commit", "--allow-empty", "-qm", "Ambiguous\n\n" + trailers)
+    unknown = git("rev-parse", "HEAD")
+    git("commit", "--allow-empty", "-qm", "Done\n\n" + trailers + "\nSpec-Kit-Feature: specs/001-first")
+    landed = git("rev-parse", "HEAD")
+    work = next_work()
+    assert work["unassigned_commits"] == [unknown]
+    assert work["features"][0]["task_commits"] == {"T001": landed}
+    assert work["features"][0]["ready"] == ["U02"]
+    assert work["features"][1]["ready"] == ["U01"]
+    git("commit", "--allow-empty", "-qm", "Revert\n\nThis reverts commit " + landed + ".")
+    assert next_work("specs/001-first")["features"][0]["ready"] == ["U01"]
+
+
+def test_changed_requirement_reopens_task(checkout):
+    git("commit", "--allow-empty", "-qm", "Done\n\nSpec-Kit-Tasks: T001\nSpec-Kit-Step: git-commit-execute\nSpec-Kit-Feature: specs/001-first")
+    path = Path("specs/001-first/plan.json")
+    plan = json.loads(path.read_text())
+    plan["tasks"][0]["acceptance"] = "Different proof"
+    path.write_text(json.dumps(plan))
+    with pytest.raises(ValueError, match="plan diff"):
+        next_work()
+    git("commit", "-qam", "Revise requirement")
+    assert next_work()["features"][0]["ready"] == ["U01"]
