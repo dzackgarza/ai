@@ -62,9 +62,16 @@ def checkpoint(name: str, source: str | dict) -> Reading:
         completed = set(source["completed"])
         states = {tid: {"status": "completed"} for tid in completed}
         if '    evidence = {"resolved":' in source["source"]:
+            root = Path(".")
+            match Path(name).parts:
+                case (repo, "specs", _, "tasks.md"):
+                    if not re.fullmatch(r"[\w.-]+", repo) or repo == ".." or not (Path(repo) / ".git").exists():
+                        raise PlanValidationError(f"{name}: missing owning checkout")
+                    root = Path(repo)
+
             def git(*args: str) -> str:
                 """Read imported receipts from Git, never from the generated view."""
-                return subprocess.check_output(["git", *args], text=True, errors="surrogateescape")
+                return subprocess.check_output(["git", *args], cwd=root, text=True, errors="surrogateescape")
 
             original = original_checklist(git, f"specs/{feature}", "HEAD")
             if original:
