@@ -506,6 +506,11 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 children.clear()
                 continue
             if path == scratch:
+                for name in children.copy():
+                    if re.fullmatch(r"(?:tmp|qc-)[a-z0-9_]{8}", name):
+                        root = path / name
+                        if root.lstat().st_mtime >= cutoff or protected(root):
+                            children.remove(name)
                 continue
             marker = path / ".git"
             bare = ".git" not in children and "HEAD" in files and "objects" in children and "refs" in children
@@ -550,15 +555,30 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 with operation(folder):
                     if not folder.is_dir() or folder.resolve() != folder or not repository(repo):
                         continue
+                    candidates = []
                     for entry in folder.iterdir():
-                        if entry.is_symlink() or entry.stat().st_mtime >= cutoff or not disposable_entry(entry):
+                        info = entry.lstat()
+                        if (info.st_uid != uid or info.st_dev != home.stat().st_dev or info.st_mtime >= cutoff
+                                or entry.is_symlink() or not disposable_entry(entry) or protected(entry)):
                             continue
                         relative = entry.relative_to(repo)
                         git = ["git", "--literal-pathspecs", "-C", repo]
                         if subprocess.check_output([*git, "ls-files", "--", relative]):
                             continue
                         if subprocess.run(["git", "-C", repo, "check-ignore", "-q", "--", relative]).returncode == 0:
+                            candidates.append((entry, info))
+                    if not candidates:
+                        continue
+                    used = subprocess.run(["lsof", "-t", "+D", folder], capture_output=True)
+                    if used.returncode != 1 or used.stdout or used.stderr:
+                        for entry, _ in candidates:
                             discard(entry)
+                        continue
+                    for offset in range(0, len(candidates), 100):
+                        unchanged = [entry for entry, info in candidates[offset:offset + 100]
+                                     if entry.lstat().st_ctime_ns == info.st_ctime_ns and disposable_entry(entry)]
+                        if unchanged:
+                            subprocess.run(["trash", "--trash-dir", disposable, "--", *unchanged], check=True)
         with operation("home Trash"):
             reclaim_home_trash(repos)
     for repo in sorted(repos):

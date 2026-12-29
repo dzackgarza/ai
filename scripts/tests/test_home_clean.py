@@ -146,9 +146,11 @@ class SageCleanupTest(unittest.TestCase):
             subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
             pending = scratch / "other-home/.clean-abcdefgh/files/pending"
             subprocess.run(["git", "init", "-q", "--bare", pending], check=True)
+            fixture = scratch / "tmpabcdefgh/tmp/fixture"
+            subprocess.run(["git", "init", "-q", fixture], check=True)
             review = scratch / "pr-review-finished"
             review.mkdir()
-            for tree in (stale, recent, locked, pytest, standalone, bare, review, pending):
+            for tree in (stale, recent, locked, pytest, standalone, bare, review, pending, fixture):
                 for path in (*tree.rglob("*"), tree):
                     os.utime(path, (old, old))
             os.utime(recent / "untracked", None)
@@ -156,6 +158,7 @@ class SageCleanupTest(unittest.TestCase):
             result = subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"],
                                     env=env, check=True, capture_output=True, text=True)
             self.assertTrue(pending.exists())
+            self.assertTrue((fixture / ".git").exists())
             self.assertFalse(review.exists())
             self.assertIn(f"Kept {locked} (Git worktree locked)", result.stdout)
             self.assertNotIn("Linked checkout:", result.stdout)
