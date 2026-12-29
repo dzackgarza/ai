@@ -94,6 +94,7 @@ software assignments; they do not create a second mathematical workflow.
    - Phase 0: Generate research.md (resolve all NEEDS CLARIFICATION)
    - Phase 1: Generate data-model.md, contracts/, quickstart.md
    - Re-evaluate Constitution Check post-design
+   - Before deriving tasks, apply [Milestones and budgets](../../../spec-kit/workflows/README.md#milestones-and-budgets). Identify each complete behavior or mathematical result and the example a person can inspect. Decide which parts belong together by testing what that example requires.
    - Finish the planning of every repository of the owner that the work needs: write the interface, specification and milestone in the repository that owns them and link to them. Leave no decision and no planning task for implementation. Assign what does not fit this version to a later one (runbook, Constitution defaults, *Complete planning* and *Versions and milestones*)
 
 ## Mandatory Post-Execution Hooks

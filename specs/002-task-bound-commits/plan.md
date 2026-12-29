@@ -4,18 +4,16 @@
 
 ## Summary
 
-Units 1 to 3 (T001-T004) landed the binding, the commit check and the agent's own commits. This plan adds the planning revision of FR-017 (dzackgarza/ai#205) as milestone v1.1, ahead of the enrollment of FR-008 (v1.2) and the headless delivery of FR-009 (v1.3). The task list moves to the itree v1 form with milestones and budgets (FR-011, FR-016), because it is planned again; the landed units keep their boxes and become milestone v1.0.
+Units 1 to 3 (T001-T004) landed the binding, commit check and agent-owned commits. The remaining work is one delivery. A worker resumes after an accepted planning revision, lands its commissioned units on main and can deliver on a host without the desktop app. T005 and T006 are acceptance of that complete workflow. The task list uses itree v1 with budgets and preserves the landed units.
 
 ## Milestones
 
 | Milestone | Units (budget) | Deliverable | Inspect | Acceptance |
 | --- | --- | --- | --- | --- |
-| v1.0, landed | T001 (1h); T002, T003 (4h); T004 (2h) | A unit commit holds only its bound unit's listed files, and the agent's own commit and push pass the hook; FR-006, FR-011 to FR-016 and the sections Push-check correction and Conflict-record refresh landed through other runs with their own cases | `just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits` prints `OK`; `git show --stat e2167aab d7789137 ee3ca389` shows one unit per commit | `just _accept-002 v1.0` |
-| v1.1 | T007 (2h), T008 (4h), T009 (2h) | An `owner-sdd` run whose bound task the planner replaced continues from the planner's landed revision with no commit and no checked box | `just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_releases_a_bound_unit_the_planner_replaced` prints `OK`, and before it the case prints the `unit_released` line of the run's `log.jsonl` and the output of `speckit-flow next` after `converged`, which names `audit-contribution`; a person reads both | `just _accept-002 v1.1` |
-| v1.2 | T005 (1h) | `just install` enrolls `~/ai`, and two units of one real assignment landed as two native commits | `grep -n 'git config speckit.nativeGit true' justfile` shows the line in the `install` recipe; the comment on #50 lists the SHAs of T007 and T008 of run 930872a4, their disjoint diffs and the remote readback | `just _accept-002 v1.2` |
-| v1.3 | T006 (1h) | chat-on-steroids delivers from a host with no installed app, and the push gate checks without installing | the comment on #50 names the SHAs of [chat-on-steroids milestone v1.1](https://github.com/dzackgarza/chat-on-steroids/blob/main/specs/016-install-without-app/tasks.md); in a fresh container with chat-on-steroids at `main`, `just install; echo $?` prints `No installed chat-on-steroids on this host: nothing to upgrade.` and `0` (the Inspect of that milestone) | `just _accept-002 v1.3` |
+| v1.0, landed | T001 (1h); T002, T003 (4h); T004 (2h) | A coordinator assigns two units and sees only their declared files land in distinct commits while unrelated changes stay outside them; FR-006, FR-011 to FR-016 and the sections Push-check correction and Conflict-record refresh landed through other runs with their own cases | `just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits` prints `OK`; `git show --stat e2167aab d7789137 ee3ca389` shows one unit per commit | `just _accept-002 v1.0` |
+| v1.1 | T007 (2h), T008 (4h), T009 (2h), T005 (1h), T006 (1h) | A commissioned assignment survives a planning revision, lands distinct native commits and reaches a headless host | Read the unit_released event and next ready unit, inspect the two disjoint remote commits of run 930872a4, and follow the chat-on-steroids delivery result on a fresh host without the app | `just _accept-002 v1.1-delivery` |
 
-The sums are 7h, 8h, 1h and 1h, under 48h. T008 holds the two Lean modules of the release: `Stage.releaseUnit` (about 80 lines of checks that call `git`), its call in `SpeckitMain` and the commit-step branch; T009 holds the brief and the runbook, so T008 fits 4h.
+The milestone budgets are 7h and 10h, under 48h. T008 holds the two Lean modules of the release: `Stage.releaseUnit`, its call in `SpeckitMain` and the commit-step branch. T009 holds the brief and runbook. The task-level checks for T005 and T006 remain separate. The milestone check runs their evidence together with the planning-revision cases when the last unit lands.
 
 ## Acceptance recipes
 
@@ -28,14 +26,14 @@ The tasks checkpoint adds, with `tasks.md`, the private recipe `_accept-002 TARG
 | `T009` | `just check-workflow-definitions`; `grep -c 'planning revision'` of README.md is at least 3 and `grep -c 'fresh allocator binding'` of README.md is 0; then `v1.1` |
 | `v1.0` | `test_two_units_land_as_two_bound_commits` (the landed milestone; not run again at a push) |
 | `v1.1` | the three FR-017 cases; the first prints the `unit_released` event and the `speckit-flow next` output that its Inspect reads |
-| `T005`, `v1.2` | the `install` recipe holds `git config speckit.nativeGit true`; the two commits on `origin/main` whose messages carry `Spec-Kit-Run: 930872a4` and `Spec-Kit-Tasks: T007`, and `Spec-Kit-Run: 930872a4` and `Spec-Kit-Tasks: T008`, exist; with `specs/002-task-bound-commits/tasks.md` and `records/timing/**` left out, each commit's paths of `git diff-tree` match its own unit's `Paths:` and the two path sets are disjoint; and `git merge-base --is-ancestor` of the second SHA and `origin/main` exits 0 |
-| `T006`, `v1.3` | in the mirror of chat-on-steroids under `SPECKIT_MIRRORS`, `specs/016-install-without-app/tasks.md` on `main` has T001 and T002 checked |
+| `T005` | the `install` recipe holds `git config speckit.nativeGit true`; the two commits on `origin/main` whose messages carry `Spec-Kit-Run: 930872a4` and `Spec-Kit-Tasks: T007`, and `Spec-Kit-Run: 930872a4` and `Spec-Kit-Tasks: T008`, exist; with `specs/002-task-bound-commits/tasks.md` and `records/timing/**` left out, each commit's paths of `git diff-tree` match its own unit's `Paths:` and the two path sets are disjoint; and `git merge-base --is-ancestor` of the second SHA and `origin/main` exits 0 |
+| `T006` | in the mirror of chat-on-steroids under `SPECKIT_MIRRORS`, `specs/016-install-without-app/tasks.md` on `main` has T001 and T002 checked |
 
 T006 has the prerequisite `dzackgarza/chat-on-steroids#7:T002`, which is met when that box is checked on chat-on-steroids `main`.
 
 ## Scope of run 930872a4
 
-Run 930872a4 (dzackgarza/ai#205), the successor of the failed run e04091c3, executes milestone v1.1: T007, T008 and T009. Its worker submits `executed` when T009 lands. T005 (milestone v1.2) and T006 (milestone v1.3) are the work of #50 and run later in an `owner-sdd` run started with `specs/002-task-bound-commits:T005` and then `specs/002-task-bound-commits:T006`.
+Run 930872a4 (dzackgarza/ai#205), the successor of failed run e04091c3, executes T007, T008 and T009, then its worker submits `executed`. T005 and T006 belong to the same v1.1 outcome and run later under #50 with their recorded assignments. Completion of the first run alone does not meet the milestone acceptance.
 
 ## Delivery evidence
 

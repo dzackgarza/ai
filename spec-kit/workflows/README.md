@@ -215,7 +215,36 @@ Convert old lists during planning. Check the actual dependencies with the
 
 #### Milestones and budgets
 
-A new task list states its milestones. Each `## Milestone <version>.<n>:
+Start from the specification. Before listing tasks, describe what a particular
+person can do or establish at each milestone. Give a concrete input, the
+observable result and a way to distinguish a wrong answer. Work backwards
+from that demonstration to the required implementation, proofs, independent
+tests, integration and acceptance. Keep shared preparation with its first use.
+
+Review each boundary in both directions. If the earlier result needs the
+next section before someone can use it, join them. If removing a body of
+work leaves the promised result intact, find the separate outcome it serves.
+Apply this to every item in a catalogue. For example, an example of a group
+action cannot establish a claim about a generating function. Give each its
+own mathematical question and check, even when both use the same backend.
+
+Three or fewer tasks call for a fresh reading of the specification, adjacent
+results and actual task contents. Would the person still ask for this release
+if one author did all the work and every check ran locally? Rebuild the
+boundary if the reason disappears. A count cannot answer that question.
+Keep a small complete result when its independent use is clear. Never split
+work or add chores to raise the count.
+
+Keep the original evidence, completed tasks and acceptance checks. Trace
+each dependency to the task that supplies it. An independent author can
+seal expectations at a held commit before implementation. A receiving
+repository can verify that exact input without publishing an incomplete
+feature. Keep role changes, handoffs and focused feedback inside the work.
+Reserve broad checks and CI for the completed result. If a result exceeds
+its budget, identify a narrower usable case and specify the remaining
+cases. Sum hours to forecast a version or project, without capping either.
+
+Record these decisions in `plan.json`. Each rendered `## Milestone <version>.<n>:
 <result>` heading has three lines before its units:
 
 | Line | Content |
@@ -385,7 +414,7 @@ not yet landed declare. It lands a file that no unit declares with a
 `Spec-Kit-Undeclared:` trailer. `tasks.md` must equal `HEAD` with the bound
 boxes checked, or `HEAD` plus the bound unit's section. The commit carries
 `Spec-Kit-Tasks:` and appends the unit, its tasks and its SHA to `units.jsonl`.
-When the unit completes its milestone, or the run's assignment ends, the graph
+When the unit completes its milestone, the graph
 pushes. Otherwise the push step reports the milestone and the units that it
 waits for, and pushes nothing to main. A finished unit must not depend on one
 checkout, because a container can disappear before the milestone ends. So the

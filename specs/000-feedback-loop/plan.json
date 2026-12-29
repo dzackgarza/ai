@@ -7,18 +7,26 @@
   "requirements": [],
   "milestones": [
     {
-      "id": "v1.0",
-      "title": "Tasks for shared feedback timing completion",
-      "deliverable": "Tasks for shared feedback timing completion",
-      "inspect": "see plan.md",
-      "acceptance_cmd": "just test",
-      "budget_hours": 12
+      "id": "v1.1",
+      "title": "Recover finalized timing records from a native Git checkpoint",
+      "deliverable": "A fresh checkout contains the complete timing history through its evidence cut, including ignored files.",
+      "inspect": "plan.md#acceptance-by-unit, timing history and recorded revisions",
+      "acceptance_cmd": "Run the native Git publication tests, check ignored records and compare the published tree with the finalized record set.",
+      "budget_hours": 7
+    },
+    {
+      "id": "v1.2",
+      "title": "Trace actual feedback work from invocation to its recorded inputs",
+      "deliverable": "The shared reader shows source and input context for real feedback runs across profiles, including interrupted and nested work.",
+      "inspect": "plan.md#acceptance-by-unit, timing history and recorded revisions",
+      "acceptance_cmd": "Replay T002 and T003 from a fresh checkout against the two QC releases and verify the recorded revision and coverage of each consumer.",
+      "budget_hours": 11
     }
   ],
   "units": [
     {
       "id": "U01",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.1",
       "paths": [
         "spec-kit/workflows/README.md",
         "specs/000-feedback-loop/spec.md"
@@ -31,7 +39,7 @@
     },
     {
       "id": "U02",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.1",
       "paths": [
         "(none in this repository)"
       ],
@@ -43,7 +51,7 @@
     },
     {
       "id": "U09",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.1",
       "paths": [
         "spec-kit/workflows/README.md",
         "specs/000-feedback-loop/spec.md",
@@ -58,7 +66,7 @@
     },
     {
       "id": "U10",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.1",
       "paths": [
         "specs/000-feedback-loop/spec.md",
         "specs/000-feedback-loop/plan.md",
@@ -72,7 +80,7 @@
     },
     {
       "id": "U04",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.1",
       "paths": [
         "spec-kit/workflows/git-stage.py",
         "spec-kit/workflows/README.md",
@@ -90,7 +98,7 @@
     },
     {
       "id": "U11",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.1",
       "paths": [
         "spec-kit/workflows/test_native_timing_publication.py",
         "scripts/tests/test_native_push_without_outgoing.py",
@@ -107,7 +115,7 @@
     },
     {
       "id": "U12",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.1",
       "paths": [
         "specs/000-feedback-loop/debt.md"
       ],
@@ -119,7 +127,7 @@
     },
     {
       "id": "U03",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.2",
       "paths": [
         "(none in this repository)"
       ],
@@ -131,7 +139,7 @@
     },
     {
       "id": "U05",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.2",
       "paths": [
         "(none in this repository)"
       ],
@@ -143,7 +151,7 @@
     },
     {
       "id": "U06",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.2",
       "paths": [
         "(none in this repository)"
       ],
@@ -155,7 +163,7 @@
     },
     {
       "id": "U07",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.2",
       "paths": [
         "justfile",
         ":(glob)scripts/**",
@@ -164,7 +172,7 @@
         "spec-kit/workflows/README.md",
         ":(glob)records/timing/**"
       ],
-      "budget_hours": 1,
+      "budget_hours": 4,
       "agent_class": "standard",
       "task_ids": [
         "T002"
@@ -172,12 +180,12 @@
     },
     {
       "id": "U08",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.2",
       "paths": [
         ":(glob)records/timing/**",
         "specs/000-feedback-loop/spec.md"
       ],
-      "budget_hours": 1,
+      "budget_hours": 4,
       "agent_class": "standard",
       "task_ids": [
         "T003"
@@ -187,7 +195,7 @@
   "tasks": [
     {
       "id": "T001",
-      "description": "[US4] Publish the complete shared timing contract in the existing *Timing history* guidance of `spec-kit/workflows/README.md` and this feature's spec, retaining every test, build, setup, fixture, construction and nested computation. Specify actual run/parent/child identities, revision and dirty input state, environment/tool versions, actual per-child relevant operation/input identity and selected environment name/presence/fingerprints, distinguishing unset from empty and excluding raw selected and unselected environment values captured by observation from persisted records, evidence attachments and diagnostics including parse failures; source-observed duration with stated endpoint meanings, native result and interruption; preserve each focused/CI caller's own launch, output, native result and cancellation policy, with no focused timeout or cleanup imposed on CI; retain original initial-launch exception class/errno/filename and its caller's existing handling separately from observer failure and genuine target exit; require the same released reader and single sink to retain legitimately continuing descendant capture beyond original caller return, without joining drainage or adding cancellation, until actual later terminals/capture closure; distinguish that pending history from observation loss; the existing positional reader must expose two ordinary local runs before publication together with retained published history, without rerun/manual archive/forced publication and without duplicate run/event identities across stores or cuts; distinguish pending live capture, completed capture and actual interruption; tracked `records/timing/` with ordinary authorized publication and a declared evidence cut; existing pending stores and CI transfer; no autonomous commits, archive service, synthetic timings or new performance threshold. Give the coordinator the exact contract revision, complete acceptance, [ai-review-ci feature000 T001\u2013T012][qc-tasks] receiving IDs and this feature's T004 as the native-Git publisher; after this producer task is complete, the coordinator dispatches a separate QC implementer. Its T002 publishes the complete common recorder/context/reader/publication base independently of profile adapters. Complete QC T011 publishes the shared native descendant observer after T002. After published QC T002/T011 and CAS T172, QC T012 and Cargo T001\u2013T004 form one complete cross-owner qualification unit with separate implementers. Install required shared live ingress, native test-support hooks and producer sources before their first affected invocation; complete each task only after its full original acceptance and the complete joint native matrix pass. QC T012 retains the existing focused owner's prepared native-libtest execution and validation-only modes: exact prepared executable/selector/native-result qualification and complete first-use native test/fixture/nested observations, with validation-only checking captured reports rather than substituting for live measurements, retaining native duration meanings, dispatch versus body-start distinction and unfinished work without invented duration. Cargo T005 follows the complete joint qualification and supplies the producer consumed by QC T005; full QC T010 includes T012. The separate [Lean source owner][native-tasks] consumes the actual QC T002/T011 releases at its supported non-Lake T001 bootstrap; its T011 then completes the maintained reserved-tag policy source before coupled T002\u2013T005. T005 retains full FR009 acceptance through that complete source; T006 qualifies the final source and each ON root's native dependency layout before T007 publication to QC T006. T007 consumes that exact qualified native Linux stage2 and existing install/archive route, verifies the source tag and downloaded archive, and preserves no-replacement release identities without requiring a repository-wide immutable-release setting; the stock multi-platform/Cargo tag matrix is not an initial-core prerequisite. Complete suite and fresh-client qualification remain mandatory. After T007 and CAS T172, complete native T009 qualifies/releases4.32 before complete T010 qualifies/releases4.36; both feed retained full T008 with the entire historical matrix. T009 precedes Notebook001 T003; T010 precedes Notebook001 T004 then T012/T014. Every Lake/TOML/focused invocation waits for its actual complete producer. QC T009 is the complete shared publication/current-core capability after T001/T002/T003/T006/T008, required before first core feedback; in a repository with `speckit.nativeGit` its publication is this feature's T004, which T006 routes to QC T009 and the core adopters; its T010 retains every remaining profile and complete matrix acceptance. Completion: all existing statements in this repository agree on the required behavior, the exact QC receiving work is ready for separate allocation from this completed contract, and T005\u2013T008 route the remaining receiving work; no recorder implementation is claimed yet. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
+      "description": "[US4] Publish the complete shared timing contract in the existing *Timing history* guidance of `spec-kit/workflows/README.md` and this feature's spec, retaining every test, build, setup, fixture, construction and nested computation. Specify actual run/parent/child identities, revision and dirty input state, environment/tool versions, actual per-child relevant operation/input identity and selected environment name/presence/fingerprints, distinguishing unset from empty and excluding raw selected and unselected environment values captured by observation from persisted records, evidence attachments and diagnostics including parse failures; source-observed duration with stated endpoint meanings, native result and interruption; preserve each focused/CI caller's own launch, output, native result and cancellation policy, with no focused timeout or cleanup imposed on CI; retain original initial-launch exception class/errno/filename and its caller's existing handling separately from observer failure and genuine target exit; require the same released reader and single sink to retain legitimately continuing descendant capture beyond original caller return, without joining drainage or adding cancellation, until actual later terminals/capture closure; distinguish that pending history from observation loss; the existing positional reader must expose two ordinary local runs before publication together with retained published history, without rerun/manual archive/forced publication and without duplicate run/event identities across stores or cuts; distinguish pending live capture, completed capture and actual interruption; tracked `records/timing/` with ordinary authorized publication and a declared evidence cut; existing pending stores and CI transfer; no autonomous commits, archive service, synthetic timings or new performance threshold. Give the coordinator the exact contract revision, complete acceptance, [ai-review-ci feature000 T001–T012][qc-tasks] receiving IDs and this feature's T004 as the native-Git publisher; after this producer task is complete, the coordinator dispatches a separate QC implementer. Its T002 publishes the complete common recorder/context/reader/publication base independently of profile adapters. Complete QC T011 publishes the shared native descendant observer after T002. After published QC T002/T011 and CAS T172, QC T012 and Cargo T001–T004 form one complete cross-owner qualification unit with separate implementers. Install required shared live ingress, native test-support hooks and producer sources before their first affected invocation; complete each task only after its full original acceptance and the complete joint native matrix pass. QC T012 retains the existing focused owner's prepared native-libtest execution and validation-only modes: exact prepared executable/selector/native-result qualification and complete first-use native test/fixture/nested observations, with validation-only checking captured reports rather than substituting for live measurements, retaining native duration meanings, dispatch versus body-start distinction and unfinished work without invented duration. Cargo T005 follows the complete joint qualification and supplies the producer consumed by QC T005; full QC T010 includes T012. The separate [Lean source owner][native-tasks] consumes the actual QC T002/T011 releases at its supported non-Lake T001 bootstrap; its T011 then completes the maintained reserved-tag policy source before coupled T002–T005. T005 retains full FR009 acceptance through that complete source; T006 qualifies the final source and each ON root's native dependency layout before T007 publication to QC T006. T007 consumes that exact qualified native Linux stage2 and existing install/archive route, verifies the source tag and downloaded archive, and preserves no-replacement release identities without requiring a repository-wide immutable-release setting; the stock multi-platform/Cargo tag matrix is not an initial-core prerequisite. Complete suite and fresh-client qualification remain mandatory. After T007 and CAS T172, complete native T009 qualifies/releases4.32 before complete T010 qualifies/releases4.36; both feed retained full T008 with the entire historical matrix. T009 precedes Notebook001 T003; T010 precedes Notebook001 T004 then T012/T014. Every Lake/TOML/focused invocation waits for its actual complete producer. QC T009 is the complete shared publication/current-core capability after T001/T002/T003/T006/T008, required before first core feedback; in a repository with `speckit.nativeGit` its publication is this feature's T004, which T006 routes to QC T009 and the core adopters; its T010 retains every remaining profile and complete matrix acceptance. Completion: all existing statements in this repository agree on the required behavior, the exact QC receiving work is ready for separate allocation from this completed contract, and T005–T008 route the remaining receiving work; no recorder implementation is claimed yet. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
       "prerequisites": [],
       "requirements": [],
       "acceptance": "The complete requirement in the description and the stated acceptance of its unit.",
@@ -195,7 +203,7 @@
     },
     {
       "id": "T005",
-      "description": "[US4] Route [ai-review-ci feature000 T001\u2013T002][qc-tasks] ([ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573)) from T001's contract revision to its separate implementer. Accepted on the delivered result: the ai-review-ci main revision at which QC feature000 Unit 1 (T001, T002) is recorded complete in its tasks.md, publishing the T002 recorder, record finalization and positional reader; that revision is this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
+      "description": "[US4] Route [ai-review-ci feature000 T001–T002][qc-tasks] ([ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573)) from T001's contract revision to its separate implementer. Accepted on the delivered result: the ai-review-ci main revision at which QC feature000 Unit 1 (T001, T002) is recorded complete in its tasks.md, publishing the T002 recorder, record finalization and positional reader; that revision is this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
       "prerequisites": [
         "T001"
       ],
@@ -261,18 +269,22 @@
         "T001"
       ],
       "requirements": [],
-      "acceptance": "The complete requirement in the description and the stated acceptance of its unit.",
+      "acceptance": "On each receiving owner's main, QC T009 and each core adopter task list in their prerequisites a local routing task for AI T004 (and, outside ai-review-ci, for the QC T009 tuple), naming the owning issue URL in its unit heading or description; those owner revisions are this task's evidence.",
       "expected_evidence": "Owner revisions of the amended receiving tasks."
     },
     {
       "id": "T007",
-      "description": "[US4] Route [ai-review-ci feature000 T008\u2013T009][qc-tasks] ([ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573)), the focused and hook records and the core publication release, to its separate implementer. Accepted on the delivered result: the published T008/T009 release on ai-review-ci main, whose revision is this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
+      "description": "[US4] Route [ai-review-ci feature000 T008–T009][qc-tasks] ([ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573)), the focused and hook records and the core publication release, to its separate implementer. Accepted on the delivered result: the published T008/T009 release on ai-review-ci main, whose revision is this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
       "prerequisites": [
         "T001",
-        "T004"
+        "T004",
+        {
+          "issue": "dzackgarza/ai-review-ci#573",
+          "task": "T009"
+        }
       ],
       "requirements": [],
-      "acceptance": "The complete requirement in the description and the stated acceptance of its unit.",
+      "acceptance": "The published ai-review-ci feature000 T008/T009 release is on ai-review-ci main, and its revision is this task's evidence.",
       "expected_evidence": "Published ai-review-ci feature000 T008/T009 release revision."
     },
     {
@@ -280,10 +292,14 @@
       "description": "[US4] Route [ai-review-ci feature000 T010][qc-tasks] ([ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573)), the complete profile matrix, to its separate implementer. Accepted on the delivered result: the published T010 release on ai-review-ci main, whose revision is this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
       "prerequisites": [
         "T001",
-        "T004"
+        "T004",
+        {
+          "issue": "dzackgarza/ai-review-ci#573",
+          "task": "T010"
+        }
       ],
       "requirements": [],
-      "acceptance": "The complete requirement in the description and the stated acceptance of its unit.",
+      "acceptance": "The published ai-review-ci feature000 T010 release is on ai-review-ci main, and its revision is this task's evidence.",
       "expected_evidence": "Published ai-review-ci feature000 T010 release revision."
     },
     {
@@ -295,17 +311,17 @@
         "T008"
       ],
       "requirements": [],
-      "acceptance": "The complete requirement in the description and the stated acceptance of its unit.",
+      "acceptance": "All actual ai feedback work uses the complete published central implementation and preserves its native outcome.",
       "expected_evidence": "Workflow-owned result of this task's focused check and complete stated acceptance at its commit."
     },
     {
       "id": "T003",
-      "description": "[US4] Publish the recorded evidence of T002's real runs at a finite cut through the existing workflow and verify from a fresh checkout that `records/timing/` supports comparison of the real runs by source/input revision and environment, preserves interruption and child provenance, and requires no expired artifact or ignored local directory. Verify publication did not rerun measurements and later publication-hook observations remain durable pending records. Legitimately continuing native capture stays in the same durable pending history across the caller's original return and publication cut, with later actual terminals eligible for the next cut; neither invented terminal timestamps nor additional native cancellation may force it into the earlier cut. Have an independent reviewer qualify the complete AI/QC producer interface and history tuple against FR-005\u2013FR-010 and its full producer acceptance using the actual revisions and native caller evidence; fix every producer gap before publication. After this complete qualification and publication, hand the exact public interface/revision tuple to separately allocated `lean-cas-dsl-leaves` [feature000 T003][leaves-tasks] and `lean-cas-dsl-leaf-contracts` [feature001 T035][contract-tasks] implementers. Those receiving tasks complete their full actual integrations using this published tuple. Contract T035 also consumes its existing T003 harness and preserves raw captures separately from normalized published history. This task completes the full producer qualification and publication without waiting for its downstream consumers. Unrelated feature000 requirements and ai#84 are not closed by documentation. **Fixed publication check**: in the fresh checkout run the specification's existing positional history-reader command on `records/timing/` with the literal operation IDs produced by T002's real complete and interrupted runs. The returned rows must preserve exactly their recorded revision/input/environment/outcome and parent-child associations; the interrupted observation has no fabricated duration. Compare the same run/event identities already visible in T002's prepublication reader with the published files at the evidence cut and verify the measured operation IDs were not rerun to publish them. The later publication-hook IDs must occur in durable pending history, not disappear or be falsely included before the cut. Missing history and a nonmatching filter must produce the stated diagnostic. These explicit checks supplement the complete independent FR-005\u2013FR-010 review. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
+      "description": "[US4] Publish the recorded evidence of T002's real runs at a finite cut through the existing workflow and verify from a fresh checkout that `records/timing/` supports comparison of the real runs by source/input revision and environment, preserves interruption and child provenance, and requires no expired artifact or ignored local directory. Verify publication did not rerun measurements and later publication-hook observations remain durable pending records. Legitimately continuing native capture stays in the same durable pending history across the caller's original return and publication cut, with later actual terminals eligible for the next cut; neither invented terminal timestamps nor additional native cancellation may force it into the earlier cut. Have an independent reviewer qualify the complete AI/QC producer interface and history tuple against FR-005–FR-010 and its full producer acceptance using the actual revisions and native caller evidence; fix every producer gap before publication. After this complete qualification and publication, hand the exact public interface/revision tuple to separately allocated `lean-cas-dsl-leaves` [feature000 T003][leaves-tasks] and `lean-cas-dsl-leaf-contracts` [feature001 T035][contract-tasks] implementers. Those receiving tasks complete their full actual integrations using this published tuple. Contract T035 also consumes its existing T003 harness and preserves raw captures separately from normalized published history. This task completes the full producer qualification and publication without waiting for its downstream consumers. Unrelated feature000 requirements and ai#84 are not closed by documentation. **Fixed publication check**: in the fresh checkout run the specification's existing positional history-reader command on `records/timing/` with the literal operation IDs produced by T002's real complete and interrupted runs. The returned rows must preserve exactly their recorded revision/input/environment/outcome and parent-child associations; the interrupted observation has no fabricated duration. Compare the same run/event identities already visible in T002's prepublication reader with the published files at the evidence cut and verify the measured operation IDs were not rerun to publish them. The later publication-hook IDs must occur in durable pending history, not disappear or be falsely included before the cut. Missing history and a nonmatching filter must produce the stated diagnostic. These explicit checks supplement the complete independent FR-005–FR-010 review. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance.",
       "prerequisites": [
         "T002"
       ],
       "requirements": [],
-      "acceptance": "The complete requirement in the description and the stated acceptance of its unit.",
+      "acceptance": "A fresh checkout compares the complete real nested and interrupted evidence with source/input context; the separately allocated leaf and contract workers receive the actual accepted release tuple.",
       "expected_evidence": "Workflow-owned result of this task's focused check and complete stated acceptance at its commit."
     }
   ]

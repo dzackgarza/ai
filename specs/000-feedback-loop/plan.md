@@ -88,9 +88,16 @@ service, move builds into hooks, install dependencies during focused runs or imp
 Incomplete or failed runs remain comparable observations, not successful measurements manufactured from absent
 data.
 
-## Completion milestones
+## Outcomes
 
-| Milestone | Task | Complete result |
+| Outcome | Tasks | What the user can verify |
+| --- | --- | --- |
+| v1.1 Recover finalized timing records from a native Git checkpoint | T001, T005, T009, T010, T004, T011, T012 | A fresh checkout contains the complete timing history through its evidence cut, including ignored files. |
+| v1.2 Trace actual feedback work from invocation to its recorded inputs | T006, T007, T008, T002, T003 | The shared reader shows source and input context for real feedback runs across profiles, including interrupted and nested work. |
+
+## Work and dependencies
+
+| Capability or input | Task | Complete result |
 | --- | --- | --- |
 | Shared producer contract | T001 | Existing default, source/input context, coverage and repository publication agree; exact QC receiving tasks are ready |
 | QC Unit 1 routing | T005 | The ai-review-ci main revision at which QC feature000 Unit 1 (T001, T002) is recorded complete |
@@ -112,3 +119,57 @@ The [checked dependency graph](timing-dependencies.dot) records the exact owner-
 
 [native-tasks]: https://github.com/dzackgarza/lean4/blob/68814bad22bbed9eaec1c31e5ca05108cb398334/specs/001-native-build-observations/tasks.md
 [cargo-tasks]: https://github.com/dzackgarza/cargo/blob/a52a3b360ad3a2040b283a7e2d9428da1fc6f86c/specs/001-native-build-observations/tasks.md
+
+## Acceptance by unit
+
+Apply the focused controls below as well as the repository checks. The unit numbers identify the original records. Work on a shared outcome stays together through acceptance.
+
+### 1: T001
+
+The full existing shared requirement has one precise storage/context/coverage contract and an exact separate receiving implementation owner.
+
+### 2: T005
+
+The ai-review-ci main revision at which QC feature000 Unit 1 (T001, T002) is recorded complete in its tasks.md is this task's evidence.
+
+### 9: T009
+
+The native-Git publication of timing records has an independently accepted product design and an aligned specification, and the runbook and spec state that reviewed decision.
+
+### 10: T010
+
+The analysis-1 planning repair of run 4f97f54a (its repair-1.md, found consistent by its analysis-2.md) is on main in spec.md, plan.md and debt.md, and in the text of this task list's existing units.
+
+### 4: T004
+
+A native checkpoint publishes into `records/timing/` every finalized pending record of the clone at its evidence cut, whichever run, worktree or hook produced it, without rerun, recorder commit or hook-added file; later observations, including the checkpoint's own hook records, stay pending and enter the next checkpoint.
+
+### 11: T011
+
+The native-Git tests run their recorder program, SSH transport and hooks from tracked fixture files that take paths from arguments or environment values, with unchanged assertions; the T004 boundary acceptance proves nothing by searching workflow text.
+
+### 12: T012
+
+The failing `test_task_bound_commits` cases outside T004 have one open bug issue on dzackgarza/ai; dzackgarza/ai#181 carries a checked acceptance tasklist and stays closed as completed; debt.md holds audit 2's debt rows.
+
+### 3: T006
+
+On each receiving owner's main, QC T009 and each core adopter task list in their prerequisites a local routing task for AI T004 (and, outside ai-review-ci, for the QC T009 tuple), naming the owning issue URL in its unit heading or description; those owner revisions are this task's evidence.
+
+### 5: T007
+
+The published ai-review-ci feature000 T008/T009 release is on ai-review-ci main, and its revision is this task's evidence.
+
+### 6: T008
+
+The published ai-review-ci feature000 T010 release is on ai-review-ci main, and its revision is this task's evidence.
+
+### 7: T002
+
+All actual ai feedback work uses the complete published central implementation and preserves its native outcome.
+
+### 8: T003
+
+A fresh checkout compares the complete real nested and interrupted evidence with source/input context; the separately allocated leaf and contract workers receive the actual accepted release tuple.
+
+[leaves-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaves/blob/b92c5124c764831d71a930b52c61650629e86d8d/specs/000-feedback-loop/tasks.md

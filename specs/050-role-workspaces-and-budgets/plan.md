@@ -4,7 +4,7 @@
 
 ## Summary
 
-Three pushes. `v1.1p` lets a task wait for a published task of another repository; it is pushed alone because tasks of other repositories wait for it. `v1.1a` completes the budget mechanism in the Lean program `flow` and installs the watch timer. `v1.1b` adds the role table with three Python programs that read it: `roles.py`, `check_role_diff.py` and `protect.py`.
+Two milestone deliveries. `v1.1a` lets a coordinator choose ready work across repositories, see which prerequisite still needs delivery, and see planned and used hours before assigning more work. The Lean program `flow` provides these results and the watch timer reports overruns. `v1.1b` gives each role its own working area and enforces its allowed changes through `roles.py`, `check_role_diff.py` and `protect.py`. A dependency on another repository orders tasks within this plan. It does not define a separate delivery.
 
 ## Technical context
 
@@ -64,8 +64,8 @@ T005 supplies `check_role_diff.py` and its first caller, the native commit step 
 
 ## Order
 
-1. T008 binds a unit that uses a published prerequisite (v1.1p, 4 hours).
-2. T010 records the findings from that delivery. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T014 separates the private selections. T015 identifies the original tasks and the reviews that returned work. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the nine units of v1.1a, 24 hours in all. Each correction has its own budget. Count each landed unit once.
+1. T008 binds a unit that uses a published prerequisite. It begins v1.1a and contributes 4 hours to that milestone.
+2. T010 records the findings from that work. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T014 separates the private selections. T015 identifies the original tasks and the reviews that returned work. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the other nine units of v1.1a, 24 hours in all. The complete milestone is 28 hours. Each correction has its own budget. Count each landed unit once.
 3. T004 defines the roles and creates their workspaces. T005 checks changes against that table. T006 requires both the table and T005 so it can enforce that check (v1.1b, 11 hours).
 
 ### Which checks apply to a returned unit?

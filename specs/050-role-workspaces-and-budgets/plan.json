@@ -103,20 +103,12 @@
   ],
   "milestones": [
     {
-      "id": "v1.1p",
-      "title": "A unit binds while another waits for a task of another repository",
-      "deliverable": "speckit-flow binds the units of a checkout whose task lists name tasks of other repositories; a unit whose prerequisite is not checked on main there waits and is named, and the other units are not stopped.",
-      "inspect": "in a clone of lean-categories at main, speckit-flow start specs/010-public-api-functorial-transport:T040 goes on to its next stage, and speckit-flow start specs/010-public-api-functorial-transport:T024 names dzackgarza/ai-review-ci#589:T009 while that box is empty on ai-review-ci main; neither prints local providers. A person sees from the named prerequisite which repository must publish first",
-      "acceptance_cmd": "just _accept-050 T008",
-      "budget_hours": 4
-    },
-    {
       "id": "v1.1a",
-      "title": "Used hours are measured and an overrun leads to replanning",
-      "deliverable": "A command that prints the planned and used hours of every milestone and every planned unit across the selected checkouts, a refusal of further work in a milestone that passed its sum, and a timer that reports both.",
-      "inspect": "speckit-flow budget ~/ws/*/* prints one row for every milestone, including untouched ones, and every planned unit, whether unbound, released, bound or landed. For a landed unit, git log -1 --format=%B shows its Spec-Kit-Budget trailer. The output of systemctl --user list-timers budget-watch.timer shows the next run. A person sees from the planned and the used hours which milestone must be split or replanned",
+      "title": "A coordinator can select ready cross-repository work and see its budget",
+      "deliverable": "speckit-flow identifies the work that can proceed across repositories, names any unpublished prerequisite, and reports planned and used hours for every unit and milestone so the coordinator can replan an overrun.",
+      "inspect": "in a clone of lean-categories at main, speckit-flow start specs/010-public-api-functorial-transport:T040 proceeds and the start of T024 names its outstanding ai-review-ci prerequisite. Then speckit-flow budget ~/ws/*/* shows every planned unit and milestone, including work not yet started; a landed unit's Spec-Kit-Budget trailer shows its used hours and the budget-watch timer shows its next run.",
       "acceptance_cmd": "just _accept-050-v1-1a",
-      "budget_hours": 24
+      "budget_hours": 28
     },
     {
       "id": "v1.1b",
@@ -130,7 +122,7 @@
   "units": [
     {
       "id": "U01",
-      "milestone_id": "v1.1p",
+      "milestone_id": "v1.1a",
       "paths": [
         "spec-kit/workflows/formal/Tasks.lean",
         "spec-kit/workflows/formal/Stage.lean",
@@ -392,7 +384,8 @@
         "SC-001"
       ],
       "acceptance": "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe loop prints `OK` four times. The additional case below must also print `OK`. The private T003 acceptance runs these five cases and fails on the first error.\n\n```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 9592
     },
     {
       "id": "T011",
@@ -406,7 +399,8 @@
         "SC-001"
       ],
       "acceptance": "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_unit_over_its_budget_is_visible\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_blocked_time_is_not_used\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_idle_time_is_not_used\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_landed_unit_carries_its_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_recovers_hours_from_commit_time\n...\nOK\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 9592
     },
     {
       "id": "T012",
@@ -420,7 +414,8 @@
         "SC-001"
       ],
       "acceptance": "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_unit_over_its_budget_is_visible\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_blocked_time_is_not_used\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_idle_time_is_not_used\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_landed_unit_carries_its_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_recovers_hours_from_commit_time\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_existing_delivery_requires_budget_trailer\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_with_trailer_keeps_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_legacy_delivery_during_open_pause\n...\nOK\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 9592
     },
     {
       "id": "T013",
@@ -434,7 +429,8 @@
         "FR-003"
       ],
       "acceptance": "```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_existing_delivery_requires_budget_trailer\n...\nOK\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 2057
     },
     {
       "id": "T014",
@@ -447,7 +443,8 @@
         "FR-002"
       ],
       "acceptance": "```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_landed_unit_carries_its_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_recovers_hours_from_commit_time\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_existing_delivery_requires_budget_trailer\n...\nOK\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 2057
     },
     {
       "id": "T015",
@@ -460,7 +457,8 @@
         "FR-002"
       ],
       "acceptance": "```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_landed_unit_carries_its_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_recovers_hours_from_commit_time\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_existing_delivery_requires_budget_trailer\n...\nOK\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 2057
     },
     {
       "id": "T009",
@@ -473,7 +471,8 @@
         "FR-014"
       ],
       "acceptance": "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ just test-task-bound-commits TaskBoundCommitTest.test_overrun_milestone_is_planned_again\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_milestones_of_two_features_are_counted_apart\n...\nOK\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 9592
     },
     {
       "id": "T007",

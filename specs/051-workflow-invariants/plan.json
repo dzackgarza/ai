@@ -14,11 +14,51 @@
   "milestones": [
     {
       "id": "v1.1",
-      "title": "The first units of each kind land without a decision by the worker",
-      "deliverable": "a proof, an extraction, a repair, a check of the environment and a review of one source file, each done from its record alone.",
-      "inspect": "run just check-invariants on main; the list names the proofs, and the review table names each function of Decide.lean",
+      "title": "A coordinator can choose ready work without duplicate decisions or stale ownership",
+      "deliverable": "The plan has one decision per key and one justified decision for each observed lane, a ready task remains when work is unfinished, and stale cleanup or assignment state cannot silently take ownership of a later run. The planner's decision functions have an independent review record.",
+      "inspect": "Run just check-invariants and inspect the W5-032a/b/c and W1-084a results. Exercise the malformed clock, interrupted cleanup and changed-assignment cases. Open reviews/decide.tsv and check that each function of Decide.lean has an independent disposition.",
       "acceptance_cmd": "just check-invariants",
-      "budget_hours": 155
+      "budget_hours": 22
+    },
+    {
+      "id": "v1.2",
+      "title": "Investigations and research routes act on current evidence",
+      "deliverable": "The named incident, latest observation, research candidate and campaign evidence determine the next action. A refusal explains a possible correction, and an unread or mistimed run cannot count as completed progress.",
+      "inspect": "Run just check-invariants, then inspect the cases for a numeric-prefix incident, superseded observation, rejected candidate, unread run and unexamined campaign. Check that the reported next action follows the current record.",
+      "acceptance_cmd": "just check-invariants",
+      "budget_hours": 25
+    },
+    {
+      "id": "v1.3",
+      "title": "A failed or stalled run recovers without unsafe publication",
+      "deliverable": "The workflow resumes after failed synchronization or an ended session, reports stalls and host drift, and refuses an unauthorized workflow edit or out-of-run commit. The selected run retains a safe scope and measured limit.",
+      "inspect": "Run just check-invariants and inspect the failed-build retry, dead-session release, wrong-engine, stalled-cycle and out-of-run commit cases. Follow their recorded next actions and refusal reasons.",
+      "acceptance_cmd": "just check-invariants",
+      "budget_hours": 24
+    },
+    {
+      "id": "v1.4",
+      "title": "Intake and unit delivery have an independent invariant review",
+      "deliverable": "Independent review tables cover request registration, contribution, observation, unit states, binding, landing, publication and work selection. Each inspected function has a disposition and any missing invariant is visible to the owner.",
+      "inspect": "Open the review tables from register.tsv through speckitorder.tsv. Match their rows to the named source functions and check the resulting missing-invariant entries in the register. Run just check-invariants.",
+      "acceptance_cmd": "just check-invariants",
+      "budget_hours": 33
+    },
+    {
+      "id": "v1.5",
+      "title": "Research, proof and task contracts have an independent invariant review",
+      "deliverable": "Independent review tables cover common run reads, research review, research tasks, formal proof checks, task-list reading, contract schemas and returned results. The owner can see which obligations lack a checked invariant.",
+      "inspect": "Open speckitbase.tsv, researchreview.tsv, research.tsv, proof.tsv, tasks.tsv, contract.tsv and returns.tsv under reviews/. Check each source function's disposition against the invariant register and run just check-invariants.",
+      "acceptance_cmd": "just check-invariants",
+      "budget_hours": 21
+    },
+    {
+      "id": "v1.6",
+      "title": "Orchestration and machine maintenance have an independent invariant review",
+      "deliverable": "Independent review tables cover the orchestration cycle, observation collection, dispatch, cleanup, cross-repository coordination, hourly issue cycle, installation, disk limits and workflow generation. Missing obligations are recorded where the owner can act on them.",
+      "inspect": "Open driver.tsv through generate.tsv under reviews/. Check each source function's disposition and any new invariant against the register, then run just check-invariants.",
+      "acceptance_cmd": "just check-invariants",
+      "budget_hours": 30
     }
   ],
   "units": [
@@ -134,7 +174,7 @@
     },
     {
       "id": "U09",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_060.lean",
         "spec-kit/workflows/formal/Investigation.lean",
@@ -149,7 +189,7 @@
     },
     {
       "id": "U10",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "scripts/tests/test_new_observation_ends_the_assessment.py",
         "spec-kit/workflows/formal/Investigation.lean",
@@ -164,7 +204,7 @@
     },
     {
       "id": "U11",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_003.lean",
         "spec-kit/workflows/formal/Definitions/SystemicInvestigation.lean",
@@ -180,7 +220,7 @@
     },
     {
       "id": "U12",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W3_057.lean",
         "spec-kit/workflows/formal/Proof.lean",
@@ -198,7 +238,7 @@
     },
     {
       "id": "U13",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W4_105.lean",
         "spec-kit/workflows/formal/Receiving.lean",
@@ -213,7 +253,7 @@
     },
     {
       "id": "U14",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_077.lean",
         "spec-kit/workflows/formal/Reap.lean",
@@ -228,7 +268,7 @@
     },
     {
       "id": "U15",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "scripts/tests/test_unread_runs_are_no_progress.py",
         "spec-kit/workflows/formal/Monitor.lean",
@@ -244,7 +284,7 @@
     },
     {
       "id": "U16",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "scripts/tests/test_home_trash_module.py",
         "scripts/home-clean",
@@ -258,7 +298,7 @@
     },
     {
       "id": "U17",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W4_037.lean",
         "spec-kit/workflows/formal/Research.lean",
@@ -278,7 +318,7 @@
     },
     {
       "id": "U18",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W4_073.lean",
         "spec-kit/workflows/formal/Receiving.lean",
@@ -297,7 +337,7 @@
     },
     {
       "id": "U19",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_078.lean",
         "spec-kit/workflows/formal/Contract.lean",
@@ -313,7 +353,7 @@
     },
     {
       "id": "U20",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.2",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_024.lean",
         "scripts/tests/test_coordinate_checks.py",
@@ -329,7 +369,7 @@
     },
     {
       "id": "U21",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "scripts/tests/test_disk_repair.py",
         "spec-kit/workflows/formal/Disk.lean",
@@ -344,7 +384,7 @@
     },
     {
       "id": "U22",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_076.lean",
         "spec-kit/workflows/formal/Occurrence.lean",
@@ -359,7 +399,7 @@
     },
     {
       "id": "U23",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "scripts/tests/test_production_sync.py",
         "scripts/production-sync",
@@ -373,7 +413,7 @@
     },
     {
       "id": "U24",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "scripts/tests/test_check_workflow_release.py",
         "scripts/check_workflow_release.py",
@@ -387,7 +427,7 @@
     },
     {
       "id": "U25",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "scripts/tests/test_production_sync.py",
         "scripts/production-sync",
@@ -401,7 +441,7 @@
     },
     {
       "id": "U26",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_002.lean",
         "spec-kit/workflows/formal/Definitions/CoordinateWorkstream.lean",
@@ -428,7 +468,7 @@
     },
     {
       "id": "U27",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/extensions/mathematical-research/scripts/check_contracts.py",
         "spec-kit/workflows/formal/Research.lean",
@@ -443,7 +483,7 @@
     },
     {
       "id": "U28",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/workflows/invariants/Cases/W7_014.lean",
         "spec-kit/workflows/formal/Author.lean",
@@ -458,7 +498,7 @@
     },
     {
       "id": "U29",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/workflows/invariants/Invariants/W6_085.lean",
         "spec-kit/workflows/formal/Occurrence.lean",
@@ -473,7 +513,7 @@
     },
     {
       "id": "U30",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/workflows/invariants/Invariants/W4_110.lean",
         "specs/051-workflow-invariants/tasks.md"
@@ -486,7 +526,7 @@
     },
     {
       "id": "U31",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/workflows/invariants/Invariants/W5_020.lean",
         "specs/051-workflow-invariants/tasks.md"
@@ -499,7 +539,7 @@
     },
     {
       "id": "U32",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.3",
       "paths": [
         "spec-kit/workflows/invariants/Invariants/W7_063.lean",
         "specs/051-workflow-invariants/tasks.md"
@@ -512,7 +552,7 @@
     },
     {
       "id": "U33",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/register.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -525,7 +565,7 @@
     },
     {
       "id": "U34",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/contribution.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -538,7 +578,7 @@
     },
     {
       "id": "U35",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/observe.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -551,7 +591,7 @@
     },
     {
       "id": "U36",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/unitlife.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -564,7 +604,7 @@
     },
     {
       "id": "U37",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/stage-pathOf.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -577,7 +617,7 @@
     },
     {
       "id": "U38",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/stage-capCheck.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -590,7 +630,7 @@
     },
     {
       "id": "U39",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/stage-landedResult.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -603,7 +643,7 @@
     },
     {
       "id": "U40",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/owners.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -616,7 +656,7 @@
     },
     {
       "id": "U41",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/speckitstart.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -629,7 +669,7 @@
     },
     {
       "id": "U42",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/speckitlanes.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -642,7 +682,7 @@
     },
     {
       "id": "U43",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.4",
       "paths": [
         "specs/051-workflow-invariants/reviews/speckitorder.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -655,7 +695,7 @@
     },
     {
       "id": "U44",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.5",
       "paths": [
         "specs/051-workflow-invariants/reviews/speckitbase.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -668,7 +708,7 @@
     },
     {
       "id": "U45",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.5",
       "paths": [
         "specs/051-workflow-invariants/reviews/researchreview.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -681,7 +721,7 @@
     },
     {
       "id": "U46",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.5",
       "paths": [
         "specs/051-workflow-invariants/reviews/research.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -694,7 +734,7 @@
     },
     {
       "id": "U47",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.5",
       "paths": [
         "specs/051-workflow-invariants/reviews/proof.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -707,7 +747,7 @@
     },
     {
       "id": "U48",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.5",
       "paths": [
         "specs/051-workflow-invariants/reviews/tasks.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -720,7 +760,7 @@
     },
     {
       "id": "U49",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.5",
       "paths": [
         "specs/051-workflow-invariants/reviews/contract.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -733,7 +773,7 @@
     },
     {
       "id": "U50",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.5",
       "paths": [
         "specs/051-workflow-invariants/reviews/returns.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -746,7 +786,7 @@
     },
     {
       "id": "U51",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/driver.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -759,7 +799,7 @@
     },
     {
       "id": "U52",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/orchestrator.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -772,7 +812,7 @@
     },
     {
       "id": "U53",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/collect.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -785,7 +825,7 @@
     },
     {
       "id": "U54",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/dispatch.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -798,7 +838,7 @@
     },
     {
       "id": "U55",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/reap.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -811,7 +851,7 @@
     },
     {
       "id": "U56",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/coordinate.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -824,7 +864,7 @@
     },
     {
       "id": "U57",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/hourly.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -837,7 +877,7 @@
     },
     {
       "id": "U58",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/install.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -850,7 +890,7 @@
     },
     {
       "id": "U59",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/disk.tsv",
         "specs/051-workflow-invariants/tasks.md"
@@ -863,7 +903,7 @@
     },
     {
       "id": "U60",
-      "milestone_id": "v1.1",
+      "milestone_id": "v1.6",
       "paths": [
         "specs/051-workflow-invariants/reviews/generate.tsv",
         "specs/051-workflow-invariants/tasks.md"
