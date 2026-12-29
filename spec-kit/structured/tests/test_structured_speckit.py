@@ -2,6 +2,22 @@ from __future__ import annotations
 
 
 
+def test_shared_issue_resolves_by_task_and_blocks_ambiguous_ids(tmp_path: Path) -> None:
+    provider, consumer = _two_feature_plans()
+    store = SqliteWorkflowStore(tmp_path / "shared.db")
+    plan = parse_plan_json(json.dumps(provider))
+    store.load_plan("first", "aaa1111", plan)
+    store.load_plan("consumer", "bbb2222", parse_plan_json(json.dumps(consumer)))
+    for repo, feature in [("first", plan.feature), ("consumer", "010-shared-memory-database")]:
+        run = store.bind_unit(repo, feature, "U01", holder="test")
+        store.complete_run(run["run_id"], completed_sha="abc1234", evidence={})
+    other = parse_plan_json(json.dumps(provider).replace("T001", "T121"))
+    store.load_plan("second", "ccc3333", other)
+    assert [u["unit_id"] for u in store.ready_units(repo="consumer")] == ["U02"]
+    store.load_plan("third", "ddd4444", plan)
+    assert store.ready_units(repo="consumer") == []
+
+
 def test_generated_ids_reserve_later_explicit_ids() -> None:
     plan, states = convert_itree_tasks_md(
         "# Mixed\n- [ ] Unnumbered\n- [X] T001 Explicit\n", feature="005-mixed"

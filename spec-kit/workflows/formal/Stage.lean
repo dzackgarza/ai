@@ -3,6 +3,7 @@ import Tasks
 import UnitLife
 import Publish
 import Owners
+import Plan
 
 open Lean
 
@@ -739,7 +740,22 @@ def asked (data : Json) : IO Json := do
 
 def ownSlug : IO Json := do return ((← originSlug).map Json.str).getD .null
 
+def planJsonAt (revision featureDir : String) : IO (Option String) := do
+  let planFile := featureDir ++ "/plan.json"
+  if revision == "worktree" then
+    if ← isFile planFile then return some (← IO.FS.readFile planFile)
+    return none
+  let shown ← quietly ["show", revision ++ ":" ++ planFile]
+  if shown.exitCode == 0 then return some shown.stdout else return none
+
 def taskGraph (run path revision : String) (candidate : Option String := none) : IO Json := do
+  if candidate.isNone then
+    let featureDir := parentOf path
+    let featureSlug := (featureDir.splitOn "/").getLastD featureDir
+    let slug := (← originSlug).getD ""
+    if let some raw ← planJsonAt revision featureDir then
+      if let some graph ← OpenMath.Plan.planJsonToGraphJson slug featureSlug path raw then
+        return graph
   asked (Json.mkObj [("target", .str path), ("documents", ← taskDocuments revision (some path) candidate),
     ("output", .str (runs / run / "dependencies.dot").toString), ("repository", ← ownSlug)])
 
@@ -1540,6 +1556,9 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
     | .commit => payload := { payload with result := ← commit }
     | .ledger =>
       let revision := get payload.result "commit"
+      let wfRunId := text (get payload.binding "workflow_run_id")
+      if !wfRunId.isEmpty then
+        OpenMath.Plan.completeRunInStore wfRunId (text revision)
       if !((← landedUnits run).any fun row => get row "sha" == revision) then
         let hours ← landedHours payload.binding revision
         let ledger ← IO.FS.Handle.mk (directory / "units.jsonl") .append
@@ -2007,7 +2026,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let returned ← returnedUnit committed content
   let existing ← IO.ofExcept (units committed)
   let inserted := plan.find? fun unit => !existing.contains unit
-  let graph ← taskGraph run path base (some content)
+  let graph ← taskGraph run path base (if returned.isEmpty then none else some content)
   if (rows (get graph "ready")).isEmpty then
     let waiting := "\n".intercalate (Reap.names (get graph "waiting"))
     if waiting.isEmpty then unready .done s!"{path} has no unfinished unit."
@@ -2052,7 +2071,19 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let held := if back && !derived.isEmpty then [("derived_scope", toJson derived)] else []
   if let some remote ← destination then
     keepOwned (← git ["remote", "get-url", "--push", remote]) { claim with feature := some feature, tasks }
-  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
+  let featureSlug := (feature.splitOn "/").getLastD feature
+  let slug := (← originSlug).getD ""
+  let wfRunField ← do
+    match ← planJsonAt base feature with
+    | none => pure []
+    | some raw =>
+      let p ← IO.ofExcept (OpenMath.Plan.parseText raw)
+      let some unitId := OpenMath.Plan.unitIdForTasks p tasks
+        | throw (IO.userError s!"No committed unit matches {tasks} in {feature}")
+      let some rid ← OpenMath.Plan.bindUnitInStore slug featureSlug unitId ("speckit-flow:" ++ run)
+        | throw (IO.userError s!"Cannot acquire lease for {slug}/{featureSlug}/{unitId}")
+      pure [("workflow_run_id", Json.str rid)]
+  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ wfRunField ++ [("base_sha", .str base), ("feature", .str feature)]))
   discard <| performWrites run (return .null) taken.writes { binding := record }
   IO.println (dumps record)
 

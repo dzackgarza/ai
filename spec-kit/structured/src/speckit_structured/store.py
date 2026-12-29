@@ -47,9 +47,23 @@ def _parse_iso(raw: str | datetime) -> datetime:
     return datetime.fromisoformat(raw).astimezone(UTC)
 
 
+IssueIndex = dict[tuple[str, str], tuple[str, str] | None]
+
+
+def _index_tasks(plans: dict[tuple[str, str], tuple[str, PlanDocument]]) -> IssueIndex:
+    index: IssueIndex = {}
+    for owner, (_, plan) in plans.items():
+        if plan.issue:
+            for task in plan.tasks:
+                key = (plan.issue.lower(), task.id)
+                # Ambiguous references stay blocked regardless of snapshot load order.
+                index[key] = None if key in index else owner
+    return index
+
+
 def _compute_ready_units(
     latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]],
-    issue_index: dict[str, tuple[str, str]],
+    issue_index: IssueIndex,
     task_statuses: dict[tuple[str, str, str], str],
     active_unit_leases: set[tuple[str, str, str]],
     repo_filter: str | None = None,
@@ -78,7 +92,7 @@ def _compute_ready_units(
                             blocked = True
                             break
                     elif isinstance(prereq, CrossRepoRef):
-                        target = issue_index.get(prereq.issue.lower())
+                        target = issue_index.get((prereq.issue.lower(), prereq.task))
                         if target is None:
                             blocked = True
                             break
@@ -204,7 +218,7 @@ class SqliteWorkflowStore:
         self, conn: sqlite3.Connection
     ) -> tuple[
         dict[tuple[str, str], tuple[str, PlanDocument]],
-        dict[str, tuple[str, str]],
+        IssueIndex,
         dict[tuple[str, str, str], str],
         set[tuple[str, str, str]],
     ]:
@@ -212,12 +226,10 @@ class SqliteWorkflowStore:
             "SELECT repo, feature, git_sha, issue_ref, plan_json FROM plan_snapshots ORDER BY loaded_at ASC, rowid ASC"
         ).fetchall()
         latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {}
-        issue_index: dict[str, tuple[str, str]] = {}
         for repo, feature, git_sha, issue_ref, plan_json in rows:
             plan = parse_plan_dict(json.loads(plan_json))
             latest_plans[(repo, feature)] = (git_sha, plan)
-            if issue_ref:
-                issue_index[issue_ref.lower()] = (repo, feature)
+        issue_index = _index_tasks(latest_plans)
 
         task_statuses: dict[tuple[str, str, str], str] = {
             (r, f, t): s
@@ -623,7 +635,7 @@ class PostgresWorkflowStore:
         self, conn: psycopg.Connection[Any]
     ) -> tuple[
         dict[tuple[str, str], tuple[str, PlanDocument]],
-        dict[str, tuple[str, str]],
+        IssueIndex,
         dict[tuple[str, str, str], str],
         set[tuple[str, str, str]],
     ]:
@@ -635,12 +647,10 @@ class PostgresWorkflowStore:
             """
         ).fetchall()
         latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {}
-        issue_index: dict[str, tuple[str, str]] = {}
         for repo, feature, git_sha, issue_ref, plan_json in rows:
             plan = parse_plan_dict(plan_json)
             latest_plans[(repo, feature)] = (git_sha, plan)
-            if issue_ref:
-                issue_index[issue_ref.lower()] = (repo, feature)
+        issue_index = _index_tasks(latest_plans)
 
         task_statuses: dict[tuple[str, str, str], str] = {
             (r, f, t): s

@@ -1,4 +1,5 @@
 import SpeckitStart
+import Plan
 import Intake
 import Contribution
 import Observe
@@ -268,9 +269,17 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
                 ++ Stage.returnedRoute run path)
             let bound ← loadJson bindingPath
             pure (text (← needed bound "feature"), Reap.names (← needed bound "tasks"))
-        let source ← Proof.capture "." "git" ["show", s!"HEAD:{feature}/tasks.md"]
         let mine := (text (get saved "task_ids")).splitOn ","
-        let expected := completion (flushIds source true) mine owned
+        let planOut ← IO.Process.output { cmd := "git", args := #["show", s!"HEAD:{feature}/plan.json"] }
+        let slug := (← Stage.originSlug).getD ""
+        let featureSlug := (feature.splitOn "/").getLastD feature
+        let openIds ← if planOut.exitCode == 0 && !slug.isEmpty then do
+            match ← OpenMath.Plan.openTaskIds slug featureSlug planOut.stdout with
+            | some ids => pure ids
+            | none => pure (flushIds (← Proof.capture "." "git" ["show", s!"HEAD:{feature}/tasks.md"]) true)
+          else
+            pure (flushIds (← Proof.capture "." "git" ["show", s!"HEAD:{feature}/tasks.md"]) true)
+        let expected := completion openIds mine owned
         if result != expected then refused s!"Use {expected}: this run owns only {text (get saved "task_ids")}."
       if let some event := release then Stage.recordRelease run event
       if id == "await-plan" && result == "revised" then

@@ -1,4 +1,5 @@
 import Stage
+import Plan
 import Concluded
 
 /-!
@@ -344,9 +345,21 @@ def unfinished (run : String) (state : Json) : IO (Option String) := do
   if !hasTaskList state then return none
   let bound := (← boundRecord run).getD .null
   let claimed ← assignment run state
-  let path ← if Reap.has bound "feature" then pure (text (get bound "feature") ++ "/tasks.md") else taskList run state none
-  let listed := (lines (← git ["show", "HEAD:" ++ path])).filterMap fun line =>
-    (Tasks.taskLine line).bind fun found => if found.lead == 0 && found.mark == ' ' then some found.id else none
+  let featureDir ← if Reap.has bound "feature" then pure (text (get bound "feature"))
+    else parentOf <$> taskList run state none
+  let path := featureDir ++ "/tasks.md"
+  let planShow ← quietly ["show", "HEAD:" ++ featureDir ++ "/plan.json"]
+  let slug := (← originSlug).getD ""
+  let featureSlug := (featureDir.splitOn "/").getLastD featureDir
+  let listed ← if planShow.exitCode == 0 && !slug.isEmpty then do
+      match ← OpenMath.Plan.openTaskIds slug featureSlug planShow.stdout with
+      | some ids => pure ids
+      | none =>
+        pure ((lines (← git ["show", "HEAD:" ++ path])).filterMap fun line =>
+          (Tasks.taskLine line).bind fun found => if found.lead == 0 && found.mark == ' ' then some found.id else none)
+    else
+      pure ((lines (← git ["show", "HEAD:" ++ path])).filterMap fun line =>
+        (Tasks.taskLine line).bind fun found => if found.lead == 0 && found.mark == ' ' then some found.id else none)
   let left := remaining listed claimed (Reap.names (get bound "tasks"))
   return if left.isEmpty then none else some (s!"Use task_done: the work of this run in {path} still has the open tasks "
     ++ s!"{", ".intercalate left}. The commit lands this unit, and the gate then returns for the next one.")
