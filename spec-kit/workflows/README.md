@@ -528,6 +528,19 @@ exact blocked unit, use `speckit-flow bind RUN_ID --feature DIR --tasks IDS`.
 This records its original scope without lifting the block or advancing the run.
 An existing feature-wide planning block cannot be narrowed by this command.
 
+For a fresh agent, start with `speckit-flow next specs/FEATURE` in the shared
+working tree. Omit the path to inspect all committed plans. The command reads
+the Git history, index and working files without opening a native run. Compare
+`inspect` with the staged and unstaged diffs. Check untracked files and
+`shared_paths` before attributing edits. A clean tree reports the first
+eligible unit in plan order. Verify external prerequisites with their owner.
+
+Task commits identify the feature, unit, tasks and execution step in Git
+trailers. A change to a task's acceptance reopens it. The command reports
+ambiguous commits separately. A shallow clone can lack evidence. Independent
+review and live ownership still apply before delivery. Use `next RUN_ID`
+when continuing a particular native engine invocation.
+
 ```sh
 speckit-flow start WORK_UNIT
 speckit-flow start --workflow source-transfer WORK_UNIT

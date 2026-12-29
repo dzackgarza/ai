@@ -415,6 +415,14 @@ def answer (name : String) (data : Json) : IO Json := do
   | other => refused s!"Unknown reading {other}"
 
 def dispatch (arguments : List String) : IO Unit := do
+  if let "next" :: targets := arguments then
+    if targets.isEmpty || targets.head?.any (·.startsWith "specs/") then
+      if let some root := (← IO.getEnv "SPECIFY_INIT_DIR").bind Stage.filled then
+        IO.Process.setCurrentDir (← IO.FS.realPath root)
+      let child ← IO.Process.spawn { cmd := "speckit", args := arguments.toArray }
+      let code ← child.wait
+      if code != 0 then halt code
+      return
   if let ["read", name] := arguments then
     let data ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
     IO.println (← answer name data).compress
@@ -422,6 +430,7 @@ def dispatch (arguments : List String) : IO Unit := do
   let command :: rest := arguments | usage "the following arguments are required: command"
   if command == "-h" || command == dashes ++ "help" then
     IO.println ("usage: speckit-flow {" ++ ",".intercalate (shapes.map (·.1)) ++ "} ...")
+    IO.println "speckit-flow next [specs/FEATURE] reads the committed plan, task commits and working tree."
     IO.println "Drive a shared native Spec Kit workflow in the current agent; the workflow owns all transitions."
     return
   let some shape := shapes.lookup command | usage s!"argument command: invalid choice: '{command}'"

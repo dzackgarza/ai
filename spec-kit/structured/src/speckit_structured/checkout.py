@@ -1,0 +1,179 @@
+"""Inspect a checkout without a prior run, a saved cursor, or a network call."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from .plan import CrossRepoRef, parse_plan_json
+
+
+def next_work(feature: str | None = None) -> dict[str, Any]:
+    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=root, text=True, errors="surrogateescape")
+
+    head = git("rev-parse", "HEAD").strip()
+    paths = sorted(p for p in git("ls-tree", "-rz", "--name-only", head, "--", "specs").split("\0")
+                   if re.fullmatch(r"specs/[^/]+/plan\.json", p))
+    selected = feature.removesuffix("/plan.json").rstrip("/") if feature else None
+    if selected and f"{selected}/plan.json" not in paths:
+        raise ValueError(f"No committed plan for {feature}")
+    if not paths:
+        raise ValueError("No committed feature plans")
+
+    @lru_cache(maxsize=128)
+    def document(revision: str, path: str):
+        doc = parse_plan_json(git("show", f"{revision}:{path}/plan.json"))
+        if path != f"specs/{doc.feature}":
+            raise ValueError(f"Feature mismatch in {path}/plan.json")
+        return doc
+
+    plans = {p.removesuffix("/plan.json"): document(head, p.removesuffix("/plan.json")) for p in paths}
+    tasks = {(p, t.id): t for p, plan in plans.items() for t in plan.tasks}
+    issue_tasks: dict[tuple[str, str], list[str]] = {}
+    for path, plan in plans.items():
+        if plan.issue:
+            for task in plan.tasks:
+                issue_tasks.setdefault((plan.issue.lower(), task.id), []).append(path)
+
+    # Read actual trailers, excluding mentions in ordinary commit prose.
+    fmt = "%H%x00%(trailers:key=Spec-Kit-Feature,valueonly)%x00%(trailers:key=Spec-Kit-Tasks,valueonly)%x00%(trailers:key=Spec-Kit-Step,valueonly)%x00%B"
+    records = git("log", "--topo-order", "-z", "--format=" + fmt, "--extended-regexp",
+                  "--grep=^Spec-Kit-Tasks:|^This reverts commit ", head).split("\0")
+    reverted: set[str] = set()
+    evidence: dict[tuple[str, str], str] = {}
+    ambiguous = []
+    for i in range(0, len(records)-1, 5):
+        sha, owner, names, step, message = records[i:i+5]
+        if sha in reverted:
+            continue
+        undo = re.search(r"(?m)^This reverts commit ([0-9a-f]{40,64})\.", message)
+        if undo:
+            reverted.add(undo.group(1))
+            continue
+        if step.strip().split(":")[-1] != "git-commit-execute" or not names.strip():
+            continue
+        ids = [s.strip() for s in names.split(",")]
+        if not all(re.fullmatch(r"T\d+[a-z]?", t) for t in ids):
+            continue
+        path = owner.strip().rstrip("/")
+        if not path:
+            changed = git("diff-tree", "--root", "--no-commit-id", "-r", "-z", "--name-only", sha)
+            owners = {str(Path(f).parent) for f in changed.split("\0")
+                      if re.fullmatch(r"specs/[^/]+/(tasks\.md|plan\.json)", f)}
+            if len(owners) != 1:
+                ambiguous.append(sha)
+                continue
+            path = owners.pop()
+        if path not in plans or (selected and path != selected and not plans[path].issue):
+            continue
+        at_commit = git("ls-tree", "--name-only", sha, "--", f"{path}/plan.json").strip()
+        if at_commit:
+            prior = {t.id: t for t in document(sha, path).tasks}
+        else:
+            # Only a check made by this commit can identify a pre-migration task.
+            patch = git("show", "--format=", "--unified=0", sha, "--", path + "/tasks.md")
+            marked = set(re.findall(r"(?m)^\+- \[[xX]\] (T\d+[a-z]?)\b", patch))
+            prior = {tid: tasks.get((path, tid)) for tid in marked}
+        for tid in ids:
+            key = path, tid
+            if key in tasks and prior.get(tid) == tasks[key]:
+                evidence.setdefault(key, sha)
+
+    # Import evidence from the last original checklist. Never read the rendered view.
+    from .convert import convert_itree_tasks_md
+    from .plan import parse_plan_dict
+
+    for path, plan in plans.items():
+        if all((path, t.id) in evidence for t in plan.tasks):
+            continue
+        source = f"{path}/tasks.md"
+        intro = git("log", "-1", "--diff-filter=A", "--format=%H", head, "--", f"{path}/plan.json").strip()
+        if not intro or not git("show", "-s", "--format=%P", intro).strip():
+            continue
+        parent = intro + "^"
+        if not git("ls-tree", "--name-only", parent, "--", source).strip():
+            continue
+        old = git("show", f"{parent}:{source}")
+        if old.startswith("<!-- GENERATED") or not re.search(r"(?m)^\s*- \[[xX]\]", old):
+            continue
+        try:
+            data, seeds = convert_itree_tasks_md(old, feature=plan.feature, workflow=plan.workflow)
+            historical = parse_plan_dict(data)
+        except ValueError:
+            ambiguous.append(intro)
+            continue
+        checked = {t.id for t in historical.tasks if seeds[t.id]["status"] == "completed"
+                   and t == tasks.get((path, t.id)) and (path, t.id) not in evidence}
+        if not checked:
+            continue
+        blame = git("blame", "--line-porcelain", parent, "--", source)
+        for match in re.finditer(r"(?m)^([0-9a-f]{40,64}) \d+ \d+(?: \d+)?\n(?:[^\t\n].*\n)*^\t *- \[[xX]\] (?:\*\*)?(T\d+[a-z]?)\b", blame):
+            sha, tid = match.groups()
+            if tid in checked and sha not in reverted:
+                evidence[path, tid] = sha
+
+    changes = [line for line in git("--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames",
+                                    "--untracked-files=all").split("\0") if line]
+    dirty = {line[3:] for line in changes}
+    views = {f"{p}/tasks.md" for p in plans}
+    owners_by_file: dict[str, list[tuple[str, str]]] = {}
+    short = git("rev-parse", "--is-shallow-repository").strip() == "true"
+    result = []
+    for path, plan in plans.items():
+        if selected and path != selected:
+            continue
+        if path + "/plan.json" in dirty:
+            raise ValueError(f"{path}/plan.json differs from HEAD. Inspect the plan diff first.")
+        done = {t.id: evidence[path, t.id] for t in plan.tasks if (path, t.id) in evidence}
+        ready, touched, blocked = [], [], []
+        contract = {t["id"]: t for t in plan.to_dict()["tasks"]}
+        for unit in plan.units:
+            remaining = [tid for tid in unit.task_ids if tid not in done]
+            if not remaining:
+                continue
+            missing = []
+            for tid in remaining:
+                for dep in tasks[path, tid].prerequisites:
+                    if isinstance(dep, CrossRepoRef):
+                        providers = issue_tasks.get((dep.issue.lower(), dep.task), [])
+                        if len(providers) != 1 or (providers[0], dep.task) not in evidence:
+                            missing.append(dep.format())
+                    elif dep not in done and dep not in unit.task_ids:
+                        missing.append(dep)
+            edits = []
+            if dirty and unit.paths:
+                for pattern in unit.paths:
+                    pattern = pattern.removeprefix(":(glob)").rstrip("/")
+                    if pattern:
+                        edits.extend(f for f in dirty - views if f == pattern or f.startswith(pattern + "/")
+                                     or Path(f).match(pattern))
+            row = {"unit": unit.id, "tasks": remaining, "paths": list(unit.paths),
+                   "milestone": unit.milestone_id, "unmet": sorted(set(missing)),
+                   "edits": sorted(set(edits))}
+            if edits:
+                for name in set(edits):
+                    owners_by_file.setdefault(name, []).append((path, unit.id))
+                touched.append(row)
+            if missing:
+                blocked.append(row)
+            else:
+                ready.append(row)
+        candidates = touched + ([] if any(not r["unmet"] for r in touched) else ready[:1])
+        for row in candidates:
+            row["contract"] = [contract[tid] for tid in row["tasks"]]
+            row["acceptance_cmd"] = next(m.acceptance_cmd for m in plan.milestones
+                                        if m.id == row["milestone"])
+        result.append({"feature": path, "workflow": plan.workflow, "total": len(plan.tasks),
+                       "task_commits": done, "inspect": candidates,
+                       "ready": [r["unit"] for r in ready],
+                       "blocked": {r["unit"]: r["unmet"] for r in blocked}})
+    return {"root": str(root), "head": head, "shallow": short, "features": result,
+            "unassigned_commits": ambiguous, "changes": changes,
+            "shared_paths": {p: units for p, units in owners_by_file.items() if len(units) > 1},
+            "unmatched_paths": sorted(dirty - owners_by_file.keys())}

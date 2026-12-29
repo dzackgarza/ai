@@ -135,6 +135,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_states.add_argument("repo")
     p_states.add_argument("feature")
 
+    p_next = sub.add_parser("next", help="Inspect unfinished work in the current Git checkout")
+    p_next.add_argument("feature", nargs="?", help="specs/FEATURE")
     return parser
 
 
@@ -145,6 +147,15 @@ def _print_json(data: Any) -> None:
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     args = _build_parser().parse_args(raw_argv)
+
+    if args.command == "next":
+        from .checkout import next_work
+
+        try:
+            _print_json(next_work(args.feature))
+        except (ValueError, subprocess.CalledProcessError) as exc:
+            raise SystemExit(str(exc)) from exc
+        return 0
 
     if args.command == "validate":
         plan = load_plan(Path(args.plan_path))

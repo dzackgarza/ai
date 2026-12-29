@@ -1695,6 +1695,7 @@ def commitUnit (run step : String) (binding : Json) (staged : Staged)
   let message := strip (← IO.FS.readFile (runs / run / "commit-message.txt"))
   let bound := ", ".intercalate (Reap.names (get binding "tasks"))
   let trailers := ["Spec-Kit-Run: " ++ run, "Spec-Kit-Step: " ++ step, "Spec-Kit-Tasks: " ++ bound]
+    ++ ["Spec-Kit-Feature: " ++ text (get binding "feature"), "Spec-Kit-Unit: " ++ text (get binding "unit")]
     ++ (budgetTrailer (get binding "budget") (← Reap.clock)).toList
     ++ (if staged.undeclared.isEmpty then [] else ["Spec-Kit-Undeclared: " ++ ", ".intercalate staged.undeclared])
   let result ← commitPaths (message ++ "\n\n" ++ "\n".intercalate trailers ++ "\n")
