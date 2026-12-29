@@ -75,8 +75,11 @@ for proc in Path("/proc").glob("[0-9]*"):
             raise
 
 
+protected_paths = {parent for ref in active | mounts for parent in (ref, *ref.parents)}
+
+
 def protected(path):
-    return any(ref == path or path in ref.parents for ref in active | mounts)
+    return path in protected_paths
 
 
 def children_of(directory):
@@ -396,6 +399,42 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
             path = home / relative
             if not sage and path.is_dir():
                 discard(path)
+
+    cache = home / ".bun/install/cache"
+    if not sage and cache.resolve() == cache and cache.is_dir():
+        idle = time.time() - 12 * 3600
+        for package in cache.glob("@*/*@@@1"):
+            with operation(package):
+                if package.resolve() != package or not (package / "package.json").is_file():
+                    continue
+                name, _, version = package.name.partition("@")
+                selector = package.parent / name / version
+                if (not selector.is_symlink() or selector.parent.is_symlink()
+                        or selector.resolve() != package or protected(selector) or protected(package)):
+                    continue
+                files = [item.stat() for item in package.rglob("*") if not item.is_symlink() and item.is_file()]
+                if (not any(item.st_size >= 32 * 2**20 for item in files)
+                        or any(item.st_nlink != 1 for item in files)
+                        or not disposable_entry(package, idle, check_access=True)):
+                    continue
+                discard(package)
+                if not package.exists() and selector.is_symlink() and selector.resolve() == package:
+                    subprocess.run(["trash", "--trash-dir", disposable, "--", selector], check=True)
+
+    gradle = home / ".gradle"
+    if not sage and gradle.resolve() == gradle and not protected(gradle):
+        for tools in [*gradle.glob("jdks/*"), *gradle.glob("wrapper/dists/gradle-*-bin")]:
+            with operation(tools):
+                if not tools.is_dir() or tools.resolve() != tools:
+                    continue
+                if tools.parent == gradle / "jdks":
+                    if not (tools / ".ready").is_file() or not (tools / "bin/java").is_file():
+                        continue
+                elif not any(tools.glob("*/*.zip.ok")) or not any(tools.glob("*/gradle-*/bin/gradle")):
+                    continue
+                if expired_tree(tools, time.time() - 14 * 86400) and disposable_entry(
+                        tools, time.time() - 3 * 86400, check_access=True):
+                    discard(tools)
 
     build = home / ".local/share/omalauncher-build"
     with operation(build):

@@ -13,6 +13,47 @@ from pathlib import Path
 
 
 class SageCleanupTest(unittest.TestCase):
+    def test_download_cleanup_keeps_installed_and_recent_tools(self) -> None:
+        project = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            temp = root / "tmp"
+            temp.mkdir()
+            cache = root / ".bun/install/cache/@example"
+            packages = []
+            for name in ("cold", "installed", "recent"):
+                package = cache / f"{name}@1.2.3@@@1"
+                package.mkdir(parents=True)
+                (package / "package.json").touch()
+                with (package / "cli").open("wb") as binary:
+                    binary.truncate(40 * 1024**2)
+                (cache / name).mkdir()
+                (cache / name / "1.2.3@@@1").symlink_to(package)
+                packages.append(package)
+            (root / "installed").hardlink_to(packages[1] / "cli")
+            gradle = root / ".gradle"
+            jdk = gradle / "jdks/example"
+            (jdk / "bin").mkdir(parents=True)
+            (jdk / ".ready").touch()
+            (jdk / "bin/java").touch()
+            dist = gradle / "wrapper/dists/gradle-9.9-bin"
+            (dist / "hash/gradle-9.9/bin").mkdir(parents=True)
+            (dist / "hash/gradle-9.9/bin/gradle").touch()
+            (dist / "hash/gradle-9.9-bin.zip.ok").touch()
+            old = time.time() - 21 * 86400
+            for item in root.rglob("*"):
+                os.utime(item, (old, old), follow_symlinks=False)
+            for item in (packages[2] / "cli", jdk / "bin/java"):
+                os.utime(item, (time.time(), old))
+            env = dict(os.environ, HOME=folder, TMPDIR=str(temp), REPO=str(project), PATH="/usr/bin:/bin")
+            subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"], env=env, check=True)
+            self.assertFalse(packages[0].exists())
+            self.assertFalse((cache / "cold/1.2.3@@@1").is_symlink())
+            self.assertTrue((cache / "installed/1.2.3@@@1/cli").samefile(root / "installed"))
+            self.assertTrue((packages[2] / "cli").exists())
+            self.assertFalse(dist.exists())
+            self.assertTrue((jdk / "bin/java").exists())
+
     def test_successful_android_build_releases_cold_tools_and_keeps_source(self) -> None:
         project = Path(__file__).resolve().parents[2]
         with tempfile.TemporaryDirectory() as folder:
