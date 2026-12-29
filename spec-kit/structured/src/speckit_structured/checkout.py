@@ -9,7 +9,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .plan import CrossRepoRef, PlanDocument, parse_plan_json
+from .plan import CrossRepoRef, PlanDocument, PlanTask, parse_plan_json
+
+
+def _contract(task: PlanTask) -> tuple:
+    """Only changes to what the task requires reopen completed work."""
+    return (task.id, task.description, task.prerequisites, task.requirements,
+            task.acceptance, task.expected_evidence)
 
 
 def original_checklist(git: Callable[..., str], path: str, head: str) -> tuple[str, str, str] | None:
@@ -33,47 +39,32 @@ def imported_completions(plan: PlanDocument, old: str) -> dict[str, dict[str, An
     from .plan import parse_plan_dict
 
     data, seeds = convert_itree_tasks_md(old, feature=plan.feature, workflow=plan.workflow)
-    current = {task.id: task for task in plan.tasks}
+    current = {task.id: _contract(task) for task in plan.tasks}
     return {t.id: seeds[t.id] for t in parse_plan_dict(data).tasks
-            if seeds[t.id]["status"] == "completed" and t == current.get(t.id)}
+            if seeds[t.id]["status"] == "completed" and _contract(t) == current.get(t.id)}
 
 
-def next_work(feature: str | None = None) -> dict[str, Any]:
-    """Use actual trailers and the last original checklist. Ignore prose and generated views."""
-    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
+def _document(git: Callable[..., str], revision: str, path: str) -> PlanDocument:
+    doc = parse_plan_json(git("show", f"{revision}:{path}/plan.json"))
+    if path != f"specs/{doc.feature}":
+        raise ValueError(f"Feature mismatch in {path}/plan.json")
+    return doc
 
-    def git(*args: str) -> str:
-        return subprocess.check_output(["git", *args], cwd=root, text=True, errors="surrogateescape")
 
-    head = git("rev-parse", "HEAD").strip()
-    paths = sorted(p for p in git("ls-tree", "-rz", "--name-only", head, "--", "specs").split("\0")
-                   if re.fullmatch(r"specs/[^/]+/plan\.json", p))
-    selected = feature.removesuffix("/plan.json").rstrip("/") if feature else None
-    if selected and f"{selected}/plan.json" not in paths:
-        raise ValueError(f"No committed plan for {feature}")
-    if not paths:
-        raise ValueError("No committed feature plans")
+def _receipts(
+    git: Callable[..., str], head: str, plans: dict[str, PlanDocument], selected: str | None = None,
+) -> tuple[dict[tuple[str, str], dict[str, Any]], list[str]]:
+    tasks = {(p, t.id): t for p, plan in plans.items() for t in plan.tasks}
 
     @lru_cache(maxsize=128)
-    def document(revision: str, path: str):
-        doc = parse_plan_json(git("show", f"{revision}:{path}/plan.json"))
-        if path != f"specs/{doc.feature}":
-            raise ValueError(f"Feature mismatch in {path}/plan.json")
-        return doc
-
-    plans = {p.removesuffix("/plan.json"): document(head, p.removesuffix("/plan.json")) for p in paths}
-    tasks = {(p, t.id): t for p, plan in plans.items() for t in plan.tasks}
-    issue_tasks: dict[tuple[str, str], list[str]] = {}
-    for path, plan in plans.items():
-        if plan.issue:
-            for task in plan.tasks:
-                issue_tasks.setdefault((plan.issue.lower(), task.id), []).append(path)
+    def document(revision: str, path: str) -> PlanDocument:
+        return _document(git, revision, path)
 
     fmt = "%H%x00%(trailers:key=Spec-Kit-Feature,valueonly)%x00%(trailers:key=Spec-Kit-Tasks,valueonly)%x00%(trailers:key=Spec-Kit-Step,valueonly)%x00%B"
     records = git("log", "--topo-order", "-z", "--format=" + fmt, "--extended-regexp",
                   "--grep=^Spec-Kit-Tasks:|^This reverts commit ", head).split("\0")
     reverted: set[str] = set()
-    evidence: dict[tuple[str, str], str] = {}
+    evidence: dict[tuple[str, str], dict[str, Any]] = {}
     ambiguous = []
     for i in range(0, len(records)-1, 5):
         sha, owner, names, step, message = records[i:i+5]
@@ -105,8 +96,8 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
         prior = {t.id: t for t in document(sha, path).tasks}
         for tid in ids:
             key = path, tid
-            if key in tasks and prior.get(tid) == tasks[key]:
-                evidence.setdefault(key, sha)
+            if key in tasks and tid in prior and _contract(prior[tid]) == _contract(tasks[key]):
+                evidence.setdefault(key, {"status": "completed", "commit": sha})
 
     for path, plan in plans.items():
         if all((path, t.id) in evidence for t in plan.tasks):
@@ -128,8 +119,47 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
         for match in re.finditer(r"(?m)^([0-9a-f]{40,64}) \d+ \d+(?: \d+)?\n(?:[^\t\n].*\n)*^\t *- \[[xX]\] (?:\*\*)?(T\d+[a-z]?)\b", blame):
             sha, tid = match.groups()
             if tid in checked and sha not in reverted:
-                evidence[path, tid] = sha
+                evidence[path, tid] = {**seeds[tid], "commit": sha}
 
+    return evidence, ambiguous
+
+
+def completion_states(root: Path, plan: PlanDocument) -> dict[str, dict[str, Any]]:
+    """Recover a proposed plan's unchanged work from the same Git receipts used by next_work."""
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=root, text=True, errors="surrogateescape")
+
+    path = f"specs/{plan.feature}"
+    receipts, _ = _receipts(git, git("rev-parse", "HEAD").strip(), {path: plan})
+    return {tid: row for (_, tid), row in receipts.items()}
+
+
+def next_work(feature: str | None = None) -> dict[str, Any]:
+    """Use actual trailers and the last original checklist. Ignore prose and generated views."""
+    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=root, text=True, errors="surrogateescape")
+
+    head = git("rev-parse", "HEAD").strip()
+    paths = sorted(p for p in git("ls-tree", "-rz", "--name-only", head, "--", "specs").split("\0")
+                   if re.fullmatch(r"specs/[^/]+/plan\.json", p))
+    selected = feature.removesuffix("/plan.json").rstrip("/") if feature else None
+    if selected and f"{selected}/plan.json" not in paths:
+        raise ValueError(f"No committed plan for {feature}")
+    if not paths:
+        raise ValueError("No committed feature plans")
+
+    plans = {p.removesuffix("/plan.json"): _document(git, head, p.removesuffix("/plan.json")) for p in paths}
+    tasks = {(p, t.id): t for p, plan in plans.items() for t in plan.tasks}
+    issue_tasks: dict[tuple[str, str], list[str]] = {}
+    for path, plan in plans.items():
+        if plan.issue:
+            for task in plan.tasks:
+                issue_tasks.setdefault((plan.issue.lower(), task.id), []).append(path)
+
+    receipts, ambiguous = _receipts(git, head, plans, selected)
+    evidence = {key: row["commit"] for key, row in receipts.items()}
     changes = [line for line in git("--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames",
                                     "--untracked-files=all").split("\0") if line]
     dirty = {line[3:] for line in changes}

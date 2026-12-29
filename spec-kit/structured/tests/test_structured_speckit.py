@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 
-def test_state_listing_tracks_latest_plan_membership(tmp_path: Path) -> None:
+def test_state_listing_tracks_latest_plan_membership(tmp_path: Path, empty_history) -> None:
     provider, _ = _two_feature_plans()
     store = SqliteWorkflowStore(tmp_path / "membership.db")
     original = parse_plan_json(json.dumps(provider))
@@ -12,7 +12,7 @@ def test_state_listing_tracks_latest_plan_membership(tmp_path: Path) -> None:
     assert set(store.task_states_for("provider", original.feature)) == {"T121"}
 
 
-def test_binding_round_trip_and_expiry(tmp_path: Path) -> None:
+def test_binding_round_trip_and_expiry(tmp_path: Path, empty_history) -> None:
     from speckit_structured.store import RunNotFoundError, WorkflowStoreError
     provider, _ = _two_feature_plans()
     plan = parse_plan_json(json.dumps(provider))
@@ -34,7 +34,7 @@ def test_binding_round_trip_and_expiry(tmp_path: Path) -> None:
     assert store.ready_units() == [unit]
 
 
-def test_shared_issue_resolves_by_task_and_blocks_ambiguous_ids(tmp_path: Path) -> None:
+def test_shared_issue_resolves_by_task_and_blocks_ambiguous_ids(tmp_path: Path, empty_history) -> None:
     provider, consumer = _two_feature_plans()
     store = SqliteWorkflowStore(tmp_path / "shared.db")
     plan = parse_plan_json(json.dumps(provider))
@@ -195,7 +195,7 @@ def _two_feature_plans() -> tuple[dict[str, object], dict[str, object]]:
     return provider, consumer
 
 
-def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> None:
+def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path, empty_history) -> None:
     provider_dict, consumer_dict = _two_feature_plans()
     provider_plan = parse_plan_json(json.dumps(provider_dict))
     consumer_plan = parse_plan_json(json.dumps(consumer_dict))
@@ -272,9 +272,12 @@ def test_plan_rejects_cycles_and_unassigned_tasks() -> None:
 def test_one_way_renderers_reflect_live_task_states(tmp_path: Path) -> None:
     _, consumer_dict = _two_feature_plans()
     plan = parse_plan_json(json.dumps(consumer_dict))
-    states = {"T001": {"status": "completed", "completed_sha": "abc1234", "evidence": {}}}
+    evidence = {"resolved": [{"kind": "commit", "sha": "abc1234"}]}
+    states = {"T001": {"status": "completed", "completed_sha": "abc1234", "evidence": evidence}}
 
     md = render_tasks_markdown(plan, states)
+    records = [json.loads(line.partition(" = ")[2]) for line in md.splitlines() if line.startswith("    evidence = ")]
+    assert records == [evidence, {"pending": plan.tasks[1].expected_evidence}]
     assert "GENERATED FROM plan.json" in md
     assert "- [x] T001" in md
     assert "- [ ] T002" in md
@@ -380,13 +383,27 @@ Budget: 2h
 
 def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     provider_dict, _ = _two_feature_plans()
-    plan_path = tmp_path / "plan.json"
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "core.hooksPath", "/dev/null")
+    git("config", "commit.gpgsign", "false")
+    git("remote", "add", "origin", "git@github.com:dzackgarza/agent-conversations.git")
+    plan_path = tmp_path / "specs/002-memory-database/plan.json"
+    plan_path.parent.mkdir(parents=True)
     plan_path.write_text(json.dumps(provider_dict), encoding="utf-8")
+    git("add", "specs")
+    git("commit", "-qm", "Plan")
+    base = git("rev-parse", "HEAD")
     db_url = f"sqlite:///{tmp_path / 'cli.db'}"
 
     def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, "-m", "speckit_structured.cli", "--db", db_url, *args],
+            cwd=tmp_path,
             capture_output=True,
             text=True,
             check=False,
@@ -394,7 +411,8 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
 
     assert run_cli("validate", str(plan_path)).returncode == 0
     assert (
-        run_cli("load", str(plan_path), "--repo", "dzackgarza/agent-conversations", "--sha", "abc123")
+        run_cli("load", str(plan_path), "--repo", "dzackgarza/agent-conversations", "--sha", base,
+                "--states-json", '{"T001":{"status":"completed"}}')
         .returncode
         == 0
     )
@@ -410,7 +428,13 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     assert bind_proc.returncode == 0, bind_proc.stderr
     run_id = json.loads(bind_proc.stdout)["run_id"]
 
-    done_proc = run_cli("complete", run_id, "--sha", "def456")
+    assert run_cli("complete", run_id, "--sha", base).returncode != 0
+    trailers = "\n\nSpec-Kit-Step: git-commit-execute\nSpec-Kit-Tasks: T001\nSpec-Kit-Feature: specs/"
+    git("commit", "--allow-empty", "-qm", "Other" + trailers + "other")
+    assert run_cli("complete", run_id, "--sha", git("rev-parse", "HEAD")).returncode != 0
+    git("commit", "--allow-empty", "-qm", "Implement" + trailers + "002-memory-database")
+    done = git("rev-parse", "HEAD")
+    done_proc = run_cli("complete", run_id, "--sha", done)
     assert done_proc.returncode == 0, done_proc.stderr
 
     status_proc = run_cli("status", "--repo", "dzackgarza/agent-conversations")
@@ -418,6 +442,11 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     status_payload = json.loads(status_proc.stdout)
     assert status_payload[0]["completed"] == 1
     assert status_payload[0]["total"] == 1
+    git("commit", "--allow-empty", "-qm", "Reopen\n\nThis reverts commit " + done + ".")
+    status = run_cli("status", "--repo", "dzackgarza/agent-conversations")
+    assert json.loads(status.stdout)[0]["completed"] == 0
+    git("commit", "--allow-empty", "-qm", "Restore" + trailers + "002-memory-database")
+    assert json.loads(run_cli("ready", "--repo", "dzackgarza/agent-conversations").stdout) == []
 
 
 def test_convert_uppercase_checkbox_and_unnumbered_checklist() -> None:
