@@ -19,6 +19,8 @@ scopes = {
     Path(tempfile.gettempdir()): ("freebuff-scope-*", "hourly-*", "itree-audit-*", "cas-spec-*", "cas-leaves-*", "pr-review-*", "spec-audit-*"),
     state / "hourly-pr-review": ("*",),
     state / "hourly-implementation-worktrees": ("*",),
+    state / "hourly-implementation-local": ("*",),
+    state / "coordinator": ("*/checkout",),
     state / "github-issue-spec-audit": ("run.*",),
     state / "itree-auditor": ("run-*", "dangling-*"),
     home / "gitclones": ("hourly-*",),
@@ -99,6 +101,17 @@ def clean(path, linked_only):
     original = path.stat()
     if original.st_uid != os.getuid() or original.st_dev != trash.stat().st_dev:
         return False
+    checkout = path.parent == state / "hourly-implementation-local" or path.parent.parent == state / "coordinator"
+    if checkout:
+        if marker.is_symlink() or not (marker / "HEAD").is_file() or (marker / "worktrees").exists():
+            return False
+        if (marker / "objects/info/alternates").exists() or (marker / "index.lock").exists():
+            return False
+        if subprocess.run(["git", "rev-parse", "--resolve-git-dir", marker],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+            return False
+        if unfinished(path, False):
+            return False
     recent = subprocess.run(["find", path, "-xdev", "(", "-mmin", "-60", "-o",
                              "!", "-uid", str(os.getuid()), "-o", "-path", "*/.git/worktrees/*",
                              "-o", "-name", ".git", "-type", "f",

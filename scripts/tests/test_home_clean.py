@@ -13,6 +13,75 @@ from pathlib import Path
 
 
 class SageCleanupTest(unittest.TestCase):
+    def test_successful_android_build_releases_cold_tools_and_keeps_source(self) -> None:
+        project = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            build = root / ".local/share/omalauncher-build"
+            source = build / "src"
+            source.mkdir(parents=True)
+            (source / "work").write_text("local edit")
+            (build / "build.log").write_text("BUILD SUCCESSFUL in 5s\n")
+            sdk = build / "sdk"
+            (sdk / "platform-tools").mkdir(parents=True)
+            (sdk / "platform-tools/adb").touch()
+            (sdk / "ndk").mkdir()
+            java = build / "jdk17/bin/java"
+            java.parent.mkdir(parents=True)
+            java.touch()
+            old = time.time() - 10 * 86400
+            for path in build.rglob("*"):
+                if path != java:
+                    os.utime(path, (old, old))
+            temp = root / "tmp"
+            temp.mkdir()
+            env = dict(os.environ, HOME=folder, TMPDIR=str(temp), REPO=str(project), PATH="/usr/bin:/bin")
+            subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"], env=env, check=True)
+            self.assertFalse(sdk.exists())
+            self.assertTrue(java.exists())
+            self.assertEqual((source / "work").read_text(), "local edit")
+
+    def test_daily_cleanup_finds_unlinked_repositories_and_preserves_work(self) -> None:
+        project = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            repo = root / "Dropbox/repos/example"
+            clones = root / "gitclones"
+            clones.mkdir()
+            (clones / "detached").symlink_to(root / "removed-volume")
+            scratch = repo / ".scratch"
+            scratch.mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            (scratch / "tracked").write_text("input")
+            subprocess.run(["git", "-C", repo, "add", ".scratch/tracked"], check=True)
+            (repo / ".gitignore").write_text(".scratch/\n.tmp/\n")
+            abandoned = repo / ".tmp/result"
+            abandoned.parent.mkdir()
+            abandoned.touch()
+            stale = scratch / "abandoned"
+            stale.mkdir()
+            (stale / "artifact").write_text("old")
+            recent = scratch / "live"
+            recent.write_text("recent")
+            checkout = scratch / "checkout"
+            subprocess.run(["git", "init", "-q", checkout], check=True)
+            (checkout / "local").write_text("work")
+            old = time.time() - 2 * 86400
+            os.utime(abandoned, (old, old))
+            for item in scratch.rglob("*"):
+                if item != recent:
+                    os.utime(item, (old, old))
+            temp = root / "tmp"
+            temp.mkdir()
+            env = dict(os.environ, HOME=folder, TMPDIR=str(temp), REPO=str(project), PATH="/usr/bin:/bin")
+            subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"], env=env, check=True)
+            self.assertFalse(stale.exists())
+            self.assertFalse(abandoned.exists())
+            self.assertTrue((clones / "detached").is_symlink())
+            self.assertEqual((checkout / "local").read_text(), "work")
+            self.assertEqual((scratch / "tracked").read_text(), "input")
+            self.assertEqual(recent.read_text(), "recent")
+
     def test_home_recipe_preserves_recently_used_project_cache(self) -> None:
         project = Path(__file__).resolve().parents[2]
         just = shutil.which("just")

@@ -44,6 +44,28 @@ class WorkerScratchCleanTest(unittest.TestCase):
         done = subprocess.run(["python3", SCRIPT], env=env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_expired_worker_checkouts_outside_gitclones(self) -> None:
+        state = self.home / ".local/state"
+        paths = [state / "hourly-implementation-local/project-42-job",
+                 state / "coordinator/experiment/checkout"]
+        for path in paths:
+            path.parent.mkdir(parents=True)
+            self.clone(str(path))
+        other = state / "coordinator/in-progress/checkout"
+        other.mkdir(parents=True)
+        (other / "draft").touch()
+        dirty = self.clone(str(state / "hourly-implementation-local/project-43-job"))
+        (dirty / "draft").touch()
+        old = time.time() - 7200
+        for path in [*paths, other, dirty]:
+            for item in (*path.rglob("*"), path):
+                os.utime(item, (old, old), follow_symlinks=False)
+        self.clean()
+        for path in paths:
+            self.assertFalse(path.exists())
+        for path in (other, dirty):
+            self.assertTrue((path / "draft").exists())
+
     def test_a_full_clone_goes_only_when_a_remote_has_all_of_it(self) -> None:
         published = self.clone("hourly-published")
         plain = self.clones / "hourly-plain"
