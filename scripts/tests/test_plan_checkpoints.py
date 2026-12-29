@@ -109,6 +109,31 @@ class PlanCheckpointTest(unittest.TestCase):
         with self.assertRaisesRegex(PlanSchemaError, "single positive"):
             convert_itree_tasks_md(source.replace("14571", "0"), self.file.parent.name)
 
+    def test_numbered_unit_preserves_published_inline_agent(self):
+        import sys
+        sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
+        self.addCleanup(sys.path.pop, 0)
+        from speckit_structured.convert import convert_itree_tasks_md
+        from speckit_structured.plan import parse_plan_dict
+        from speckit_structured.render import render_tasks_markdown
+
+        source = self.ledger.replace("Read a receipt", "Read a receipt. Agent: open-high.")
+        source = source.replace('"pending":"service exercise"', '"pending": "service exercise"')
+        data, states = convert_itree_tasks_md(source, self.file.parent.name)
+        data["units"][0]["id"] = "1"
+        self.assertEqual(data["units"][0]["agent_class"], "open-high")
+        view = render_tasks_markdown(parse_plan_dict(data), states)
+
+        def first_unit(text):
+            return text.split("### Unit 1: T001")[1].split("### Unit ")[0].strip()
+
+        self.assertEqual(first_unit(view), first_unit(source))
+        self.file.with_name("plan.json").write_text(json.dumps(data))
+        self.file.write_text(view)
+        self.assert_next()
+        data["units"][0]["agent_class"] = "frontier"
+        self.assertIn("Agent: frontier\n", render_tasks_markdown(parse_plan_dict(data), states))
+
     def test_checkpoint_preserves_fractional_hours(self):
         import sys
         sys.path.insert(0, str(REPOSITORY / "spec-kit/structured/src"))
