@@ -261,6 +261,17 @@ _accept-050 task:
     esac
 
 [private]
+_accept-050-v1-1a:
+    just _accept-050 T008
+    just _accept-050 T010
+    just _accept-050 T012
+    just _accept-050 T013
+    just _accept-050 T014
+    just _accept-050 T015
+    just _accept-050 T009
+    just test-file scripts/tests/test_budget_report.py
+
+[private]
 _accept-002 target:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -314,7 +325,11 @@ _accept-002 target:
             bound planning_revision_releases_a_bound_unit_the_planner_replaced
             bound planning_revision_after_a_review_without_a_binding
             bound planning_revision_refusals ;;
-        T005|v1.2)
+        v1.1-delivery)
+            just _accept-002 v1.1
+            just _accept-002 T005
+            just _accept-002 T006 ;;
+        T005)
             run_case enrolled bash -c "sed -n '/^install:/,/^[^ ]/p' justfile | grep -qF 'git config speckit.nativeGit true'"
             git fetch -q origin main
             units() {
@@ -347,7 +362,7 @@ _accept-002 target:
                 printf 'The T007 and T008 commits share paths\n' >&2; exit 1;
             }
             run_case published git merge-base --is-ancestor "$second" origin/main ;;
-        T006|v1.3)
+        T006)
             mirrors="${SPECKIT_MIRRORS:-$HOME/.local/share/speckit-allocate}"
             mirror="$mirrors/dzackgarza/chat-on-steroids.git"
             [[ -d "$mirror" ]] || git clone -q --bare --single-branch --filter=blob:none https://github.com/dzackgarza/chat-on-steroids.git "$mirror"
