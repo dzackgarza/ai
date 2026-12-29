@@ -442,6 +442,9 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     status_payload = json.loads(status_proc.stdout)
     assert status_payload[0]["completed"] == 1
     assert status_payload[0]["total"] == 1
+    git("commit", "--allow-empty", "-qm", "Unrelated change")
+    status = run_cli("status", "--repo", "dzackgarza/agent-conversations")
+    assert json.loads(status.stdout)[0]["plan_sha"] == done
     git("commit", "--allow-empty", "-qm", "Reopen\n\nThis reverts commit " + done + ".")
     status = run_cli("status", "--repo", "dzackgarza/agent-conversations")
     assert json.loads(status.stdout)[0]["completed"] == 0
