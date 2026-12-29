@@ -57,21 +57,23 @@ def render_tasks_markdown(
             for tid in unit.task_ids:
                 task = task_map[tid]
                 state = state_map.get(tid, {})
-                completed = state.get("status") == "completed"
-                box = "x" if completed else " "
-                evidence = state.get("evidence") if completed else None
+                st = state.get("status", "open")
+                box = "x" if st == "completed" else " "
+                resolved = (state.get("evidence") or {}).get("resolved")
+                evidence = ({"resolved": resolved} if st == "completed" and resolved
+                            else {"pending": task.expected_evidence})
                 lines.append(f"- [{box}] {tid} id = {json.dumps(tid)}")
                 fields = {
                     "order": order[tid],
                     "prerequisites": [_format_prereq(p) for p in task.prerequisites],
                     "requirements": task.requirements,
-                    "evidence": evidence or {"pending": task.expected_evidence},
+                    "evidence": evidence,
                     "goals": [],
                     "description": task.description,
                     "acceptance": task.acceptance,
                 }
                 for name, value in fields.items():
-                    lines.append(f"    {name} = {json.dumps(value, ensure_ascii=False)}")
+                    lines.append(f"    {name} = {json.dumps(value, ensure_ascii=False, sort_keys=name == 'evidence')}")
             lines.append("")
     lines.append("<!-- itree-task-document:v1:end -->")
     return "\n".join(lines).rstrip() + "\n"
