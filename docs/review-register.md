@@ -110,6 +110,11 @@ assignment without the register.
 
 ## Other machines
 
-A machine without the register cannot pass a gate that needs a review. Its agent
-can still say that work remains or that it is blocked, which needs no review.
-Push the branch and continue the run on the review host.
+On `bahamut`, `speckit-flow` sends forms to `rack` over SSH. The clerk and the
+reviewer run there. The laptop fetches the public entries into a temporary
+directory and checks their chain and signature on each read.
+
+`just install` runs `speckit-flow check-review-host` on the laptop
+and rack. Run the same command to check the connection, command permissions
+and register without filing a request. The laptop needs noninteractive SSH
+access to `rack`. The coordinator's `scripts/review-host` provisions rack.

@@ -13,6 +13,11 @@ def main (arguments : List String) : IO UInt32 := do
     clerk := act "worker", reviewer := [(place / "reviewer").toString], pause := 50 }
   OpenMath.Clerk.trusted.set trust
   match arguments with
+  | ["laptop"] =>
+    OpenMath.Clerk.trusted.set { OpenMath.Clerk.laptop with key := trust.key, pause := 50 }
+    OpenMath.Clerk.checkConnection
+    OpenMath.Clerk.obtain (← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd)))
+    return 0
   | "fixture" :: role :: rest =>
     try
       let duty := if role == "reviewer" then OpenMath.Clerk.Role.reviewer else .worker

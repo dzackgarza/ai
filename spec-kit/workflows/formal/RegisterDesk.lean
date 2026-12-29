@@ -25,6 +25,57 @@ def standing : Trust := {
 
 initialize trusted : IO.Ref Trust ← IO.mkRef standing
 
+def rack := ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "rack"]
+
+def laptop : Trust := { standing with
+  clerk := rack ++ standing.clerk, reviewer := rack ++ standing.reviewer }
+
+/-- Only the production client on bahamut uses the mesh. The clerk always uses standing. -/
+def connect : IO Unit := do
+  let hostname : System.FilePath := "/proc/sys/kernel/hostname"
+  if (← hostname.pathExists) && (← IO.FS.readFile hostname).trimAscii.toString == "bahamut" then
+    trusted.set laptop
+
+/-- Fetch only public entries. Use locally generated filenames and verify the chain with
+the same pinned key as on the host. Never reuse a snapshot after a failed connection. -/
+def withRegister {α : Type} (trust : Trust) (work : Trust → IO α) : IO α := do
+  if trust.clerk != laptop.clerk then return ← work trust
+  temporary fun directory => do
+    let output ← done "ssh" (rack.tail ++ ["python3", "-"]) "import json, pathlib, sys
+folder = pathlib.Path('/var/lib/clerk/entries')
+entries = sorted(p for p in folder.iterdir() if p.suffix == '.json')
+json.dump([[p.name, p.read_text(), p.with_suffix('.json.asc').read_text()] for p in entries], sys.stdout)
+"
+    let records ← IO.ofExcept (Json.parse output >>= Json.getArr?)
+    let folder := directory / "entries"
+    IO.FS.createDir folder
+    for (record, index) in records.toList.zipIdx do
+      let name := entryName (index + 1)
+      let fields ← IO.ofExcept record.getArr?
+      demand (fields.size == 3 && fields[0]? == some (.str name)) s!"Expected {name} from rack."
+      IO.FS.writeFile (folder / name) (← IO.ofExcept fields[1]!.getStr?)
+      IO.FS.writeFile (folder / (name ++ ".asc")) (← IO.ofExcept fields[2]!.getStr?)
+    work { trust with register := directory }
+
+def readRegister : IO (List Json) := do
+  withRegister (← trusted.get) entriesOf
+
+def checkConnection : IO Unit := do
+  let trust ← trusted.get
+  let transport := if trust.clerk == laptop.clerk then rack else []
+  let probe := transport ++ ["sh", "-s"]
+  discard <| done (probe.headD "") probe.tail "set -eu
+for program in /usr/local/bin/clerk /usr/local/bin/review-request /usr/local/bin/review-chat; do
+  test -x $program || { echo Missing executable $program on $(hostname) >&2; exit 1; }
+done
+sudo -n -l -u clerk /usr/local/bin/clerk request
+sudo -n -l -u clerk /usr/local/bin/clerk assign
+if [ $(id -un) != agent-worker ]; then
+  sudo -n -l -u agent-reviewer /usr/local/bin/review-request 1
+fi
+"
+  discard readRegister
+
 def reviewDesk (filer : String) : Desk := {
   trust := standing,
   home := "/home/clerk",
@@ -39,8 +90,11 @@ def assign (form : Json) : IO Json := do
   let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ ["assign"]) form.compress
   demand (code == 0) s!"The clerk did not take the assignment. {Orchestrator.strip problem}"
   let some number := (Orchestrator.strip output).toNat? | refused s!"The clerk answered {output}"
-  let path := trust.register / "entries" / entryName number
-  return carried (← IO.FS.readFile path) (← IO.FS.readFile (path.toString ++ ".asc"))
+  withRegister trust fun snapshot => do
+    let path := snapshot.register / "entries" / entryName number
+    let token := carried (← IO.FS.readFile path) (← IO.FS.readFile (path.toString ++ ".asc"))
+    discard <| opened trust token
+    return token
 
 /-- Hands the request to the clerk and starts the reviewer, which runs as its own user and goes on when
 this program stops. It returns when the register holds the review. The caller passes only the number of
@@ -50,8 +104,9 @@ def obtain (form : Json) : IO Unit := do
   let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ ["request"]) form.compress
   demand (code == 0) s!"The clerk did not take the request. {Orchestrator.strip problem}"
   let number := Orchestrator.strip output
+  demand (number.toNat?.getD 0 > 0) "Expected a positive request number from the clerk."
   let found : IO (Bool × List String) := do
-    let register ← entriesOf trust
+    let register ← readRegister
     let answers := register.filter fun entry => Wire.get entry "form" == .str "review"
       && (Wire.get entry "request").compress == number
     let asked := register.find? fun entry => (Wire.get entry "number").compress == number
