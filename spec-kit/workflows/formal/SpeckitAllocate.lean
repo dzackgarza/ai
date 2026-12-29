@@ -25,7 +25,8 @@ def returnsToPlan (command step result : String) : Bool :=
   command == "receive" || command == "advance" && (result == "plan_defect"
     || ["await-result-review", "deliver-task", "await-delivery-review"].contains (stepName step))
 
-def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") : IO Unit := do
+def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "")
+    (heldAt : Option String := none) : IO Unit := do
   let (feature, scope) ← unitScope inputs
   if feature.isEmpty || scope.isEmpty || !(refusable ++ ["owner-sdd", "decompose"]).contains workflow then return
   if !featureNamed feature then refused s!"Invalid owning feature {feature}"
@@ -83,7 +84,17 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") 
   let assigned := tasks
   let proposal := candidate
   let work : IO Unit := do
-    let reason ← assignmentError feature assigned current (shownAt cwd) finishing
+    let reason ← match heldAt, finishing with
+      | some revision, true => do
+        discard <| laneHead (← executionOrder feature current (shownAt cwd))
+        unless ← Stage.ancestor revision "HEAD" do refused s!"The held commit {revision} is missing from HEAD."
+        let read := fun path => Stage.git ["show", revision ++ ":" ++ path]
+        let atLanding ← read s!"{feature}/tasks.md"
+        let states ← taskStates atLanding
+        unless assigned.all (fun task => states.lookup task == some true) do
+          refused s!"The held commit {revision} did not finish {feature}:{scope}."
+        assignmentError feature assigned atLanding (fun path => some <$> read path) true
+      | _, _ => assignmentError feature assigned current (shownAt cwd) finishing
     if !reason.isEmpty then refused reason
     if finishing then return
     if grouped current then
@@ -164,6 +175,7 @@ def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := d
       inputs := inputs.mergeObj (Json.mkObj [("replanning", .bool true)])
     let step := text (get state "current_step_id")
     let parts := step.splitOn ":"
+    let mut heldAt : Option String := none
     if workflow == "owner-sdd" then
       if parts.contains "await-decomposition" then return
       if let some bound ← Stage.boundRecord run then
@@ -174,16 +186,18 @@ def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := d
           ("task_ids", .str (",".intercalate (Reap.names (← needed bound "tasks")))),
           ("returned", .str (text (get bound "returned"))), ("delivered", .bool delivered)])
       else if truthy (get inputs "decompositions") then return
-      let ledger := (← runDirectory run) / "units.jsonl"
-      if ← Stage.isFile ledger then
+      let units ← Stage.landedUnits run
+      if let some last := units.getLast? then
         let mut landed : List String := []
-        for line in Stage.lines (← IO.FS.readFile ledger) do
-          if (Orchestrator.strip line).isEmpty then continue
-          landed := landed ++ Reap.names (← needed (← IO.ofExcept (Json.parse line)) "tasks")
+        for unit in units do
+          landed := landed ++ Reap.names (← needed unit "tasks")
         inputs := inputs.mergeObj (Json.mkObj [("landed", toJson landed)])
+        let push := get (get (← Stage.stateOf run) "step_results") "git-push-execute"
+        if truthy (get (get (get push "output") "data") "held") then
+          heldAt := some (text (← needed last "sha"))
     if workflow == "decompose" && parts.contains "git-push-write-tasks" then return
     if workflow == "owner-sdd" && parts.contains "git-push-execute" then return
-    requireLocalOrder workflow inputs step
+    requireLocalOrder workflow inputs step heldAt
     let parent := parentRun (inputs.mergeObj (Json.mkObj [("workflow", .str workflow),
       ("parent_run_id", get inputs "parent_run")]))
     if parent.isEmpty then return

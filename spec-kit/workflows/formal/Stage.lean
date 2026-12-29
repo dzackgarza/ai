@@ -892,6 +892,15 @@ def featureOwners (feature issue : String) (owners : List Owner) : List Owner :=
 
 def overlap (a b : List String) : Bool := a.any b.contains
 
+def unpublishedRecord (run : String) : System.FilePath := runs / run / "unpublished-unit.json"
+
+def pendingMilestone (content : String) (pending : List String) (last : Json) : Except String (Option Json) := do
+  let some entry ← unitMilestone content (text (get last "unit")) | return none
+  let left := ((← planned content).filter fun unit =>
+    entry.budgets.any (·.1 == unit.name) && overlap unit.tasks pending).map (·.name)
+  if left.isEmpty then return none
+  return some (Json.mkObj [("milestone", .str entry.id), ("waits_for_units", toJson left)])
+
 def unbound (binding : Json) : Json :=
   Json.mkObj ((entries binding).filter fun pair => !bindingFields.contains pair.1)
 
@@ -1025,7 +1034,8 @@ def assign (repository : String) (busy : List String) : IO Json := do
   let ready := rows listing
   let own := featureOwners feature issue owners
   let path ← featurePlan feature
-  let pending ← pendingIds path (← git ["show", revision ++ ":" ++ path])
+  let content ← git ["show", revision ++ ":" ++ path]
+  let pending ← pendingIds path content
   let waiting := get (get graph "waiting") issue
   for owner in own do
     if owner.occupied || !owner.reason.isEmpty || owner.binding.isSome || owner.landed.isEmpty then continue
@@ -1033,6 +1043,9 @@ def assign (repository : String) (busy : List String) : IO Json := do
     let finalizing := ready.isEmpty && !truthy waiting && !(owner.step.splitOn ":").contains "execute"
     if finishing || finalizing then
       if own.any (·.occupied) then break
+      if ← isFile (unpublishedRecord owner.name) then
+        if let some last := (← landedUnits owner.name).getLast? then
+          if (← IO.ofExcept (pendingMilestone content pending last)).isSome then continue
       let tasks := if owner.tasks.isEmpty then owner.landed.mergeSort (fun a b => !decide (b < a)) else owner.tasks
       return Json.mkObj (base ++ [("feature", .str feature), ("tasks", toJson tasks), ("run_id", .str owner.name),
         ("command", .str (shell ["speckit-flow", "next", owner.name]))])
@@ -2206,22 +2219,15 @@ def pushedTogether (run : String) (state : Json) (unit : String) : IO (List Stri
     return (commits, patterns)
   | _, _ => return ([unit], [])
 
-def heldMilestone (run step : String) : IO (Option Json) := do
-  let state ← stateOf run
-  let choice := get (get (get (get state "step_results") "execute") "output") "choice"
+def heldMilestone (run : String) (state : Json) (head remote : String) : IO (Option Json) := do
   let landed ← landedUnits run
   let claim ← runContext run state
   match landed.getLast?, claim.feature with
   | some last, some feature =>
-    if !(step.splitOn ":").contains "git-push-execute" || choice != .str "task_done" then return none
     let path ← featurePlan feature
-    let content ← git ["show", "HEAD:" ++ path]
-    let some entry ← IO.ofExcept (unitMilestone content (text (get last "unit"))) | return none
-    let pending ← pendingIds path content
-    let left := ((← IO.ofExcept (planned content)).filter fun unit =>
-      entry.budgets.any (·.1 == unit.name) && overlap unit.tasks pending).map (·.name)
-    if left.isEmpty then return none
-    return some (Json.mkObj [("milestone", .str entry.id), ("waits_for_units", toJson left)])
+    let revision := if head != remote && (← ancestor head remote) then remote else head
+    let content ← git ["show", revision ++ ":" ++ path]
+    IO.ofExcept (pendingMilestone content (← pendingIds path content) last)
   | _, _ => return none
 
 structure Pushing where
@@ -2239,8 +2245,6 @@ structure Pushing where
   replacement : Json := .null
 
 def conflictRecord (run : String) : System.FilePath := runs / run / "merge-conflict.json"
-
-def unpublishedRecord (run : String) : System.FilePath := runs / run / "unpublished-unit.json"
 
 def replacementRecord (run : String) : System.FilePath := runs / run / "replacement.json"
 
@@ -2275,7 +2279,7 @@ def observePush (run step remote : String) (corrects : Bool) : IO Pushing := do
   let head ← git ["rev-parse", "HEAD"]
   let free : Publish.State := ⟨false, .no, false, false, .none, false, .contained⟩
   let seen : Pushing := { life := free, head, remote }
-  if let some held ← heldMilestone run step then return { seen with life := { free with held := true }, held }
+  if let some held ← heldMilestone run state head remote then return { seen with life := { free with held := true }, held }
   if ← (replacementRecord run).pathExists then
     let replacement ← IO.ofExcept (Json.parse (← IO.FS.readFile (replacementRecord run)))
     return { seen with replacement, life := { free with replacing := ← replacingNow replacement head } }
@@ -2364,6 +2368,9 @@ def performMove (run step : String) (seen : Pushing) (extra : Array (String × O
           ++ s!"checkout loses finished work: {reason}"))
     let held := seen.held.mergeObj (Json.mkObj [("on_main", .bool false), place])
     IO.FS.writeFile (unpublishedRecord run) (dumps held ++ "\n")
+    if (step.splitOn ":").contains "git-push-audit-contribution" then
+      let pending := ", ".intercalate (Reap.names (get held "waits_for_units"))
+      throw (IO.userError s!"Milestone {text (get held "milestone")} awaits {pending}. Once it reaches main, run speckit-flow resume {run}.")
     IO.println (dumps (Json.mkObj [("held", held)]))
   | .restore => restoreReplaced run seen.replacement seen.head
   | .record => recordReplacement run seen.replacement seen.head
@@ -2538,6 +2545,18 @@ def publishedPlanning (operation run : String) : IO (Option String) := do
     throw (IO.userError s!"The planning commit {revision} of this run is not on {remote} main. {route}")
   return some revision
 
+/-- A milestone can include units landed by earlier runs. Retire a hold only
+when its run and latest ledger entry both match a commit verified on main. -/
+def releasePublishedHolds (url run before revision : String) : IO Unit := do
+  let published ← git ["log", "--format=%H%x09%(trailers:key=Spec-Kit-Run,valueonly)", before ++ ".." ++ revision]
+  for line in outputLines published do
+    let [commit, owner] := line.splitOn "\t" | continue
+    if owner == run || !currentRun owner || !(← isFile (unpublishedRecord owner)) then continue
+    let some last := (← landedUnits owner).getLast? | continue
+    if get last "sha" != .str commit then continue
+    removeIfPresent (unpublishedRecord owner)
+    Owners.unstore url owner
+
 def execute (operation : String) : IO Unit := do
   let remote ← destination
   let named ← setting "SPECKIT_GIT_STEP"
@@ -2643,6 +2662,7 @@ def execute (operation : String) : IO Unit := do
   IO.FS.removeFile attempt
   removeIfPresent (unpublishedRecord run)
   Owners.unstore url run
+  if named == "git-push-execute" then releasePublishedHolds url run fetched revision
   IO.println (dumps (Json.mkObj [("published", .str revision)]))
 
 def operations : List String :=
