@@ -19,14 +19,135 @@ CONT_RE = re.compile(r"^    (?P<key>[a-z]+) = (?P<raw>.+)$")
 QUALIFIED_RE = re.compile(r"^(?P<issue>[^/\s#]+/[^/\s#]+#[1-9][0-9]*):(?P<task>T[0-9]+[a-z]?)$")
 
 
+PLAIN_TASK_RE = re.compile(r"^- \[(?P<box>[ xX])\] (?:\*\*)?(?P<tid>T[0-9]+[a-z]?)(?:\*\*)?\s+(?P<desc>.+)$")
+
+
+def _convert_plain_markdown_tasks(
+    source: str,
+    feature: str,
+    workflow: str = "owner-sdd",
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    """Convert legacy plain-Markdown Spec Kit tasks.md (without itree:v1 markers) to plan.json."""
+    first_heading = next(
+        (line.lstrip("# ").strip() for line in source.splitlines() if line.startswith("#")),
+        feature,
+    )
+    title = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", first_heading)
+    issue_match = GITHUB_ISSUE_RE.search(source)
+    issue = f"{issue_match.group(1)}#{issue_match.group(2)}" if issue_match else None
+
+    units: list[dict[str, Any]] = []
+    tasks: list[dict[str, Any]] = []
+    initial_states: dict[str, dict[str, Any]] = {}
+    seen_ids: set[str] = set()
+    current_unit: dict[str, Any] | None = None
+
+    for line in source.splitlines():
+        u_match = UNIT_RE.match(line)
+        if u_match:
+            raw_num = u_match.group(1)
+            base_id = f"U{int(raw_num):02d}" if raw_num.isdigit() else f"U{raw_num}"
+            existing_ids = {u["id"] for u in units}
+            unit_id = base_id
+            suffix = 2
+            while unit_id in existing_ids:
+                unit_id = f"{base_id}_{suffix}"
+                suffix += 1
+            current_unit = {
+                "id": unit_id,
+                "milestone_id": "v1.0",
+                "paths": [],
+                "budget_hours": 1,
+                "agent_class": "standard",
+                "task_ids": [],
+            }
+            units.append(current_unit)
+            continue
+
+        if current_unit is not None and line.startswith("Paths:"):
+            raw_paths = line.partition(":")[2].strip()
+            current_unit["paths"] = [p.strip() for p in raw_paths.split(",") if p.strip()]
+            continue
+
+        b_match = BUDGET_RE.match(line)
+        if current_unit is not None and b_match:
+            current_unit["budget_hours"] = max(1, int(b_match.group(1)))
+            continue
+
+        t_match = PLAIN_TASK_RE.match(line.strip())
+        if t_match:
+            tid = t_match.group("tid")
+            if tid in seen_ids:
+                continue
+            seen_ids.add(tid)
+            completed = t_match.group("box").lower() == "x"
+            desc = t_match.group("desc").strip()
+            if current_unit is None:
+                unit_id = f"U{len(units) + 1:02d}"
+                unit = {
+                    "id": unit_id,
+                    "milestone_id": "v1.0",
+                    "paths": [],
+                    "budget_hours": 1,
+                    "agent_class": "standard",
+                    "task_ids": [tid],
+                }
+                units.append(unit)
+            else:
+                current_unit["task_ids"].append(tid)
+            tasks.append(
+                {
+                    "id": tid,
+                    "description": desc or f"Task {tid}",
+                    "prerequisites": [],
+                    "requirements": [],
+                    "acceptance": "see spec.md and plan.md",
+                    "expected_evidence": "verification output",
+                }
+            )
+            initial_states[tid] = {
+                "status": "completed" if completed else "open",
+                "completed_sha": None,
+                "evidence": {},
+            }
+
+    units = [u for u in units if u["task_ids"]]
+    if not tasks or not units:
+        raise PlanSchemaError("Source contains no recognizable Spec Kit tasks")
+
+    total_budget = max(1, sum(u["budget_hours"] for u in units))
+    plan_dict: dict[str, Any] = {
+        "schema_version": "speckit.plan.v1",
+        "feature": feature,
+        "title": title,
+        "issue": issue,
+        "workflow": workflow,
+        "requirements": [],
+        "milestones": [
+            {
+                "id": "v1.0",
+                "title": title,
+                "deliverable": title,
+                "inspect": "see plan.md",
+                "acceptance_cmd": "just test",
+                "budget_hours": total_budget,
+            }
+        ],
+        "units": units,
+        "tasks": tasks,
+    }
+    parse_plan_dict(plan_dict)
+    return plan_dict, initial_states
+
+
 def convert_itree_tasks_md(
     source: str,
     feature: str,
     workflow: str = "owner-sdd",
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    """Convert an itree-task-document:v1 tasks.md file into (plan_dict, initial_task_states)."""
+    """Convert an itree-task-document:v1 or legacy plain-Markdown tasks.md into (plan_dict, initial_task_states)."""
     if START_MARKER not in source or END_MARKER not in source:
-        raise PlanSchemaError("Source does not contain itree-task-document:v1 markers")
+        return _convert_plain_markdown_tasks(source, feature=feature, workflow=workflow)
 
     header = source.split(START_MARKER, 1)[0]
     first_heading = next(
@@ -99,7 +220,13 @@ def convert_itree_tasks_md(
         if u_match:
             ms = ensure_default_milestone()
             raw_num = u_match.group(1)
-            unit_id = f"U{int(raw_num):02d}" if raw_num.isdigit() else f"U{raw_num}"
+            base_id = f"U{int(raw_num):02d}" if raw_num.isdigit() else f"U{raw_num}"
+            existing_ids = {u["id"] for u in units}
+            unit_id = base_id
+            suffix = 2
+            while unit_id in existing_ids:
+                unit_id = f"{base_id}_{suffix}"
+                suffix += 1
             current_unit = {
                 "id": unit_id,
                 "milestone_id": ms["id"],
@@ -196,6 +323,7 @@ def convert_itree_tasks_md(
 
         idx += 1
 
+    units = [u for u in units if u["task_ids"]]
     # Recompute milestone budget_hours as sum of its unit budgets (minimum 1)
     for ms in milestones:
         total = sum(u["budget_hours"] for u in units if u["milestone_id"] == ms["id"])

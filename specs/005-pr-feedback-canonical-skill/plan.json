@@ -1,0 +1,112 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "005-pr-feedback-canonical-skill",
+  "title": "Tasks: canonical PR-feedback skill",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: canonical PR-feedback skill",
+      "deliverable": "Tasks: canonical PR-feedback skill",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 5
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    },
+    {
+      "id": "U05",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T005"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "List each sentence of the adapter's prompts that is procedure, with the card passage that owns its rule or \"no card\" (four are known to have none). Add each \"no card\" rule to the canonical cards in `ai-review-ci`, replace the deleted gate by the collector there (FR-002), and correct the collector path of the collect card (FR-000). Acceptance: the list is in the commit body and has no \"no card\" row left.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(after T001) Add the collector test of FR-004 in `ai-review-ci`. Acceptance: it passes on the present collector and fails when the pending count is altered.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T003",
+      "description": "(after T001) Thin `opencode/workflows/pr-feedback-triage.js` to FR-001, add the workflow link to `just install` (FR-000), and correct `opencode/skills/git-guidelines` to FR-005. Acceptance: the first check of `spec.md`, \"Acceptance\", holds; the adapter's arguments, phases and routing are unchanged in the diff.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T004",
+      "description": "Add the validator to the `test` recipe (FR-006), move `version` and `prerequisites` under `metadata` in the five skills, and post the question of OD-1 on #39. Acceptance: the third check of \"Acceptance\" holds.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T005",
+      "description": "(after T002 to T004) Run the installed command on one real pull request and post the comment of FR-007. Acceptance: each originating item has its reply URL in the comment.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

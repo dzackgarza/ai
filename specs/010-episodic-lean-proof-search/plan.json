@@ -1,0 +1,112 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "010-episodic-lean-proof-search",
+  "title": "Tasks: episodic proof search",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: episodic proof search",
+      "deliverable": "Tasks: episodic proof search",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 5
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    },
+    {
+      "id": "U05",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T005"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Do the reading of FR-001; write the notes in `docs/episodic-proof-search.md`. Acceptance: the notes state what the basic agent keeps and what its validator checks, with section locators.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(after T001) Select the targets with the research programme's allocator (FR-004) and write the worker instructions for arm B (FR-002) as a text that a proof worker receives. Acceptance: each target has its statement run ID and budget recorded.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T003",
+      "description": "(after T002) Run both arms on each target and record the results (FR-004). Acceptance: the first and third checks of `spec.md`, \"Acceptance\", hold.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T004",
+      "description": "(after T003) Write the report and post the summary and the adoption question on #53 (FR-006, FR-007); run FR-005 when its condition holds.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T005",
+      "description": "(after the owner's decision to adopt) Edit `research-task.yml` and `speckit-implement` and run `just pin-research-blobs`.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

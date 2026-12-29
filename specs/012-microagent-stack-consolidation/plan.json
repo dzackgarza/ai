@@ -1,0 +1,58 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "012-microagent-stack-consolidation",
+  "title": "Tasks: microagent stack",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: microagent stack",
+      "deliverable": "Tasks: microagent stack",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 2
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Repeat the caller search on `bahamut` (FR-006), then remove the two dependencies, regenerate the lockfiles, delete `run-microagent` and correct the documents (FR-001 to FR-003). Acceptance: the three checks of `spec.md`, \"Acceptance\", hold.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(when `control-plane#24` delivers the transcript command) Move the two OpenCode transcript scripts to it (FR-005). Acceptance: one real OpenCode session parses with the new command.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

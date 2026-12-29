@@ -224,6 +224,54 @@ def loadFile (path : System.FilePath) : IO PlanDocument := do
   let _ ← IO.ofExcept (validate plan)
   return plan
 
+def parseText (raw : String) : Except String PlanDocument := do
+  let json ← Json.parse raw
+  let plan ← fromJson? (α := PlanDocument) json
+  validate plan
+  return plan
+
+def queryReadyUnits (repo feature : String) : IO (Option (List (List String))) := do
+  let out ← (IO.Process.output {
+    cmd := "speckit",
+    args := #["ready", "--repo", repo, "--feature", feature]
+  }).toBaseIO
+  match out with
+  | .error _ => return none
+  | .ok proc =>
+    if proc.exitCode != 0 then return none
+    match Json.parse proc.stdout with
+    | .ok (.arr items) =>
+      let units := items.toList.filterMap fun item =>
+        (item.getObjValAs? (List String) "task_ids").toOption
+      return some units
+    | _ => return none
+
+def queryTaskStates (repo feature : String) : IO (Option (List (String × Bool))) := do
+  let out ← (IO.Process.output {
+    cmd := "speckit",
+    args := #["task-states", repo, feature]
+  }).toBaseIO
+  match out with
+  | .error _ => return none
+  | .ok proc =>
+    if proc.exitCode != 0 then return none
+    match Json.parse proc.stdout with
+    | .ok (.obj map) =>
+      let pairs := map.toList.map fun (tid, val) =>
+        (tid, (val.getObjValAs? String "status").toOption == some "completed")
+      return some pairs
+    | _ => return none
+
+def syncVerdict (runId subjectSha model outcome reportRef signedBy : String) : IO Unit := do
+  if runId.isEmpty || subjectSha.isEmpty || model.isEmpty then return ()
+  let mapped := if outcome == "aligned" then "accepted" else "needs_changes"
+  let _ ← (IO.Process.output {
+    cmd := "speckit",
+    args := #["verdict", runId, "--subject-sha", subjectSha, "--model", model,
+      "--outcome", mapped, "--report-ref", reportRef, "--signed-by", signedBy]
+  }).toBaseIO
+  return ()
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["validate", path] =>

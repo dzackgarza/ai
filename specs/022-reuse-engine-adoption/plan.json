@@ -1,0 +1,141 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "022-reuse-engine-adoption",
+  "title": "Tasks for adopt existing engines and delete bespoke replacements",
+  "issue": "dzackgarza/ai#76",
+  "workflow": "owner-sdd",
+  "requirements": [
+    {
+      "id": "FR-001",
+      "statement": "Requirement FR-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-001"
+    },
+    {
+      "id": "FR-002",
+      "statement": "Requirement FR-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-002"
+    },
+    {
+      "id": "FR-006",
+      "statement": "Requirement FR-006 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-006"
+    },
+    {
+      "id": "FR-007",
+      "statement": "Requirement FR-007 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-007"
+    },
+    {
+      "id": "SC-001",
+      "statement": "Requirement SC-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-001"
+    },
+    {
+      "id": "FR-003",
+      "statement": "Requirement FR-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-003"
+    },
+    {
+      "id": "FR-004",
+      "statement": "Requirement FR-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-004"
+    },
+    {
+      "id": "FR-005",
+      "statement": "Requirement FR-005 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-005"
+    },
+    {
+      "id": "SC-002",
+      "statement": "Requirement SC-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-002"
+    },
+    {
+      "id": "SC-003",
+      "statement": "Requirement SC-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-003"
+    },
+    {
+      "id": "SC-004",
+      "statement": "Requirement SC-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-004"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks for adopt existing engines and delete bespoke replacements",
+      "deliverable": "Tasks for adopt existing engines and delete bespoke replacements",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 2
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [
+        "opencode/skills/known-solution-first/SKILL.md",
+        "AGENTS.global.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [
+        "spec-kit/workflows/owner-sdd.yml",
+        "spec-kit/workflows/README.md",
+        "opencode/skills/plan/SKILL.md",
+        "opencode/skills/speckit-plan/SKILL.md",
+        "opencode/skills/speckit-implement/SKILL.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "First analyze the relevant original agent transcripts and corroborate the motivating failure mechanisms, prior requirements and baseline with actual work, commits and artifacts, recording that evidence on #76 per #109. Update the existing known-solution-first description and opening and the existing AGENTS.global routing rows so ordinary implementation requests and repairs to locally invented durability/cache/protocol/parser/transport machinery reach the survey without a user library hint; retain external-error/standard/parity triggers and add no new skill, classifier or gate. State the concrete capability-check, owner-change and accumulated-repair triggers in the existing skill.",
+      "prerequisites": [],
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "FR-006",
+        "FR-007",
+        "SC-001"
+      ],
+      "acceptance": "A reader applies the updated routing and skill to an ordinary request such as store chat history or repair a local journal/cache and reaches known-solution-first and the existing responsibility survey without any library hint; the existing external-error, standard/idiomatic, parity and dependency rules still reach the same skill; a claimed gap requires checking the installed/pinned public API or implementation, manifest and same-repo use and naming a concrete unsupported required behavior; skill description stays one sentence, at most 160 characters, starting with \"Use when\" per README.md \"Working in this repo\", and the focused skill link/frontmatter checks pass.",
+      "expected_evidence": "historical transcript baseline plus focused skill and routing checks"
+    },
+    {
+      "id": "T002",
+      "description": "Update the actual product-design, plan and execute instructions in owner-sdd.yml and the existing plan/speckit-plan/speckit-implement skills plus shared runbook procedure so they invoke known-solution-first at responsibility recognition even for local failing code, require capability-based owner selection, plan replacement as dependency configuration plus the smallest domain adapter plus any complete data transition plus deletion from every affected live path, reconsider ownership and correct the governing spec after accumulated repairs, and judge the delivered public workflow/source semantics including deletion and removal of tests freezing replaced incidental detail. Preserve Frontier Simplify process scope and add no tracking file, line quota, microtest, approval, stage or reviewer. Keep linked product issue ownership unchanged.",
+      "prerequisites": [
+        "T001"
+      ],
+      "requirements": [
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "SC-002",
+        "SC-003",
+        "SC-004"
+      ],
+      "acceptance": "Existing native workflow validation just test-speckit-flow passes after the owner-sdd gate edits; the updated instructions state every FR-002 to FR-005 act at the existing product-design, spec/plan and execute owners without adding a stage or tracker; a real linked remediation run is inspected before and after and records the ordinary request, disproved incompatibility check against the maintained implementation, selected-owner integration and old-engine deletion plus baseline/effectiveness evidence on #76, without closing the linked product issue.",
+      "expected_evidence": "native workflow validation and real linked-remediation evaluation on #76"
+    }
+  ]
+}

@@ -273,7 +273,7 @@ wheels = [
 [[package]]
 name = "itree"
 version = "0.1.0"
-source = { git = "https://github.com/dzackgarza/itree.git?rev=e32c566a11fcde95fb2e04deb1a41f2b29c3c3b9#e32c566a11fcde95fb2e04deb1a41f2b29c3c3b9" }
+source = { git = "https://github.com/dzackgarza/itree.git?rev=d7d4046641b57d484309bb937c4b7ab7ec1ca817#d7d4046641b57d484309bb937c4b7ab7ec1ca817" }
 dependencies = [
     { name = "cyclopts" },
     { name = "markdown-it-py", extra = ["linkify"] },
@@ -775,7 +775,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "itree", git = "https://github.com/dzackgarza/itree.git?rev=e32c566a11fcde95fb2e04deb1a41f2b29c3c3b9" }]
+requires-dist = [{ name = "itree", git = "https://github.com/dzackgarza/itree.git?rev=d7d4046641b57d484309bb937c4b7ab7ec1ca817" }]
 
 [[package]]
 name = "sse-starlette"

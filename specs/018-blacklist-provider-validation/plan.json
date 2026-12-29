@@ -1,0 +1,133 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "018-blacklist-provider-validation",
+  "title": "Tasks for blacklist-only provider validation",
+  "issue": "dzackgarza/ai#62",
+  "workflow": "owner-sdd",
+  "requirements": [
+    {
+      "id": "FR-001",
+      "statement": "Requirement FR-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-001"
+    },
+    {
+      "id": "FR-002",
+      "statement": "Requirement FR-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-002"
+    },
+    {
+      "id": "FR-004",
+      "statement": "Requirement FR-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-004"
+    },
+    {
+      "id": "SC-001",
+      "statement": "Requirement SC-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-001"
+    },
+    {
+      "id": "SC-002",
+      "statement": "Requirement SC-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-002"
+    },
+    {
+      "id": "SC-003",
+      "statement": "Requirement SC-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-003"
+    },
+    {
+      "id": "FR-003",
+      "statement": "Requirement FR-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-003"
+    },
+    {
+      "id": "FR-005",
+      "statement": "Requirement FR-005 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-005"
+    },
+    {
+      "id": "SC-004",
+      "statement": "Requirement SC-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-004"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks for blacklist-only provider validation",
+      "deliverable": "Tasks for blacklist-only provider validation",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 2
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [
+        "opencode/scripts/tests/test_build_config.py"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [
+        "opencode/scripts/build_config.py",
+        "opencode/scripts/tests/test_build_config.py"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Add focused validator tests using the accepted #74 captured inventory seam. Include an empty-whitelist Ollama fixture with a blacklisted ID, a local-discovery completion model absent from both lists, a strict-versus-debug exit discriminator, a fully accounted success case, unavailable-inventory failure, and the provider-ID narrow-allowlist discriminator without restoring a VectorEngine fragment.",
+      "prerequisites": [
+        {
+          "issue": "dzackgarza/ai#74",
+          "task": "T001"
+        }
+      ],
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "FR-004",
+        "SC-001",
+        "SC-002",
+        "SC-003"
+      ],
+      "acceptance": "On the parent revision, just test-build-config BuildConfigTest.test_blacklist_only_fragment_reports_unclassified_live_id and BuildConfigTest.test_ollama_local_discovery_inventory_reaches_partition_diff fail because _diff_live_ids returns no unclassified issue for the empty whitelist or the local discovery inventory does not reach the diff.",
+      "expected_evidence": "focused red regression"
+    },
+    {
+      "id": "T002",
+      "description": "Remove the empty-whitelist skip in _diff_live_ids while preserving the independent NARROW_ALLOWLIST_PROVIDERS branch, strict providers-validate exit, warn-only providers-debug behavior, and the #74 inventory snapshot for Ollama local discovery. Do not add a catalog client or alter current Kilo policy.",
+      "prerequisites": [
+        "T001"
+      ],
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "SC-001",
+        "SC-002",
+        "SC-003",
+        "SC-004"
+      ],
+      "acceptance": "The T001 checks pass; just test-build-config BuildConfigTest.test_blacklist_only_strict_validation_and_debug_exit_codes and BuildConfigTest.test_narrow_allowlist_exception_is_provider_id_selected pass; every live ID in the fixture reaches the existing partition diff, strict validation returns nonzero on drift, and debug remains warn-only.",
+      "expected_evidence": "focused validator checks"
+    }
+  ]
+}
