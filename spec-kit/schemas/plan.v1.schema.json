@@ -61,7 +61,7 @@
           "deliverable": { "type": "string", "minLength": 1 },
           "inspect": { "type": "string", "minLength": 1 },
           "acceptance_cmd": { "type": "string", "minLength": 1 },
-          "budget_hours": { "type": "integer", "minimum": 1 }
+          "budget_hours": { "type": "number", "exclusiveMinimum": 0 }
         }
       }
     },
@@ -79,7 +79,7 @@
             "type": "array",
             "items": { "type": "string", "minLength": 1 }
           },
-          "budget_hours": { "type": "integer", "minimum": 1 },
+          "budget_hours": { "type": "number", "exclusiveMinimum": 0 },
           "focused_preparation": { "type": "string", "pattern": "^just [^\\s=-][^\\r\\n]*$" },
           "agent_class": {
             "enum": ["standard", "open-standard", "open-high", "weaker", "frontier"],
@@ -110,6 +110,7 @@
         "properties": {
           "id": { "type": "string", "pattern": "^T[0-9]+[a-z]?$" },
           "description": { "type": "string", "minLength": 1 },
+          "token_budget": { "type": "integer", "minimum": 1 },
           "prerequisites": {
             "type": "array",
             "items": {
