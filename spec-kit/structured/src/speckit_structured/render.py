@@ -21,40 +21,52 @@ def render_tasks_markdown(
     for unit in plan.units:
         units_by_milestone.setdefault(unit.milestone_id, []).append(unit)
 
+    title = f"# {plan.title}"
+    if plan.issue:
+        repo, number = plan.issue.rsplit("#", 1)
+        title += f" [{plan.issue}](https://github.com/{repo}/issues/{number})"
     lines: list[str] = [
+        title,
         "<!-- GENERATED FROM plan.json — DO NOT EDIT -->",
-        "",
-        f"# {plan.title}" + (f" ({plan.issue})" if plan.issue else ""),
         "",
         f"- **Feature:** `{plan.feature}`",
         f"- **Workflow:** `{plan.workflow}`",
         "",
+        "<!-- itree-task-document:v1:start -->",
     ]
+    order = {task.id: index for index, task in enumerate(plan.tasks)}
     for milestone in plan.milestones:
         lines.append(f"## Milestone {milestone.id}: {milestone.title}")
-        lines.append(f"- **Deliverable:** {milestone.deliverable}")
-        lines.append(f"- **Inspect:** `{milestone.inspect}`")
-        lines.append(f"- **Acceptance:** `{milestone.acceptance_cmd}`")
-        lines.append(f"- **Budget:** {milestone.budget_hours}h")
+        lines.append(f"Deliverable: {milestone.deliverable}")
+        lines.append(f"Inspect: {milestone.inspect}")
+        lines.append(f"Acceptance: {milestone.acceptance_cmd}")
         lines.append("")
         for unit in units_by_milestone.get(milestone.id, []):
-            lines.append(
-                f"### {unit.id} ({', '.join(unit.task_ids)}) — {unit.budget_hours}h [{unit.agent_class}]"
-            )
+            lines.append(f"### Unit {unit.id}: {', '.join(unit.task_ids)}")
             if unit.paths:
                 lines.append(f"Paths: {', '.join(unit.paths)}")
+            lines.append(f"Budget: {unit.budget_hours}h")
+            if unit.focused_preparation:
+                lines.append(f"Focused preparation: {unit.focused_preparation}")
+            lines.append(f"Agent: {unit.agent_class}")
             for tid in unit.task_ids:
                 task = task_map[tid]
                 st = state_map.get(tid, {}).get("status", "open")
                 box = "x" if st == "completed" else " "
-                prereq_note = (
-                    f" *(after: {', '.join(_format_prereq(p) for p in task.prerequisites)})*"
-                    if task.prerequisites
-                    else ""
-                )
-                lines.append(f"- [{box}] {task.id} {task.description}{prereq_note}")
-                lines.append(f"  - Acceptance: {task.acceptance}")
+                lines.append(f"- [{box}] {tid} id = {json.dumps(tid)}")
+                fields = {
+                    "order": order[tid],
+                    "prerequisites": [_format_prereq(p) for p in task.prerequisites],
+                    "requirements": task.requirements,
+                    "evidence": {"pending": task.expected_evidence},
+                    "goals": [],
+                    "description": task.description,
+                    "acceptance": task.acceptance,
+                }
+                for name, value in fields.items():
+                    lines.append(f"    {name} = {json.dumps(value, ensure_ascii=False)}")
             lines.append("")
+    lines.append("<!-- itree-task-document:v1:end -->")
     return "\n".join(lines).rstrip() + "\n"
 
 

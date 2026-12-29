@@ -96,7 +96,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
   if phase != "design" then
     if let some directory := feature then
       let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
-        directory ++ "/*.md"])
+        directory ++ "/*.md", directory ++ "/plan.json"])
       for name in names.eraseDups do
         let some path := Stage.after (directory ++ "/") name | continue
         if ← Stage.isFile name then found := found ++ [(path.replace "/" "__", ← IO.FS.readFile name)]

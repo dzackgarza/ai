@@ -261,6 +261,13 @@ def convert_itree_tasks_md(
             idx += 1
             continue
 
+        if current_unit is not None and line.startswith("Focused preparation:"):
+            if "focused_preparation" in current_unit:
+                raise PlanSchemaError("Declare one focused preparation recipe per unit")
+            current_unit["focused_preparation"] = line.partition(":")[2].strip()
+            idx += 1
+            continue
+
         b_match = BUDGET_RE.match(line)
         if current_unit is not None and b_match:
             current_unit["budget_hours"] = max(1, int(b_match.group(1)))
@@ -340,7 +347,6 @@ def convert_itree_tasks_md(
         idx += 1
 
     units = [u for u in units if u["task_ids"]]
-    # Recompute milestone budget_hours as sum of its unit budgets (minimum 1)
     for ms in milestones:
         total = sum(u["budget_hours"] for u in units if u["milestone_id"] == ms["id"])
         ms["budget_hours"] = max(1, total)
@@ -365,6 +371,5 @@ def convert_itree_tasks_md(
         "units": units,
         "tasks": tasks,
     }
-    # Validate converted plan immediately so conversion never produces invalid output
     parse_plan_dict(plan_dict)
     return plan_dict, initial_states

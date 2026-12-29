@@ -204,15 +204,12 @@ def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> No
     store.load_plan("dzackgarza/agent-conversations", "aaaa111", provider_plan)
     store.load_plan("dzackgarza/coordinator", "bbbb222", consumer_plan)
 
-    # Initially, coordinator U01 is ready; U02 is blocked on local T001 AND cross-repo #8:T001
     ready = store.ready_units(repo="dzackgarza/coordinator")
     assert [u["unit_id"] for u in ready] == ["U01"]
 
-    # Binding U02 while blocked is rejected
     with pytest.raises(UnitNotReadyError):
         store.bind_unit("dzackgarza/coordinator", "010-shared-memory-database", "U02", holder="agent-a")
 
-    # Binding U01 succeeds; a second concurrent bind on U01 is rejected by lease constraint
     run1 = store.bind_unit(
         "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-a"
     )
@@ -224,11 +221,9 @@ def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> No
             "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-b"
         )
 
-    # Complete coordinator U01; U02 is STILL blocked on cross-repo provider T001
     store.complete_run(run1["run_id"], completed_sha="cccc333", evidence={"run": "worker-1"})
     assert store.ready_units(repo="dzackgarza/coordinator") == []
 
-    # Complete provider U01 (T001); now coordinator U02 becomes ready!
     prov_run = store.bind_unit(
         "dzackgarza/agent-conversations", "002-memory-database", "U01", holder="agent-db"
     )
@@ -237,7 +232,6 @@ def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> No
     ready_after = store.ready_units(repo="dzackgarza/coordinator")
     assert [u["unit_id"] for u in ready_after] == ["U02"]
 
-    # Bind U02, record structured verdict, complete it
     run2 = store.bind_unit(
         "dzackgarza/coordinator", "010-shared-memory-database", "U02", holder="agent-c"
     )
@@ -325,6 +319,7 @@ Acceptance: just _accept-plans
 ### Unit 1: T001
 Paths: specs/010-shared-memory-database/tasks.md
 Budget: 2h
+Focused preparation: just _prepare-test first
 - [x] T001 id = "T001"
     order = 0
     prerequisites = []
@@ -373,6 +368,11 @@ Budget: 2h
     assert plan.milestones[1].acceptance_cmd == "just _accept-second"
     assert [u.id for u in plan.units] == ["U01", "U02", "U03"]
     assert plan.units[0].budget_hours == 2
+    wire = plan.to_dict()
+    assert wire["units"][0]["focused_preparation"] == "just _prepare-test first"
+    assert "focused_preparation" not in wire["units"][1]
+    view = render_tasks_markdown(parse_plan_json(json.dumps(wire)), initial_states)
+    assert view.splitlines().count("Focused preparation: just _prepare-test first") == 1
     assert len(plan.tasks[1].prerequisites) == 2
     assert initial_states["T001"]["status"] == "completed"
     assert initial_states["T002"]["status"] == "open"

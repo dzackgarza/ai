@@ -67,6 +67,7 @@ class PlanUnit:
     budget_hours: int
     agent_class: str
     task_ids: tuple[str, ...]
+    focused_preparation: str | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,7 @@ class PlanDocument:
                     "budget_hours": u.budget_hours,
                     "agent_class": u.agent_class,
                     "task_ids": list(u.task_ids),
+                    **({"focused_preparation": u.focused_preparation} if u.focused_preparation else {}),
                 }
                 for u in self.units
             ],
@@ -249,6 +251,9 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
         if agent_class not in VALID_AGENT_CLASSES:
             raise PlanSchemaError(f"Invalid agent_class: {agent_class!r}")
         paths = u.get("paths")
+        preparation = _nonempty_str(u, "focused_preparation") if "focused_preparation" in u else None
+        if preparation and not re.fullmatch(r"just [^\s=-][^\r\n]*", preparation):
+            raise PlanSchemaError("Focused preparation must name a just recipe on one line")
         task_ids = u.get("task_ids")
         if not isinstance(paths, list) or not all(isinstance(p, str) and p for p in paths):
             raise PlanSchemaError("Unit paths must be a list of non-empty strings")
@@ -265,6 +270,7 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
                 budget_hours=_pos_int(u, "budget_hours"),
                 agent_class=agent_class,
                 task_ids=tuple(task_ids),
+                focused_preparation=preparation,
             )
         )
     if not units:

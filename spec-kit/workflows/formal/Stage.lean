@@ -744,10 +744,16 @@ def taskDocuments (revision : String) (wanted : Option String := none) (candidat
   for path in paths.mergeSort fun a b => !decide (b < a) do
     let source ← if some path == wanted && candidate.isSome then pure (candidate.getD "")
       else revisionText revision path
-    if some path != wanted && !within "<!-- itree-task-document:" source then continue
+    let generated := within "<!-- GENERATED FROM plan.json" source
+    if some path != wanted && !generated && !within "<!-- itree-task-document:" source then continue
     let source := if existing then lowered source else source
+    let paired ← if generated then do
+        let plan ← revisionText revision (Tasks.feature path ++ "/plan.json")
+        pure [("plan", Json.str plan), ("completed", toJson (checked source))]
+      else pure []
     match units source with
-    | .ok found => documents := documents ++ [(path, Json.mkObj [("source", .str source), ("units", .arr found.toArray)])]
+    | .ok found => documents := documents ++ [(path, Json.mkObj
+        ([("source", .str source), ("units", .arr found.toArray)] ++ paired))]
     | .error reason => throw (IO.userError s!"{path} {reason}. Check the itree v1 plan.")
   return Json.mkObj documents
 

@@ -80,6 +80,7 @@
             "items": { "type": "string", "minLength": 1 }
           },
           "budget_hours": { "type": "integer", "minimum": 1 },
+          "focused_preparation": { "type": "string", "pattern": "^just [^\\s=-][^\\r\\n]*$" },
           "agent_class": {
             "enum": ["standard", "open-standard", "open-high", "weaker", "frontier"],
             "default": "standard"
