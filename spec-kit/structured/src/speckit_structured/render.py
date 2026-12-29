@@ -53,7 +53,11 @@ def render_tasks_markdown(
                     lines.append(f"Token budget{qualifier}: {limit}")
             if unit.focused_preparation:
                 lines.append(f"Focused preparation: {unit.focused_preparation}")
-            lines.append(f"Agent: {unit.agent_class}")
+            agent = f"Agent: {unit.agent_class}"
+            if not (unit.id.isdecimal() and all(
+                f"{agent}." in task_map[tid].description for tid in unit.task_ids
+            )):
+                lines.append(agent)
             for tid in unit.task_ids:
                 task = task_map[tid]
                 state = state_map.get(tid, {})
