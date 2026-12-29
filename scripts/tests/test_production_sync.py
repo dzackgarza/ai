@@ -11,6 +11,7 @@ echo build >> "$HOME/builds"
 mkdir -p .lake/build/bin
 cp source.lean .lake/build/bin/flow
 chmod +x .lake/build/bin/flow
+cp .lake/build/bin/flow .lake/build/bin/flow-fixture
 """
 
 
@@ -56,6 +57,68 @@ class ProductionSyncTest(unittest.TestCase):
 
     def builds(self):
         return len((self.home / "builds").read_text().splitlines())
+
+    def test_sync_leaves_a_work_branch_alone(self):
+        checkout = self.home / "Dropbox/repos/ai"
+        self.git(checkout, "switch", "-c", "work")
+        self.publish("new")
+        self.assertNotEqual(self.sync().returncode, 0)
+        self.assertFalse(self.flow.exists())
+
+    def test_local_sources_cannot_be_recorded_as_the_published_build(self):
+        self.publish("first")
+        self.assertEqual(self.sync().returncode, 0)
+        source = self.flow.parents[3] / "source.lean"
+        source.write_text("local")
+        self.flow.unlink()
+        self.assertNotEqual(self.sync().returncode, 0)
+        self.assertEqual(source.read_text(), "local")
+        self.assertEqual(self.builds(), 1)
+
+    def test_sync_applies_the_published_cli_pin_once(self):
+        pin = "a" * 40
+        (self.origin / "justfile").write_text(f'specify_cli_release := "{pin}"\n')
+        self.publish("first")
+        uv = self.home / "bin/uv"
+        uv.write_text("""#!/bin/bash
+set -eu
+if [[ $* = "tool dir" ]]; then echo "$HOME/tools"; exit; fi
+echo "$*" >> "$HOME/installs"
+mkdir -p "$HOME/tools/specify-cli"
+source=${!#}
+printf 'rev=%s"\\n' "${source##*@}" > "$HOME/tools/specify-cli/uv-receipt.toml"
+""")
+        uv.chmod(0o755)
+        for _ in range(2):
+            done = self.sync()
+            self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((self.home / "installs").read_text().splitlines(), [
+            f"tool install --force specify-cli --from git+https://github.com/dzackgarza/spec-kit.git@{pin}"
+        ])
+
+    def test_structured_install_retries_until_the_installed_command_works(self):
+        structured = self.origin / "spec-kit/structured"
+        structured.mkdir(parents=True)
+        (structured / "pyproject.toml").write_text("")
+        uv = self.home / "bin/uv"
+        uv.write_text("""#!/bin/bash
+set -eu
+test "$*" = "tool install --force $HOME/Dropbox/repos/ai/spec-kit/structured"
+echo install >> "$HOME/installs"
+mkdir -p "$HOME/.local/bin"
+cp "$HOME/command" "$HOME/.local/bin/speckit"
+chmod +x "$HOME/.local/bin/speckit"
+""")
+        uv.chmod(0o755)
+        command = self.home / "command"
+        command.write_text("#!/bin/sh\nexit 1\n")
+        self.publish("first")
+        self.assertNotEqual(self.sync().returncode, 0)
+        command.write_text('#!/bin/sh\ntest "$1" = --help\n')
+        for _ in range(2):
+            result = self.sync()
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.home / "installs").read_text().splitlines(), ["install", "install"])
 
     def test_a_failed_build_runs_again_and_a_current_one_does_not(self):
         self.publish("first")
