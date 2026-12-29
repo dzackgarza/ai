@@ -490,7 +490,7 @@ class SqliteWorkflowStore:
             self._expire_stale_leases(conn, now_iso)
             latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
             active_runs_rows = conn.execute(
-                "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at FROM runs WHERE active = 1"
+                "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at, created_at FROM runs WHERE active = 1"
             ).fetchall()
             verdict_rows = conn.execute(
                 """
@@ -511,13 +511,14 @@ class SqliteWorkflowStore:
             ready_by_key.setdefault((item["repo"], item["feature"]), []).append(item["unit_id"])
 
         runs_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
-        for run_id, r_repo, r_feat, unit_id, holder, stage, exp in active_runs_rows:
+        for run_id, r_repo, r_feat, unit_id, holder, stage, exp, started in active_runs_rows:
             runs_by_key.setdefault((r_repo, r_feat), []).append(
                 {
                     "run_id": run_id,
                     "unit_id": unit_id,
                     "holder": holder,
                     "stage": stage,
+                    "started_at": _iso(_parse_iso(started)),
                     "lease_expires_at": exp,
                 }
             )
@@ -555,6 +556,19 @@ class SqliteWorkflowStore:
                     "issue": plan.issue,
                     "plan_sha": git_sha,
                     "total": len(plan.tasks),
+                    "milestones": {
+                        milestone.id: {
+                            "total": len(ids),
+                            "completed": sum(
+                                task_statuses.get((r_repo, r_feat, tid)) == "completed" for tid in ids
+                            ),
+                        }
+                        for milestone in plan.milestones
+                        for ids in [[
+                            tid for unit in plan.units if unit.milestone_id == milestone.id
+                            for tid in unit.task_ids
+                        ]]
+                    },
                     **counts,
                     "ready_units": ready_by_key.get((r_repo, r_feat), []),
                     "active_runs": runs_by_key.get((r_repo, r_feat), []),
@@ -895,7 +909,7 @@ class PostgresWorkflowStore:
             self._expire_stale_leases(conn)
             latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
             active_runs_rows = conn.execute(
-                "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at FROM workflow.runs WHERE active"
+                "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at, created_at FROM workflow.runs WHERE active"
             ).fetchall()
             verdict_rows = conn.execute(
                 """
@@ -916,13 +930,14 @@ class PostgresWorkflowStore:
             ready_by_key.setdefault((item["repo"], item["feature"]), []).append(item["unit_id"])
 
         runs_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
-        for run_id, r_repo, r_feat, unit_id, holder, stage, exp in active_runs_rows:
+        for run_id, r_repo, r_feat, unit_id, holder, stage, exp, started in active_runs_rows:
             runs_by_key.setdefault((r_repo, r_feat), []).append(
                 {
                     "run_id": run_id,
                     "unit_id": unit_id,
                     "holder": holder,
                     "stage": stage,
+                    "started_at": _iso(_parse_iso(started)),
                     "lease_expires_at": _iso(_parse_iso(exp)),
                 }
             )
@@ -960,6 +975,19 @@ class PostgresWorkflowStore:
                     "issue": plan.issue,
                     "plan_sha": git_sha,
                     "total": len(plan.tasks),
+                    "milestones": {
+                        milestone.id: {
+                            "total": len(ids),
+                            "completed": sum(
+                                task_statuses.get((r_repo, r_feat, tid)) == "completed" for tid in ids
+                            ),
+                        }
+                        for milestone in plan.milestones
+                        for ids in [[
+                            tid for unit in plan.units if unit.milestone_id == milestone.id
+                            for tid in unit.task_ids
+                        ]]
+                    },
                     **counts,
                     "ready_units": ready_by_key.get((r_repo, r_feat), []),
                     "active_runs": runs_by_key.get((r_repo, r_feat), []),

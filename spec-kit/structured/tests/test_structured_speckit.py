@@ -1,5 +1,14 @@
 from __future__ import annotations
 
+
+
+def test_generated_ids_reserve_later_explicit_ids() -> None:
+    plan, states = convert_itree_tasks_md(
+        "# Mixed\n- [ ] Unnumbered\n- [X] T001 Explicit\n", feature="005-mixed"
+    )
+    assert [task["id"] for task in plan["tasks"]] == ["T002", "T001"]
+    assert states["T001"]["status"] == "completed"
+    assert states["T002"]["status"] == "open"
 import json
 import subprocess
 import sys
@@ -159,6 +168,9 @@ def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path) -> No
     run1 = store.bind_unit(
         "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-a"
     )
+    live = store.status(repo="dzackgarza/coordinator")[0]
+    assert live["active_runs"][0]["started_at"]
+    assert sum(m["total"] for m in live["milestones"].values()) == live["total"]
     with pytest.raises(UnitAlreadyBoundError):
         store.bind_unit(
             "dzackgarza/coordinator", "010-shared-memory-database", "U01", holder="agent-b"
@@ -358,3 +370,39 @@ def test_cli_end_to_end_with_sqlite_db(tmp_path: Path) -> None:
     status_payload = json.loads(status_proc.stdout)
     assert status_payload[0]["completed"] == 1
     assert status_payload[0]["total"] == 1
+
+
+def test_convert_uppercase_checkbox_and_unnumbered_checklist() -> None:
+    itree_upper = """# Tasks for uppercase check
+
+<!-- itree-task-document:v1:start -->
+## Milestone v1.0: Uppercase
+Deliverable: uppercase check
+Inspect: echo ok
+Acceptance: echo ok
+### Unit 1: T121
+Paths: src/a.py
+Budget: 1h
+- [X] T121 id = "T121"
+    order = 0
+    prerequisites = []
+    requirements = []
+    evidence = {"pending":"ok"}
+    goals = []
+    description = "Completed task with uppercase X"
+    acceptance = "done"
+<!-- itree-task-document:v1:end -->
+"""
+    plan_u, states_u = convert_itree_tasks_md(itree_upper, feature="003-shared-rendering")
+    assert len(plan_u["tasks"]) == 1
+    assert states_u["T121"]["status"] == "completed"
+
+    unnumbered = """# Tasks for plain checklist
+
+- [x] First unnumbered item
+- [ ] Second unnumbered item
+"""
+    plan_p, states_p = convert_itree_tasks_md(unnumbered, feature="004-platform-api-only")
+    assert [t["id"] for t in plan_p["tasks"]] == ["T001", "T002"]
+    assert states_p["T001"]["status"] == "completed"
+    assert states_p["T002"]["status"] == "open"

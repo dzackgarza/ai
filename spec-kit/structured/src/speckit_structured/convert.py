@@ -14,12 +14,13 @@ GITHUB_ISSUE_RE = re.compile(r"https://github\.com/([^/\s#]+/[^/\s#]+)/issues/([
 MILESTONE_RE = re.compile(r"^##\s+Milestone\s+([^:\s]+)\s*:\s*(.+)$")
 UNIT_RE = re.compile(r"^###\s+Unit\s+([0-9]+[a-zA-Z0-9_-]*)\s*:\s*(.+)$")
 BUDGET_RE = re.compile(r"^Budget:\s*([0-9]+)h\b")
-TASK_HEAD_RE = re.compile(r"^- \[(?P<box>[ x])\] (?P<tid>T[0-9]+[a-z]?) id = (?P<raw>.+)$")
+TASK_HEAD_RE = re.compile(r"^- \[(?P<box>[ xX])\] (?P<tid>T[0-9]+[a-z]?) id = (?P<raw>.+)$")
 CONT_RE = re.compile(r"^    (?P<key>[a-z]+) = (?P<raw>.+)$")
 QUALIFIED_RE = re.compile(r"^(?P<issue>[^/\s#]+/[^/\s#]+#[1-9][0-9]*):(?P<task>T[0-9]+[a-z]?)$")
 
 
 PLAIN_TASK_RE = re.compile(r"^- \[(?P<box>[ xX])\] (?:\*\*)?(?P<tid>T[0-9]+[a-z]?)(?:\*\*)?\s+(?P<desc>.+)$")
+UNNUMBERED_TASK_RE = re.compile(r"^- \[(?P<box>[ xX])\] (?P<desc>.+)$")
 
 
 def _convert_plain_markdown_tasks(
@@ -40,6 +41,10 @@ def _convert_plain_markdown_tasks(
     tasks: list[dict[str, Any]] = []
     initial_states: dict[str, dict[str, Any]] = {}
     seen_ids: set[str] = set()
+    reserved = {
+        match["tid"] for line in source.splitlines()
+        if (match := PLAIN_TASK_RE.match(line.strip()))
+    }
     current_unit: dict[str, Any] | None = None
 
     for line in source.splitlines():
@@ -75,13 +80,24 @@ def _convert_plain_markdown_tasks(
             continue
 
         t_match = PLAIN_TASK_RE.match(line.strip())
-        if t_match:
-            tid = t_match.group("tid")
+        u_task_match = None if t_match else UNNUMBERED_TASK_RE.match(line.strip())
+        if t_match or u_task_match:
+            if t_match:
+                tid = t_match.group("tid")
+                completed = t_match.group("box").lower() == "x"
+                desc = t_match.group("desc").strip()
+            else:
+                assert u_task_match is not None
+                next_idx = len(tasks) + 1
+                tid = f"T{next_idx:03d}"
+                while tid in seen_ids or tid in reserved:
+                    next_idx += 1
+                    tid = f"T{next_idx:03d}"
+                completed = u_task_match.group("box").lower() == "x"
+                desc = u_task_match.group("desc").strip()
             if tid in seen_ids:
                 continue
             seen_ids.add(tid)
-            completed = t_match.group("box").lower() == "x"
-            desc = t_match.group("desc").strip()
             if current_unit is None:
                 unit_id = f"U{len(units) + 1:02d}"
                 unit = {
@@ -267,7 +283,7 @@ def convert_itree_tasks_md(
                 units.append(current_unit)
 
             tid = json.loads(t_match.group("raw"))
-            completed = t_match.group("box") == "x"
+            completed = t_match.group("box").lower() == "x"
             fields: dict[str, Any] = {}
             idx += 1
             while idx < len(lines):
