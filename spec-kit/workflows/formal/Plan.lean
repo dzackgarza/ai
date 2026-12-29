@@ -262,15 +262,20 @@ def queryTaskStates (repo feature : String) : IO (Option (List (String × Bool))
       return some pairs
     | _ => return none
 
-def syncVerdict (runId subjectSha model outcome reportRef signedBy : String) : IO Unit := do
-  if runId.isEmpty || subjectSha.isEmpty || model.isEmpty then return ()
+def syncVerdict (repo runId subjectSha model outcome reportRef : String) (commits : List String) : IO Unit := do
+  if commits.isEmpty || subjectSha.isEmpty then return ()
   let mapped := if outcome == "aligned" then "accepted" else "needs_changes"
-  let _ ← (IO.Process.output {
+  let result ← (IO.Process.output {
     cmd := "speckit",
-    args := #["verdict", runId, "--subject-sha", subjectSha, "--model", model,
-      "--outcome", mapped, "--report-ref", reportRef, "--signed-by", signedBy]
+    args := #["verdict", runId, "--native-repo", repo, "--subject-sha", subjectSha, "--model", model,
+      "--outcome", mapped, "--report-ref", reportRef, "--signed-by", "clerk",
+      "--reviewed-commits", ",".intercalate commits]
   }).toBaseIO
-  return ()
+  match result with
+  | .error problem => IO.eprintln s!"{reportRef} is signed but workflow indexing failed: {problem}"
+  | .ok proc =>
+    unless proc.exitCode == 0 do
+      IO.eprintln s!"{reportRef} is signed but workflow indexing failed: {proc.stderr}"
 
 def openTaskIds (repo feature planJson : String) : IO (Option (List String)) := do
   match parseText planJson with

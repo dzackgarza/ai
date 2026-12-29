@@ -414,7 +414,34 @@ def answer (name : String) (data : Json) : IO Json := do
       (← IO.ofExcept (check Proof.decomposition (get data "decomposition"))) (field "directory") (field "revision")
   | other => refused s!"Unknown reading {other}"
 
+def checkoutAssignment (feature : String) : IO (List String) := do
+  let proc ← IO.Process.output { cmd := "speckit", args := #["next", feature] }
+  if proc.exitCode != 0 then refused proc.stderr
+  let work ← IO.ofExcept (Json.parse proc.stdout)
+  if truthy (get work "shallow") then refused "Full history is required to select a unit."
+  let [plan] := rows (get work "features") | refused "Select exactly one feature."
+  if get plan "workflow" != .str "owner-sdd" then
+    refused "Use the declared workflow for this feature."
+  let inspect := rows (get plan "inspect")
+  let touched := inspect.filter fun item => !(rows (get item "edits")).isEmpty
+  let [unit] := (if touched.isEmpty then inspect else touched)
+    | refused "No unique unfinished unit. Inspect speckit-flow next for the feature."
+  if !(rows (get unit "unmet")).isEmpty then
+    refused s!"Unresolved prerequisites for {text (get unit "unit")}: {(get unit "unmet").compress}"
+  let actual ← Stage.git ["rev-parse", "HEAD"]
+  if get work "head" != .str actual then refused "The checkout moved during task selection."
+  let tasks := ",".intercalate (Reap.names (get unit "tasks"))
+  let path := text (get plan "feature")
+  return ["start", "--feature", path, "--tasks", tasks, path ++ ":" ++ tasks]
+
 def dispatch (arguments : List String) : IO Unit := do
+  let arguments ← match arguments with
+    | ["resume", feature] => do
+      if !feature.startsWith "specs/" then pure arguments else
+        if let some root := (← IO.getEnv "SPECIFY_INIT_DIR").bind Stage.filled then
+          IO.Process.setCurrentDir (← IO.FS.realPath root)
+        checkoutAssignment feature
+    | _ => pure arguments
   if let "next" :: targets := arguments then
     if targets.isEmpty || targets.head?.any (·.startsWith "specs/") then
       if let some root := (← IO.getEnv "SPECIFY_INIT_DIR").bind Stage.filled then
@@ -431,6 +458,7 @@ def dispatch (arguments : List String) : IO Unit := do
   if command == "-h" || command == dashes ++ "help" then
     IO.println ("usage: speckit-flow {" ++ ",".intercalate (shapes.map (·.1)) ++ "} ...")
     IO.println "speckit-flow next [specs/FEATURE] reads the committed plan, task commits and working tree."
+    IO.println "speckit-flow resume specs/FEATURE submits the selected unit to native owner-sdd admission."
     IO.println "Drive a shared native Spec Kit workflow in the current agent; the workflow owns all transitions."
     return
   let some shape := shapes.lookup command | usage s!"argument command: invalid choice: '{command}'"

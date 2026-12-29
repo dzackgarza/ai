@@ -33,4 +33,12 @@ def main (args : List String) : IO Unit := do
   Plan.completeRunInStore rid "abcd1234"
   let some pending ← Plan.openTaskIds repo plan.feature raw | throw (IO.userError "states")
   if pending.contains tid then throw (IO.userError "completion")
+  Plan.syncVerdict repo "fixture" "abcd5678" "test-reviewer" "aligned" "fixture:1" ["abcd1234"]
+  let status ← IO.Process.output { cmd := "speckit", args := #["status", "--repo", repo] }
+  let result ← IO.ofExcept (Json.parse status.stdout)
+  let features ← IO.ofExcept result.getArr?
+  let verdicts ← IO.ofExcept (features[0]!.getObjValAs? (Array Json) "latest_verdicts")
+  unless verdicts.size == 1 && (verdicts[0]!.getObjValAs? String "run_id").toOption == some rid &&
+      (verdicts[0]!.getObjValAs? String "outcome").toOption == some "accepted" do
+    throw (IO.userError "review projection")
   IO.println s!"passed {plan.feature}: {units.length} units, {tid} completed"

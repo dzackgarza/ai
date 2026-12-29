@@ -808,7 +808,7 @@ def assignmentGraph (revision : String) : IO Json := do
     for path in paths do
       let source ← git ["show", revision ++ ":" ++ path]
       let plan ← IO.ofExcept (OpenMath.Plan.parseText source)
-      let some issue := plan.issue | continue
+      let issue := plan.issue.getD ("specs/" ++ plan.feature)
       let key := issue.toLower
       if owners.any (·.1 == key) then throw (IO.userError s!"Multiple features own {issue}")
       let feature := parentOf path
@@ -922,7 +922,8 @@ def assignmentOwner (feature issue : String) (unit : Json) (ready : List Json) (
 
 def admitUnit (issue feature tasks : String) : IO Unit := do
   let graph ← assignmentGraph (← git ["rev-parse", "HEAD"])
-  let first := get (get graph "ready_by_issue") issue.toLower
+  let key := if issue.startsWith "specs/" then feature else issue
+  let first := get (get graph "ready_by_issue") key.toLower
   if first == .null || get first "feature" != .str feature then
     throw (IO.userError s!"{issue} has no ready plan at {feature}")
   let some listing := ((get graph "ready").getObjVal? feature).toOption.orElse fun _ =>

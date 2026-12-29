@@ -106,6 +106,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_ver = sub.add_parser("verdict", help="Record a structured review verdict")
     p_ver.add_argument("run_id")
+    p_ver.add_argument("--native-repo")
+    p_ver.add_argument("--reviewed-commits")
     p_ver.add_argument("--subject-sha", required=True)
     p_ver.add_argument("--model", required=True)
     p_ver.add_argument("--outcome", required=True, choices=["accepted", "rejected", "needs_changes"])
@@ -261,16 +263,22 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "verdict":
-        _print_json(
+        if bool(args.native_repo) != bool(args.reviewed_commits):
+            raise SystemExit("Supply the native repository and reviewed commits together")
+        targets = (store.reviewed_runs(args.native_repo, args.run_id, set(args.reviewed_commits.split(",")))
+                   if args.native_repo else [args.run_id])
+        indexed = [
             store.record_verdict(
-                args.run_id,
+                target,
                 subject_sha=args.subject_sha,
                 reviewer_model=args.model,
                 outcome=args.outcome,
                 report_ref=args.report_ref,
                 signed_by=args.signed_by,
             )
-        )
+            for target in targets
+        ]
+        _print_json(indexed if args.native_repo else indexed[0])
         return 0
 
     if args.command == "status":

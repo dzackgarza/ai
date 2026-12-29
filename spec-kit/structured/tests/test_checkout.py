@@ -67,7 +67,7 @@ def test_migration_preserves_historical_git_evidence(tmp_path, monkeypatch):
     original = "# Work\n- [x] T001 Write\n- [ ] T002 Test\n"
     (feature / "tasks.md").write_text(original)
     git("add", "specs")
-    git("commit", "-qm", "Existing work")
+    git("commit", "-qm", "Existing work\n\nSpec-Kit-Tasks: T001\nSpec-Kit-Step: git-commit-execute")
     before = git("rev-parse", "HEAD")
     plan, _ = convert_itree_tasks_md(original, feature=feature.name)
     (feature / "plan.json").write_text(json.dumps(plan))
@@ -75,6 +75,10 @@ def test_migration_preserves_historical_git_evidence(tmp_path, monkeypatch):
     git("add", "specs")
     git("commit", "-qm", "Convert")
     assert next_work()["features"][0]["task_commits"] == {"T001": before}
+    plan["tasks"][0]["acceptance"] = "New check"
+    (feature / "plan.json").write_text(json.dumps(plan))
+    git("commit", "-qam", "Change migrated requirement")
+    assert next_work()["features"][0]["task_commits"] == {}
 
 
 def test_feature_scoping_and_revert(checkout):

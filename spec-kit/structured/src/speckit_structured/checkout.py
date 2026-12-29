@@ -73,13 +73,10 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
         if path not in plans or (selected and path != selected and not plans[path].issue):
             continue
         at_commit = git("ls-tree", "--name-only", sha, "--", f"{path}/plan.json").strip()
-        if at_commit:
-            prior = {t.id: t for t in document(sha, path).tasks}
-        else:
-            # Only a check made by this commit can identify a pre-migration task.
-            patch = git("show", "--format=", "--unified=0", sha, "--", path + "/tasks.md")
-            marked = set(re.findall(r"(?m)^\+- \[[xX]\] (T\d+[a-z]?)\b", patch))
-            prior = {tid: tasks.get((path, tid)) for tid in marked}
+        if not at_commit:
+            # Compare the final pre-migration contract below, including any reopening.
+            continue
+        prior = {t.id: t for t in document(sha, path).tasks}
         for tid in ids:
             key = path, tid
             if key in tasks and prior.get(tid) == tasks[key]:

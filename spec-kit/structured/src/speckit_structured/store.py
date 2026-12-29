@@ -187,7 +187,37 @@ CREATE TABLE IF NOT EXISTS verdicts (
 """
 
 
-class SqliteWorkflowStore:
+class ReviewIndex:
+    """Map a signed clerk request to its reviewed workflow units."""
+
+    def reviewed_runs(self, repo: str, native_run: str, commits: set[str]) -> list[str]:
+        if not commits:
+            return []
+        holder = f"speckit-flow:{native_run}"
+        with self._connect() as conn:
+            sql = """
+                SELECT r.run_id, r.unit_id, p.plan_json, s.task_id, s.completed_sha
+                FROM runs r JOIN plan_snapshots p
+                  ON (p.repo, p.feature, p.git_sha) = (r.repo, r.feature, r.plan_sha)
+                JOIN task_states s ON (s.repo, s.feature) = (r.repo, r.feature)
+                WHERE r.repo = ? AND r.holder = ? AND r.stage = 'completed'
+                  AND s.completed_sha IS NOT NULL
+            """
+            if isinstance(conn, psycopg.Connection):
+                conn.execute("SET LOCAL search_path = pg_catalog, workflow")
+                sql = sql.replace("?", "%s")
+            rows = conn.execute(sql, (repo, holder))
+            matched = set()
+            for run, unit, raw, task, sha in rows:
+                if sha not in commits or run in matched:
+                    continue
+                plan = json.loads(raw) if isinstance(raw, str) else raw
+                if any(u["id"] == unit and task in u["task_ids"] for u in plan["units"]):
+                    matched.add(run)
+            return sorted(matched)
+
+
+class SqliteWorkflowStore(ReviewIndex):
     """Single-host SQLite implementation with identical schema and lease semantics."""
 
     def __init__(self, path: Path) -> None:
@@ -614,7 +644,7 @@ class SqliteWorkflowStore:
         return out
 
 
-class PostgresWorkflowStore:
+class PostgresWorkflowStore(ReviewIndex):
     """PostgreSQL 18 workflow.* schema backend (rack shared cluster)."""
 
     def __init__(self, conninfo: str) -> None:
