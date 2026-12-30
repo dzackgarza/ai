@@ -53,7 +53,7 @@ def _parse_iso(raw: str | datetime) -> datetime:
 
 IssueIndex = dict[tuple[str, str], tuple[str, str] | None]
 TaskKey = tuple[str, str, str]
-# Delivered tasks without an accepted review: the state of the review and its request number.
+# Delivered tasks without an accepted review: the state of the latest request and its number.
 AwaitingReview = dict[TaskKey, tuple[str, int | None]]
 
 
@@ -295,8 +295,6 @@ CREATE TABLE IF NOT EXISTS verdicts (
 class WorkflowIndex:
     """Index Git task commits and the independent clerk's signed reviews."""
 
-    default_register: Path | None = None
-
     def load_plan(self, repo, git_sha, plan, initial_states=None):
         self.index_plans(repo, git_sha, [plan], initial_states)
 
@@ -309,23 +307,19 @@ class WorkflowIndex:
                 self._save_index(conn, repo, git_sha, plan, receipts[plan.feature], initial_states)
             conn.commit()
 
-    def _awaiting_review(self, conn, task_statuses: dict[TaskKey, str]) -> AwaitingReview:
-        """Completed tasks that a reviewed workflow delivered and the register does not accept."""
-        directory = os.environ.get("SPECKIT_REGISTER") or self.default_register
-        if directory is None:
-            return {}
-        decided = register.decisions(register.load(Path(directory)))
+    def _deliveries(self, conn) -> list[tuple[str, str, str, str, list[str]]]:
+        """Run, repository, feature, holder and tasks of each completed reviewed run, latest last."""
         schema = "workflow." if isinstance(conn, psycopg.Connection) else ""
         rows = conn.execute(
             f"""
-            SELECT r.repo, r.feature, r.unit_id, r.workflow, r.state_json, p.plan_json
+            SELECT r.run_id, r.repo, r.feature, r.holder, r.unit_id, r.workflow, r.state_json, p.plan_json
             FROM {schema}runs r JOIN {schema}plan_snapshots p
               ON (p.repo, p.feature, p.git_sha) = (r.repo, r.feature, r.plan_sha)
-            WHERE r.stage = 'completed'
+            WHERE r.stage = 'completed' ORDER BY r.updated_at, r.created_at
             """
         ).fetchall()
-        awaiting: AwaitingReview = {}
-        for repo, feature, unit_id, workflow, state, plan in rows:
+        deliveries = []
+        for run_id, repo, feature, holder, unit_id, workflow, state, plan in rows:
             if workflow not in REVIEWED_WORKFLOWS:
                 continue
             state, plan = (json.loads(raw) if isinstance(raw, str) else raw for raw in (state, plan))
@@ -333,11 +327,72 @@ class WorkflowIndex:
             tasks = state["binding"]["tasks"] if "binding" in state else next(
                 unit["task_ids"] for unit in plan["units"] if unit["id"] == unit_id
             )
-            for task in tasks:
-                key = (repo, feature, task)
-                decision = decided.get((repo.lower(), f"specs/{feature}:{task}"), (register.NO_REQUEST, None))
-                if task_statuses.get(key) == "completed" and decision[0] != register.ACCEPTED:
-                    awaiting[key] = decision
+            deliveries.append((run_id, repo, feature, holder, tasks))
+        return deliveries
+
+    def sync_register(self, entries: list[dict[str, Any]]) -> int:
+        """Index the decision of each contribution request for every run that it covers."""
+        requests = sorted(register.decisions(entries), key=lambda item: item["request"])
+        now = _iso(_utc_now())
+        indexed = 0
+        with self._connect() as conn:
+            postgres = isinstance(conn, psycopg.Connection)
+            if not postgres:
+                conn.execute("BEGIN IMMEDIATE")
+            schema, mark = ("workflow.", "%s") if postgres else ("", "?")
+            completed = {
+                (repo, feature, task): sha for repo, feature, task, sha in conn.execute(
+                    f"SELECT repo, feature, task_id, completed_sha FROM {schema}task_states WHERE status = 'completed'"
+                ).fetchall()
+            }
+            deliveries = self._deliveries(conn)
+            for item in requests:
+                for run_id, repo, feature, holder, tasks in deliveries:
+                    if (repo.lower() != item["repository"].lower()
+                            or holder.removeprefix("speckit-flow:") not in item["runs"]
+                            or not any(completed.get((repo, feature, task)) in item["commits"]
+                                       or item["unit"] == f"specs/{feature}:{task}" for task in tasks)):
+                        continue
+                    conn.execute(
+                        f"""
+                        INSERT INTO {schema}verdicts (
+                            verdict_id, run_id, subject_sha, reviewer_model, outcome, report_ref, signed_by, created_at
+                        )
+                        VALUES ({", ".join([mark] * 8)})
+                        ON CONFLICT (verdict_id) DO UPDATE SET
+                            subject_sha = excluded.subject_sha, reviewer_model = excluded.reviewer_model,
+                            outcome = excluded.outcome
+                        """,
+                        (f"register-{item['request']}-{run_id}", run_id, item["revision"] or "",
+                         f"register:{item['state']}",
+                         "accepted" if item["state"] == register.ACCEPTED else "needs_changes",
+                         f"clerk:request:{item['request']}", "clerk", now),
+                    )
+                    indexed += 1
+            conn.commit()
+        return indexed
+
+    def _awaiting_review(self, conn, task_statuses: dict[TaskKey, str], holder: str | None) -> AwaitingReview:
+        """Completed tasks whose delivering run belongs to another holder and has no accepted decision."""
+        if self.register_directory is None:
+            return {}
+        schema = "workflow." if isinstance(conn, psycopg.Connection) else ""
+        decided: dict[str, tuple[str, int]] = {}
+        for verdict_id, run_id, model in conn.execute(
+            f"SELECT verdict_id, run_id, reviewer_model FROM {schema}verdicts WHERE verdict_id LIKE 'register-%'"
+        ).fetchall():
+            request = int(verdict_id.split("-")[1])
+            if run_id not in decided or request > decided[run_id][1]:
+                decided[run_id] = model.removeprefix("register:"), request
+        delivered = {
+            (repo, feature, task): (run_id, owner)
+            for run_id, repo, feature, owner, tasks in self._deliveries(conn) for task in tasks
+        }
+        awaiting: AwaitingReview = {}
+        for key, (run_id, owner) in delivered.items():
+            decision = decided.get(run_id, (register.NO_REQUEST, None))
+            if task_statuses.get(key) == "completed" and owner != holder and decision[0] != register.ACCEPTED:
+                awaiting[key] = decision
         return awaiting
 
     def reviewed_runs(self, repo: str, native_run: str, commits: set[str]) -> list[str]:
@@ -368,7 +423,12 @@ class WorkflowIndex:
 
 
 class SqliteWorkflowStore(WorkflowIndex):
-    """Single-host SQLite implementation with identical schema and lease semantics."""
+    """Single-host SQLite implementation. SPECKIT_REGISTER names its register and activates the review gate."""
+
+    @property
+    def register_directory(self) -> Path | None:
+        directory = os.environ.get("SPECKIT_REGISTER")
+        return Path(directory) if directory else None
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -408,7 +468,7 @@ class SqliteWorkflowStore(WorkflowIndex):
                             )
 
     def _read_world(
-        self, conn: sqlite3.Connection
+        self, conn: sqlite3.Connection, holder: str | None = None
     ) -> tuple[
         dict[tuple[str, str], tuple[str, PlanDocument]],
         IssueIndex,
@@ -437,7 +497,7 @@ class SqliteWorkflowStore(WorkflowIndex):
                 "SELECT repo, feature, unit_id FROM runs WHERE active = 1"
             ).fetchall()
         }
-        awaiting = self._awaiting_review(conn, task_statuses)
+        awaiting = self._awaiting_review(conn, task_statuses, holder)
         return latest_plans, issue_index, task_statuses, active_leases, awaiting
 
     def _save_index(
@@ -487,13 +547,13 @@ class SqliteWorkflowStore(WorkflowIndex):
             )
 
     def ready_units(
-        self, repo: str | None = None, feature: str | None = None
+        self, repo: str | None = None, feature: str | None = None, holder: str | None = None
     ) -> list[dict[str, Any]]:
         now_iso = _iso(_utc_now())
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             self._expire_stale_leases(conn, now_iso)
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder)
             conn.execute("COMMIT")
         return _compute_ready_units(
             latest_plans, issue_index, task_statuses, active_leases, awaiting, repo, feature
@@ -525,7 +585,7 @@ class SqliteWorkflowStore(WorkflowIndex):
                 raise UnitAlreadyBoundError(
                     f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
                 )
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder)
             _require_expired_binding(conn, repo, feature, unit_id, holder, binding)
             if binding and "returned" in binding:
                 _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)
@@ -810,7 +870,8 @@ class SqliteWorkflowStore(WorkflowIndex):
 class PostgresWorkflowStore(WorkflowIndex):
     """PostgreSQL 18 workflow.* schema backend (rack shared cluster)."""
 
-    default_register = Path("/var/lib/clerk/entries")
+    # A constant: a worker cannot point the gate at entries that it wrote.
+    register_directory = Path("/var/lib/clerk/entries")
 
     def __init__(self, conninfo: str) -> None:
         self.conninfo = conninfo
@@ -851,7 +912,7 @@ class PostgresWorkflowStore(WorkflowIndex):
                             )
 
     def _read_world(
-        self, conn: psycopg.Connection[Any]
+        self, conn: psycopg.Connection[Any], holder: str | None = None
     ) -> tuple[
         dict[tuple[str, str], tuple[str, PlanDocument]],
         IssueIndex,
@@ -884,7 +945,7 @@ class PostgresWorkflowStore(WorkflowIndex):
                 "SELECT repo, feature, unit_id FROM workflow.runs WHERE active"
             ).fetchall()
         }
-        awaiting = self._awaiting_review(conn, task_statuses)
+        awaiting = self._awaiting_review(conn, task_statuses, holder)
         return latest_plans, issue_index, task_statuses, active_leases, awaiting
 
     def _save_index(
@@ -936,11 +997,11 @@ class PostgresWorkflowStore(WorkflowIndex):
             )
 
     def ready_units(
-        self, repo: str | None = None, feature: str | None = None
+        self, repo: str | None = None, feature: str | None = None, holder: str | None = None
     ) -> list[dict[str, Any]]:
         with self._connect() as conn:
             self._expire_stale_leases(conn)
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder)
             conn.commit()
         return _compute_ready_units(
             latest_plans, issue_index, task_statuses, active_leases, awaiting, repo, feature
@@ -973,7 +1034,7 @@ class PostgresWorkflowStore(WorkflowIndex):
                 raise UnitAlreadyBoundError(
                     f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
                 )
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder)
             _require_expired_binding(conn, repo, feature, unit_id, holder, binding)
             if binding and "returned" in binding:
                 _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)

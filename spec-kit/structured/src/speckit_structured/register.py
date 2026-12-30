@@ -1,4 +1,4 @@
-"""Contribution decisions in the clerk's register of independent reviews."""
+"""Contribution requests and their decisions in the clerk's register of independent reviews."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from typing import Any
 
 ACCEPTED = "accepted"
 ADVERSE = "adverse"
-PENDING = "review pending"
+PENDING = "pending"
 NO_REQUEST = "no request"
 REVIEWS_REQUIRED = 2
 
 
 def load(directory: Path) -> list[dict[str, Any]]:
-    """Read every entry. An unreadable register decides nothing."""
+    """Read every entry. A host that cannot read the register has none to index."""
     try:
         return [json.loads(path.read_text(encoding="utf-8"))
                 for path in directory.iterdir() if path.suffix == ".json"]
@@ -23,22 +23,30 @@ def load(directory: Path) -> list[dict[str, Any]]:
         return []
 
 
-def decisions(entries: Iterable[dict[str, Any]]) -> dict[tuple[str, str], tuple[str, int]]:
-    """Map (lowercase repository, unit) to the state and number of its latest contribution request."""
-    latest: dict[tuple[str, str], int] = {}
+def _state(outcomes: list[str]) -> str:
+    if any(outcome != "aligned" for outcome in outcomes):
+        return ADVERSE
+    return ACCEPTED if len(outcomes) >= REVIEWS_REQUIRED else PENDING
+
+
+def decisions(entries: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every contribution request with the runs and commits it covers and the state of its reviews."""
+    requests = []
     outcomes: dict[int, list[str]] = {}
     for entry in entries:
         if entry["form"] == "request" and entry["subject"]["phase"] == "contribution":
-            subject = entry["subject"]
-            key = (subject["repository"].lower(), subject["unit"])
-            latest[key] = max(entry["number"], latest.get(key, 0))
+            requests.append(entry)
         elif entry["form"] == "review" and "outcome" in entry:
             outcomes.setdefault(entry["request"], []).append(entry["outcome"])
-
-    def state(request: int) -> str:
-        finished = outcomes.get(request, [])
-        if any(outcome != "aligned" for outcome in finished):
-            return ADVERSE
-        return ACCEPTED if len(finished) >= REVIEWS_REQUIRED else PENDING
-
-    return {key: (state(request), request) for key, request in latest.items()}
+    return [
+        {
+            "request": entry["number"],
+            "repository": entry["subject"]["repository"],
+            "unit": entry["subject"]["unit"],
+            "runs": entry["subject"]["runs"],
+            "commits": {*(entry["facts"]["commits"] or ()), *(entry["subject"]["commits"] or ())},
+            "revision": entry["subject"]["revision"],
+            "state": _state(outcomes.get(entry["number"], [])),
+        }
+        for entry in requests
+    ]

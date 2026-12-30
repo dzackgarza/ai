@@ -1,15 +1,20 @@
 """A delivered prerequisite is met once the clerk's register accepts its contribution."""
 
 import json
+import sqlite3
 import subprocess
+import sys
 
 import pytest
 
+from speckit_structured import register
 from speckit_structured.plan import parse_plan_dict
-from speckit_structured.store import SqliteWorkflowStore, UnitNotReadyError
+from speckit_structured.store import PostgresWorkflowStore, SqliteWorkflowStore, UnitNotReadyError
 
 REPO = "Example/Project"
 PROVIDER, CONSUMER = "001-provider", "002-consumer"
+RUN = "6fe98d13"
+OWNER, OTHER = f"speckit-flow:{RUN}", "speckit-flow:c0c5749a"
 
 
 def _plan(feature, issue, prerequisites):
@@ -28,7 +33,7 @@ def _plan(feature, issue, prerequisites):
 
 
 PLANS = [
-    _plan(PROVIDER, "example/project#1", {"T001": [], "T002": ["T001"]}),
+    _plan(PROVIDER, "example/project#1", {"T001": [], "T002": ["T001"], "T003": ["T002"]}),
     _plan(CONSUMER, "example/project#2", {"T001": [{"issue": "example/project#1", "task": "T001"}]}),
 ]
 
@@ -60,13 +65,25 @@ class Project:
     def index(self):
         self.store.index_plans(REPO, self.git("rev-parse", "HEAD"), PLANS)
 
-    def deliver(self):
-        self.index()
-        run = self.store.bind_unit(REPO, PROVIDER, "U01", holder="worker")
-        self.store.complete_run(run["run_id"], self.commit_task("T001"))
+    def deliver(self, unit="U01", holder=OWNER):
+        """Bind and complete one provider unit; return its commit."""
+        self.sync()
+        run = self.store.bind_unit(REPO, PROVIDER, unit, holder=holder)
+        commit = self.commit_task("T0" + unit[1:])
+        self.store.complete_run(run["run_id"], commit)
+        return commit
 
-    def ready(self):
-        return [(unit["feature"], unit["unit_id"]) for unit in self.store.ready_units()]
+    def sync(self):
+        if self.store.register_directory:
+            self.store.sync_register(register.load(self.store.register_directory))
+
+    def ready(self, holder=None):
+        self.sync()
+        return [(unit["feature"], unit["unit_id"]) for unit in self.store.ready_units(holder=holder)]
+
+    def register_rows(self):
+        with sqlite3.connect(self.store.path) as conn:
+            return conn.execute("SELECT * FROM verdicts ORDER BY verdict_id").fetchall()
 
 
 SUCCESSORS = [(PROVIDER, "U02"), (CONSUMER, "U01")]
@@ -78,7 +95,9 @@ def project(tmp_path, monkeypatch):
     root.mkdir()
     monkeypatch.chdir(root)
     monkeypatch.delenv("SPECKIT_REGISTER", raising=False)
-    return Project(root)
+    project = Project(root)
+    project.index()
+    return project
 
 
 @pytest.fixture
@@ -95,12 +114,18 @@ def file_entry(tmp_path, monkeypatch):
     return add
 
 
-def _request(file_entry, *outcomes, phase="contribution", unit=f"specs/{PROVIDER}:T001"):
-    """File a request with its reviews; None stands for a review that did not finish."""
-    number = file_entry(form="request", subject={"phase": phase, "repository": REPO.lower(), "unit": unit})
+def _review(file_entry, request, *outcomes):
+    """None stands for a review that did not finish."""
     for outcome in outcomes:
         result = {"outcome": outcome} if outcome else {"unfinished": "quota exhausted"}
-        file_entry(form="review", request=number, **result)
+        file_entry(form="review", request=request, **result)
+
+
+def _request(file_entry, delivered, *outcomes, **subject):
+    asked = {"phase": "contribution", "repository": REPO.lower(), "unit": "example/project#1", "runs": [RUN],
+             "revision": "f" * 40, "commits": None, **subject}
+    number = file_entry(form="request", subject=asked, facts={"commits": delivered})
+    _review(file_entry, number, *outcomes)
     return number
 
 
@@ -108,10 +133,10 @@ def _assert_waits(project, state, request):
     assert project.ready() == []
     reason = state if request is None else f"{state}, request {request}"
     with pytest.raises(UnitNotReadyError) as same_feature:
-        project.store.bind_unit(REPO, PROVIDER, "U02", holder="worker")
+        project.store.bind_unit(REPO, PROVIDER, "U02", holder=OTHER)
     assert f"accepted review: T001 ({reason})" in str(same_feature.value)
     with pytest.raises(UnitNotReadyError) as other_feature:
-        project.store.bind_unit(REPO, CONSUMER, "U01", holder="worker")
+        project.store.bind_unit(REPO, CONSUMER, "U01", holder=OTHER)
     assert f"accepted review: {REPO}/{PROVIDER}:T001 ({reason})" in str(other_feature.value)
     waiting = [{"repo": REPO, "feature": PROVIDER, "task_id": "T001", "state": state, "request": request}]
     assert [row["awaiting_review"] for row in project.store.status()] == [waiting, waiting]
@@ -123,46 +148,108 @@ def test_delivered_task_without_request_holds_its_successors(project, file_entry
 
 
 @pytest.mark.parametrize(("outcomes", "state"), [
-    ([], "review pending"),
-    (["aligned"], "review pending"),
-    (["aligned", None], "review pending"),
+    ([], "pending"),
+    (["aligned"], "pending"),
+    (["aligned", None], "pending"),
     (["aligned", "adverse"], "adverse"),
     (["aligned", "aligned", "adverse"], "adverse"),
 ])
 def test_undecided_or_adverse_request_holds_the_successors(project, file_entry, outcomes, state):
-    project.deliver()
-    _assert_waits(project, state, _request(file_entry, *outcomes))
+    commit = project.deliver()
+    _assert_waits(project, state, _request(file_entry, [commit], *outcomes))
 
 
 def test_two_aligned_reviews_admit_the_successors(project, file_entry):
-    project.deliver()
-    _request(file_entry, "aligned", None, "aligned")
+    _request(file_entry, [project.deliver()], "aligned", None, "aligned")
     assert project.ready() == SUCCESSORS
     assert [row["awaiting_review"] for row in project.store.status()] == [[], []]
-    project.store.bind_unit(REPO, PROVIDER, "U02", holder="worker")
+    project.store.bind_unit(REPO, PROVIDER, "U02", holder=OTHER)
+
+
+@pytest.mark.parametrize("place", ["facts", "subject", "unit"])
+def test_a_request_covers_a_run_by_commit_or_by_task(project, file_entry, place):
+    commit = project.deliver()
+    named = {"facts": {}, "subject": {"commits": [commit]}, "unit": {"unit": f"specs/{PROVIDER}:T001"}}[place]
+    _request(file_entry, [commit] if place == "facts" else [], "aligned", "aligned", **named)
+    assert project.ready() == SUCCESSORS
+
+
+@pytest.mark.parametrize("holder", [RUN, OWNER])
+def test_the_holder_matches_the_request_with_and_without_its_prefix(project, file_entry, holder):
+    _request(file_entry, [project.deliver(holder=holder)], "aligned", "aligned")
+    assert project.ready() == SUCCESSORS
 
 
 def test_the_latest_request_decides(project, file_entry):
-    project.deliver()
-    _request(file_entry, "aligned", "aligned")
+    commit = project.deliver()
+    _request(file_entry, [commit], "aligned", "aligned")
     assert project.ready() == SUCCESSORS
-    _assert_waits(project, "adverse", _request(file_entry, "aligned", "adverse"))
-    _request(file_entry, "aligned", "aligned")
+    pending = _request(file_entry, [commit])
+    _assert_waits(project, "pending", pending)
+    _review(file_entry, pending, "aligned", "adverse")
+    _assert_waits(project, "adverse", pending)
+    # The tenth entry and later ones follow the ninth by number, not by text.
+    for _ in range(3):
+        latest = _request(file_entry, [commit], "aligned", "aligned")
+    assert latest > 10
+    assert project.ready() == SUCCESSORS
+
+
+def test_the_holder_binds_its_own_correction_after_an_adverse_review(project, file_entry):
+    _request(file_entry, [project.deliver()], "aligned", "adverse")
+    assert project.ready() == []
+    assert project.ready(holder=OTHER) == []
+    assert project.ready(holder=OWNER) == SUCCESSORS
+    with pytest.raises(UnitNotReadyError):
+        project.store.bind_unit(REPO, PROVIDER, "U02", holder=OTHER)
+    project.store.bind_unit(REPO, PROVIDER, "U02", holder=OWNER)
+
+
+def test_a_later_request_covers_every_commit_of_its_run(project, file_entry):
+    first = project.deliver()
+    _request(file_entry, [first], "aligned", "adverse", unit=f"specs/{PROVIDER}:T001")
+    correction = project.deliver("U02")
+    assert project.ready() == []
+    _request(file_entry, [first, correction], "aligned", "aligned", unit=f"specs/{PROVIDER}:T001")
+    assert project.ready() == [(PROVIDER, "U03"), (CONSUMER, "U01")]
+
+
+def test_sync_is_idempotent_and_follows_the_reviews(project, file_entry):
+    request = _request(file_entry, [project.deliver()], "aligned")
+    project.sync()
+    [pending] = project.register_rows()
+    assert pending[0] == f"register-{request}-{pending[1]}"
+    assert pending[2:7] == ("f" * 40, "register:pending", "needs_changes", f"clerk:request:{request}", "clerk")
+    project.sync()
+    assert project.register_rows() == [pending]
+    _review(file_entry, request, "aligned")
+    project.sync()
+    [accepted] = project.register_rows()
+    assert accepted[:3] == pending[:3]
+    assert accepted[3:5] == ("register:accepted", "accepted")
     assert project.ready() == SUCCESSORS
 
 
 @pytest.mark.parametrize("other", [
-    {"phase": "plan"},
-    {"unit": f"specs/{PROVIDER}:T001,T002"},
-    {"unit": f"specs/{CONSUMER}:T001"},
+    {"repository": "example/other"}, {"runs": ["c0c5749a"]}, {"phase": "plan"}, {"foreign_commit": True},
 ])
-def test_requests_for_other_subjects_do_not_decide_the_task(project, file_entry, other):
+def test_a_request_that_does_not_cover_the_run_writes_no_row(project, file_entry, other):
+    commit = project.deliver()
+    if other.pop("foreign_commit", False):
+        commit = "e" * 40
+    _request(file_entry, [commit], "aligned", "aligned", **other)
+    _assert_waits(project, "no request", None)
+    assert project.register_rows() == []
+
+
+def test_a_row_of_the_verdict_command_does_not_decide(project, file_entry):
     project.deliver()
-    _request(file_entry, "aligned", "aligned", **other)
+    [(run_id, *_)] = project.store._deliveries(project.store._connect())
+    project.store.record_verdict(run_id, "f" * 40, "reviewer", "accepted", signed_by="clerk")
     _assert_waits(project, "no request", None)
 
 
-def test_unreadable_register_accepts_no_task(project, monkeypatch, tmp_path):
+def test_absent_register_accepts_no_task(project, monkeypatch, tmp_path):
     project.deliver()
     monkeypatch.setenv("SPECKIT_REGISTER", str(tmp_path / "absent"))
     _assert_waits(project, "no request", None)
@@ -177,3 +264,28 @@ def test_task_completed_without_a_run_satisfies_its_successors(project, file_ent
 def test_sqlite_without_a_register_admits_on_completion(project):
     project.deliver()
     assert project.ready() == SUCCESSORS
+
+
+def test_the_shared_store_reads_only_the_clerks_register(file_entry):
+    assert str(PostgresWorkflowStore("").register_directory) == "/var/lib/clerk/entries"
+
+
+def test_commands_index_the_register_before_they_read(project, file_entry):
+    def speckit(*args):
+        proc = subprocess.run(
+            [sys.executable, "-m", "speckit_structured.cli", "--db", f"sqlite:///{project.store.path}", *args],
+            capture_output=True, text=True, check=False,
+        )
+        return json.loads(proc.stdout) if proc.returncode == 0 else proc.stderr
+
+    commit = project.deliver()
+    request = _request(file_entry, [commit], "aligned", "adverse")
+    assert speckit("ready", "--repo", REPO) == []
+    assert [unit["unit_id"] for unit in speckit("ready", "--repo", REPO, "--holder", OWNER)] == ["U02", "U01"]
+    assert f"T001 (adverse, request {request})" in speckit("bind", REPO, PROVIDER, "U02", "--holder", OTHER)
+    request = _request(file_entry, [commit], "aligned")
+    assert speckit("status", "--repo", REPO)[0]["awaiting_review"][0]["request"] == request
+    _review(file_entry, request, "aligned")
+    assert speckit("register-sync")["indexed"] == 2
+    assert project.store.status()[0]["awaiting_review"] == []
+    assert speckit("bind", REPO, PROVIDER, "U02", "--holder", OTHER)["unit_id"] == "U02"

@@ -330,11 +330,16 @@ that commission, and admits only a unit that its own latest contribution
 review returned, before any unit lands after that review.
 
 In a structured list, a prerequisite that an `owner-sdd` run delivered is met
-once its latest contribution request in the clerk's register has two finished
-reviews and every finished review is aligned. A completed task that no store run
-delivered is met by its commit. `speckit ready` and `speckit bind` apply this
-rule, and `awaiting_review` in `speckit status` names each prerequisite that
-still waits, with the state of its review and its request number.
+for other holders once the latest contribution request that covers the run has
+two finished reviews and every finished review is aligned. It is met at once for
+the holder that delivered it, so a run binds its next units and its corrections
+before the review of the whole contribution. A completed task that no store run
+delivered is met by its commit. `speckit bind` applies the rule for its holder
+and `speckit ready --holder HOLDER` lists that holder's units. Both commands and
+`speckit status` first index the decisions of the clerk's register by run, as
+`speckit register-sync` does when the register changes. `awaiting_review` in
+`speckit status` names each prerequisite that still waits, with the state of its
+review and its request number.
 
 For a structured list, after a contribution review returns work, insert
 the unit and its new tasks in `plan.json`. Preserve every old record and

@@ -770,6 +770,8 @@ install:
         if [[ "{{ repo }}" -ef "$HOME/Dropbox/repos/ai" ]]; then
             systemctl --user link "{{ tmux_systemd_dir }}/production-sync.service" "{{ tmux_systemd_dir }}/production-sync.timer"
             systemctl --user enable --now production-sync.timer
+            systemctl --user link "{{ tmux_systemd_dir }}/speckit-register-sync.service" "{{ tmux_systemd_dir }}/speckit-register-sync.path"
+            systemctl --user enable --now speckit-register-sync.path
         fi
         if [ "$enable_repository_timer" = true ]; then
             systemctl --user enable --now repository-issue-cycle.timer
