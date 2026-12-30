@@ -14,7 +14,7 @@ from typing import Any
 
 import psycopg
 
-from . import history, prior, register
+from . import history, milestones, prior, register
 from .plan import PlanDocument, PlanUnit, parse_plan_dict
 
 VALID_OUTCOMES = frozenset({"accepted", "rejected", "needs_changes"})
@@ -307,16 +307,36 @@ class WorkflowIndex:
     """Index Git task commits and the independent clerk's signed reviews."""
 
     def load_plan(self, repo, git_sha, plan, initial_states=None):
-        self.index_plans(repo, git_sha, [plan], initial_states)
+        """Index one plan, or refuse it when it closes a cycle between milestones."""
+        self.index_plans(repo, git_sha, [plan], initial_states, refuse_cycles=True)
 
-    def index_plans(self, repo, git_sha, plans, initial_states=None):
-        receipts = history.projection(repo, plans, git_sha)
+    def index_plans(
+        self, repo, git_sha, plans, initial_states=None, *, receipts=None, replaces=None, refuse_cycles=False
+    ):
+        """Index plans at a revision. A recovery names the lost revision that it replaces."""
+        if receipts is None:
+            receipts = history.projection(repo, plans, git_sha)
         with self._connect() as conn:
             if isinstance(conn, sqlite3.Connection):
                 conn.execute("BEGIN IMMEDIATE")
             for plan in sorted(plans, key=lambda p: p.feature):
-                self._save_index(conn, repo, git_sha, plan, receipts[plan.feature], initial_states)
+                self._save_index(conn, repo, git_sha, plan, receipts[plan.feature], initial_states, replaces)
+            if refuse_cycles:
+                latest, _, statuses, _, _ = self._read_world(conn)
+                known = {key: document for key, (_, document) in latest.items()}
+                for plan in plans:
+                    if cycle := milestones.find_cycle(known, statuses, (repo, plan.feature)):
+                        raise milestones.MilestoneCycleError(cycle)
             conn.commit()
+
+    def milestone_cycles(self, plans, completed=()) -> list[str]:
+        """Describe the milestone cycles of these plans, by (repository, feature), among the indexed plans."""
+        with self._connect() as conn:
+            latest, _, statuses, _, _ = self._read_world(conn)
+        known = {**{key: document for key, (_, document) in latest.items()}, **plans}
+        statuses.update({node: "completed" for node in completed})
+        found = (milestones.find_cycle(known, statuses, owner) for owner in plans)
+        return [cycle for cycle in found if cycle]
 
     def _deliveries(self, conn) -> list[tuple[str, str, str, str, list[str]]]:
         """Run, repository, feature, holder and tasks of each completed reviewed run, latest last.
@@ -521,13 +541,14 @@ class SqliteWorkflowStore(WorkflowIndex):
         plan: PlanDocument,
         receipts: dict[str, dict[str, Any]],
         initial_states: dict[str, dict[str, Any]] | None = None,
+        replaces: str | None = None,
     ) -> None:
         now_iso = _iso(_utc_now())
         latest = conn.execute(
             "SELECT git_sha FROM plan_snapshots WHERE repo = ? AND feature = ? ORDER BY loaded_at DESC LIMIT 1",
             (repo, plan.feature),
         ).fetchone()
-        if latest:
+        if latest and latest[0] != replaces:
             history.require_ancestor(latest[0], git_sha)
         payload = json.dumps(plan.to_dict(), sort_keys=True)
         conn.execute(
@@ -972,13 +993,14 @@ class PostgresWorkflowStore(WorkflowIndex):
         plan: PlanDocument,
         receipts: dict[str, dict[str, Any]],
         initial_states: dict[str, dict[str, Any]] | None = None,
+        replaces: str | None = None,
     ) -> None:
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (repo + "/" + plan.feature,))
         latest = conn.execute(
             "SELECT git_sha FROM workflow.plan_snapshots WHERE repo = %s AND feature = %s ORDER BY loaded_at DESC LIMIT 1",
             (repo, plan.feature),
         ).fetchone()
-        if latest:
+        if latest and latest[0] != replaces:
             history.require_ancestor(latest[0], git_sha)
         payload = json.dumps(plan.to_dict(), sort_keys=True)
         conn.execute(

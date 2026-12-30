@@ -12,6 +12,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import psycopg
+
 from . import history, prior, register
 from .convert import convert_itree_tasks_md
 from .plan import PlanDocument, load_plan, parse_plan_json
@@ -31,7 +33,7 @@ def _local_rack_socket() -> Path | None:
         candidates.append(Path(runtime) / "memory-db")
     candidates.append(Path(f"/run/user/{os.getuid()}/memory-db"))
     for cand in candidates:
-        if (cand / ".s.PGSQL.5432").exists():
+        if os.path.exists(cand / ".s.PGSQL.5432"):
             return cand
     return None
 
@@ -154,6 +156,22 @@ def _completed(plan_path: Path, plan: PlanDocument) -> dict[str, dict[str, Any]]
     return completion_states(root, plan) if (root / ".git").exists() else {}
 
 
+def _milestone_check(db: str | None, plan_path: Path, plan: PlanDocument, completed: dict[str, Any]) -> str:
+    """Compare the plan with the indexed plans of every repository, where this host can read them."""
+    store = _open_store(db)
+    if store is None:
+        return "not checked: this host cannot open the workflow store"
+    repo = history.origin(plan_path.resolve().parent) or (plan.issue or "").split("#")[0]
+    try:
+        cycles = store.milestone_cycles({(repo, plan.feature): plan},
+                                        [(repo, plan.feature, tid) for tid in completed])
+    except psycopg.OperationalError as exc:
+        return f"not checked: {exc}"
+    if cycles:
+        raise SystemExit("; ".join(cycles))
+    return "none"
+
+
 def _print_json(data: Any) -> None:
     print(json.dumps(data, indent=2))
 
@@ -177,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         gaps = [tid for unit in plan.units for tid in prior.unsearched(plan, unit, completed)]
         if gaps:
             raise SystemExit(prior.refusal(plan.feature, gaps))
+        cycles = _milestone_check(args.db, Path(args.plan_path), plan, completed)
         _print_json(
             {
                 "valid": True,
@@ -185,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
                 "milestones": len(plan.milestones),
                 "units": len(plan.units),
                 "tasks": len(plan.tasks),
+                "milestone_cycles": cycles,
             }
         )
         return 0
@@ -226,7 +246,11 @@ def main(argv: list[str] | None = None) -> int:
                     raise SystemExit("Could not open the workflow database on rack")
                 return main(["--db", f"host={directory} dbname=memory", *raw_argv])
     if local and args.command not in {"complete", "load"}:
-        history.refresh(store, repo, getattr(args, "feature", None))
+        try:
+            history.refresh(store, repo, getattr(args, "feature", None),
+                            reading=args.command in {"ready", "status", "task-states"})
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
 
     if args.command == "render":
         if args.render_kind == "workstreams":
@@ -269,7 +293,12 @@ def main(argv: list[str] | None = None) -> int:
             init_states = json.loads(Path(args.states).read_text(encoding="utf-8"))
         elif args.states_json:
             init_states = json.loads(args.states_json)
-        store.load_plan(args.repo, args.sha, plan, initial_states=init_states)
+        try:
+            if history.origin() == args.repo:
+                history.recover(store, args.repo, plan.feature)
+            store.load_plan(args.repo, args.sha, plan, initial_states=init_states)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
         _print_json({"loaded": True, "repo": args.repo, "feature": plan.feature, "sha": args.sha})
         return 0
 

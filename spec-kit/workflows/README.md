@@ -4,6 +4,10 @@
 
 New and migrated features store their declarative requirements, milestones, commit units, tasks, and typed local/cross-repo prerequisites in `specs/<feature>/plan.json` (schema: [plan.v1.schema.json](../schemas/plan.v1.schema.json); Lean validator: `OpenMath.Plan` in `formal/Plan.lean`). Mutable execution state (`plan_snapshots`, `task_states`, transactional leases in `runs`, and `verdicts`) lives in rack PostgreSQL (`workflow.*` schema, with `--db sqlite:///PATH` for offline single-host runs), never in hand-edited Markdown checkboxes. Use `speckit validate|load|ready|bind|verdict|complete|status|render|convert` (package: [spec-kit/structured](../structured/pyproject.toml)); rendered Markdown (`tasks.md`), DOT/Mermaid graphs, and workstreams tables are strictly one-way outputs.
 
+`load` and `validate` refuse a plan that waits for itself through the milestones of plans in other features or repositories, and they name the cycle. `validate` says so when the host cannot open the store. `status`, `ready` and `render` report such a cycle on stderr and still answer.
+
+When the store holds a revision that a checkout lacks, the CLI fetches origin. If a branch of origin contains the revision, reading commands show the shared index, and `load`, `bind` and `render` name the branch to merge. If no branch contains it, the CLI indexes the feature from the default branch of origin and reports what it replaced. An active lease keeps the revision.
+
 The [Lean definitions](#authoring-workflows) generate the shared native Spec Kit graphs that own authorized work. `source-transfer.yml`,
 `mathematical-monograph.yml` and `writing.yml` select distinct prose assignments; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
