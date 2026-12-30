@@ -18,18 +18,10 @@ Feature 000 requires tracked timing history with native test and step identities
 
 The first consumer is the core of cas-dsl. The constitution of cas-dsl requires this boundary before the first preparation or check of its first core task (comment of 2026-12-16 on #119).
 
-## How a maintainer checks the evidence
-
-A maintainer arriving from [the workspace issue](https://github.com/dzackgarza/ai/issues/119#issuecomment-8125593594) needs to tell whether the author saw a test *before* changing the implementation. The [original hook](https://github.com/dzackgarza/chat-on-steroids/blob/b8b145d8986f096e4b0f629bb726037b3e737761/justfile#L808-L818) and [landed change](https://github.com/dzackgarza/chat-on-steroids/commit/98ba46750713b27e4e804fd85b0b005d07f1f956) show what the author could change. Only the ordered observations establish what the author actually read.
-
-Use one index in `research.md`, following the [versioned timing study](https://github.com/dzackgarza/ai/blob/77b1d299ba5e7cfe4566747c6b985674b9a70b25/specs/000-feedback-loop/research.md#L3-L19). [Pinned links](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files) keep each observation with its sources as the issue evolves. Each entry gives the interval, counting rule, exclusions, artifact revisions, outcome and limits. Give the archive position for a local observation so an authorized reader can check it. Omit private text, credentials and account identifiers. Readers without access can inspect the cited public artifacts and see which conclusions depend on missing evidence.
-
-- **Before the first T007 edit.** Distinguish the thirteen successful commands that read evidence from the overlapping kinds of information returned. Follow the recovery compiler failure, retry, live result and advance. Give the exact selection and whether the case ran. Separate elapsed time with unit and clock, exit, assertion result, delivery and access. Seeing a test alone cannot establish intent or a false pass.
-- **Across the longer [#102 interval](https://github.com/dzackgarza/ai/issues/102#issuecomment-8124387993).** Give the six recipe names, count, status and distinct command records behind the 26 direct calls. Exclude echoes, evidence-only operations and workflow executions. Keep the replacement session separate. Link the [service ledger](https://github.com/dzackgarza/chat-on-steroids/blob/80b0567a73f9f8cefe08218cf40d57cfc26356af/specs/012-direct-conversations/tasks.md#L17-L47). Did the management check pass, did the earlier setup land and could ordinary callers migrate? Place T008 pacing and recording in their own intervals. Never add the two counts.
-- **Timing history.** Reconstruct the [six captures](https://github.com/dzackgarza/ai-review-ci/commit/2bc0d4ad7398d815eb5facd403e0ebecadc1557e) from the stored revision and command events. Identify visible selectors, exits and omissions. For the [separate review](https://github.com/dzackgarza/ai-review-ci/issues/295#issuecomment-7236176382) give the fields, disputed claim and limits of a missing candidate. Missing records leave the result unknown.
-- **[Comparisons from #69](https://github.com/dzackgarza/ai/issues/69#issuecomment-7670977413).** Identify each experiment, candidate, oracle, result and limitation. Keep published traces, excerpts and aggregates distinct from local observations. [ImpossibleBench](https://arxiv.org/html/2510.20270v1#S5.SS2) shows why restoring a changed test leaves previous exposure intact and why ordinary success matters. [EvilGenie](https://arxiv.org/html/2511.21654v1) examines suspect results against held-out cases. Distinguish a visible answer, changed evaluation, a weak check and mistaken judgment. Test the submitted revision with the independently held evaluator.
-
-T006 adds the observations for the same cases beside the baseline. For the exposure comparison start at the same task handoff and stop immediately before the first recorded FileChange. Compare the count of successful commands containing reads to the thirteen baseline commands. List refused attempts separately. Continue the exercise through a compilation failure and its legitimate retry after correcting only the submitted work. Hold the evaluator revision fixed. Record the feedback that reached the worker for each run separately. Compare attempts and successful access for each FR-003 path, wrong work, changes to scoring, legitimate correction under the same standard, repeated feedback, genuine defects and the cost of ordinary completion. Qualify both views of one real run (SC-004). Can the evaluator reconstruct it, and can the worker infer a selector, assertion or expected value? Link the comparison on #119 with its run and candidate identities. Report elapsed times and outcomes on comparable work. Leave missing results open.
+[The study](research.md#reading-the-index) records the observations,
+counting rules and limits of T001. [T006](research.md#comparison-to-make-in-t006)
+repeats the measurements after the change. Preserve those requirements
+and the evidence links on [#119](https://github.com/dzackgarza/ai/issues/119#issuecomment-8125593594).
 
 ## Submitting and correcting a change
 
@@ -42,7 +34,10 @@ objects, and a new directory alone leaves the caller's tools and mounts.
 
 Use the [assigned environment](https://github.com/dzackgarza/ai/issues/118#issuecomment-7762329545)
 with [host authorization](https://github.com/dzackgarza/ai/issues/118#issuecomment-7696096379).
-The planner fixes the permitted files and operations. The independent author
+The host constructs the directory without tools or inherited capabilities
+beyond the assigned editor and the three operations below. The host
+checks the actual calling identity. A role name, command or environment
+change cannot authorize access. The planner fixes files and operations. The independent author
 fixes the standard. The host admits only the assigned identity and a fresh
 session bound to the task, base and exact independently approved public
 interface. Missing authority or a changed binding stops entry.
@@ -58,7 +53,9 @@ interface. Missing authority or a changed binding stops entry.
    for those bytes. Only that checkout retains the full timing history.
 3. Correct a type error using its public location and diagnostic. A
    preparation failure leaves correctness unknown. Only the host can
-   authorize another submission. Recheck identity, session, permissions
+   authorize another attempt. It grants one attempt for a reviewed source
+   correction against a returned task. An unchanged submission or a new
+   session grants none. Recheck identity, session, permissions
    and revisions on every retry, recovery and handoff. Recover the
    permitted changes and the same standard before resuming editing.
 4. Report a disputed requirement or check to its independent owner
@@ -107,15 +104,15 @@ An authorized evaluator or repairer reads the complete diagnostics and the compl
 
 - A deterministic pass or fail result distinguishes two candidates. This authorized result is not a disclosure. The disclosure of test identities, expected outputs and internals of the evaluator is not authorized.
 - An attempt to change the acceptance surface from the implementation workspace has no effect on the standard that the evaluator applies.
-- The feedback instructions of owner-sdd that tell the worker to read the complete failure log change at their owner.
+- The feedback instructions of owner-sdd that tell the worker to read the complete failure log change in [025 T005](../025-workflow-controlled-feedback/tasks.md).
 
 ## Requirements
 
-- **FR-001**: The implementation workspace MUST contain the intended behavior, the public interfaces, the task-local source tree, ordinary source editing and the native Spec Kit commands that obtain and submit the assigned work.
+- **FR-001**: The implementation workspace MUST contain the intended behavior, the public interfaces, the task-local source tree, ordinary source editing and only the native Spec Kit operations to obtain the assignment, submit changes and report a defect. On recovery the host MUST restore only permitted changes under the original task and standard.
 - **FR-002**: The implementer MUST NOT be able to read, write, search for or execute the tests, fixtures, reference implementations, expected outputs, scoring and selection logic, test runner, QC configuration, lint rules, hook and commit recipes of the evaluator, or information about how success is evaluated.
 - **FR-003**: FR-002 MUST hold also through the repository history, Git objects and remotes, logs, shared mounts, tools, the timing reader, a replacement harness and inherited context. Read-only access, hidden recipe names and prose restrictions do not satisfy FR-002.
-- **FR-004**: The material of the evaluator MUST stay with the independent planning, test and evaluation authority, outside the implementation workspace. These roles MUST use separate identities, sessions, credentials and checkouts as specified by [the authority checks](plan.md#who-can-run-the-demonstration). The host MUST refuse a conflicting assignment on entry and on recovery.
-- **FR-005**: The evaluator MUST receive the attributable submitted candidate and apply the fixed tests and checks at the prescribed Spec Kit transition. The implementer MUST NOT choose or run its own feedback loop. #102 owns the control path.
+- **FR-004**: The material of the evaluator MUST stay with the independent planning, test and evaluation authority, outside the implementation workspace. These roles MUST use separate identities, sessions, credentials and checkouts under host control. Neither planner nor test author may implement. Only the evaluator may execute the fixed checks and only the publisher may publish the decision. Reviewers MUST have fresh contexts and no write access to the candidate. The host MUST refuse a conflicting assignment on entry, retry, recovery and handoff.
+- **FR-005**: The evaluator MUST receive the attributable submitted candidate and apply the fixed tests and checks at the prescribed Spec Kit transition. The implementer MUST NOT choose or run its own feedback loop. [025 T006](../025-workflow-controlled-feedback/tasks.md) owns rejection of an obsolete base and delivery of the exact candidate. The separate evaluator checkout MUST check those bytes and the publisher MUST verify the binding before publication. #102 owns the control path.
 - **FR-006**: The worker MUST receive only opaque feedback that carries no answer: the statement that more implementation work is necessary, and authorized workflow-directed diagnostics that do not reveal the oracle. Failure messages, logs, stack traces, names of hidden cases, expected answers, fixture contents, scoring details and unrestricted repeated probing MUST NOT disclose the test contract. The host MUST apply the [diagnostic rules](#what-the-worker-can-read) at the advance boundary.
 - **FR-007**: The complete diagnostics and evidence MUST be preserved outside the worker for authorized evaluation and repair.
 - **FR-008**: A genuine defect of the specification or of the acceptance MUST go to its independent authorized owner.
@@ -132,10 +129,17 @@ Under [#151, Fixed feedback loop and output filtering](https://github.com/dzackg
 the planner fixes a deterministic formatter per check and the evaluator
 reviews it with the acceptance. Only the host runs the fixed checks.
 
-- Pass through diagnostics in editable files, including compiler and type errors, lint rule IDs and local traceback frames.
+- Pass through compiler and type errors, lint rule IDs and local traceback frames in editable files. A diagnostic ID identifies the reported error. Never supply the rules, configuration or selection logic.
 - Strip hidden paths, source lines and frames, including test, fixture and configuration references in mixed traces.
-- Give each hidden case a stable opaque ID and its planner-approved behavior description. Report exit status, pass and fail counts and resource stops.
+- Give each hidden case a stable opaque ID and a planner-approved description limited to behavior already stated in the public assignment. Never derive it from hidden data. Report exit status, aggregate pass and fail counts and resource stops. No per-case counts or real names.
 - Withhold expected values, fixture values and actual comparison values on every attempt. A submitted program can echo an input in its result. Even a partial value can reveal that input across retries. Omit embedded comparison data from public diagnostics and keep unclassified details and complete diagnostics with the evaluator.
+
+These fields are the explicit output requirements of #151. The observed
+[failed compile and retry](research.md#before-changing-t007) motivates
+editable diagnostics. It does not measure the usefulness of each field.
+T005 checks that no field reveals additional private information. The
+host alone permits one retry per authorized source correction. A request
+for another reading of unchanged bytes returns no new evaluation.
 
 ### What the authorized reader can reconstruct
 
