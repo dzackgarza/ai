@@ -2307,6 +2307,11 @@ with the reason, even when the candidate is unchanged. A defect in text that
 the correction did not change, and that the complete review did not report,
 is a debt finding only while that complete review remains valid for the obligation.
 
+**Audit findings.** Identify the substantive defect and its consequence.
+Never report incomplete paperwork or missing process records as an audit
+finding, even as debt. The author updates the related records while fixing
+and verifying the defect.
+
 **A source for each finding.** Each finding cites exactly one of these:
 
 - a sentence of the owner's recorded request, quoted;
@@ -2419,6 +2424,13 @@ For clerk reviews, follow the command of the gate. Product design,
 specification, plan, contribution and registered research reviews use the
 [review register](../../docs/review-register.md). Only the clerk can file
 a verdict. The session command refuses these gates.
+
+Both paths start each reviewer in its own temporary copy inside Anthropic
+Sandbox Runtime. The reviewer can edit files and run checks. Its changes
+disappear when the client exits. A session copy includes the working tree
+with current edits, new files outside Git's ignore rules and the assigned
+run's evidence. For a registered review, the reader fetches the published
+source and supplies the filed evidence before starting the client.
 
 Both paths run `usage-limits` as the account that will start the client.
 The [Lean selection rule](formal/Reviewers.lean) ranks eligible clients by

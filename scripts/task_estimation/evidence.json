@@ -1,0 +1,235 @@
+[
+  {
+    "session": 471,
+    "n": 36,
+    "task": "Publish an existing commit",
+    "profile": "boundedEasyCheck",
+    "ratings": "00000",
+    "model": "gpt-5.3-codex-spark",
+    "receipt": "remote main advanced to c6c7388",
+    "coverage": [
+      "ms"
+    ],
+    "parts": [
+      {
+        "id": "01a05b2a-a2ab-7910-86c3-f435c898d113",
+        "ms": 8607
+      }
+    ],
+    "checks": [
+      19
+    ]
+  },
+  {
+    "session": 608,
+    "n": 31,
+    "task": "Commit outstanding changes and publish",
+    "profile": "boundedEasyCheck",
+    "ratings": "00000",
+    "model": "gpt-6-astra",
+    "receipt": "remote main at 96704bd238 and tree clean",
+    "coverage": [
+      "ms",
+      "output",
+      "uncached",
+      "cached"
+    ],
+    "parts": [
+      {
+        "id": "01a16d98-c269-7102-9a39-3e07bcfb1362",
+        "ms": 20867,
+        "output": 239,
+        "uncached": 17868,
+        "cached": 314368
+      }
+    ],
+    "checks": [
+      32
+    ]
+  },
+  {
+    "session": 671,
+    "n": 2,
+    "task": "Install a user plugin",
+    "profile": "localCheapMistakes",
+    "ratings": "00000",
+    "model": "gpt-6-astra",
+    "receipt": "installer success for latex-math at user scope",
+    "coverage": [
+      "ms",
+      "output",
+      "uncached",
+      "cached"
+    ],
+    "parts": [
+      {
+        "id": "01a1a2ec-6981-7ef3-a8bb-3a56818289ba",
+        "ms": 28599,
+        "output": 439,
+        "uncached": 48908,
+        "cached": 220800
+      }
+    ],
+    "checks": [
+      43
+    ]
+  },
+  {
+    "session": 490,
+    "n": 2,
+    "task": "Install a local CLI",
+    "profile": "localCheapMistakes",
+    "ratings": "00000",
+    "model": "gpt-5.3-codex-spark",
+    "receipt": "cargo installed ctx and version probe returned 1.3.3",
+    "coverage": [
+      "ms",
+      "output",
+      "uncached",
+      "cached"
+    ],
+    "parts": [
+      {
+        "id": "01a07972-4e80-7c12-8ca6-27011ce3cc4f",
+        "ms": 358504,
+        "output": 4199,
+        "uncached": 41736,
+        "cached": 677248
+      }
+    ],
+    "checks": [
+      133,
+      143
+    ]
+  },
+  {
+    "session": 694,
+    "n": 2,
+    "task": "Install Spec Kit for Codex",
+    "profile": "localCheapMistakes",
+    "ratings": "10100",
+    "model": "gpt-6.1-sol",
+    "receipt": "user skills symlink, installer and repository checks, d50792a4 in its target",
+    "coverage": [
+      "ms",
+      "output",
+      "uncached",
+      "cached"
+    ],
+    "parts": [
+      {
+        "id": "01a1e2f6-96dc-76f1-aa11-ff7b3ecf39d5",
+        "ms": 107706,
+        "output": 2031,
+        "uncached": 63569,
+        "cached": 919168
+      },
+      {
+        "id": "01a1e2f8-b871-7882-8ebd-f322d49aebe3",
+        "ms": 60395,
+        "output": 1183,
+        "uncached": 17173,
+        "cached": 637312
+      }
+    ],
+    "checks": [
+      11,
+      47,
+      55
+    ]
+  },
+  {
+    "session": 553,
+    "n": 6,
+    "task": "Commit changes in both worktrees",
+    "profile": "multiStepCoordination",
+    "ratings": "10001",
+    "model": "gpt-5.6-sol",
+    "receipt": "1285be6c and 7ec49a996 with clean worktrees",
+    "coverage": [
+      "ms",
+      "output",
+      "uncached",
+      "cached"
+    ],
+    "parts": [
+      {
+        "id": "01a1157f-4d7b-7ed0-8e2a-ad2d5d23db6f",
+        "ms": 53330,
+        "output": 1709,
+        "uncached": 9662,
+        "cached": 739200
+      }
+    ],
+    "checks": [
+      33,
+      41,
+      51
+    ]
+  },
+  {
+    "session": 579,
+    "n": 11,
+    "task": "Publish and synchronize local, hosted and remote main",
+    "profile": "multiStepCoordination",
+    "ratings": "20001",
+    "model": "gpt-6-sol",
+    "receipt": "remote push, pull and matching refs at 8fd8ad9843",
+    "coverage": [
+      "ms",
+      "output",
+      "uncached",
+      "cached"
+    ],
+    "parts": [
+      {
+        "id": "01a136a3-c5ad-7840-bb41-0afaab59346d",
+        "ms": 66391,
+        "output": 1251,
+        "uncached": 7314,
+        "cached": 426880
+      }
+    ],
+    "checks": [
+      39,
+      47,
+      55
+    ]
+  },
+  {
+    "session": 10390,
+    "task": "Element and Parent as one stub unit",
+    "profile": "crossModuleAmbiguousCostlyCheck",
+    "ratings": "21102",
+    "model": "Freebuff DeepSeek",
+    "receipt": null,
+    "coverage": [],
+    "boundary": "10390 zero-based entries 6 and 9 only. 2910:12,49 scope. 1048:29–30 verification failures. Exclude mixed entry 12.",
+    "parts": [
+      {
+        "id": "10390:6",
+        "ms": 1415000
+      },
+      {
+        "id": "10390:9",
+        "ms": 1571000
+      }
+    ]
+  },
+  {
+    "session": 10351,
+    "task": "T033 backend isolation",
+    "profile": null,
+    "ratings": null,
+    "model": "durable Work",
+    "receipt": "10351:9933 Spec Kit T033 unit 7c43326 pushed to main",
+    "coverage": [],
+    "boundary": "10351:9955 run 49d498bb 10:45:00.673 to 10:46:16.250 UTC. Binding through commit only. No reconstructed score from the outcome.",
+    "parts": [
+      {
+        "id": "49d498bb:binding-commit",
+        "ms": 75577
+      }
+    ]
+  }
+]

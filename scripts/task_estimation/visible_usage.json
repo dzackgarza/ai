@@ -1,0 +1,388 @@
+{
+  "withTransfers": {
+    "thread": "6b311734-97c8-83ea-8775-c37d7507808c",
+    "snapshotSha256": "cb40a184256689026f6c61fa4d25740b08589388c7cd2ae8b12cbb1307b67dd5",
+    "encoding": "o200k_base",
+    "latest": "2026-12-28T12:17:16.283000+00:00",
+    "items": 11968,
+    "kinds": {
+      "functionCallOutput": 9,
+      "agentMessage": 223,
+      "mcpToolCall": 3431,
+      "commandExecution": 3928,
+      "reasoning": 4278,
+      "contextCompaction": 19,
+      "fileChange": 78,
+      "userMessage": 2
+    },
+    "transcript": {
+      "assistant": 14003,
+      "commands": 2815373,
+      "toolArguments": 2915657,
+      "changes": 32199,
+      "user": 21,
+      "delegations": 3186,
+      "toolResults": 8886085,
+      "visibleOutput": 5777232,
+      "visibleReceived": 8889292,
+      "total": 14666524
+    },
+    "byTask": {
+      "089:T032": {
+        "taggedItems": 282,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 166811,
+          "toolArguments": 188615,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 356956,
+          "visibleOutput": 355426,
+          "visibleReceived": 356956,
+          "total": 712382
+        },
+        "allConcurrentWork": {
+          "assistant": 2920,
+          "commands": 687849,
+          "toolArguments": 638767,
+          "changes": 9168,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 1686193,
+          "visibleOutput": 1338704,
+          "visibleReceived": 1686193,
+          "total": 3024897
+        }
+      },
+      "050:T003": {
+        "taggedItems": 317,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 231621,
+          "toolArguments": 226003,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 467486,
+          "visibleOutput": 457624,
+          "visibleReceived": 467486,
+          "total": 925110
+        },
+        "allConcurrentWork": {
+          "assistant": 3878,
+          "commands": 1006593,
+          "toolArguments": 1107781,
+          "changes": 11514,
+          "user": 21,
+          "delegations": 259,
+          "toolResults": 2857776,
+          "visibleOutput": 2129766,
+          "visibleReceived": 2858056,
+          "total": 4987822
+        }
+      },
+      "025:T001": {
+        "taggedItems": 323,
+        "runTagged": {
+          "assistant": 61,
+          "commands": 279044,
+          "toolArguments": 303109,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 567816,
+          "visibleOutput": 582214,
+          "visibleReceived": 567816,
+          "total": 1150030
+        },
+        "allConcurrentWork": {
+          "assistant": 3179,
+          "commands": 1567757,
+          "toolArguments": 1776409,
+          "changes": 7348,
+          "user": 21,
+          "delegations": 0,
+          "toolResults": 3957498,
+          "visibleOutput": 3354693,
+          "visibleReceived": 3957519,
+          "total": 7312212
+        }
+      },
+      "024:T001": {
+        "taggedItems": 118,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 101280,
+          "toolArguments": 142695,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 218094,
+          "visibleOutput": 243975,
+          "visibleReceived": 218094,
+          "total": 462069
+        },
+        "allConcurrentWork": {
+          "assistant": 1725,
+          "commands": 1053530,
+          "toolArguments": 1207406,
+          "changes": 374,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 2540061,
+          "visibleOutput": 2263035,
+          "visibleReceived": 2540061,
+          "total": 4803096
+        }
+      },
+      "089:T033": {
+        "taggedItems": 121,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 106066,
+          "toolArguments": 115642,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 210773,
+          "visibleOutput": 221708,
+          "visibleReceived": 210773,
+          "total": 432481
+        },
+        "allConcurrentWork": {
+          "assistant": 794,
+          "commands": 348108,
+          "toolArguments": 348145,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 814450,
+          "visibleOutput": 697047,
+          "visibleReceived": 814450,
+          "total": 1511497
+        }
+      },
+      "089:T034": {
+        "taggedItems": 105,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 107987,
+          "toolArguments": 113644,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 200265,
+          "visibleOutput": 221631,
+          "visibleReceived": 200265,
+          "total": 421896
+        },
+        "allConcurrentWork": {
+          "assistant": 529,
+          "commands": 478022,
+          "toolArguments": 477909,
+          "changes": 374,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 1083619,
+          "visibleOutput": 956834,
+          "visibleReceived": 1083619,
+          "total": 2040453
+        }
+      }
+    }
+  },
+  "withoutLongStrings": {
+    "thread": "6b311734-97c8-83ea-8775-c37d7507808c",
+    "snapshotSha256": "cb40a184256689026f6c61fa4d25740b08589388c7cd2ae8b12cbb1307b67dd5",
+    "encoding": "o200k_base",
+    "latest": "2026-12-28T12:17:16.283000+00:00",
+    "items": 11968,
+    "kinds": {
+      "functionCallOutput": 9,
+      "agentMessage": 223,
+      "mcpToolCall": 3431,
+      "commandExecution": 3928,
+      "reasoning": 4278,
+      "contextCompaction": 19,
+      "fileChange": 78,
+      "userMessage": 2
+    },
+    "transcript": {
+      "assistant": 14003,
+      "commands": 758634,
+      "toolArguments": 835775,
+      "changes": 32199,
+      "user": 21,
+      "delegations": 3186,
+      "toolResults": 4749605,
+      "visibleOutput": 1640611,
+      "visibleReceived": 4752812,
+      "total": 6393423
+    },
+    "byTask": {
+      "089:T032": {
+        "taggedItems": 282,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 27181,
+          "toolArguments": 51343,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 80063,
+          "visibleOutput": 78524,
+          "visibleReceived": 80063,
+          "total": 158587
+        },
+        "allConcurrentWork": {
+          "assistant": 2920,
+          "commands": 154835,
+          "toolArguments": 176757,
+          "changes": 9168,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 691202,
+          "visibleOutput": 343680,
+          "visibleReceived": 691202,
+          "total": 1034882
+        }
+      },
+      "050:T003": {
+        "taggedItems": 317,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 41266,
+          "toolArguments": 41022,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 92166,
+          "visibleOutput": 82288,
+          "visibleReceived": 92166,
+          "total": 174454
+        },
+        "allConcurrentWork": {
+          "assistant": 3878,
+          "commands": 254544,
+          "toolArguments": 252547,
+          "changes": 11514,
+          "user": 21,
+          "delegations": 259,
+          "toolResults": 1250546,
+          "visibleOutput": 522483,
+          "visibleReceived": 1250826,
+          "total": 1773309
+        }
+      },
+      "025:T001": {
+        "taggedItems": 323,
+        "runTagged": {
+          "assistant": 61,
+          "commands": 42548,
+          "toolArguments": 56108,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 53065,
+          "visibleOutput": 98717,
+          "visibleReceived": 53065,
+          "total": 151782
+        },
+        "allConcurrentWork": {
+          "assistant": 3179,
+          "commands": 329538,
+          "toolArguments": 408759,
+          "changes": 7348,
+          "user": 21,
+          "delegations": 0,
+          "toolResults": 1351718,
+          "visibleOutput": 748824,
+          "visibleReceived": 1351739,
+          "total": 2100563
+        }
+      },
+      "024:T001": {
+        "taggedItems": 118,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 19874,
+          "toolArguments": 23094,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 17092,
+          "visibleOutput": 42968,
+          "visibleReceived": 17092,
+          "total": 60060
+        },
+        "allConcurrentWork": {
+          "assistant": 1725,
+          "commands": 199007,
+          "toolArguments": 275714,
+          "changes": 374,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 753908,
+          "visibleOutput": 476820,
+          "visibleReceived": 753908,
+          "total": 1230728
+        }
+      },
+      "089:T033": {
+        "taggedItems": 121,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 11561,
+          "toolArguments": 22750,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 23381,
+          "visibleOutput": 34311,
+          "visibleReceived": 23381,
+          "total": 57692
+        },
+        "allConcurrentWork": {
+          "assistant": 794,
+          "commands": 75726,
+          "toolArguments": 119878,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 313817,
+          "visibleOutput": 196398,
+          "visibleReceived": 313817,
+          "total": 510215
+        }
+      },
+      "089:T034": {
+        "taggedItems": 105,
+        "runTagged": {
+          "assistant": 0,
+          "commands": 13590,
+          "toolArguments": 20697,
+          "changes": 0,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 12930,
+          "visibleOutput": 34287,
+          "visibleReceived": 12930,
+          "total": 47217
+        },
+        "allConcurrentWork": {
+          "assistant": 529,
+          "commands": 79173,
+          "toolArguments": 108683,
+          "changes": 374,
+          "user": 0,
+          "delegations": 0,
+          "toolResults": 315573,
+          "visibleOutput": 188759,
+          "visibleReceived": 315573,
+          "total": 504332
+        }
+      }
+    }
+  }
+}

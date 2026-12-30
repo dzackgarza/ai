@@ -1,1 +1,1 @@
-Before deciding whether publication is complete, read the repository’s AGENTS.md section “Git delivery”. Apply it to this assignment and the remote result of the push.
+Verify the result at the authorized destination before reporting delivery. See ~/ai/docs/operating-constraints.md#git-delivery.

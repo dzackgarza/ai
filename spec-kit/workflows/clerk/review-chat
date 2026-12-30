@@ -95,17 +95,21 @@ def read(entry, source, folder):
     kept = json.loads(record.read_text()) if record.exists() else []
     reports = [r for r in kept if r["model"] not in filed and r["prompt"] == reviewers.digest(prompt)]
     failures = []
+    details = []
     problem = None
     try:
         while len(filed) + len(reports) < REVIEWERS:
             report = reviewers.review(LIBRARY / "flow", folder, prompt, (entry.get("facts") or {}).get("writers", []),
-                                      filed + [r["model"] for r in reports], failures, entry["subject"]["policies"])
+                                      filed + [r["model"] for r in reports], failures, entry["subject"]["policies"],
+                                      kept=details)
             reports.append(report)
             fresh = record.with_suffix(".new")
             fresh.write_text(json.dumps(reports))
             fresh.replace(record)
     except reviewers.Unavailable as reason:
         problem = reason
+    if details:
+        (RECORDS / f"{number}.failures.json").write_text(json.dumps(details))
     print(json.dumps({"request": number, "reviews": reports}))
     if problem:
         for failure in failures:

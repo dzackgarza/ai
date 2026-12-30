@@ -381,7 +381,7 @@
     "Forms.lean":
       "7d5c5ae7505766f87cb2cb459de4b867de6584c4e6bd9a0d64f6c5b9af5524f0",
     "Generate.lean":
-      "d633d9c291ecaafe10086ee6011ae632a782014dcacdf0533011ad1edc4c11a7",
+      "6fc92e4a2d5e5ff3a28566ae7b23f40b375f32220700d70655e01bc3eac908ed",
     "Guards.lean":
       "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean":
@@ -437,7 +437,7 @@
     "Plan.lean":
       "cb79f905302ff5eac75d32329da7b09e7905d6f77113312f7a605aba51a3e0c4",
     "Program.lean":
-      "bde7dcd771ac1cfb9513417c57600bf4e57551a920057f3fa2f516c2e06f49d4",
+      "569730de8e46642147e5f2661f893f8480bd0fd236d85d84d746092e488c6017",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
@@ -471,9 +471,9 @@
     "Reviewers.lean":
       "a48692f988cea7518b3e3edccf1a72d7cab93a6393541d19774e47c0220f759a",
     "Socratic.lean":
-      "3293043982e45685dcc3174584d18f14e3ae98dea8c98f64fd4407b0b1c18f1b",
+      "7b0281f82b81a6a6330b3f1df003a7f0a9b614e71180d5b90e652ce119b4c370",
     "SocraticChecks.lean":
-      "3ca4ab3a6348bc9a638c033fc4a1acacb41973fb61089bb8a56c63dc913bba21",
+      "8f9f15427c89741177a5cc78e6e15e160ac1e4e924c4a3648ff1a42f73ea06e1",
     "SpeckitAllocate.lean":
       "264da903b799a773daad8c7eb687200f1150891d5da1bd13e5d77066dfe06925",
     "SpeckitBase.lean":
@@ -488,6 +488,8 @@
       "2810e2d0964b3734b330ca610fb79faf510171deee70237d2b85b7ef19f196c2",
     "Stage.lean":
       "323b023c7b18b42d1e1a5c3be2ff874e7c27776b6ace3154177c557ab21195c4",
+    "Stop.lean":
+      "7110cf7bb6e133471ac0c7c9c943a594312c9f5762f3fd38d335821ac0a93e06",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":
@@ -497,7 +499,7 @@
     "SystemModel.lean":
       "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
     "TaskEstimation.lean":
-      "c03e39f0bb12c707e91c3c877d4fa7858d4b8ad92ae3d0abda73aa45c2fe57b5",
+      "5c25e845212b8ff165322807b8bde543d37ef2648af47fd3c1a17c1d0a7cc007",
     "TaskRouting.lean":
       "a1d8f8769b089d6a599ef055d9b1388308765349fb0be8fa1a405469ec9e1770",
     "Tasks.lean":
@@ -519,7 +521,7 @@
     "check.sh":
       "98e13eb91f26d78a7df43987f37de926ad1ceab86c5c97bcf496ff3321f84245",
     "lakefile.toml":
-      "76c8ff40b9c84ffa740767e935b579696afc1fb6fd86569164c7f1aa2985a2ac",
+      "a4a9fc3e8179c96d90a2d93b4b5de1d980f97dbcc645d544550d474a90a660f8",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

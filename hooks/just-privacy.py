@@ -12,6 +12,8 @@ from pathlib import Path
 
 import bashlex
 
+from safety_net import just_policy
+
 
 def just_recipes(argv, cwd, environ):
     lookup = []
@@ -61,6 +63,8 @@ def just_recipes(argv, cwd, environ):
         cwd = cwd / directory
         if name:
             argv.insert(0, name)
+    if "$" in str(cwd) or "`" in str(cwd):
+        raise ValueError("Cannot resolve the Just working directory. Use a literal path for cd or workdir.")
     if "-" in lookup or any("$" in item for item in lookup):
         raise ValueError("Cannot determine recipe visibility from this justfile path.")
     result = subprocess.run(["just", *lookup, "--json"], cwd=cwd, env=environ,
@@ -169,10 +173,8 @@ if __name__ == "__main__":
         inspect(command, Path(event["cwd"]) / (tool.get("workdir") or "."), os.environ)
     except (ValueError, OSError, IndexError, KeyError, NotImplementedError,
             bashlex.errors.ParsingError) as error:
+        reason = f"{error}\n{just_policy()}"
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": (
-                f"{error}\nBefore retrying, read ~/ai/opencode/skills/justfile/SKILL.md "
-                "and apply its visibility rules to the requested operation."
-            ),
+            "permissionDecisionReason": reason,
         }}))

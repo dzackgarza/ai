@@ -1,0 +1,317 @@
+import SocraticChecks
+
+open Lean OpenMath.Wire Policy.Socratic
+open System (FilePath)
+
+namespace Stop
+
+def trim (s : String) := s.trimAscii.toString
+def field (j : Json) (key : String) := text (get j key)
+def flag (j : Json) (key : String) := truthy (get j key)
+def strings (j : Json) (key : String) := (rows (get j key)).map text
+def parsed (s : String) := (Json.parse s).toOption.getD .null
+
+def render (r : Record) (token : String) : String := Id.run do
+  let some form := r.question.form | return r.prompt
+  let guide := match form.fields.head?.map (·.key) with
+    | some "tasks" => "Use one line per task.\nTask: …"
+    | some "actions" => "Use one line per action.\nAction: …"
+    | some "needs" => "Repeat these two lines for each affected item.\nItem: …\nNeed: …"
+    | _ => "List the numbers separated by commas.\nItems: …"
+  let empty := if r.question.allowNone then "\nIf none apply, write None." else ""
+  return r.prompt ++ "\n\n" ++ guide ++ empty ++
+    "\n\nPass the filled lines to this command on stdin. Read the full output and follow it now. " ++
+    "Continue the same assignment. Do not announce submissions or end your turn between questions.\n" ++
+    "~/.local/bin/submit-answer " ++ token
+
+def number (s : String) : Except String Nat :=
+  match (trim s).toNat? with
+  | some n => .ok n
+  | none => .error "Use the numbers beside the listed actions."
+
+def labels := "Use the labels shown, with one answer per line."
+
+def entry (q : Question) (input : String) : Except String Json := do
+  let some form := q.form | throw "Follow the last instruction."
+  let [spec] := form.fields | throw labels
+  let wrap := fun (values : List Json) => Json.mkObj [(form.id, Json.mkObj [(spec.key, toJson values)])]
+  if q.allowNone && (trim input).toLower == "none" then return wrap []
+  let mut pairs := #[]
+  for line in input.splitOn "\n" do
+    if (trim line).isEmpty then continue
+    let key :: rest := line.splitOn ":" | throw labels
+    if rest.isEmpty then throw labels
+    let value := trim (":".intercalate rest)
+    if ["", "…", "..."].contains value then throw "Supply a concrete answer for each line."
+    pairs := pairs.push ((trim key).toLower, value)
+  if pairs.isEmpty then throw labels
+  match spec.key with
+  | "items" =>
+    let [("items", list)] := pairs.toList | throw labels
+    return wrap (← (list.splitOn ",").mapM fun s => return toJson (← number s))
+  | "needs" =>
+    let mut needs := #[]
+    for i in [0:pairs.size:2] do
+      let some ("item", n) := pairs[i]? | throw labels
+      let some ("need", value) := pairs[i+1]? | throw labels
+      needs := needs.push (Json.mkObj [("item", toJson (← number n)), ("input", toJson value)])
+    return wrap needs.toList
+  | key =>
+    unless pairs.all (fun p => p.1 ++ "s" == key) do throw labels
+    return wrap (pairs.toList.map fun p => toJson p.2)
+
+/- The session token changes on every write. A late writer cannot update a newer question. -/
+def sqlString (s : String) := "'" ++ s.replace "'" "''" ++ "'"
+
+def query (db : FilePath) (sql : String) : IO (List Json) := do
+  let proc ← IO.Process.spawn {
+    cmd := "sqlite3", stdin := .piped, stdout := .piped, stderr := .null,
+    args := #["-batch", "-bail", "-json", "-init", "/dev/null", "-cmd", ".timeout 5000", db.toString] }
+  let (input, child) ← proc.takeStdin
+  input.putStrLn (sql ++ ";")
+  input.flush
+  let out ← child.stdout.readToEnd
+  unless (← child.wait) == 0 do throw (IO.userError "Session store unavailable")
+  if out.isEmpty then return []
+  return rows (← IO.ofExcept (Json.parse out))
+
+def store : IO FilePath := do
+  let state := (← IO.getEnv "XDG_STATE_HOME").getD ""
+  let home := (← IO.getEnv "HOME").getD ""
+  let root : FilePath := if state.isEmpty then home ++ "/.local/state" else state
+  return root / "ai/stop/forms.sqlite"
+
+def size (path : FilePath) : IO Nat := do
+  if path.toString.isEmpty || !(← path.pathExists) then return 0
+  return (← path.metadata).byteSize.toNat
+
+def stale := "Use the command from the most recent question."
+
+def start (db : FilePath) (event : Json) : IO String := do
+  let some dir := db.parent | throw (IO.userError stale)
+  unless ← dir.isDir do
+    let _ ← IO.Process.run {cmd := "mkdir", args := #["-p", "-m", "700", "--", dir.toString]}
+  let path := field event "transcript_path"
+  let session := sqlString (field event "session_id")
+  let offset ← size path
+  let [row] ← query db ("CREATE TABLE IF NOT EXISTS exams (session TEXT PRIMARY KEY, token TEXT UNIQUE, " ++
+    "transcript TEXT, offset INTEGER, history TEXT); INSERT OR REPLACE INTO exams VALUES (" ++
+    s!"{session},lower(hex(randomblob(16))),{sqlString path},{offset},'[]') RETURNING token")
+    | throw (IO.userError stale)
+  return render {} (field row "token")
+
+def history (row : Json) : IO (List Json) := do
+  let value ← IO.ofExcept (Json.parse (field row "history"))
+  return (← IO.ofExcept value.getArr?).toList
+
+def advance (db : FilePath) (row : Json) (r : Record) (events : List Json) : IO String := do
+  let offset ← if r.question == .execute then size (field row "transcript")
+    else pure ((get row "offset").getNat?.toOption.getD 0)
+  let old := sqlString (field row "token")
+  let data := sqlString (toJson events).compress
+  let [next] ← query db ("UPDATE exams SET token=lower(hex(randomblob(16))), " ++
+    s!"history={data}, offset={offset} WHERE token={old} RETURNING token")
+    | throw (IO.userError stale)
+  return render r (field next "token")
+
+def submit (db : FilePath) (token input : String) : IO UInt32 := do
+  let [row] ← query db s!"SELECT * FROM exams WHERE token={sqlString token}"
+    | IO.eprintln stale; return 1
+  let events ← history row
+  let r ← IO.ofExcept (replay events)
+  let answer := do
+    let e ← entry r.question input
+    let next ← r.add e
+    pure (e, next)
+  match answer with
+  | .ok (e, next) =>
+    IO.println (← advance db row next (events ++ [e]))
+    return 0
+  | .error reason =>
+    let msg := if reason == "Select each listed number at most once" then
+      "Use each listed number at most once." else reason
+    IO.eprintln (msg ++ "\n\n" ++ render r token)
+    return 1
+
+
+def norm (s : String) : String :=
+  let words := s.toLower.replace "’" "'" |>.split (fun c => !(c.isLower || c == '\''))
+  " " ++ " ".intercalate (words.toList.filterMap fun w => if w.isEmpty then none else some w.toString) ++ " "
+
+def plain (line : String) : String := Id.run do
+  if line.startsWith ">" then return ""
+  let mut result := ""
+  let mut closing := none
+  let mut quoted := ""
+  for c in line.toList do
+    if let some endChar := closing then
+      if c == endChar then
+        if c == '\x60' && !quoted.toList.any Char.isWhitespace then result := result ++ quoted
+        result := result.push ' '
+        closing := none
+      else quoted := quoted.push c
+    else if c == '“' || c == '"' || c == '\x60' then
+      closing := some (if c == '“' then '”' else c)
+      quoted := ""
+      result := result.push ' '
+    else result := result.push c
+  return if closing.isSome then result ++ quoted else result
+
+def content (v : Json) : String :=
+  if let .str s := v then s else
+    " ".intercalate ((rows v).filterMap fun part =>
+      if ["text","input_text"].contains (field part "type") then some (field part "text") else none)
+
+def human (s : String) : Bool :=
+  let line := trim s
+  !line.isEmpty && !(line.startsWith "<" || line.startsWith "# AGENTS.md instructions")
+
+def transcript (path : String) (offset : Nat) : IO (List Json) := do
+  if path.isEmpty || !(← FilePath.pathExists path) then return []
+  let child ← IO.Process.spawn {
+    cmd := "tail", args := #["-c", s!"+{offset+1}", "--", path],
+    stdout := .piped, stderr := .null }
+  let mut events := #[]
+  repeat
+    let line ← child.stdout.getLine
+    if line.isEmpty then break
+    let .ok e := Json.parse line | continue
+    if !(flag e "isMeta" || flag e "isCompactSummary") then events := events.push e
+  let _ ← child.wait
+  return events.toList
+
+def lastRequest (path : String) : IO String := do
+  let events ← transcript path ((← size path) - 65536)
+  for e in events.reverse do
+    let p := get e "payload"
+    let t := field e "type"
+    if field e "subtype" == "stop_hook_summary" ||
+        (t == "event_msg" && ["task_started","task_complete","turn_aborted"].contains (field p "type")) then break
+    let item := if t == "response_item" then p else get e "message"
+    let value := if t == "event_msg" && field p "type" == "user_message" then field p "message"
+      else if field item "role" == "user" then content (get item "content") else ""
+    if human value then return norm value
+  return ""
+
+structure Activity where
+  newRequest : Bool := false
+  attempted : Bool := false
+  calls : List String := []
+
+def observe (a : Activity) (e : Json) : Activity :=
+  let kind := field e "type"
+  let id := field e "call_id"
+  if kind == "message" && field e "role" == "user" && human (content (get e "content")) then
+    { a with newRequest := true }
+  else if ["function_call","custom_tool_call","tool_use"].contains kind then
+    let name := if id.isEmpty then field e "id" else id
+    if name.isEmpty || e.compress.contains "submit-answer" then a
+    else { a with calls := name :: a.calls }
+  else if ["function_call_output","custom_tool_call_output","tool_result"].contains kind then
+    { a with attempted := a.attempted || a.calls.contains (if id.isEmpty then field e "tool_use_id" else id) }
+  else a
+
+def activity (events : List Json) : Activity := events.foldl (fun a e =>
+  match field e "type" with
+  | "response_item" => observe a (get e "payload")
+  | "user" | "assistant" =>
+    let msg := get e "message"
+    let first := observe a (msg.setObjVal! "type" "message")
+    (rows (get msg "content")).foldl observe first
+  | _ => a) {}
+
+def pending (db : FilePath) (event : Json) (receipt : Bool) : IO (Option String) := do
+  unless ← db.pathExists do return none
+  let session := sqlString (field event "session_id")
+  let [row] ← query db s!"SELECT * FROM exams WHERE session={session}" | return none
+  let token := field row "token"
+  let clear := query db s!"DELETE FROM exams WHERE token={sqlString token}"
+  let events ← history row
+  let path := field row "transcript"
+  let active := flag event "stop_hook_active"
+  let valid := !path.isEmpty && path == field event "transcript_path" && (← FilePath.pathExists path)
+  if !active && !valid then
+    discard clear
+    return none
+  let r ← IO.ofExcept (replay events)
+  let mut seen : Activity := {}
+  if valid && (!active || r.question == .execute) then
+    seen := activity (← transcript path ((get row "offset").getNat?.toOption.getD 0))
+  if !active && seen.newRequest then
+    discard clear
+    return none
+  match disposition r.question receipt seen.attempted with
+  | .repeatPrompt => return some (render r token)
+  | .reassess =>
+    let e := json% {"attempt": {}}
+    return some (← advance db row (← IO.ofExcept (r.add e)) (events ++ [e]))
+  | .deliver => discard clear; return some ""
+  | .askUser => return some ""
+
+def snippets (rules : Json) (key s : String) := (strings rules key).any fun part => s.contains part
+
+def feedback (db : FilePath) (rules event : Json) (unfinished : Bool) : IO String := do
+  let message := field event "last_assistant_message"
+  let active := flag event "stop_hook_active"
+  if unfinished then
+    let receipt := (strings rules "submission_prefixes").any fun p => (norm message).startsWith p
+    if let some result ← pending db event receipt then return result
+  let reply := trim message
+  let reply := if reply.endsWith "</oai-mem-citation>" then
+    trim ("\n<oai-mem-citation>".intercalate (reply.splitOn "\n<oai-mem-citation>").dropLast) else reply
+  let lines := reply.splitOn "\n"
+  let tags := ((lines.getLast?.getD "").toLower.splitOn " ").filter (!·.isEmpty)
+  if tags.contains "[math]" && tags.all (fun t => t == "[math]" || t == "[answer]") then return ""
+  let answer := tags == ["[answer]"]
+  let body := if answer then lines.dropLast else lines
+  let output := norm (" ".intercalate (body.map plain))
+  if [" paused on your instruction ", " paused at your request ", " you told me to pause ",
+      " you told the coordinator to pause ", " you asked the coordinator to pause ",
+      " you asked me to pause "].any (fun phrase => output.contains phrase) then return ""
+  let session := field event "session_id"
+  if session.isEmpty || session.contains '/' then return ""
+  let tmp : FilePath := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let matched := tmp / s!"stop-feedback-{session}.txt"
+  if active then
+    if flag rules "repeat_prompt" && (← matched.pathExists) then
+      let prior ← IO.FS.readFile matched
+      IO.FS.removeFile matched
+      if prior == message then return field rules "repeat_prompt"
+    return ""
+  unless (strings rules "exact_replies").contains output || snippets rules "including_answers" output ||
+      (!answer && snippets rules "snippets" output) do
+    let pairs := (rows (get rules "question_pairs")).filter fun p =>
+      (strings p "exact_replies").contains output || snippets p "replies" output
+    if pairs.isEmpty then return ""
+    let request ← lastRequest (field event "transcript_path")
+    unless pairs.any (fun p => snippets p "questions" request) do return ""
+  IO.FS.writeFile matched message
+  if unfinished then return ← start db event
+  return field rules "prompt"
+
+def run (args : List String) : IO UInt32 := do
+  let input ← (← IO.getStdin).readToEnd
+  let db ← store
+  let name := args.head?.getD ""
+  if name.length == 32 && name.toList.all (fun c => c.isDigit || "abcdef".contains c) then
+    try return ← submit db name input
+    catch _ =>
+      IO.eprintln "Could not record the answer. Retry the latest question."
+      return 1
+  unless name.endsWith ".json" do IO.eprintln stale; return 1
+  let rules ← IO.ofExcept (Json.parse (← IO.FS.readFile name))
+  let event ← IO.ofExcept (Json.parse input)
+  let unfinished := name.endsWith "unfinished-work.json"
+  let prompt ← try feedback db rules event unfinished catch _ => pure (field rules "prompt")
+  unless prompt.isEmpty do
+    let result := if args.contains "--codex" then
+      Json.mkObj [("decision", toJson "block"), ("reason", toJson prompt)]
+    else Json.mkObj [("hookSpecificOutput", Json.mkObj [
+      ("hookEventName", toJson "Stop"), ("additionalContext", toJson prompt)])]
+    IO.println result.compress
+  return 0
+
+end Stop
+
+def main : List String → IO UInt32 := Stop.run
+

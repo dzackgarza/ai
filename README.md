@@ -7,9 +7,47 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 
 ## Working in this repo
 
-`~/ai/AGENTS.global.md` is the one authored instruction file on this machine; every repo and harness instruction entrypoint is a symlink to it.
+The [router](docs/operating-constraints.md#guided-routing) selects workflows,
+operation guidance and skills from the assignment and evidence. Use the table
+below to read the design for the behavior you are investigating. Before you
+diagnose a failure or propose a change, trace one example. Who supplies each
+fact? Who decides what to do? What does the recipient actually see?
 
-- `AGENTS.global.md` owns policy and skill routing. `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
+| Area | Design and examples | Where the behavior comes from |
+| --- | --- | --- |
+| Operating policy and task selection | [Policy inputs and proof scope](docs/operating-constraints.md#policy-inputs-and-proof-scope), [decision trees](spec-kit/workflows/decision-trees.md) | [OperatingPolicy.lean](spec-kit/workflows/OperatingPolicy.lean), [task routing](spec-kit/workflows/formal/TaskRouting.lean) |
+| Estimates | [Initial rubric](docs/operating-constraints.md#task-estimates), [how evidence changes a score](docs/task-complexity.md) | [TaskEstimation.lean](spec-kit/workflows/formal/TaskEstimation.lean) |
+| Stop hooks | [What triggers feedback](#how-to-evolve-hooks), [how the agent supplies the subject knowledge](docs/stop-hook-obligations.md#why-separate-the-questions), [cases to replay](docs/stop-hook-obligations.md#cases-to-replay) | [Native command](spec-kit/workflows/formal/Stop.lean), [questions and decisions](spec-kit/workflows/formal/Socratic.lean), [proofs](spec-kit/workflows/formal/SocraticChecks.lean) |
+| Agent instructions and skills | [Which context each role receives](CONTRIBUTING.md#ctx001-deliver-the-context-permitted-for-the-receiving-role), [context files and system prompts](#context-files-vs-system-prompts) | [Prompts](#prompts), [skill CLI](#skill-cli), [skill sources](#skills-directory-structure) |
+| Harnesses and tools | [Harness configuration](#harnesses), [project overrides](#project-local-configuration), [MCP servers](#mcp-servers) | [Installation](#installation), [OpenCode configuration](#opencode-config-architecture), [plugins](#opencode-plugins), [schemas](#json-schemas-and-validation) |
+| Shared workflows and coordination | [Workflow laws](docs/workflow-laws.md), [coordinator responsibilities](docs/coordinating-agents.md) | [Runbook](spec-kit/workflows/README.md), [authoring workflows](spec-kit/workflows/README.md#authoring-workflows) |
+| Reviews and assignments | [Independence and the review register](docs/review-register.md), [contribution alignment](spec-kit/workflows/README.md#contribution-alignment) | [Review procedure](spec-kit/workflows/README.md#review-procedure), [Review CI](#review-ci) |
+| Development checks and command limits | [Feedback loops](docs/feedback-loops.md), [development requirements](specs/000-feedback-loop/spec.md#requirements) | [Recipes](justfile), [command timer](hooks/command-limit.sh) |
+
+Judge changes here by how agents behave in the owner's day-to-day work.
+The owner decides which behavior helps, which gets in the way and when
+that judgment changes. Use concrete exchanges to refine the rules as
+new cases arise. Keep the distinction between what a check establishes
+and what still depends on experience.
+
+For example, in a [Socratic exchange](docs/stop-hook-obligations.md#how-one-answer-supplies-the-next-question),
+the agent names the actions. Lean combines selections by number and repeats
+the actions back. Change the subject of the example while keeping the same
+selections. The [decision must stay the same](docs/stop-hook-obligations.md#what-lean-proves).
+Replay the exchange that prompted a Stop hook change to check how the
+hook responds. The revision can be complete before that situation
+recurs. Use later encounters to guide the next revision. Did the agent
+carry out the work it identified? Did the owner have to intervene
+again? A passing CI run cannot answer either question.
+
+Keep direct iterations local unless the owner requests publication or
+an assigned workflow requires it at a delivery milestone. Choosing a
+publication destination does not authorize a push. Do not push to get
+a CI verdict on agent behavior.
+
+`~/ai/AGENTS.global.md` is the shared entry point. Edit it at the source of the harness symlinks. Check for project-specific files in the working repository.
+
+- `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
 - `opencode/agents/` owns the hand-written OpenCode agent definitions.
 - `opencode/configs/` owns the fragments compiled into `~/.config/opencode/opencode.json`.
 - OpenCode maintenance targets the current stable upstream release.
@@ -73,7 +111,7 @@ just install
 
 # Register the private Just recipe check and both Stop hooks for Claude Code and Codex,
 # and the command time limit for Claude Code
-python3 hooks/install-just-privacy.py
+just install-hooks
 
 # Build the OpenCode config and validate the agents (required)
 just build
@@ -90,8 +128,8 @@ opencode
 kilo
 ```
 
-In Codex, use `/hooks` to review and trust the user `Stop` handlers for
-`unfinished-work.py` and `process-narration.py`, and the `PreToolUse` handler
+In Codex, use `/hooks` to review and trust the user `Stop` commands for
+`unfinished-work.json` and `process-narration.json`, and the `PreToolUse` handler
 for `just-privacy.py`. The latter checks direct shell calls against the selected
 justfile. Git hooks and public recipes can invoke their private helpers.
 
@@ -129,9 +167,9 @@ MCP server starts. `just test-command-limit` runs the tests.
 
 ### Keep the Stop hooks based on text matching
 
-The Stop hooks match wording associated with known model failures and
-inject feedback that directs the agent to the governing policy. **Keep
-this mechanism.** A request to investigate misses or false alarms calls
+The Stop hooks match wording associated with known model failures.
+**Keep this mechanism.** A match starts a question or gives a specific
+instruction. A request to investigate misses or false alarms calls
 for another round of refinement. Never propose replacing the mechanism
 because the current patterns still make mistakes.
 
@@ -179,10 +217,11 @@ before labelling that intervention a mistake.
 entries into “still open” loses the distinction between unfinished tasks
 and a browser window. Keep the words that distinguish the cases.
 
-**Asking the hook to judge conduct and prescribe a fix.** The same
-unfinished task can mean the agent stopped early or the owner requested
-a pause. The hook can detect wording. The agent must read the governing
-policy and apply it to the request and work record.
+**Asking the agent whether it should stop.** The agent can explain why
+it stopped without doing the work it just identified. Ask what the user
+requested, which steps have work left and what the user would have to
+finish. Ask separately which omissions would defeat the assignment.
+The program combines those answers and gives the next instruction.
 
 **Counting a rewrite as a successful correction.** A reply can drop mention
 of an outstanding check while the check remains undone. A warning about
@@ -190,20 +229,30 @@ narration can also erase the sole answer to a question. For example, a
 worker's last successful run answers a question about whether its schedule
 works. “Done” loses that evidence. Check
 [what settled the work](opencode/skills/reading-transcripts/SKILL.md#what-settled-the-work)
-and whether the answer survived. For every hook, follow
-[AGENT024](opencode/skills/writing/agent-audiences/agent-audiences.md#state-the-reason-in-the-policy).
-Report the observation and require the agent to read and apply the governing
-skill or policy. Keep the decision and remedy in that one source.
+and whether the answer survived.
 
 ### Stop hook phrases and feedback
 
-What happens after a match? The [Socratic follow-up design](docs/stop-hook-obligations.md)
-uses two identical “Done” replies with different outcomes to show how a
-decision tree could return the agent's own outstanding actions to it.
+A match for unfinished work starts a [Socratic exchange](docs/stop-hook-obligations.md).
+Lean selects the next question and returns the outstanding tasks in the
+agent's own words. Once the agent identifies a required shortfall, later
+answers in that assessment can only add to the work. A claim of success,
+a log or another agent's approval has no bearing on the decision. See
+[why the audit asks about omissions](docs/stop-hook-obligations.md#why-ask-about-omissions)
+and [who owns acceptance](docs/stop-hook-obligations.md#who-decides-whether-a-task-passed).
 
-Edit the clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
+Show the agent only what it needs to answer or act. Keep the match, policy references,
+decision branches and stored record private. Apply the same rule to
+retries, errors and narration feedback. See
+[AGENT024](opencode/skills/writing/agent-audiences/agent-audiences.md#state-the-reason-in-the-policy).
+
+Edit match clauses and fallback wording in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run.
+read these files each time the hooks run. Change the questions and decisions in
+[Socratic.lean](spec-kit/workflows/formal/Socratic.lean). Use `just build-stop`
+to compile the decisions and proofs. Both harnesses run the Lean `stop`
+executable directly. The same executable receives answers through the
+`submit-answer` symlink. It uses the system `sqlite3` command for storage.
 
 A clause matches one or more whole words. “Remain unresolved” and
 “remains unresolved” need separate entries. Words like “failed” and “changed”
@@ -234,13 +283,15 @@ For unfinished work, [AGENTS.md](AGENTS.md#essential-rules) governs whether
 to continue. For process narration, [response-preparation](opencode/skills/response-preparation/SKILL.md)
 governs the reply.
 
-Each hook continues a turn one time. Claude Code and Codex set `stop_hook_active`
-when a Stop hook already continued the turn, and neither hook fires then.
-One exception: when the reply to a hook prompt is the matched reply again, word for
-word, the narration hook sends the `repeat_prompt` of
-[process-narration.json](hooks/process-narration.json), one time for a turn.
+Claude Code and Codex set `stop_hook_active` on a continuation. The
+unfinished-work hook checks for an open exchange before matching text.
+It returns the current question or action even if the reply has changed.
+An intervening attempt starts a fresh inquiry with every action from the
+previous order. The contents of the tool result play no part in that decision.
+The narration hook gives its feedback once and can send the `repeat_prompt`
+in [process-narration.json](hooks/process-narration.json) once on an exact repeat.
 
-Both hooks recognize wording that reports an explicit owner pause and
+On the initial match both hooks recognize wording that reports an explicit owner pause and
 respect a final `[math]` tag. A tag mentioned in the body has no effect.
 Tags go on their own line before any memory citations. A final `[answer]`
 tag exempts a reply from ordinary `snippets`. Use `including_answers` for

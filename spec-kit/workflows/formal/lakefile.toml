@@ -119,9 +119,20 @@ name = "flow"
 root = "Flow"
 
 [[lean_exe]]
+name = "stop"
+root = "Stop"
+leanOptions = { warningAsError = true }
+
+[[lean_exe]]
 name = "clerk"
 root = "ClerkMain"
 
 [[lean_exe]]
 name = "flow-fixture"
 root = "FlowFixture"
+
+[[lean_exe]]
+name = "policy"
+srcDir = ".."
+root = "OperatingPolicy"
+weakLeanArgs = ["-s65536"]

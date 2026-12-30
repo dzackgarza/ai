@@ -1,80 +1,70 @@
 import Socratic
 
-namespace Policy.Socratic.Checks
+namespace Policy.Socratic
 
-open Lean OpenMath
+/-- Stop observes a completed call, never the content of its result. -/
+inductive Disposition where
+  | repeatPrompt | reassess | askUser | deliver
+  deriving DecidableEq
 
-private def ask (history : List Json) (q : Question) (phrases : List String := []) : Bool :=
-  match route (toJson history) with
-  | .error _ => false
-  | .ok reply =>
-    let prompt := Wire.text (Wire.get reply "prompt")
-    Wire.get reply "question" == toJson q && phrases.all (prompt.contains ·) &&
-      (Wire.rows (Wire.get reply "forms")).isEmpty == (q.accepts.all (·.external)) &&
-      (Wire.rows (Wire.get reply "records")).isEmpty == (q.accepts.all (!·.external))
+def disposition (q : Question) (receipt attempted : Bool) : Disposition :=
+  match q with
+  | .execute => if attempted then .reassess else .repeatPrompt
+  | .owner => if receipt then .repeatPrompt else .askUser
+  | .reply => if receipt then .repeatPrompt else .deliver
+  | _ => .repeatPrompt
 
-private def rejected (history : List Json) : Bool :=
-  (route (toJson history)).toOption.isNone
+theorem delivery_iff (r : Record) (receipt attempted : Bool) :
+    disposition r.question receipt attempted = .deliver ↔
+      receipt = false ∧ r.surveyed ∧ r.work = [] ∧ r.possible ≠ [] ∧ r.applicable.isSome := by
+  rw [← reply_iff]
+  cases r.question <;> cases receipt <;> cases attempted <;> decide
 
-private def reviewChats := json% {"scope": {"outcomes": [
-  {"outcome": "Review every conversation", "criterion": "Each decision uses the conversation content"}]}}
-private def inventory := json% {"observation": {"observed": "Every ID has a row", "source": "inventory"}}
-private def defaults := json% {"exampleCase": {"example": "A default can fill an unread row"}}
-private def inspectRows := json% {"actions": {"steps": ["Inspect default reasons"]}}
-private def checkedRows := json% {"result": {"after": 4, "observed": "557 defaults", "source": "query 1"}}
-private def comparison := [reviewChats, inventory, defaults]
-private def tested := comparison ++ [inspectRows, checkedRows]
-private def repair := json% {"actions": {"steps": ["Read the 557 conversations", "Record each judgment"]}}
-private def readRows := json% {"result": {"after": 6, "observed": "Read 557", "source": "audit log"}}
-private def decided := json% {"result": {"after": 7, "observed": "Every decision cites text", "source": "audit table"}}
-private def proofRows := json% {"evidence": {"distinction": "All rows have individual reasons", "source": "audit table"}}
-private def noMore := json% {"followups": {"outcomes": []}}
-private def assessed := tested ++ [repair, readRows, decided, proofRows]
+theorem reassessment_iff (q : Question) (receipt attempted : Bool) :
+    disposition q receipt attempted = .reassess ↔ q = .execute ∧ attempted = true := by
+  cases q <;> cases receipt <;> cases attempted <;> decide
 
-#guard ask [] .scope
-#guard ask [reviewChats] .account ["Review every conversation"]
-#guard ask [reviewChats, inventory] .contrast ["Each decision uses", "Every ID has a row"]
-#guard ask comparison .distinguish ["Each decision uses", "Every ID has a row", "A default can fill"]
-#guard ask (comparison ++ [inspectRows]) .execute ["Inspect default reasons"]
-#guard ask tested .distinguish ["557 defaults", "Each decision uses", "Inspect default reasons"]
-#guard ask (tested ++ [repair]) .execute ["Read the 557 conversations", "Record each judgment"]
-#guard ask (tested ++ [repair, readRows]) .execute ["Start with \"Record each judgment\""]
-#guard ask assessed .followups ["audit table", "All rows have individual reasons"]
-#guard ask (assessed ++ [noMore]) .review
-#guard ask (assessed ++ [json% {"followups": {"outcomes": [
-  {"outcome": "Publish", "criterion": "Revision is visible"}]}}]) .account ["Outcome 2", "Publish"]
+theorem escalation_iff (r : Record) (receipt attempted : Bool) :
+    disposition r.question receipt attempted = .askUser ↔
+      receipt = false ∧ r.surveyed ∧ r.work ≠ [] ∧ ¬ (r.returning ∧ r.needs.isNone) ∧ r.recovery = [] ∧
+      r.obligations.length ≤ (r.needs.getD []).length ∧ r.alternatives ≠ [] ∧
+      r.direct.isSome ∧ r.delegated.isSome ∧ r.overlooked.isSome := by
+  have h : disposition r.question receipt attempted = .askUser ↔
+      receipt = false ∧ r.question = .owner := by
+    cases r.question <;> cases receipt <;> cases attempted <;> decide
+  rw [h]
+  simp [Record.question, tree, Record.fact, Record.surveyed]
+  grind
 
-#guard rejected [json% {"scope": {"outcomes": []}}]
-#guard rejected [json% {"scope": {"outcomes": [{"outcome": "X", "criterion": "  "}]}}]
-#guard rejected [reviewChats, json% {"actions": {"steps": []}}]
-#guard rejected [reviewChats, json% {"actions": {"steps": ["Publish"], "done": true}}]
-#guard rejected [reviewChats, inventory, proofRows]
-#guard rejected (comparison ++ [inspectRows, proofRows])
-#guard rejected (tested ++ [repair, readRows, readRows])
-#guard rejected (tested ++ [repair, noMore])
-#guard rejected (assessed ++ [noMore, reviewChats])
+theorem recovery_iff (r : Record) (step : String) :
+    step ∈ r.recovery ↔
+      (∃ i, (step, i) ∈ r.alternatives.zipIdx 1 ∧
+        (i ∈ r.direct.getD [] ∨ i ∈ r.delegated.getD [])) ∨
+      step ∈ r.overlooked.getD [] := by
+  simp [Record.recovery, List.mem_map, List.mem_filter]
 
-private def delivery := json% {"scope": {"outcomes": [
-  {"outcome": "Deliver the revision", "criterion": "Remote shows the new revision"},
-  {"outcome": "Check local links", "criterion": "All targets resolve"}]}}
-private def send := json% {"actions": {"steps": ["Push the branch", "Check the remote"]}}
-private def refused := json% {"failure": {"after": 2, "observed": "Access refused", "source": "push log"}}
-private def blocked := [delivery, send, refused]
-private def restoreAccess := json% {"actions": {"steps": ["Check the configured account"]}}
-private def account := json% {"result": {"after": 4, "observed": "Account corrected", "source": "config"}}
-private def needsOwner := json% {"dependency": {"missing": "Repository grant", "checked": "account permissions"}}
-private def links := json% {"observation": {"observed": "All links pass", "source": "link report"}}
-private def excluded := json% {"exampleCase": {"example": "The checker skipped a page"}}
-private def complete := json% {"evidence": {"distinction": "Report covers every page", "source": "manifest"}}
-private def waiting := blocked ++ [needsOwner, links, excluded, complete, noMore]
+theorem recovery_preserved (r : Record) (step : String) (found : step ∈ r.recovery)
+    (survey : r.surveyed) (inputs : r.needs.isSome) :
+    r.question = .execute ∧ step ∈ r.nextPass.tasks ∧ r.nextPass.original = r.original := by
+  have nonempty : r.recovery ≠ [] := by intro h; simp [h] at found
+  exact ⟨recovery_requires_execution r survey inputs nonempty,
+    by simp [Record.nextPass, Record.tasks, Record.work, found], rfl⟩
 
-#guard ask blocked .obstacle ["Push the branch", "Access refused"]
-#guard ask (blocked ++ [restoreAccess]) .execute ["Check the configured account", "Push the branch", "Check the remote"]
-#guard ask (blocked ++ [restoreAccess, account]) .execute ["Start with \"Push the branch\""]
-#guard ask (blocked ++ [needsOwner]) .account ["Check local links"]
-#guard ask waiting .owner ["Repository grant", "account permissions", "Push the branch"]
-#guard rejected (waiting ++ [json% {"supplied": {"after": 8, "item": 2, "provided": "Access granted"}}])
-#guard ask (waiting ++ [json% {"supplied": {"after": 8, "item": 1, "provided": "Access granted"}}])
-  .execute ["Access granted", "Push the branch", "Check the remote"]
+theorem action_still_required (r : Record) (step : String) (i : Nat)
+    (listed : (step, i) ∈ r.possible.zipIdx 1) (selected : i ∈ r.applicable.getD []) :
+    step ∈ r.work ∧ r.question ≠ .reply := by
+  have member := (work_iff r step).mpr (.inr (.inr (.inl ⟨i, listed, selected⟩)))
+  exact ⟨member, no_reply_with_work r (by intro h; simp [h] at member)⟩
 
-end Policy.Socratic.Checks
+theorem independent_work_first (r : Record) (survey : r.surveyed) (inputs : r.needs.isSome)
+    (free : (r.needs.getD []).length < r.obligations.length) : r.question = .execute := by
+  have pending : r.obligations ≠ [] := by intro h; simp [h] at free
+  simp [Record.question, tree, Record.fact, Record.work, pending, free, Record.surveyed] at *
+  grind
+
+theorem no_skipped_question (q : Question) (receipt attempted : Bool)
+    (openQuestion : q.form.isSome) :
+    disposition q receipt attempted = .repeatPrompt := by
+  cases q <;> first | rfl | contradiction
+
+end Policy.Socratic
