@@ -1,5 +1,9 @@
 # Shared autonomous Spec Kit workflows
 
+## Canonical structured plans (`plan.json`) and workflow store
+
+New and migrated features store their declarative requirements, milestones, commit units, tasks, and typed local/cross-repo prerequisites in `specs/<feature>/plan.json` (schema: [plan.v1.schema.json](../schemas/plan.v1.schema.json); Lean validator: `OpenMath.Plan` in `formal/Plan.lean`). Mutable execution state (`plan_snapshots`, `task_states`, transactional leases in `runs`, and `verdicts`) lives in rack PostgreSQL (`workflow.*` schema, with `--db sqlite:///PATH` for offline single-host runs), never in hand-edited Markdown checkboxes. Use `speckit validate|load|ready|bind|verdict|complete|status|render|convert` (package: [spec-kit/structured](../structured/pyproject.toml)); rendered Markdown (`tasks.md`), DOT/Mermaid graphs, and workstreams tables are strictly one-way outputs.
+
 The [Lean definitions](#authoring-workflows) generate the shared native Spec Kit graphs that own authorized work. `source-transfer.yml`,
 `mathematical-monograph.yml` and `writing.yml` select distinct prose assignments; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
@@ -211,7 +215,36 @@ Convert old lists during planning. Check the actual dependencies with the
 
 #### Milestones and budgets
 
-A new task list states its milestones. Each `## Milestone <version>.<n>:
+Start from the specification. Before listing tasks, describe what a particular
+person can do or establish at each milestone. Give a concrete input, the
+observable result and a way to distinguish a wrong answer. Work backwards
+from that demonstration to the required implementation, proofs, independent
+tests, integration and acceptance. Keep shared preparation with its first use.
+
+Review each boundary in both directions. If the earlier result needs the
+next section before someone can use it, join them. If removing a body of
+work leaves the promised result intact, find the separate outcome it serves.
+Apply this to every item in a catalogue. For example, an example of a group
+action cannot establish a claim about a generating function. Give each its
+own mathematical question and check, even when both use the same backend.
+
+Three or fewer tasks call for a fresh reading of the specification, adjacent
+results and actual task contents. Would the person still ask for this release
+if one author did all the work and every check ran locally? Rebuild the
+boundary if the reason disappears. A count cannot answer that question.
+Keep a small complete result when its independent use is clear. Never split
+work or add chores to raise the count.
+
+Keep the original evidence, completed tasks and acceptance checks. Trace
+each dependency to the task that supplies it. An independent author can
+seal expectations at a held commit before implementation. A receiving
+repository can verify that exact input without publishing an incomplete
+feature. Keep role changes, handoffs and focused feedback inside the work.
+Reserve broad checks and CI for the completed result. If a result exceeds
+its budget, identify a narrower usable case and specify the remaining
+cases. Sum hours to forecast a version or project, without capping either.
+
+Record these decisions in `plan.json`. Each rendered `## Milestone <version>.<n>:
 <result>` heading has three lines before its units:
 
 | Line | Content |
@@ -295,6 +328,36 @@ run's assigned tasks are checked, the commission that admitted them admits
 this returned unit. A run that states no tasks takes its assigned tasks from
 that commission, and admits only a unit that its own latest contribution
 review returned, before any unit lands after that review.
+
+In a structured list, a prerequisite that an `owner-sdd` run delivered is met
+for other holders once the latest contribution request that covers the run has
+two finished reviews and every finished review is aligned. It is met at once for
+the holder that delivered it, so a run binds its next units and its corrections
+before the review of the whole contribution. A unit that a review returned can
+rest on a delivery whose decision is adverse, whichever run binds it. A completed task that no store run
+delivered is met by its commit. `speckit bind` applies the rule for its holder
+and `speckit ready --holder HOLDER` lists that holder's units. `speckit ready`
+lists a run's own next unit only when called with `--holder`. Both commands and
+`speckit status` first index the decisions of the clerk's register by run, as
+`speckit register-sync` does when the register changes. `awaiting_review` in
+`speckit status` names each prerequisite that still waits, with the state of its
+review and its request number.
+
+For a structured list, after a contribution review returns work, insert
+the unit and its new tasks in `plan.json`. Preserve every old record and
+their order. A correction belongs to the result whose check exposed it.
+Keep its estimate and receipt on the unit. Review the budget of the
+remaining work against the same outcome. Apply [the milestone
+test](#milestones-and-budgets) before introducing a separate delivery.
+The first unchecked task in the rendered list must match the next unit
+in the plan, even after inserting a correction. Generate the unchecked
+view with `speckit render tasks specs/FEATURE/plan.json > specs/FEATURE/tasks.md`.
+Bind before implementing. The store checks the insertion and prerequisites
+against Git and leases the exact proposal without publishing it in the index.
+At the commit step include both files and tick only the new tasks in the
+generated view. The checkpoint verifies that view against the renderer and
+runs the acceptance frozen by the lease. Completion requires the Git receipt
+of this unit at the leased plan content.
 
 A run can come back to `execute` when all its assigned tasks are checked. A
 correction then goes into a returned unit, as above. If there is nothing to
@@ -381,7 +444,7 @@ not yet landed declare. It lands a file that no unit declares with a
 `Spec-Kit-Undeclared:` trailer. `tasks.md` must equal `HEAD` with the bound
 boxes checked, or `HEAD` plus the bound unit's section. The commit carries
 `Spec-Kit-Tasks:` and appends the unit, its tasks and its SHA to `units.jsonl`.
-When the unit completes its milestone, or the run's assignment ends, the graph
+When the unit completes its milestone, the graph
 pushes. Otherwise the push step reports the milestone and the units that it
 waits for, and pushes nothing to main. A finished unit must not depend on one
 checkout, because a container can disappear before the milestone ends. So the
@@ -389,7 +452,12 @@ step keeps the commits on the branch `held-units/RUN_ID` of the push remote.
 Until the milestone is published, the output of the run holds
 `unpublished_unit` with that place (`kept_at`), or `only_in_this_checkout` when
 the remote did not take the branch. The step that publishes the milestone
-removes the branch. The graph then returns to `execute` for the next unit. The
+removes the branch. A planning checkpoint whose history includes another
+run's held unit keeps its own commit on its own holding branch while that
+milestone has unfinished units. It cannot publish its parent early. The
+release retires each hold only when the published history contains the
+owner's recorded commit. Older holds identify it by the last unit receipt.
+The graph then returns to `execute` for the next unit. The
 agent receives
 the results of the checks assigned to that boundary. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
@@ -523,6 +591,25 @@ To recover an earlier unbound intake whose recorded assignment identifies an
 exact blocked unit, use `speckit-flow bind RUN_ID --feature DIR --tasks IDS`.
 This records its original scope without lifting the block or advancing the run.
 An existing feature-wide planning block cannot be narrowed by this command.
+
+For a fresh agent, start with `speckit-flow next specs/FEATURE` in the shared
+working tree. Omit the path to inspect all committed plans. The command reads
+the Git history, index and working files without opening a native run. Compare
+`inspect` with the staged and unstaged diffs. Check untracked files and
+`shared_paths` before attributing edits. A clean tree reports the first
+eligible unit in plan order. Verify external prerequisites with their owner.
+
+Use `speckit-flow resume specs/FEATURE` for an owner-sdd unit. It checks
+HEAD and submits the selected tasks through normal admission. If the checkout
+lacks a valid investigation commission, follow the command in the refusal.
+Keep the original signed review and its evidence. The clerk indexes a verdict
+against the leases whose completed task commits the reviewer examined.
+
+Task commits identify the feature, unit, tasks and execution step in Git
+trailers. A change to a task's acceptance reopens it. The command reports
+ambiguous commits separately. A shallow clone can lack evidence. Independent
+review and live ownership still apply before delivery. Use `next RUN_ID`
+when continuing a particular native engine invocation.
 
 ```sh
 speckit-flow start WORK_UNIT

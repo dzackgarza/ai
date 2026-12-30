@@ -197,6 +197,91 @@ workflow half_done where
     ship: author delivers manual
     finish
 
+-- a change that did not succeed is no change after a rejection, and a delivery that did not succeed ends the run
+workflow failed_change where
+  roles author, reviewer, owner
+  apart author from reviewer
+  documents request, design
+  given request by owner
+  goal design
+  steps
+    draft: author writes design
+    review: reviewer judges design against request accepts approve rejects refuse
+    if review is refuse then
+      amend: author writes design succeeds amended | rewritten fails not_done
+    ship: author delivers design succeeds sent | printed fails lost | late
+    if ship is lost or ship is late then
+      not_sent: give_up "It is 'lost' or \"late\", {{ inputs.name }} $HOME"
+    check: author answers done
+    finish
+
+-- an accepted design may have been changed by an attempt that failed, and a delivery that failed finishes the run
+workflow lost_delivery where
+  roles author, reviewer
+  apart author from reviewer
+  documents design
+  goal design
+  steps
+    draft: author writes design
+    review: reviewer judges design accepts approve rejects reject
+    if review is reject then
+      give_up
+    polish: author writes design succeeds polished fails not_done
+    ship: author delivers design succeeds sent fails lost
+    finish
+
+-- a loop that waits for an answer and no judgement; the rejection stands outside it
+workflow no_verdict where
+  roles author, reviewer
+  apart author from reviewer
+  documents design
+  steps
+    draft: author writes design
+    review: reviewer judges design accepts approve rejects reject
+    at_most 2 times
+      ready: author answers yes | no
+    until ready is yes
+    finish
+
+-- the loop gives up on the design, and somebody else accepts it afterwards, but not in every run
+workflow late_rescue where
+  roles author, reviewer, owner
+  apart author from reviewer
+  apart author from owner
+  documents design
+  goal design
+  steps
+    at_most 2 times
+      draft: author writes design
+      review: reviewer judges design accepts approve rejects reject
+    until review is approve
+    if review is reject then
+      asked: owner answers yes | no
+      if asked is yes then
+        decide: owner judges design accepts good rejects bad
+        if decide is bad then
+          give_up
+      else
+        finish
+    ship: author delivers design
+    finish
+
+-- the code was accepted against a request that changes before the delivery
+workflow late_request where
+  roles author, reviewer, owner
+  apart author from reviewer
+  documents request, code
+  given request by owner
+  goal code
+  steps
+    build: author writes code
+    review: reviewer judges code against request accepts ok rejects bad
+    if review is bad then
+      give_up
+    amend: owner writes request
+    ship: author delivers code
+    finish
+
 -- agents, programs and persons in one workflow, with texts that mean something to YAML, the shell and Spec Kit
 workflow «mixed_team» where
   roles writer, tester, reader, owner
@@ -231,3 +316,16 @@ spec_kit fragile where
   reviewer is program "./review"
   item is program "./next-item"
   change in "changes/change.md"
+
+spec_kit failed_change where
+  author is agent "claude"
+  draft is program "printf '{\"made\": \"%s\", \"in\": \"%s\"}' \"$WORKFLOW_STEP\" \"$WORKFLOW_RUN\"" json timeout 60
+  ship is person
+  check is program "true"
+  request is input "What is the request?"
+  design in "design.md"
+  more inputs topic
+  reject asks again
+  title "A change: that # fails"
+  version "2.0.1"
+  about "One line, with \"quotes\"."

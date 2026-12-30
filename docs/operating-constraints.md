@@ -527,7 +527,7 @@ State exactly what each check establishes. Distinguish the properties proved abo
 
 Planning decides what lands and when. The Spec Kit workflow commits and pushes to `main` at the task and milestone boundaries that the plan fixed; the implementing agent never does. An agent makes its own commits only on the direct route ([Spec Kit workflows](../AGENTS.global.md#spec-kit-workflows)). No branches or PRs for ordinary work.
 
-- **A milestone delivers something a person can inspect.** Its result is usable and shows, by a command, a URL or steps, that the work so far matches the specification and the constitution. "The next layer exists" is not a deliverable. The push happens when the milestone completes, not at each task.
+- **Choose the result before the work.** Name the person, the complete behavior or mathematical result they gain and how they can check it. Then derive the tasks. Apply [milestone planning](../spec-kit/workflows/README.md#milestones-and-budgets) to every boundary, especially one with three or fewer tasks. Publish when the result is complete. Project and version totals are estimates with no ceiling.
 - **Time budgets.** A task fits in a few hours and a milestone in two days, both counted as continuous work. The plan states each task's budget and the workflow refuses a list that exceeds them. An overrun is a signal to act on at once: stop, decompose or replan. It is never extra time.
 - **One task, one commit.** A task is atomic: no partial-progress commits, except to [save the state](../opencode/skills/git-guidelines/operations/operations.md#hard-constraints) of work that has to stop. The workflow's commit at a task boundary runs that task's acceptance through private `just` recipes (builds, suites, long lints, regressions). A failure means keep working until the task lands.
 - **Implementers run only the focused public recipe.** Compilation, builds, suites, installs, commits and pushes sit behind the workflow and its hooks. You cannot reach them except by finishing a task, and you do not bypass them.
@@ -786,6 +786,10 @@ Editing `AGENTS`, prompt, skill, directive, or policy text follows the [prose wo
 ## SSH mesh setup
 
 The installed mesh connects **laptop** (`bahamut`), **rack** (`racknerd-dd7c4e1`, `107.174.66.115`), and **Oma** (the Pixel 10's Omalauncher Arch Linux proot). Laptop and rack accounts use `dzack`; Oma uses `oma` with home `/root`. Every direction accepts saved-key, noninteractive authentication without an account-password or private-key-passphrase prompt.
+
+Agent sessions keep the SSH access of the account that starts them, from inside the session's sandbox: GitHub and every mesh host. Coordinator sessions also use the droplet (`droplet`, `159.223.102.204`), which is outside the installed mesh. A launcher or sandbox that stops `ssh` has a defect. Repair it at its owner. The laptop launcher is `limited-agent.zsh` in dotfiles, and `tests/test_limited_agent_ssh.py` there runs `ssh` through it.
+
+Rack's `agent-worker` and `agent-reviewer` accounts hold no SSH key. Their Git configuration rewrites `git@github.com:` to `https://github.com/`, so they read public repositories without a credential. The coordinator's `scripts/review-host` sets this and `scripts/review-host-check` verifies it.
 
 ### Authentication and configuration
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the clerk's register of reviews
+ConditionPathIsDirectory=/var/lib/clerk/entries
+
+[Path]
+PathChanged=/var/lib/clerk/entries
+
+[Install]
+WantedBy=paths.target

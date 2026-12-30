@@ -33,11 +33,17 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "")
   let cwd ← here
   if workflow == "owner-sdd" then
     if let some raw ← shownAt cwd s!"{feature}/plan.json" then
-      let plan ← IO.ofExcept (OpenMath.Plan.parseText raw)
+      let binding := get inputs "structured_binding"
+      let list ← if Reap.has binding "returned" then do
+          let proposed := Orchestrator.strip (← IO.FS.readFile (feature ++ "/plan.json"))
+          unless get binding "returned" == .str (← Orchestrator.sha256 proposed) do
+            refused s!"{feature}/plan.json differs from the leased return"
+          pure proposed
+        else pure raw
+      let plan ← IO.ofExcept (OpenMath.Plan.parseText list)
       let assigned := scope.splitOn ","
       let some unit := OpenMath.Plan.unitIdForTasks plan assigned
         | refused s!"{feature}:{scope} is not an exact committed unit"
-      let binding := get inputs "structured_binding"
       if binding != .null then
         if get binding "unit" != .str unit || !(← Stage.leaseCurrent (text (get inputs "native_run")) binding) then
           refused s!"{feature}:{scope} has no matching active lease"

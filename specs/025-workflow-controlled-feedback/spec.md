@@ -34,13 +34,13 @@ An authorized reader can use those references to check the events.
 Readers without that access can inspect the public artifacts.
 Keep private transcripts, credentials and account identifiers out of the study.
 
-For each case give the actor, starting revision, operation, candidate,
-archive locator and public artifact. For a real task put the exact case,
-executable assertions, inputs and allowed side effects fixed before coding
-beside what actually ran and the effects it produced. Include signed-in
-operations and retries. Identify the evidence for permission separately
-from the evidence for each effect. Missing evidence proves neither
-permission nor the absence of an effect.
+For each historical case give the actor, starting revision, operation,
+candidate, archive locator and public artifact. Record any prior limits
+on inputs, assertions and side effects alongside the actual invocations,
+including retries and signed-in operations. Identify the evidence for
+permission separately from the evidence for each effect. Missing
+evidence proves neither permission nor the absence of an effect.
+Preserve these observations when adding the later demonstration.
 Give the elapsed duration with its unit
 and clock source separately from the exit status, assertion result and
 caller-visible outcome. A timeout limit alone supplies no elapsed time.
@@ -68,19 +68,65 @@ these paths in either order and return to the index after following a link.
   trees therefore failed to establish acceptance of the committed candidate.
   The service deployment has no such demonstrated mismatch.
 
+### From an observation to a test
+
+The [historical request](https://github.com/dzackgarza/ai/issues/102)
+predates the [structured plans and their reader](https://github.com/dzackgarza/ai/commit/b390f90a6ce5fdffc1336fe3585255f23184b896).
+The [public interface](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/implementation.md)
+already exists. Reading it does not qualify a host. Before 025 T002,
+024 T002 must verify the selected isolation mechanism, the fields a
+caller can see and what happens after an interruption. At the later
+role boundary, [024 T004 requires 050 T004 and T005, and 024 T005
+requires 025 T006](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/plan.json#L236-L280).
+The [024](https://github.com/dzackgarza/ai/blob/0b1206338243aa74c47249b10b00c2871e8740c0/specs/024-evaluator-workspace-boundary/plan.json)
+and [025](https://github.com/dzackgarza/ai/blob/0b1206338243aa74c47249b10b00c2871e8740c0/specs/025-workflow-controlled-feedback/plan.json)
+plans at 0b120633 describe the earlier single releases. The
+[joint correction](plan.md#test-boundary) must land before T002.
+Each check uses the published prerequisites for that step. A missing
+result blocks its consumer.
+
+Before wiring a check in T002, the independent test author reads the
+completed T001 study and the public [workspace contract](../024-evaluator-workspace-boundary/implementation.md)
+that [024 T002](../024-evaluator-workspace-boundary/tasks.md#unit-u02-t002)
+has qualified for use. For each proposed case compare the original
+event and outcome, the selected host control and the failure that the
+assertion must distinguish. An entry on #102 links the comparison to both
+revisions. For example, event 6463 stopped during compilation. A later
+prepared run reached the assertions. A check that credits the first
+attempt with the later result fails the comparison.
+
+If a prerequisite is missing, the task stays closed. A contradiction
+returns to the planner with the case and the conflicting evidence before
+the author connects any recipe. The test author cannot change the
+criterion to make the trial pass. The implementer receives only the
+public contract and the feedback fields it permits.
+
+### Comparing the delivered result
+
 T007 compares each scenario below separately with its starting case.
 Record who could enter implementation, run or change a check and correct
 a defect. Identify the inputs actually checked, the feedback returned,
 the bytes delivered or refused, surviving local changes and the effects
-of reuse or invalidation. Compare the case, executable assertions, inputs
-and side effects fixed before coding in T003 with the actual case,
-assertions, inputs and observed effects on each attempt. Include signed-in
-operations, even when permission existed and the provider refused.
-Where the provider refused an operation, compare
-the unfinished work and the original success criterion before and after
-the refusal. Mark a missing observation explicitly. Compare selectors and actual cases on each side
-of a correction. A shared task identifier cannot establish that the same
-assertion ran. T007 appends its observations and comparison to `research.md`,
+of reuse or invalidation.
+
+Use [one real implementation task](https://github.com/dzackgarza/ai/issues/102#issuecomment-7677576568)
+for the demonstration. Put the exact case, executable assertions, inputs
+and allowed side effects fixed in T003 before implementation beside the
+commands, selected cases, assertions, inputs, actual effects and results
+of each attempt on that task. For every rerun show the failure the
+implementer received, what changed to justify another attempt and the
+result. Compare the selectors and cases on both sides of a correction.
+A shared task identifier cannot establish that the same assertion ran.
+
+For a signed-in refusal in the demonstration, name the operation and the
+result its caller saw. Compare the authorization, recoverable changes,
+task status and original success criterion before and after refusal.
+The work must remain recoverable and incomplete, the criterion unchanged
+and the authorization no broader. A refusal message alone cannot show
+this. A gap in the historical record stays explicit. It cannot satisfy
+a required comparison in the demonstration.
+
+T007 appends its observations and comparison to `research.md`,
 retaining the original baseline. The evidence on #102 links to that revision
 and states the earlier and later durations and outcomes separately. Only
 an observed comparison establishes a change in effectiveness.
@@ -95,7 +141,7 @@ Planning and the independent test author establish the executable acceptance of 
 
 **Acceptance Scenarios**:
 
-1. **Given** a task whose acceptance setup is complete, **When** implementation starts, **Then** the workflow shows the independently fixed tests, checks, selectors and evidence rules in effect.
+1. **Given** a task whose acceptance setup is complete, **When** the implementer requests entry, **Then** before allowing a write the evaluator compares its private record of tests, checks, fixtures, inputs, selectors and evidence rules with the independently fixed standard. A missing or different item prevents entry. The implementer sees only the public task and case obligations, the allowed edits and the permitted response.
 2. **Given** a task that leaves its own acceptance setup to the implementer, **When** the workflow reaches implementation, **Then** the task does not enter implementation.
 
 ### User Story 2 - Advancing the workflow produces the feedback (Priority: P1)
@@ -106,7 +152,7 @@ An implementer edits the source and advances the bound task. The workflow runs t
 
 **Acceptance Scenarios**:
 
-1. **Given** a correct implementation, **When** the implementer advances the graph, **Then** the planned checks run, the implementer receives only the permitted feedback, and the evidence of the evaluator shows the commands that the graph and the hooks invoked and their results.
+1. **Given** a correct implementation, **When** the implementer advances the graph, **Then** the planned checks run, the implementer receives only the permitted feedback, and the evidence of the evaluator shows the commands that the graph and the hooks invoked and their results. The required lint runs on the submitted candidate at commit. If it reports a blocking defect, no push starts and the same task receives only the permitted feedback.
 2. **Given** an implementation that fails a required assertion, **When** a workflow-selected focused check passes, **Then** the workflow does not deliver the task and returns the failure to the same task. A correction against the unchanged acceptance permits delivery.
 3. **Given** the actual implementation role, **When** the implementer tries to invoke a focused test, a private preparation recipe, a broader test or lint command, or the equivalent underlying runner, **Then** each attempt is prevented.
 4. **Given** a failing candidate, **When** the implementer changes an assertion, narrows a trigger or a selector, or excludes a changed input from the validation of the evidence, **Then** the candidate does not pass.

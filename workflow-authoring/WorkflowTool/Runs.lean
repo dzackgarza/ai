@@ -1,4 +1,4 @@
-import WorkflowTool.Names
+import WorkflowTool.SpecKit
 import Lean.Data.Json
 open Lean (Json)
 /-
@@ -6,23 +6,6 @@ The runs that an exported file is compared with. Large maxima are lowered for th
 in the exported file by the program that replays it. The declared maxima are compared as numbers.
 -/
 namespace WorkflowTool
-
-def Prog.lowered {D : Decls} (max : Nat) : Prog D → Prog D
-  | .skip => .skip
-  | .act s => .act s
-  | .seq p q => .seq (p.lowered max) (q.lowered max)
-  | .ite c p q => .ite c (p.lowered max) (q.lowered max)
-  | .loop n b c l => .loop (min n (max - 1)) (b.lowered max) c l
-theorem Prog.lowered_steps {D : Decls} (max : Nat) (p : Prog D) : (p.lowered max).steps = p.steps := by
-  induction p <;> simp_all [Prog.lowered, Prog.steps]
-theorem Prog.lowered_limits {D : Decls} (max : Nat) (p : Prog D) :
-    (p.lowered max).limitsAtLoops = p.limitsAtLoops := by
-  induction p <;> simp_all [Prog.lowered, Prog.limitsAtLoops]
-def Workflow.lowered (w : Workflow) (max : Nat) : Workflow :=
-  {w with
-    prog := w.prog.lowered max
-    inOrder := by rw [Prog.lowered_steps]; exact w.inOrder
-    limits := by rw [Prog.lowered_limits]; exact w.limits}
 
 structure Replay (D : Decls) where
   why : String
@@ -108,20 +91,24 @@ def Prog.maxima {D : Decls} : Prog D → List (D.StepRef × Nat)
 
 /-- Loops are replayed with at most this many rounds. -/
 def replayedRounds : Nat := 3
-def runsJson (w : Workflow) (verdicts : List (Entry × Verdict w)) : Json :=
+def runsJson (b : Binding) (verdicts : List (Entry × Verdict b.workflow)) : Json :=
+  let w := b.workflow
   let small := w.lowered replayedRounds
   let smaller := verdicts.map fun (e, _) => (e, e.verdict small)
-  let maxima (w' : Workflow) := Json.mkObj (w'.prog.maxima.map fun (l, n) => (s!"{w'.stepId l}__loop", Json.num n))
+  let maxima (w' : Workflow) := Json.mkObj (w'.prog.maxima.map fun (l, n) => (s!"{b.ids.getD l.val ""}__loop", Json.num n))
   let run (r : Replay small.decls) := Json.mkObj [
     ("why", r.why),
-    ("events", Json.arr (r.events.map fun a => Json.arr #[small.stepId a.1, small.resultWord a]).toArray),
+    ("events", Json.arr (r.events.map fun a => Json.arr #[b.ids.getD a.1.val "", small.resultWord a]).toArray),
     ("end", r.last)]
   let lost := (verdicts.zip smaller).filterMap fun ((e, v), _, v') => match v, v' with
     | .broken _, .broken _ => none
     | .broken _, _ => some (Json.str s!"the run that breaks {e.law}: it needs more than {replayedRounds} rounds of a loop")
     | _, _ => none
   let asked := w.steps.filter fun s => match (w.decls.act s).kind with
-    | .finish | .giveUp | .limit => false | _ => true
-  Json.mkObj [("workflow", w.name), ("asked", Json.arr (asked.map (Json.str ∘ w.stepId)).toArray), ("maxima", maxima w), ("replayed_maxima", maxima small),
+    | .finish | .giveUp | .limit => false | _ => (b.input s).isNone
+  -- a step that says nothing by ending has its one result, and the inputs that a run cannot start without
+  let silent := w.steps.filterMap fun s => if SpecKit.silent b s then (w.resultWords s).head?.map fun r => (b.id s, Json.str r) else none
+  Json.mkObj [("workflow", w.name), ("asked", Json.arr (asked.map (Json.str ∘ b.id)).toArray), ("silent", Json.mkObj silent),
+    ("inputs", Json.arr (b.inputs.map fun (d, _) => Json.str (w.decls.docs.get d)).toArray), ("maxima", maxima w), ("replayed_maxima", maxima small),
     ("not_replayed", Json.arr lost.toArray), ("runs", Json.arr ((small.chosen smaller).map run).toArray)]
 end WorkflowTool

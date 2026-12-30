@@ -35,6 +35,8 @@ jobs:
           - claim: each unit lands as one bound commit
             targets: >-
               test_task_bound_commits.TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
+              test_task_bound_commits.TaskBoundCommitTest.test_finished_assignment_preserves_the_unfinished_milestone
+              test_task_bound_commits.TaskBoundCommitTest.test_assignment_continues_a_held_milestone
               test_task_bound_commits.TaskBoundCommitTest.test_commit_rechecks_the_provider
               test_task_bound_commits.TaskBoundCommitTest.test_raw_commit_at_a_failed_push_step_is_refused
               test_task_bound_commits.TaskBoundCommitTest.test_a_unit_cannot_mix_open_agents_with_ordered_work

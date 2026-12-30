@@ -7,7 +7,7 @@ EXTENDS Property, TLC
 CONSTANTS
   Roles,    \* the names of the roles, in order
   Apart,    \* pairs of roles that are different parties
-  Steps,    \* for each step: kind, role, doc, results, and which results accept
+  Steps,    \* for each step: kind, role, doc, results, and what they mean     
   Nodes,    \* what comes after what; 0 is the end
   First,    \* the node where a run starts
   Loops     \* the number of loops
@@ -44,7 +44,8 @@ EventOf(s, r) ==
   [kind |-> x.kind, step |-> s, doc |-> x.doc,
    persons |-> IF x.role = "none" THEN {}
                ELSE {Roles[i] : i \in {i \in 1..Len(Roles) : Party(who, Roles[i]) = Party(who, x.role)}},
-   means |-> IF x.kind # "judge" THEN "plain" ELSE IF r \in x.accepts THEN "accepts" ELSE "rejects"]
+   means |-> IF r \in x.accepts THEN "accepts" ELSE IF r \in x.rejects THEN "rejects"
+             ELSE IF r \in x.fails THEN "failed" ELSE "plain"]
 
 (* Start with one of the members of a property still owed. *)
 Ask(members) ==

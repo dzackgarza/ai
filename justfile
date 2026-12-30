@@ -153,7 +153,7 @@ test-native-unit-acceptance:
     fi
     if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
         case "$tasks" in
-            T008|T010|T003|T011|T012|T013|T014|T015|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
+            T008|T010|T003|T011|T012|T013|T014|T015|T016|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
             *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
         esac
         exit 0
@@ -221,7 +221,7 @@ _accept-050 task:
             bound invalid_prerequisite_stops_task_publication ;;
         T010)
             run_case debt-rows test "$(grep -c 'Contribution review 1 (run 5903f907)' specs/050-role-workspaces-and-budgets/debt.md)" = 3 ;;
-        T003) clock_cases ;;
+        T003|T016) clock_cases ;;
         T011) recovery_cases ;;
         T012)
             recovery_cases
@@ -259,6 +259,17 @@ _accept-050 task:
             run_case milestone just _accept-050-v1-1b ;;
         *) printf 'No fixed acceptance for feature 050 unit %s\n' "{{task}}" >&2; exit 1 ;;
     esac
+
+[private]
+_accept-050-v1-1a:
+    just _accept-050 T008
+    just _accept-050 T010
+    just _accept-050 T012
+    just _accept-050 T013
+    just _accept-050 T014
+    just _accept-050 T015
+    just _accept-050 T009
+    just test-file scripts/tests/test_budget_report.py
 
 [private]
 _accept-002 target:
@@ -314,7 +325,11 @@ _accept-002 target:
             bound planning_revision_releases_a_bound_unit_the_planner_replaced
             bound planning_revision_after_a_review_without_a_binding
             bound planning_revision_refusals ;;
-        T005|v1.2)
+        v1.1-delivery)
+            just _accept-002 v1.1
+            just _accept-002 T005
+            just _accept-002 T006 ;;
+        T005)
             run_case enrolled bash -c "sed -n '/^install:/,/^[^ ]/p' justfile | grep -qF 'git config speckit.nativeGit true'"
             git fetch -q origin main
             units() {
@@ -347,7 +362,7 @@ _accept-002 target:
                 printf 'The T007 and T008 commits share paths\n' >&2; exit 1;
             }
             run_case published git merge-base --is-ancestor "$second" origin/main ;;
-        T006|v1.3)
+        T006)
             mirrors="${SPECKIT_MIRRORS:-$HOME/.local/share/speckit-allocate}"
             mirror="$mirrors/dzackgarza/chat-on-steroids.git"
             [[ -d "$mirror" ]] || git clone -q --bare --single-branch --filter=blob:none https://github.com/dzackgarza/chat-on-steroids.git "$mirror"
@@ -752,6 +767,12 @@ install:
         systemctl --user enable --now home-clean.timer
         systemctl --user enable --now worker-scratch-clean.timer
         systemctl --user enable --now tmux-autosave.timer
+        if [[ "{{ repo }}" -ef "$HOME/Dropbox/repos/ai" ]]; then
+            systemctl --user link "{{ tmux_systemd_dir }}/production-sync.service" "{{ tmux_systemd_dir }}/production-sync.timer"
+            systemctl --user enable --now production-sync.timer
+            systemctl --user link "{{ tmux_systemd_dir }}/speckit-register-sync.service" "{{ tmux_systemd_dir }}/speckit-register-sync.path"
+            systemctl --user enable --now speckit-register-sync.path
+        fi
         if [ "$enable_repository_timer" = true ]; then
             systemctl --user enable --now repository-issue-cycle.timer
         fi
@@ -806,6 +827,7 @@ install:
     just --justfile {{ repo }}/justfile _update-shell-rc
     just --justfile {{ repo }}/justfile _install-skill-cli
     just --justfile {{ repo }}/justfile _install-specify-cli
+    just --justfile {{ repo }}/justfile _install-speckit-structured
     just --justfile {{ repo }}/justfile install-speckit-flow
     just --justfile {{ repo }}/justfile install-plugins
 
@@ -831,6 +853,10 @@ _install-specify-cli:
     uv tool install --force specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@{{ specify_cli_release }}"
 
 [private]
+_install-speckit-structured:
+    uv tool install --force "{{ justfile_directory() }}/spec-kit/structured"
+
+[private]
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -839,6 +865,9 @@ install-speckit-flow:
     "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows verify "{{ justfile_directory() }}"
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
+    if [ "$(hostname)" = bahamut ] || [ "$(hostname)" = racknerd-dd7c4e1 ]; then
+        "{{ home }}/.local/bin/speckit-flow" check-review-host
+    fi
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
     mkdir -p "$(dirname "$exclude")"
     touch "$exclude"
@@ -1099,10 +1128,15 @@ check-orchestrator-model:
     done
     exit $status
 
-[doc("Run one Python test file, or one case of it, within the seconds that AI_REVIEW_CI_LOCAL_BUDGET gives the tests of a push (60 without it).")]
+[private]
+_prepare-test:
+    @test -x .venv/bin/python || uv venv --python 3.14 .venv
+    @uv pip install --python .venv/bin/python pytest pyyaml graphql-core==3.2.6 "pydantic>=2" tomlkit ./spec-kit/structured
+    @cd spec-kit/workflows/formal && lake build --quiet flow flow-fixture
+
+[doc("Run one Python test file or exact pytest case in the prepared environment.")]
 test-file file case="":
-    @! grep -qE 'clerk_fixture|speckit-flow|bin/flow' "{{ file }}" || (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build --quiet flow flow-fixture)
-    @timeout --signal=TERM --kill-after=5s "${AI_REVIEW_CI_LOCAL_BUDGET:-60}s" uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" --with tomlkit python "{{ file }}" {{ replace(case, "::", ".") }}
+    @PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/tests:$PWD/spec-kit/structured/src" ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}} --timeout "${AI_REVIEW_CI_LOCAL_BUDGET:-60}"
 
 rack_test_modules := "rack_home_clean test_orchestrator_permissions test_searxng_measure test_systemic_operational"
 

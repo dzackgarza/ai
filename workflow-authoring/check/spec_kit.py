@@ -40,29 +40,29 @@ def every_step(steps):
             yield from every_step(step.get(key))
 
 
-def recorded(sequence, out):
+def recorded(sequence, silent, out):
     """The events of a run in order, from the tree in which Spec Kit records it."""
     for spec, node in zip(yaml.safe_load(sequence["source"]) or [], sequence["nodes"]):
         result = (node or {}).get("result")
         children = (node or {}).get("children") or []
-        if result and not children and "__" not in spec["id"]:
+        if result and not children and "__" not in spec["id"] and result["type"] in ("gate", "shell", "prompt"):
             output = result.get("output") or {}
             data = output.get("data")
             if result["type"] == "gate":
                 answer = output.get("choice")
-            elif isinstance(data, dict):
+            elif isinstance(data, dict) and "answer" in data:
                 answer = data.get("answer")
             else:
-                answer = "done" if "exit_code" in output else None
+                answer = silent.get(spec["id"]) if "exit_code" in output else None
             out.append([spec["id"], answer])
         for child in children:
             # Spec Kit writes the steps of a loop once, with the first round.
-            recorded({"source": child.get("source") or children[0]["source"], "nodes": child["nodes"]}, out)
+            recorded({"source": child.get("source") or children[0]["source"], "nodes": child["nodes"]}, silent, out)
     return out
 
 
 def play(document, run, folder):
-    """Plays one run. Returns what is wrong with it, or None."""
+    """Plays one run of a file. Returns what Spec Kit recorded, and whether a person was asked too often."""
     kinds = {s["id"]: s["type"] for s in every_step(document["steps"])}
     people = [e for e in run["events"] if kinds.get(e[0]) == "gate"]
     others = [e[1] for e in run["events"] if kinds.get(e[0]) != "gate" and e[0] in run["asked"]]
@@ -78,7 +78,9 @@ def play(document, run, folder):
     env |= {"SPECKIT_WORKFLOW_RUN_ID": "replay", "WORKFLOW_ANSWERS": str(folder / "answers"),
             "PATH": f"{folder / 'bin'}{os.pathsep}{env['PATH']}", "TERM": "dumb", "COLUMNS": "200"}
     main, side = pty.openpty()
-    process = subprocess.Popen([SPECIFY, "workflow", "run", str(folder / "workflow.yml")], cwd=folder / "project",
+    process = subprocess.Popen([SPECIFY, "workflow", "run", str(folder / "workflow.yml"),
+                                *(word for name in run["inputs"] for word in ("--input", f"{name}=some {name}"))],
+                               cwd=folder / "project",
                                stdin=side, stdout=side, stderr=side, env=env, start_new_session=True)
     os.close(side)
     screen, asked, extra = "", 0, None
@@ -105,8 +107,13 @@ def play(document, run, folder):
     state = folder / "project" / ".specify" / "workflows" / "runs" / "replay" / "state.json"
     if not state.exists():
         raise RuntimeError(f"Spec Kit did not start the run:\n{screen}")
-    state = json.loads(state.read_text())
-    got = recorded(state["execution"]["sequence"], [])
+    return json.loads(state.read_text()), extra
+
+
+def compare(document, run, folder):
+    """What is wrong with one run of the export, or None."""
+    state, extra = play(document, run, folder)
+    got = recorded(state["execution"]["sequence"], run["silent"], [])
     if got != run["events"]:
         k = next((i for i, (a, b) in enumerate(zip(got, run["events"])) if a != b), min(len(got), len(run["events"])))
         show = lambda l: " = ".join(map(str, l[k])) if k < len(l) else "the end"
@@ -128,13 +135,15 @@ def check(export, pool):
             step["max_iterations"] = expected["replayed_maxima"][step["id"]]
         if "PROGRAM" in step.get("env", {}):
             step["env"]["PROGRAM"] = "program"
+        if step["type"] == "shell" and step["id"] in expected["silent"] and step["id"] in expected["asked"]:
+            step["run"] = "program > /dev/null || exit 1; echo '{}'"
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)
-        runs = [run | {"asked": expected["asked"]} for run in expected["runs"]]
+        runs = [run | {key: expected[key] for key in ("asked", "silent", "inputs")} for run in expected["runs"]]
         jobs = []
         for i, run in enumerate(runs):
             (folder / str(i)).mkdir()
-            jobs.append(pool.submit(play, copy.deepcopy(document), run, folder / str(i)))
+            jobs.append(pool.submit(compare, copy.deepcopy(document), run, folder / str(i)))
         for i, job in enumerate(jobs):
             if what := job.result():
                 wrong.append(f"run {i + 1} ({runs[i]['why']}): {what}")
@@ -161,4 +170,5 @@ def main():
     sys.exit(0 if all(same) else 1)
 
 
-main()
+if __name__ == "__main__":
+    main()

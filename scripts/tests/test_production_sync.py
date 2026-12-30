@@ -19,6 +19,7 @@ class ProductionSyncTest(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="production-sync-test-")))
         self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        self.env.pop("AI_PRODUCTION_CHECKOUT", None)
         self.env |= {
             "HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}",
             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
@@ -58,6 +59,16 @@ class ProductionSyncTest(unittest.TestCase):
     def builds(self):
         return len((self.home / "builds").read_text().splitlines())
 
+    def test_host_local_release_updates_without_touching_the_development_tree(self):
+        local = self.home / "release"
+        self.git(self.home, "clone", "-q", self.origin, local)
+        self.env["AI_PRODUCTION_CHECKOUT"] = str(local)
+        self.publish("current")
+        result = self.sync()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((local / "spec-kit/workflows/formal/.lake/build/bin/flow").read_text(), "current")
+        self.assertFalse(self.flow.exists())
+
     def test_sync_leaves_a_work_branch_alone(self):
         checkout = self.home / "Dropbox/repos/ai"
         self.git(checkout, "switch", "-c", "work")
@@ -74,6 +85,16 @@ class ProductionSyncTest(unittest.TestCase):
         self.assertNotEqual(self.sync().returncode, 0)
         self.assertEqual(source.read_text(), "local")
         self.assertEqual(self.builds(), 1)
+
+    def test_offline_recovery_still_reports_the_fetch_failure(self):
+        self.publish("current")
+        self.assertEqual(self.sync().returncode, 0)
+        self.origin.rename(self.origin.with_name("offline"))
+        self.flow.write_text("expired")
+        result = self.sync()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fetch failed", result.stderr)
+        self.assertEqual(self.flow.read_text(), "current")
 
     def test_sync_applies_the_published_cli_pin_once(self):
         pin = "a" * 40
@@ -119,6 +140,19 @@ chmod +x "$HOME/.local/bin/speckit"
             result = self.sync()
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.home / "installs").read_text().splitlines(), ["install", "install"])
+
+    def test_replacing_an_executable_does_not_leave_a_stale_install(self):
+        self.publish("current")
+        self.assertEqual(self.sync().returncode, 0)
+        for name in ("flow", "flow-fixture"):
+            binary = self.flow.with_name(name)
+            original = binary.stat()
+            binary.write_text("expired")
+            os.utime(binary, ns=(original.st_atime_ns, original.st_mtime_ns))
+            result = self.sync()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(binary.read_text(), "current")
+        self.assertEqual(self.builds(), 1)
 
     def test_a_failed_build_runs_again_and_a_current_one_does_not(self):
         self.publish("first")

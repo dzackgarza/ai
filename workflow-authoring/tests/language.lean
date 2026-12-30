@@ -74,10 +74,37 @@ workflow two where
     review: reviewer judges plan accepts approve rejects reject
     again: author writes plan
 
-/-- error: no role or list named 'editor'; declared: [author, reviewer] -/
+/-- error: no role, list or step named 'editor'; declared: [author, reviewer, draft, review, again] -/
 #guard_msgs in
 spec_kit two where
   editor is person
+
+/-- error: the step 'review' has more than one result, so the program has to say which one it is: `json` is for steps with one result -/
+#guard_msgs in
+spec_kit two where
+  author is program "true"
+  review is program "true" json
+
+/-- error: 'plan' is not a document that is given before the work starts -/
+#guard_msgs in
+spec_kit two where
+  plan is input "The plan?"
+
+/-- error: the step 'review' declares 'reject' or 'abort' as a result of its own -/
+#guard_msgs in
+spec_kit two where
+  reject asks again
+
+workflow twice where
+  roles author
+  documents plan
+  steps
+    author: author writes plan
+
+/-- error: 'author' is a step and also a role or a list -/
+#guard_msgs in
+spec_kit twice where
+  author is person
 
 /- A step or a result that is not declared cannot be written down, in the language or in Lean. -/
 example : two.decls.steps.length = 3 := by decide +kernel

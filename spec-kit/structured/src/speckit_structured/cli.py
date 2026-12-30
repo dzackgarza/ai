@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import history
+from . import history, register
 from .convert import convert_itree_tasks_md
 from .plan import load_plan, parse_plan_json
 from .render import (
@@ -89,6 +89,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_ready = sub.add_parser("ready", help="List ready units as JSON")
     p_ready.add_argument("--repo", default=None)
     p_ready.add_argument("--feature", default=None)
+    p_ready.add_argument("--holder", default=None, help="Include units that rest on this holder's own deliveries")
+
+    sub.add_parser("register-sync", help="Index the decisions of the clerk's register by run")
 
     p_bind = sub.add_parser("bind", help="Acquire transactional lease on a ready unit")
     p_bind.add_argument("repo")
@@ -265,8 +268,14 @@ def main(argv: list[str] | None = None) -> int:
         _print_json({"loaded": True, "repo": args.repo, "feature": plan.feature, "sha": args.sha})
         return 0
 
+    if args.command in {"ready", "bind", "status", "register-sync"} and store.register_directory:
+        indexed = store.sync_register(register.load(store.register_directory))
+        if args.command == "register-sync":
+            _print_json({"register": str(store.register_directory), "indexed": indexed})
+            return 0
+
     if args.command == "ready":
-        _print_json(store.ready_units(repo=args.repo, feature=args.feature))
+        _print_json(store.ready_units(repo=args.repo, feature=args.feature, holder=args.holder))
         return 0
 
     if args.command == "bind":

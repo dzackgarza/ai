@@ -65,7 +65,7 @@ T005 supplies `check_role_diff.py` and its first caller, the native commit step 
 ## Order
 
 1. T008 binds a unit that uses a published prerequisite. It begins v1.1a and contributes 4 hours to that milestone.
-2. T010 records the findings from that work. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T014 separates the private selections. T015 identifies the original tasks and the reviews that returned work. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the other nine units of v1.1a, 24 hours in all. The complete milestone is 28 hours. Each correction has its own budget. Count each landed unit once.
+2. T010 records the findings from that work. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T014 separates the private selections. T015 identifies the original tasks and the reviews that returned work. T016 keeps the measured hours next to the task identifiers. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the other ten units of v1.1a, 25 hours in all. The units total 29 hours. Each correction has its own budget. Count each landed unit once.
 3. T004 defines the roles and creates their workspaces. T005 checks changes against that table. T006 requires both the table and T005 so it can enforce that check (v1.1b, 11 hours).
 
 ### Which checks apply to a returned unit?
@@ -83,3 +83,16 @@ The [return rule](https://github.com/dzackgarza/ai/blob/88eb2f5bd7404bb512c8779c
 | T012 | 214 | [b5c055dc](https://github.com/dzackgarza/ai/commit/b5c055dc7d5282526b5de0d81741139c476eca8a) | 244 | 260, 261 |
 | T013 | 244 | [386bdd04](https://github.com/dzackgarza/ai/commit/386bdd04db95f98b56451fc06402b00b84a132ed) | 267 | 275, 276 |
 | T014 | 267 | [c486382d](https://github.com/dzackgarza/ai/commit/c486382d0e96112f4f56bc78c1c663b7e94620c2) | 280 | 289, 292 |
+| T015 | 280 | [64e9fbd0](https://github.com/dzackgarza/ai/commit/64e9fbd0cc815df7b41b62d66e5e7f41788fea40) | 299, 616, 640 | 313, 314, 638, 639, 645, 646 |
+
+Decision 646 compares T003 with the draft at intake. The
+[parent of the task commit](https://github.com/dzackgarza/ai/blob/88eb2f5bd7404bb512c8779ce0f0d9f2d6b1a9d7/specs/050-role-workspaces-and-budgets/records/v1.1.md#L87-L109)
+already requires recovery, the four clock checks and a separate fifth check.
+`git diff 78d40a48^ 78d40a48 -- specs/050-role-workspaces-and-budgets/{records/v1.1.md,tasks.md}`
+shows one changed checkbox. Each later return has its own row above.
+
+The [structured trailers](https://github.com/dzackgarza/ai/commit/575e1f4d74aa081d0db34b393ddb4a50c3c72a69)
+later displaced the budget line. The existing landed-hours case reproduced
+decision 645 on 13a22465 with the same trailer order. T016 restores the order for both readers. T016 follows T015 in v1.1a, before T009. Keep its one-hour allowance and the [original receipt](https://github.com/dzackgarza/ai/commit/e1858024ffe2964bfaf4160ac38f341ae0d2583f) for 1.1 hours under the original label `v1.1a.1`. Count the overrun once when comparing used and planned hours.
+The original 28 hours and all the unit receipts remain identifiable.
+The original T003 assertions apply unchanged.

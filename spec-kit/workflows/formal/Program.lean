@@ -9,6 +9,7 @@ import Occurrence
 import Reap
 import Driver
 import Stage
+import Plan
 import SpeckitMain
 import Observe
 import Design
@@ -198,6 +199,7 @@ def run : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
+  | "plan" :: arguments => OpenMath.Plan.main arguments
   | "orchestrator" :: arguments => OpenMath.Returns.main arguments
   | ["investigation", "seal", run] => OpenMath.Investigation.reported "seal" (do
       OpenMath.Review.assessed run

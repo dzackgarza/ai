@@ -1157,6 +1157,9 @@ def insertion (head candidate : String) : Except String (Option String) := do
   | _, _ => throw rule
 
 def returnedUnit (head candidate : String) : IO (List (String × Json)) := do
+  if (strip head).startsWith "{" && candidate != head then
+    discard <| IO.ofExcept (OpenMath.Plan.parseText candidate)
+    return [("returned", .str (← sha256 candidate))]
   match ← IO.ofExcept (insertion head candidate) with
   | some addition => return [("returned", .str (← sha256 addition))]
   | none => return []
@@ -1412,11 +1415,38 @@ def absolute (path : String) : IO String := do
   if path.startsWith "/" then return path
   return (← IO.currentDir).toString ++ "/" ++ path
 
+private def Clock.fixedTerms (budget : Json) : List (String × Json) :=
+  (entries budget).filter fun (key, _) => key != "stopped" && key != "paused"
+
+private def leaseIdentity (binding : Json) : Json :=
+  match get binding "budget" with
+  | .obj _ => binding.setObjVal! "budget" (Json.mkObj (Clock.fixedTerms (get binding "budget")))
+  | _ => binding
+
+private def sameReturnedLease (issued observed : Json) : Bool :=
+  leaseIdentity issued == leaseIdentity observed
+
+private def leaseTrial (clock : List (String × Json)) : Json :=
+  Json.mkObj [("returned", .str "plan"), ("unit", .str "U14"), ("budget", Json.mkObj
+    ([("hours", toJson 1), ("bound_at", toJson 100), ("earlier_hours", toJson 2)] ++ clock))]
+
+#guard sameReturnedLease (leaseTrial []) (leaseTrial [("paused", toJson 10)])
+#guard sameReturnedLease (leaseTrial []) (leaseTrial [("paused", toJson 0),
+  ("stopped", Json.mkObj [("by", .str "blocked"), ("since", toJson 120)])])
+#guard !sameReturnedLease (leaseTrial []) ((leaseTrial []).setObjVal! "returned" (.str "other"))
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("hours", toJson 3)])
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("bound_at", toJson 120)])
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("earlier_hours", toJson 4)])
+#guard !sameReturnedLease (leaseTrial []) ((leaseTrial []).setObjVal! "unit" (.str "U15"))
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("trailer_required", .bool true)])
+
 def leaseCurrent (run : String) (binding : Json) : IO Bool := do
   let active ← OpenMath.Plan.queryActiveRuns ((← originSlug).getD "")
   return active.any fun row =>
     get row "run_id" == get binding "workflow_run_id" && get row "unit" == get binding "unit" &&
-    get row "feature" == get binding "feature" && get row "holder" == .str ("speckit-flow:" ++ run)
+    get row "feature" == get binding "feature" && get row "holder" == .str ("speckit-flow:" ++ run) &&
+    (!Reap.has (get row "binding") "returned" && !Reap.has binding "returned" ||
+      sameReturnedLease (get row "binding") binding)
 
 def checkUnit (run : String) (binding : Json) (listing : List String) (before : String) (change : List String)
     (afterTasks subject correction : String) : IO (Option String × List (String × List Json)) := do
@@ -1425,8 +1455,20 @@ def checkUnit (run : String) (binding : Json) (listing : List String) (before : 
   let head ← git ["show", before ++ ":" ++ path]
   if path.endsWith "/plan.json" then
     if !(← leaseCurrent run binding) then return (some "The bound lease is no longer active.", [])
-    unless afterTasks == head && (← IO.ofExcept (units head)).contains (unbound binding) do
-      throw (IO.userError s!"{subject} must preserve the committed plan and bound unit")
+    if Reap.has binding "returned" then
+      let view := parentOf path ++ "/tasks.md"
+      unless (← git ["rev-parse", before]) == text (get binding "base_sha") &&
+          get binding "returned" == .str (← sha256 afterTasks) &&
+          (← IO.ofExcept (units afterTasks)).contains (unbound binding) &&
+          listing.contains view && (before != "HEAD" || listing.contains path) do
+        throw (IO.userError s!"{subject} must deliver the exact leased return and its generated view")
+      let rendered ← IO.Process.run { cmd := "speckit", args := #["render", "tasks", path] }
+      let revision := if before == "HEAD" then "" else change.getLast?.getD ""
+      unless (← git ["show", revision ++ ":" ++ view]) == strip (tick rendered bound "x") do
+        throw (IO.userError s!"Generate {view} from the leased plan and mark only the returned tasks complete")
+    else
+      unless afterTasks == head && (← IO.ofExcept (units head)).contains (unbound binding) do
+        throw (IO.userError s!"{subject} must preserve the committed plan and bound unit")
   else
     let expected := tick afterTasks bound " "
     let returned ← returnedUnit head expected
@@ -1438,7 +1480,9 @@ def checkUnit (run : String) (binding : Json) (listing : List String) (before : 
     if !(rows (get graph "ready")).contains (unbound binding) then
       let waiting := " ".intercalate (Reap.names (get graph "waiting"))
       return (some s!"{path} {quoted bound} is no longer ready. {waiting}", [])
-  if listing.any fun name => planPath name && name != path then
+  let ownView := if path.endsWith "/plan.json" && Reap.has binding "returned" then parentOf path ++ "/tasks.md" else path
+  if listing.any fun name => (planPath name && name != ownView) ||
+      (name.startsWith "specs/" && name.endsWith "/plan.json" && name != path) then
     throw (IO.userError s!"The unit can change only its own task list {path}.")
   let changed := outputLines (← git (["diff"] ++ change ++ ["--name-only", "--no-renames"]))
   for name in listing do
@@ -1574,7 +1618,7 @@ def lastActivity (run : String) (bound : Int) : IO Int := do
   return last
 
 def Clock.save (path : System.FilePath) (binding : Json) (c : Clock) : IO Unit := do
-  let other := (entries (get binding "budget")).filter fun (key, _) => key != "stopped" && key != "paused"
+  let other := Clock.fixedTerms (get binding "budget")
   let pause := match c.stopped with
     | none => []
     | some (since, reason) => [("stopped", Json.mkObj [("since", .num ⟨since, 3⟩), ("by", .str reason)])]
@@ -1709,8 +1753,8 @@ def commitUnit (run step : String) (binding : Json) (staged : Staged)
   let message := strip (← IO.FS.readFile (runs / run / "commit-message.txt"))
   let bound := ", ".intercalate (Reap.names (get binding "tasks"))
   let trailers := ["Spec-Kit-Run: " ++ run, "Spec-Kit-Step: " ++ step, "Spec-Kit-Tasks: " ++ bound]
-    ++ ["Spec-Kit-Feature: " ++ text (get binding "feature"), "Spec-Kit-Unit: " ++ text (get binding "unit")]
     ++ (budgetTrailer (get binding "budget") (← Reap.clock)).toList
+    ++ ["Spec-Kit-Feature: " ++ text (get binding "feature"), "Spec-Kit-Unit: " ++ text (get binding "unit")]
     ++ (if staged.undeclared.isEmpty then [] else ["Spec-Kit-Undeclared: " ++ ", ".intercalate staged.undeclared])
   let result ← commitPaths (message ++ "\n\n" ++ "\n".intercalate trailers ++ "\n")
     (staged.paths ++ (← publishTiming extra)) none extra
@@ -2070,7 +2114,7 @@ def stageUnit (run message : String) (supplied : List String) : IO Unit := do
       pure (some ((Reap.names stated).map fun path => normal (root ++ "/" ++ path)))
   for name in paths do
     let parts := name.splitOn "/"
-    if name.startsWith "/" || parts.contains ".." || parts.contains ".git" || name.contains '\n' || normal name == tasks
+    if name.startsWith "/" || parts.contains ".." || parts.contains ".git" || name.contains '\n' || (normal name == tasks && !(tasks.endsWith "/plan.json" && Reap.has binding "returned"))
         || (← System.FilePath.isDir name) then
       throw (IO.userError s!"Specify an individual repository-relative changed file: {name}")
     if let some allowed := roots then
@@ -2080,7 +2124,8 @@ def stageUnit (run message : String) (supplied : List String) : IO Unit := do
   let content ← IO.FS.readFile tasks
   let bound := Reap.names (get binding "tasks")
   if tasks.endsWith "/plan.json" then
-    unless strip content == (← git ["show", "HEAD:" ++ tasks]) do
+    let head ← git ["show", "HEAD:" ++ tasks]
+    unless (← returnedUnit head (strip content)).lookup "returned" == (binding.getObjVal? "returned").toOption do
       throw (IO.userError s!"The bound plan changed: {tasks}")
   else
     let original := tick content bound " "
@@ -2125,7 +2170,16 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let plan ← IO.ofExcept (units content)
   if previous.isSome && supplied.any (fun value => normal value != feature) then
     throw (IO.userError s!"Run {run} is bound to {feature}, not to {supplied.getD ""}.")
-  let seen ← match previous with
+  let expired ← match previous with
+    | some record => do
+      if status != "failed" || gateOf state != .commit || !Reap.has record "returned" ||
+          !Reap.has record "workflow_run_id" || supplied.isSome || suppliedTasks.isSome ||
+          get record "base_sha" != .str (← git ["rev-parse", "HEAD"]) ||
+          get record "returned" != .str (← sha256 content) || (← leaseCurrent run record) then
+        pure none
+      else pure (some record)
+    | none => pure none
+  let seen ← match (if expired.isSome then none else previous) with
     | some record => do
       let held ← observeHeld run state record (← destination).isNone (← observeFree run state).life
       pure { held with reason := s!"A binding is open in {file}. {held.reason}" }
@@ -2135,14 +2189,16 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     discard <| permit run { seen with life := { seen.life with held := none, rest }, reason } .bind
   let base ← git ["rev-parse", "HEAD"]
   let committed ← git ["show", base ++ ":" ++ path]
-  if path.endsWith "/plan.json" && committed != content then
-    throw (IO.userError s!"Commit {path} before binding")
+  let proposal := path.endsWith "/plan.json" && committed != content
+  let atExecute := status == "paused" && (step.splitOn ":").contains "execute"
+  if proposal && (recover || (!atExecute && expired.isNone) || !(← reviewReturned run state)) then
+    throw (IO.userError s!"Commit {path} before binding unless the latest contribution review returned work")
   let pending ← pendingIds path committed
-  let returned ← if path.endsWith "/plan.json" then pure [] else returnedUnit committed content
+  let returned ← returnedUnit committed content
   let existing ← IO.ofExcept (units committed)
   let inserted := plan.find? fun unit => !existing.contains unit
-  let graph ← taskGraph run path base (if returned.isEmpty then none else some content)
-  if (rows (get graph "ready")).isEmpty then
+  let graph ← taskGraph run path base (if returned.isEmpty || proposal then none else some content)
+  if !proposal && (rows (get graph "ready")).isEmpty then
     let waiting := "\n".intercalate (Reap.names (get graph "waiting"))
     if waiting.isEmpty then unready .done s!"{path} has no unfinished unit."
     else unready .waiting waiting
@@ -2150,10 +2206,12 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let scope := if stated.isEmpty then (exactScope claim.identity).getD "" else stated
   let derived := if scope.isEmpty then commissioned else []
   let offered := rows (get graph "ready")
-  let first := offered.take 1
+  let first := if proposal then inserted.toList else offered.take 1
   let reviewed ← if derived.isEmpty || returned.isEmpty then pure false else reviewReturned run state
   let back := (!scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") pending)
     || (reviewed && !overlap derived pending)
+  if proposal && (!back || inserted.isNone) then
+    throw (IO.userError "Finish the assigned tasks before binding one returned unit")
   let within := if scope.isEmpty then derived else scope.splitOn ","
   let ready := if back then first.filter fun unit => some unit == inserted
     else if within.isEmpty then first
@@ -2189,11 +2247,19 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let featureSlug := (feature.splitOn "/").getLastD feature
   let slug := (← originSlug).getD ""
   let native := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
+  let native ← match expired with
+    | some record => do
+      let candidate := (native.setObjVal! "budget" (get record "budget")).setObjVal!
+        "workflow_run_id" (get record "workflow_run_id")
+      unless proposal && candidate == record do
+        throw (IO.userError "The returned task no longer matches its expired assignment.")
+      pure record
+    | none => pure native
   let wfRunField ← do
     match ← planJsonAt base feature with
     | none => pure []
     | some raw =>
-      let p ← IO.ofExcept (OpenMath.Plan.parseText raw)
+      let p ← IO.ofExcept (OpenMath.Plan.parseText (if proposal then content else raw))
       let some unitId := OpenMath.Plan.unitIdForTasks p tasks
         | throw (IO.userError s!"No committed unit matches {tasks} in {feature}")
       let some rid ← OpenMath.Plan.bindUnitInStore slug featureSlug unitId ("speckit-flow:" ++ run) (some native)
@@ -2219,16 +2285,35 @@ def pushedTogether (run : String) (state : Json) (unit : String) : IO (List Stri
     return (commits, patterns)
   | _, _ => return ([unit], [])
 
-def heldMilestone (run : String) (state : Json) (head remote : String) : IO (Option Json) := do
+def heldCommits (before revision : String) : IO (List (String × String)) := do
+  let log ← git ["log", "--format=%H%x09%(trailers:key=Spec-Kit-Run,valueonly)", before ++ ".." ++ revision]
+  let mut found := []
+  for line in outputLines log do
+    let [commit, owner] := line.splitOn "\t" | continue
+    if currentRun owner && (← isFile (unpublishedRecord owner)) then
+      found := (commit, owner) :: found
+  return found.reverse
+
+def pendingForRun (run : String) (state : Json) (revision : String) : IO (Option Json) := do
   let landed ← landedUnits run
   let claim ← runContext run state
   match landed.getLast?, claim.feature with
   | some last, some feature =>
     let path ← featurePlan feature
-    let revision := if head != remote && (← ancestor head remote) then remote else head
     let content ← git ["show", revision ++ ":" ++ path]
     IO.ofExcept (pendingMilestone content (← pendingIds path content) last)
   | _, _ => return none
+
+def heldMilestone (run : String) (state : Json) (head remote : String) : IO (Option Json) := do
+  let revision := if head != remote && (← ancestor head remote) then remote else head
+  if let some held ← pendingForRun run state revision then return some held
+  if revision == remote then return none
+  for (commit, owner) in ← heldCommits remote head do
+    if owner == run then continue
+    let some last := (← landedUnits owner).getLast? | continue
+    if get last "sha" != .str commit then continue
+    if let some held ← pendingForRun owner (← stateOf owner) head then return some held
+  return none
 
 structure Pushing where
   life : Publish.State
@@ -2366,7 +2451,7 @@ def performMove (run step : String) (seen : Pushing) (extra : Array (String × O
       | .ok _ => ("kept_at", Json.str s!"{Owners.waiting run} on the push remote, commit {seen.head}")
       | .error reason => ("only_in_this_checkout", Json.str (s!"Commit {seen.head} is on no remote, so removing this "
           ++ s!"checkout loses finished work: {reason}"))
-    let held := seen.held.mergeObj (Json.mkObj [("on_main", .bool false), place])
+    let held := seen.held.mergeObj (Json.mkObj [("on_main", .bool false), ("kept_commit", .str seen.head), place])
     IO.FS.writeFile (unpublishedRecord run) (dumps held ++ "\n")
     if (step.splitOn ":").contains "git-push-audit-contribution" then
       let pending := ", ".intercalate (Reap.names (get held "waits_for_units"))
@@ -2545,15 +2630,13 @@ def publishedPlanning (operation run : String) : IO (Option String) := do
     throw (IO.userError s!"The planning commit {revision} of this run is not on {remote} main. {route}")
   return some revision
 
-/-- A milestone can include units landed by earlier runs. Retire a hold only
-when its run and latest ledger entry both match a commit verified on main. -/
 def releasePublishedHolds (url run before revision : String) : IO Unit := do
-  let published ← git ["log", "--format=%H%x09%(trailers:key=Spec-Kit-Run,valueonly)", before ++ ".." ++ revision]
-  for line in outputLines published do
-    let [commit, owner] := line.splitOn "\t" | continue
-    if owner == run || !currentRun owner || !(← isFile (unpublishedRecord owner)) then continue
-    let some last := (← landedUnits owner).getLast? | continue
-    if get last "sha" != .str commit then continue
+  for (commit, owner) in ← heldCommits before revision do
+    if owner == run || !(← isFile (unpublishedRecord owner)) then continue
+    let record ← IO.ofExcept (Json.parse (← IO.FS.readFile (unpublishedRecord owner)))
+    let latest := (← landedUnits owner).getLast?.getD .null
+    let kept := (record.getObjVal? "kept_commit").toOption.getD (get latest "sha")
+    if kept != .str commit then continue
     removeIfPresent (unpublishedRecord owner)
     Owners.unstore url owner
 

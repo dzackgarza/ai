@@ -1,0 +1,9 @@
+[Unit]
+Description=Index the decisions of the clerk's register in the workflow store
+# One filed entry changes the directory several times; a start limit would stop the watch.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/dzack/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/dzack/.local/bin/speckit register-sync

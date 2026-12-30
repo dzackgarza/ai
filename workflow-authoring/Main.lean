@@ -61,7 +61,10 @@ def exportOne (b : Binding) (dir : System.FilePath) (seconds : Nat) : IO Unit :=
   let w := b.workflow
   let vs ← verdicts w seconds
   let [never] ← within seconds [fun _ => w.never.map (shown w)] | unreachable!
-  let [runs] ← within seconds [fun _ => runsJson w vs] | unreachable!
+  let [runs] ← within seconds [fun _ => runsJson b vs] | unreachable!
+  let names := SpecKit.inputNames b
+  if let some n := names.find? fun n => names.count n > 1 then
+    throw <| IO.userError s!"{w.name}: two inputs of the Spec Kit file have the name '{n}'"
   let out := dir / w.name
   IO.FS.createDirAll (out / "tla")
   IO.FS.writeFile (out / "report.txt") (report w vs ++ "\n" ++ assumptions ++ "\n")

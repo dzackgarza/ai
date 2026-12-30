@@ -1644,6 +1644,62 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertFalse(state["unpublished_unit"]["on_main"])
         self.assertIn(head, state["unpublished_unit"]["kept_at"])
 
+    def test_planning_checkpoint_preserves_a_held_milestone(self):
+        feature = "specs/003-preparation"
+        planning_feature = "specs/001-fixture"
+        self.specify(planning_feature)
+        path = self.workspace / feature / "tasks.md"
+        path.write_text(with_milestone(path.read_text()))
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan two units with a second feature checkpoint between them")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        bare = ("--git-dir", str(self.hosted), "rev-parse")
+        first = self.native_run(feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001")
+        result, unit = self.flow("bind", first.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T001"])
+        before = self.git(*bare, "main")
+        self.land(first, feature, "T001", "executed")
+        held = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git(*bare, "main"), before)
+
+        planner = self.native_run(
+            planning_feature, work_unit=f"{planning_feature}:T001", feature_directory=planning_feature, task_ids="T001",
+            revise_spec_result="", specification_review_result="",
+        )
+        _, state = self.flow("next", planner.name)
+        self.assertIn("revise-spec", state["gate"]["step_id"].split(":"))
+        spec = f"{planning_feature}/spec.md"
+        (self.workspace / spec).write_text("# How to check the fixture file\n")
+        self.git("add", spec)
+        (planner / "commit-message.txt").write_text("Specify the fixture check\n")
+        (planner / "commit-paths.txt").write_text(spec + "\n")
+        result, state = self.flow("advance", planner.name, state["occurrence_id"], "revised")
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        candidate = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git("rev-parse", "HEAD^"), held)
+        self.assertEqual(self.git(*bare, "main"), before)
+        self.assertEqual(self.git(*bare, "refs/heads/held-units/" + first.name), held)
+        self.assertEqual(self.git(*bare, "refs/heads/held-units/" + planner.name), candidate)
+        self.assertFalse(state["unpublished_unit"]["on_main"])
+        self.assertEqual(state["unpublished_unit"]["waits_for_units"], ["2"])
+        second = self.native_run(feature, work_unit=f"{feature}:T002", feature_directory=feature, task_ids="T002")
+        result, unit = self.flow("bind", second.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T002"])
+        self.land(second, feature, "T002", "executed")
+        self.assertEqual(self.git(*bare, "main"), self.git("rev-parse", "HEAD"))
+        self.assertEqual(self.git("rev-parse", "HEAD^"), candidate)
+        for run in (first, planner):
+            self.assertFalse((run / "unpublished-unit.json").exists())
+            self.assertEqual(
+                self.git("--git-dir", str(self.hosted), "for-each-ref", "--format=%(objectname)",
+                         "refs/heads/held-units/" + run.name),
+                "",
+            )
+
     def test_assignment_continues_a_held_milestone(self):
         self.github_fixture("assignment-waiting-feature")
         feature = "specs/003-preparation"

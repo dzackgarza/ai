@@ -2,6 +2,7 @@ import Contract
 import Orchestrator
 import Forms
 import Tasks
+import Plan
 
 /-! The register of requests, reviews and assignments. The clerk is a user of its own on the review host. It alone
 holds the signing key and writes the register. Every other user hands in a form through the clerk's
@@ -555,9 +556,16 @@ def review (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   demand (((reviewsOf register asked).map (get · "reviewer")).all (apart reviewer))
     s!"{model} worked while another reviewer worked on request {(get form "request").compress}. Reviews follow one another."
   let (answer, outcome, remaining) ← answered desk register asked (get form "answer")
-  append desk register [("form", .str "review"), ("request", get form "request"), ("reviewer", reviewer),
-    ("answer", answer), ("outcome", .str (if outcome == .aligned then "aligned" else "adverse")),
+  let outcomeStr := if outcome == .aligned then "aligned" else "adverse"
+  let entryNum ← append desk register [("form", .str "review"), ("request", get form "request"), ("reviewer", reviewer),
+    ("answer", answer), ("outcome", .str outcomeStr),
     ("unverified", .arr remaining.toArray)]
+  let subj := get asked "subject"
+  let commits := (rows (get (get asked "facts") "commits")).map text
+  for run in rows (get subj "runs") do
+    OpenMath.Plan.syncVerdict (text (get subj "repository")) (text run) (text (get subj "revision"))
+      model outcomeStr s!"clerk:entry:{entryNum}" commits
+  return entryNum
 
 /-- The text that the assignment names as its authority, as GitHub has it. -/
 def authorityOf (desk : Desk) (repository role locator : String) : IO (String × Json) := do
@@ -600,10 +608,21 @@ def assignment (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
       s!"{field "authority"} does not name the plan revision {plan}. Publish the acceptance of this revision there first."
     let git ← mirror desk.home desk.source (field "repository")
     fetched git (field "repository") plan
-    let listing ← done "git" (git ++ ["show", s!"{plan}:{field "feature"}/tasks.md"])
-    let boxes ← IO.ofExcept ((Tasks.boxes listing).mapError IO.userError)
-    let closed := tasks.filter fun task => boxes.lookup task != some false
-    demand closed.isEmpty s!"{", ".intercalate closed} is not an open task of {field "feature"}/tasks.md at {plan}."
+    let featureSlug := ((field "feature").splitOn "/").getLastD (field "feature")
+    let (planCode, planStdout, _) ← ran "git" (git ++ ["show", s!"{plan}:{field "feature"}/plan.json"])
+    if planCode == 0 then
+      let parsedPlan ← IO.ofExcept ((OpenMath.Plan.parseText planStdout).mapError IO.userError)
+      let knownIds := parsedPlan.tasks.map (·.id)
+      let missing := tasks.filter fun task => !knownIds.contains task
+      demand missing.isEmpty s!"{", ".intercalate missing} is not a task of {field "feature"}/plan.json at {plan}."
+      if let some states ← OpenMath.Plan.queryTaskStates (field "repository") featureSlug then
+        let closed := tasks.filter fun task => states.lookup task == some true
+        demand closed.isEmpty s!"{", ".intercalate closed} is already completed in workflow.task_states."
+    else
+      let listing ← done "git" (git ++ ["show", s!"{plan}:{field "feature"}/tasks.md"])
+      let boxes ← IO.ofExcept ((Tasks.boxes listing).mapError IO.userError)
+      let closed := tasks.filter fun task => boxes.lookup task != some false
+      demand closed.isEmpty s!"{", ".intercalate closed} is not an open task of {field "feature"}/tasks.md at {plan}."
   append desk register [("form", .str "assignment"), ("binding", binding),
     ("accepted", author.mergeObj (Json.mkObj [("digest", .str (← sha256 body))]))]
 

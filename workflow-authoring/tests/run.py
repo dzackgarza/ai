@@ -6,6 +6,7 @@ usage: run.py [TLA2TOOLS_JAR]      needs `lake` and `specify` on the PATH; witho
 Lean:      a wrong text gets its message (language.lean), and each report is the one worked out by hand (expected.txt).
 Spec Kit:  each export runs in the real engine as the workflow does, and a damaged export is caught. Texts reach a
            program and an agent unchanged, an undeclared answer ends the run, and a paused run can be resumed.
+In use:    the export of writing and the file that is in use do the same, and a difference is caught.
 README:    its example is audited, exported and run as it is written there.
 TLC:       each verdict is confirmed, and a damaged module is caught.
 """
@@ -61,20 +62,20 @@ def lean(out):
 # Each damage leaves a file that Spec Kit runs without a complaint. (what, export, [(text, instead), ...])
 DAMAGES = [
     ("two results are swapped in the condition of a loop", "design_review",
-     [("condition: \"{{ not (steps.s1_review.output.choice == 'approve') }}\"\n    steps:",
-       "condition: \"{{ not (steps.s1_review.output.choice == 'reject') }}\"\n    steps:")]),
+     [("condition: \"{{ not (steps.review.output.choice == 'approve') }}\"\n    steps:",
+       "condition: \"{{ not (steps.review.output.choice == 'reject') }}\"\n    steps:")]),
     ("two results are swapped in the condition of a branch", "early_end",
-     [("s1_review.output.choice == 'hopeless'", "s1_review.output.choice == 'fine'")]),
+     [("review.output.choice == 'hopeless'", "review.output.choice == 'fine'")]),
     ("the maximum of a loop is dropped", "design_review", [("    max_iterations: 3\n", "")]),
     ("the maximum of a loop is changed", "design_review", [("max_iterations: 3", "max_iterations: 4")]),
     ("one \"and\" becomes \"or\"", "panel", [("== 'pass') and (", "== 'pass') or (")]),
-    ("a condition reads another step", "panel_or", [("steps.s1_sec.output", "steps.s2_sp.output")]),
-    ("nothing guards the steps after an early finish", "panel_or", [("s4_finish.output.exit_code == 0", "s4_finish.output.exit_code == 7")]),
+    ("a condition reads another step", "panel_or", [("steps.sec.output", "steps.sp.output")]),
+    ("nothing guards the steps after an early finish", "panel_or", [("steps.finish.output.exit_code == 0", "steps.finish.output.exit_code == 7")]),
     ("two steps change places", "panel",
-     [("- id: \"s1_sec\"", "- id: \"?\""), ("- id: \"s2_sp\"", "- id: \"s1_sec\""), ("- id: \"?\"", "- id: \"s2_sp\"")]),
+     [("- id: \"sec\"", "- id: \"?\""), ("- id: \"sp\"", "- id: \"sec\""), ("- id: \"?\"", "- id: \"sp\"")]),
     ("giving up no longer ends the run", "early_end", [("echo gave up; exit 1", "echo gave up")]),
     ("the second item of a list is always there", "tasks",
-     [("s5_task_2_is_there_one.output.choice == 'yes'", "s5_task_2_is_there_one.output.choice != 'maybe'")]),
+     [("task-2-is-there-one.output.choice == 'yes'", "task-2-is-there-one.output.choice != 'maybe'")]),
 ]
 MODULE_DAMAGES = [
     ("a rejection is written down as an acceptance", "design_review", "accepts |-> {\"approve\"}", "accepts |-> {\"reject\"}"),
@@ -101,6 +102,21 @@ def spec_kit(exports, folder):
         copy = damaged(next(e for e in exports if e.name == name), "workflow.yml", changes, folder / str(i))
         code, text = call(sys.executable, "check/spec_kit.py", copy)
         result(f"caught: {what}", code == 1 and text.startswith("DIFFERS"), text)
+
+
+def in_use(exports, folder):
+    """The workflow for prose, and the file from which it was taken."""
+    export, file = next(e for e in exports if e.name == "writing"), ROOT.parent / "spec-kit" / "workflows" / "writing.yml"
+    code, text = call(sys.executable, "check/in_use.py", export, file)
+    result("the export of writing does what the file in use does", code == 0, text)
+    folder.mkdir()
+    old, new = "SPECKIT_GIT_STEP: git-push-write", "SPECKIT_GIT_STEP: git-commit-write"
+    text = file.read_text()
+    if old not in text:
+        raise SystemExit(f"{file.name} no longer contains {old!r}: adapt the damage")
+    (folder / "writing.yml").write_text(text.replace(old, new))
+    code, text = call(sys.executable, "check/in_use.py", export, folder / "writing.yml")
+    result("caught: a program is told another step", code == 1 and "calls:" in text, text)
 
 
 # Written by hand from tests/cases.lean: what the two agents of mixed_team are called with.
@@ -139,15 +155,45 @@ def engine(exports, folder):
     calls = [json.loads(l) for l in (folder / "log").read_text().splitlines()]
     result("texts reach the agents unchanged", calls == CALLS, json.dumps(calls, indent=1))
     steps = state("one")["step_results"]
-    result("a program is run as it is written", steps["s1_tests"]["output"]["data"] == {"answer": "pass"}, text)
-    digest = steps["s1_tests__digest"]["output"]["stdout"]
+    result("a program is run as it is written", steps["tests"]["output"]["data"] == {"answer": "pass"}, text)
+    digest = steps["tests__digest"]["output"]["stdout"]
     result("the digest is that of the file", digest.startswith(hashlib.sha256(b"a report\n").hexdigest()), digest)
-    _, text = call("specify", "workflow", "resume", "one", "--input", "s5_ask=later", cwd=project, env=env)
+    _, text = call("specify", "workflow", "resume", "one", "--input", "ask_result=later", cwd=project, env=env)
     result("a paused run goes on with the answer", state("one")["status"] == "completed", text)
     _, text = call("specify", "workflow", "run", export, cwd=project,
                    env=env | {"SAYS": "perhaps", "SPECKIT_WORKFLOW_RUN_ID": "two"})
     result("an answer that is not declared ends the run as failed",
            state("two")["status"] == "failed" and "none of the declared results" in json.dumps(state("two")), text)
+
+
+def bindings(exports, folder):
+    """What the binding of failed_change adds, in the engine. The agent says that it did not finish."""
+    export = next(e for e in exports if e.name == "failed_change") / "workflow.yml"
+    (folder / "bin").mkdir(parents=True)
+    (folder / "bin" / "claude").write_text(AGENT)
+    (folder / "bin" / "claude").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SPECKIT_")}
+    env |= {"PATH": f"{folder / 'bin'}{os.pathsep}{env['PATH']}", "LOG": str(folder / "log"), "SAYS": "not_done",
+            "SPECKIT_WORKFLOW_RUN_ID": "one"}
+    (folder / ".specify").mkdir()
+    state = lambda: json.loads((folder / ".specify" / "workflows" / "runs" / "one" / "state.json").read_text())
+    answer = lambda given: call("specify", "workflow", "resume", "one", "--input", given, cwd=folder, env=env)
+    _, text = call("specify", "workflow", "run", export, "--input", "request=a $HOME 'request'", "--input", "topic=x",
+                   cwd=folder, env=env)
+    steps = state()["step_results"]
+    result("a step has a program of its own, and its output is kept",
+           steps["draft"]["output"]["data"] == {"made": "draft", "in": "one"}, text)
+    result("a document that is an input is read as it was given",
+           steps["request-is-given"]["output"]["stdout"].strip() == "a $HOME 'request'"
+           and "request: a $HOME 'request'\n" in steps["review"]["output"]["message"], text)
+    _, text = answer("review_result=reject")
+    result("`reject` keeps the question open", state()["status"] == "paused" and state()["current_step_id"] == "review", text)
+    _, text = answer("review_result=refuse")
+    result("an attempt that did not succeed is an answer", state()["step_results"]["amend"]["output"]["data"]
+           == {"answer": "not_done"} and state()["current_step_id"] == "ship", text)
+    _, text = answer("ship_result=late")
+    result("giving up says why", state()["status"] == "failed" and state()["step_results"]["not-sent"]["output"]["stderr"]
+           == "It is 'lost' or \"late\", {{ inputs.name }} $HOME\n", text + json.dumps(state()["step_results"].get("not-sent")))
 
 
 def readme(folder):
@@ -179,7 +225,9 @@ def main():
         folder = pathlib.Path(folder)
         exports = lean(folder / "exports")
         spec_kit(exports, folder / "damaged")
+        in_use(exports, folder / "in_use")
         engine(exports, folder / "engine")
+        bindings(exports, folder / "bindings")
         readme(folder / "readme")
         if JAR:
             tlc(exports, folder / "modules")

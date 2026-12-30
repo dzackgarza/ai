@@ -78,8 +78,8 @@ def module (w : Workflow) (es : List Entry) : Except String String := do
   let (first, t) := (prog w 0 w.prog).run {}
   let step s :=
     let a := D.act s
-    let yes := (a.results.filter (·.2 == .accepts)).map (str ·.1)
-    s!"  {w.stepId s} |-> [kind |-> {str a.kind.word}, role |-> {str ((a.role.map w.roleId).getD "none")}, doc |-> {str ((a.doc.map w.docId).getD "none")}, results |-> {tuple ((w.resultWords s).map str)}, accepts |-> {set yes}]"
+    let of (m : Meaning) := set ((a.results.filter (·.2 == m)).map (str ·.1))
+    s!"  {w.stepId s} |-> [kind |-> {str a.kind.word}, role |-> {str ((a.role.map w.roleId).getD "none")}, doc |-> {str ((a.doc.map w.docId).getD "none")}, results |-> {tuple ((w.resultWords s).map str)}, accepts |-> {of .accepts}, rejects |-> {of .rejects}, fails |-> {of .failed}]"
   let asks ← es.mapM fun e => do
     let says ← (e.says w).mapM (formula w)
     let applies ← (e.applies w).mapM fun φ => return s!"Not({← formula w φ})"
