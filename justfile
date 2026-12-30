@@ -1119,7 +1119,7 @@ check-orchestrator-model:
 
 [private]
 _prepare-test:
-    @test -x .venv/bin/python || uv venv --python 3.14 .venv
+    @test -x .venv/bin/python || uv venv --clear --python 3.14 .venv
     @uv pip install --python .venv/bin/python pytest pyyaml graphql-core==3.2.6 "pydantic>=2" tomlkit ./spec-kit/structured
     @cd spec-kit/workflows/formal && lake build --quiet flow flow-fixture
 
