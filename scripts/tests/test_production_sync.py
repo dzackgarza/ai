@@ -75,6 +75,16 @@ class ProductionSyncTest(unittest.TestCase):
         self.assertEqual(source.read_text(), "local")
         self.assertEqual(self.builds(), 1)
 
+    def test_offline_recovery_still_reports_the_fetch_failure(self):
+        self.publish("current")
+        self.assertEqual(self.sync().returncode, 0)
+        self.origin.rename(self.origin.with_name("offline"))
+        self.flow.write_text("expired")
+        result = self.sync()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fetch failed", result.stderr)
+        self.assertEqual(self.flow.read_text(), "current")
+
     def test_sync_applies_the_published_cli_pin_once(self):
         pin = "a" * 40
         (self.origin / "justfile").write_text(f'specify_cli_release := "{pin}"\n')
@@ -119,6 +129,19 @@ chmod +x "$HOME/.local/bin/speckit"
             result = self.sync()
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.home / "installs").read_text().splitlines(), ["install", "install"])
+
+    def test_replacing_an_executable_does_not_leave_a_stale_install(self):
+        self.publish("current")
+        self.assertEqual(self.sync().returncode, 0)
+        for name in ("flow", "flow-fixture"):
+            binary = self.flow.with_name(name)
+            original = binary.stat()
+            binary.write_text("expired")
+            os.utime(binary, ns=(original.st_atime_ns, original.st_mtime_ns))
+            result = self.sync()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(binary.read_text(), "current")
+        self.assertEqual(self.builds(), 1)
 
     def test_a_failed_build_runs_again_and_a_current_one_does_not(self):
         self.publish("first")
