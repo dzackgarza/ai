@@ -15,6 +15,22 @@ assignment handoffs own the substantive requirements and evidence. The
 `audit-contribution` gate of `owner-sdd` and the `independent-review` gate of
 the prose workflows instruct the coordinating agent to obtain independent review.
 
+### Search before proving
+
+Large Lean formalizations are published every few weeks, by companies and by individuals, and most of them are outside Mathlib. A plan written before such a release asks an agent to prove again what can be required or ported, and the agent that executes one task has no reason to notice. The plan therefore records, for every open task of a unit that writes a `.lean` file, what was searched and what was found, in the top-level field `formalization_search` ([schema](../schemas/plan.v1.schema.json)). `speckit validate` and `speckit bind` refuse an open task that no record names, and `speckit ready` leaves its unit out. `speckit ready` and the next-work view show the record to the agent that takes the task. Completed tasks and older revisions of a plan need no record.
+
+`sources` lists each repository once, with the revision that was read, its licence and Lean version, how it can be used (`mathlib`, `require` as a package, or `port` with citation) and whether it was built with the plan's Mathlib. Use `unknown` for a build that was not run. Each entry of `records` names its tasks, the date, the sources, the queries and one result:
+
+| Result | Meaning |
+| --- | --- |
+| `found` | A match states the result. The task becomes: use or port it. |
+| `partial` | A match states a part or a special case. The note says what remains to be proved. |
+| `none` | The searched sources do not state it. The date and the revisions tell a later reader which releases are not covered. |
+| `recorded` | The repository already names the existing result in another file, such as a corpus mapping. The note says where. |
+| `internal` | No published result can answer the task, for example because it states how this project names its objects. The note says why. |
+
+A matching name, tag or title establishes nothing, because two libraries often use one name for different definitions. Open the declaration and compare its hypotheses, its generality and its definitions with the task, check that its proof is free of `sorry` and added axioms, and write the differences into the match. `found` and `partial` mean that this was done. A search by words misses a result that is stated under another name, so search again by the names of the notions before a long proof.
+
 ## Mandatory scope and initialization
 
 Use the [assignment policy](../../docs/operating-constraints.md#task-routing)

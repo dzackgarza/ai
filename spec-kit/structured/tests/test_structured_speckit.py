@@ -105,6 +105,7 @@ from pathlib import Path
 
 import pytest
 
+from speckit_structured.cli import main
 from speckit_structured.convert import convert_itree_tasks_md
 from speckit_structured.plan import (
     PlanCycleError,
@@ -527,3 +528,65 @@ Budget: 1h
     assert [t["id"] for t in plan_p["tasks"]] == ["T001", "T002"]
     assert states_p["T001"]["status"] == "completed"
     assert states_p["T002"]["status"] == "open"
+
+
+SOURCE = {"id": "tauceti", "repository": "TauCetiProject/TauCeti", "revision": "454fb9b", "license": "Apache-2.0",
+          "toolchain": "Lean 4.38.0-rc2", "use": "require", "compiles": "unknown"}
+PARTIAL = {"tasks": ["T001"], "searched_on": "2026-12-30", "sources": ["tauceti"], "queries": ["root lattice"],
+           "result": "partial", "note": "the converse",
+           "matches": [{"source": "tauceti", "path": "TauCeti/Root.lean", "declaration": "isRootLattice"}]}
+INTERNAL = {"tasks": ["T002"], "searched_on": "2026-12-30", "sources": [], "queries": [], "result": "internal",
+            "matches": [], "note": "names this project's own registry entry"}
+
+
+def _lean_plan(*records: dict) -> dict:
+    _, plan = _two_feature_plans()
+    plan["units"][0]["paths"] = ["Lattices/Root.lean"]
+    plan["units"][1]["paths"] = ["Lattices/Registry.lean"]
+    plan["tasks"][1]["prerequisites"] = ["T001"]
+    if records:
+        plan["formalization_search"] = {"sources": [SOURCE], "records": list(records)}
+    return plan
+
+
+def test_lean_unit_without_a_recorded_search_cannot_be_bound(tmp_path: Path, empty_history) -> None:
+    store = SqliteWorkflowStore(tmp_path / "workflow.db")
+    repo, feature = "dzackgarza/coordinator", "010-shared-memory-database"
+    store.load_plan(repo, "aaaa111", parse_plan_json(json.dumps(_lean_plan())))
+    assert store.ready_units(repo=repo) == []
+    with pytest.raises(UnitNotReadyError, match="no recorded search for existing formalizations for T001"):
+        store.bind_unit(repo, feature, "U01", holder="agent-a")
+
+    store.load_plan(repo, "bbbb222", parse_plan_json(json.dumps(_lean_plan(PARTIAL))))
+    (ready,) = store.ready_units(repo=repo)
+    (record,) = ready["formalization_search"]
+    assert (record["result"], record["note"], record["matches"][0]["source"]) == ("partial", "the converse", SOURCE)
+    store.bind_unit(repo, feature, "U01", holder="agent-a")
+
+
+def test_validate_refuses_an_open_lean_task_without_a_recorded_search(tmp_path: Path, capsys) -> None:
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(_lean_plan(PARTIAL)))
+    with pytest.raises(SystemExit, match="for T002"):
+        main(["validate", str(path)])
+    path.write_text(json.dumps(_lean_plan(PARTIAL, INTERNAL)))
+    assert main(["validate", str(path)]) == 0
+    capsys.readouterr()
+    plan = parse_plan_json(path.read_text())
+    assert parse_plan_json(json.dumps(plan.to_dict())) == plan
+
+
+@pytest.mark.parametrize(("record", "message"), [
+    ({**PARTIAL, "matches": []}, "matches are listed"),
+    ({**PARTIAL, "note": ""}, "what remains"),
+    ({**PARTIAL, "queries": []}, "the queries"),
+    ({**PARTIAL, "sources": ["stacks"]}, "unknown source stacks"),
+    ({**PARTIAL, "searched_on": "last week"}, "ISO date"),
+    ({**PARTIAL, "tasks": ["T009"]}, "unknown task T009"),
+    ({**INTERNAL, "tasks": ["T001"], "note": ""}, "why no published result"),
+    ({**INTERNAL, "tasks": ["T001"], "result": "recorded", "note": ""}, "where the repository names"),
+    ({**PARTIAL, "result": "candidates"}, "result is one of"),
+])
+def test_a_search_record_that_says_too_little_is_rejected(record: dict, message: str) -> None:
+    with pytest.raises(PlanIntegrityError, match=message):
+        parse_plan_json(json.dumps(_lean_plan(record, INTERNAL)))

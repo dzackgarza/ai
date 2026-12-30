@@ -14,7 +14,7 @@ from typing import Any
 
 import psycopg
 
-from . import history, register
+from . import history, prior, register
 from .plan import PlanDocument, PlanUnit, parse_plan_dict
 
 VALID_OUTCOMES = frozenset({"accepted", "rejected", "needs_changes"})
@@ -115,6 +115,9 @@ def _not_ready(
             waits.append(f"{task} ({row['state']}{request})")
         if waits:
             message += "; waiting for an accepted review: " + ", ".join(waits)
+        gaps = [tid for unit in units for tid in prior.unsearched(plan, unit)]
+        if gaps:
+            message += "; " + prior.refusal(feature, gaps)
     return UnitNotReadyError(message)
 
 
@@ -142,7 +145,7 @@ def _compute_ready_units(
                 key is None or key in awaiting or task_statuses.get(key, "open") != "completed"
                 for key in _prerequisites(repo, plan, unit, issue_index)
             )
-            if not blocked:
+            if not blocked and not prior.unsearched(plan, unit):
                 ready.append(
                     {
                         "repo": repo,
@@ -154,6 +157,7 @@ def _compute_ready_units(
                         "budget_hours": unit.budget_hours,
                         "agent_class": unit.agent_class,
                         "task_ids": list(unit.task_ids),
+                        "formalization_search": prior.records(plan, unit.task_ids),
                     }
                 )
     return ready

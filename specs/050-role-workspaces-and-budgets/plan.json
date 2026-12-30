@@ -562,5 +562,23 @@
       "acceptance": "```console\n$ python3 spec-kit/workflows/protect.py apply\nunchanged\n$ python3 spec-kit/workflows/protect.py check\n4 repositories: 8 rulesets, 5 keys ok\n$ python3 spec-kit/workflows/protect.py probe cas-dsl\ncas-dsl force-push branch: refused\ncas-dsl delete branch: refused\ncas-dsl move tag: refused\ncas-dsl delete tag: refused\n$ just _accept-050-v1-1b; echo $?\n...\n0\n```\nThe first command prints `unchanged` on its second run; the first run lists what it created.",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
-  ]
+  ],
+  "formalization_search": {
+    "sources": [],
+    "records": [
+      {
+        "tasks": [
+          "T009",
+          "T007",
+          "T005"
+        ],
+        "searched_on": "2026-12-30",
+        "sources": [],
+        "queries": [],
+        "result": "internal",
+        "matches": [],
+        "note": "The tasks change this repository's own workflow program, which is written in Lean. They call for behaviour of that program and no published theorem."
+      }
+    ]
+  }
 }

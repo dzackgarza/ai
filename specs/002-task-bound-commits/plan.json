@@ -311,5 +311,21 @@
       "acceptance": "`just _accept-002 T006`: in the mirror of chat-on-steroids under `SPECKIT_MIRRORS`, `specs/016-install-without-app/tasks.md` on `main` has T001 and T002 checked.",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
-  ]
+  ],
+  "formalization_search": {
+    "sources": [],
+    "records": [
+      {
+        "tasks": [
+          "T009"
+        ],
+        "searched_on": "2026-12-30",
+        "sources": [],
+        "queries": [],
+        "result": "internal",
+        "matches": [],
+        "note": "The task changes the execute brief of this repository's own owner-sdd workflow. The Lean file holds the workflow definition and no published theorem."
+      }
+    ]
+  }
 }
