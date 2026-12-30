@@ -70,10 +70,21 @@ these paths in either order and return to the index after following a link.
 
 ### From an observation to a test
 
+The [historical request](https://github.com/dzackgarza/ai/issues/102)
+predates the [structured plans and their reader](https://github.com/dzackgarza/ai/commit/b390f90a6ce5fdffc1336fe3585255f23184b896).
+The [public interface](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/implementation.md)
+already exists. Reading it does not qualify a host. Before 025 T002,
+024 T002 must verify the selected isolation mechanism, the fields a
+caller can see and what happens after an interruption. At the later
+role boundary, [024 T004 requires 050 T004 and T005, and 024 T005
+requires 025 T006](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/plan.json#L236-L280).
+Each check uses the published prerequisites for that step. A missing
+result blocks its consumer.
+
 Before wiring a check in T002, the independent test author reads the
 completed T001 study and the public [workspace contract](../024-evaluator-workspace-boundary/implementation.md)
 that [024 T002](../024-evaluator-workspace-boundary/tasks.md#unit-u02-t002)
-has verified and published. For each proposed case compare the original
+has qualified for use. For each proposed case compare the original
 event and outcome, the selected host control and the failure that the
 assertion must distinguish. An entry on #102 links the comparison to both
 revisions. For example, event 6463 stopped during compilation. A later
