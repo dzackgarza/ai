@@ -26,7 +26,8 @@ CLIENTS = {
     "codex": (".codex/auth.json", ["chatgpt.com", "auth.openai.com", "api.openai.com"]),
     "claude": (".claude/.credentials.json", ["api.anthropic.com", "claude.ai", "platform.claude.com"]),
     "agy": (".gemini/antigravity-cli/antigravity-oauth-token",
-            ["oauth2.googleapis.com", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com"]),
+            ["oauth2.googleapis.com", "www.googleapis.com", "cloudcode-pa.googleapis.com",
+             "daily-cloudcode-pa.googleapis.com"]),
 }
 
 
@@ -247,8 +248,10 @@ def answer(flow, text, policies):
     return parsed
 
 
-def review(flow, folder, prompt, writers, used, failures, policies=None, *, run=None):
-    """Recheck capacity before dispatch. A limited provider loses every model in its pool."""
+def review(flow, folder, prompt, writers, used, failures, policies=None, *, run=None, kept=None):
+    """Recheck capacity before dispatch. A limited provider loses every model in its pool.
+
+    kept receives what each failed client printed. It stays with the login account."""
     exhausted = [f["pool"] for f in failures if f["reason"] == "quota exhausted"]
     tried = list(used) + [f["model"] for f in failures]
     until = time.monotonic() + PATIENCE
@@ -289,6 +292,9 @@ def review(flow, folder, prompt, writers, used, failures, policies=None, *, run=
             elif result and result.returncode:
                 reason = f"client exited {result.returncode}"
         failures.append({"client": client, "model": model, "pool": route["pool"], "reason": reason})
+        if kept is not None:
+            kept.append({"model": model, "reason": reason, "ended": now(),
+                         "detail": (result.stderr + result.stdout)[-4000:] if result else ""})
     raise Unavailable("No eligible reviewer completed the report.")
 
 

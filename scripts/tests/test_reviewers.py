@@ -108,6 +108,7 @@ class ReviewerTests(unittest.TestCase):
         before = [pool("openmath", window(0)), pool("codex", window(25))]
         after = [pool("openmath", window(0)), pool("codex", window(100)), pool("claude", window(10))]
         failures = []
+        details = []
         real = reviewers.call
 
         def run(argv, **options):
@@ -125,9 +126,11 @@ class ReviewerTests(unittest.TestCase):
 
         with patch.object(reviewers, "usage", side_effect=[before, after]), patch.object(reviewers, "ready", return_value=True), \
                 patch.object(reviewers, "call", side_effect=run), patch.object(reviewers, "sandbox", side_effect=read):
-            report = reviewers.review(FLOW, CLERK, "Review the source.", [], [], failures)
+            report = reviewers.review(FLOW, CLERK, "Review the source.", [], [], failures, kept=details)
         self.assertEqual((report["client"], report["answer"]), ("claude", "report"))
         self.assertEqual(failures, [{"client": "opencode", "model": KIMI, "pool": "openmath", "reason": "quota exhausted"}])
+        self.assertEqual([(d["model"], d["reason"]) for d in details], [(KIMI, "quota exhausted")])
+        self.assertIn("private diagnostic", details[0]["detail"])
 
     def test_clerk_checks_coverage_before_reusing_an_answer(self):
         row = {"policy": "P1", "result": "fail", "evidence": ["files/a:1"], "finding": "wrong value"}
