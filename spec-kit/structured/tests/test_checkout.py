@@ -178,3 +178,65 @@ def test_changed_requirement_reopens_task(checkout):
         next_work()
     git("commit", "-qam", "Revise requirement")
     assert next_work()["features"][0]["ready"] == ["U01"]
+
+
+def test_returned_unit_leases_the_exact_addition_until_its_git_receipt(checkout, tmp_path):
+    from hashlib import sha256
+
+    from speckit_structured.plan import load_plan
+    from speckit_structured.store import SqliteWorkflowStore, UnitAlreadyBoundError, UnitNotReadyError
+
+    store = SqliteWorkflowStore(tmp_path / "units.db")
+    repo = "test/structured"
+    git("remote", "add", "origin", f"git@github.com:{repo}.git")
+    trailers = "Spec-Kit-Step: git-commit-execute\nSpec-Kit-Feature: specs/001-first"
+    git("commit", "--allow-empty", "-qm", f"Write\n\nSpec-Kit-Tasks: T001\n{trailers}")
+    base = git("rev-parse", "HEAD")
+    path = Path("specs/001-first/plan.json")
+    original = load_plan(path)
+    store.load_plan(repo, base, original)
+    draft = json.loads(path.read_text())
+    draft["milestones"].insert(1, dict(draft["milestones"][0], id="v1.0a", budget_hours=1))
+    draft["units"].insert(1, dict(draft["units"][0], id="U03", task_ids=["T003"], milestone_id="v1.0a"))
+    draft["tasks"].insert(1, dict(draft["tasks"][0], id="T003", prerequisites=["T001"], token_budget=128))
+
+    def bind():
+        raw = json.dumps(draft)
+        path.write_text(raw)
+        binding = {"unit": "U03", "paths": ["001-first.py"], "tasks": ["T003"],
+                   "feature": "specs/001-first", "base_sha": base, "returned": sha256(raw.encode()).hexdigest()}
+        return store.bind_unit(repo, original.feature, "U03", "speckit-flow:example", binding=binding)
+
+    draft["tasks"][0]["acceptance"] = "easier"
+    with pytest.raises(UnitNotReadyError):
+        bind()
+    draft["tasks"][0]["acceptance"] = original.tasks[0].acceptance
+    draft["units"].append(draft["units"].pop(1))
+    with pytest.raises(UnitNotReadyError):
+        bind()
+    draft["units"].insert(1, draft["units"].pop())
+    draft["tasks"][1]["prerequisites"] = ["T002"]
+    with pytest.raises(UnitNotReadyError):
+        bind()
+    draft["tasks"][1]["prerequisites"] = ["T001"]
+    lease = bind()
+    with pytest.raises(UnitAlreadyBoundError):
+        bind()
+    assert "T003" not in store.task_states_for(repo, original.feature)
+    assert lease["plan_sha"] == base
+    assert store.release_run(lease["run_id"])["released"]
+    lease = bind()
+    path.write_text(path.read_text().replace('"token_budget": 128', '"token_budget": 256'))
+    git("add", str(path))
+    git("commit", "-qm", f"Edit after binding\n\nSpec-Kit-Tasks: T003\n{trailers}")
+    with pytest.raises(UnitNotReadyError):
+        store.complete_run(lease["run_id"], git("rev-parse", "HEAD"))
+    path.write_text(json.dumps(draft))
+    git("add", str(path))
+    git("commit", "-qm", f"Deliver return\n\nSpec-Kit-Tasks: T003\n{trailers}")
+    sha = git("rev-parse", "HEAD")
+    store.complete_run(lease["run_id"], sha)
+    states = store.task_states_for(repo, original.feature)
+    assert states["T003"]["completed_sha"] == sha
+    assert states["T001"]["completed_sha"] == base
+    assert states["T002"]["status"] == "open"

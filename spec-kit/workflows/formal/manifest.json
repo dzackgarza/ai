@@ -475,7 +475,7 @@
     "SocraticChecks.lean":
       "3ca4ab3a6348bc9a638c033fc4a1acacb41973fb61089bb8a56c63dc913bba21",
     "SpeckitAllocate.lean":
-      "aace13fc8a9042841d235b5d8d025f406b893694165dd538b93ecb7fb4d3ffae",
+      "264da903b799a773daad8c7eb687200f1150891d5da1bd13e5d77066dfe06925",
     "SpeckitBase.lean":
       "05fe02d236685f749dfec653ae6e9d7695c059e7043af0aeb0792232a815f124",
     "SpeckitLanes.lean":
@@ -487,7 +487,7 @@
     "SpeckitStart.lean":
       "2810e2d0964b3734b330ca610fb79faf510171deee70237d2b85b7ef19f196c2",
     "Stage.lean":
-      "24ef04cf43b8274a12e8f0538d2ca33b2b58701d19c3acec7fd3a759d44731a9",
+      "850ad1c1541d261b7baac7be79a939be6de7f4d6febffa35c7721c5361456c07",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":

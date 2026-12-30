@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import uuid
@@ -56,7 +57,6 @@ def _index_tasks(plans: dict[tuple[str, str], tuple[str, PlanDocument]]) -> Issu
         if plan.issue:
             for task in plan.tasks:
                 key = (plan.issue.lower(), task.id)
-                # Ambiguous references stay blocked regardless of snapshot load order.
                 index[key] = None if key in index else owner
     return index
 
@@ -117,6 +117,51 @@ def _compute_ready_units(
                     }
                 )
     return ready
+
+
+def _returned_text(raw: str, binding: dict[str, str]) -> PlanDocument:
+    if hashlib.sha256(raw.strip().encode()).hexdigest() != binding["returned"]:
+        raise UnitNotReadyError("The returned plan differs from its binding")
+    return parse_plan_dict(json.loads(raw))
+
+
+def _proposal(repo, feature, unit_id, binding, plans, statuses) -> None:
+    """Overlay one returned unit for this lease only. Never index an uncommitted plan."""
+    revision, before = plans[repo, feature]
+    base = binding["base_sha"]
+    path = f"specs/{before.feature}/plan.json"
+    receipts = history.projection(repo, [before], base)[feature]
+    raw = Path(path).read_text(encoding="utf-8")
+    after = _returned_text(raw, binding)
+    index = next((i for i, unit in enumerate(before.units) if not all(
+        tid in receipts and statuses.get((repo, feature, tid)) == "completed" for tid in unit.task_ids
+    )), len(before.units))
+    rule = "Insert just one new unit before the first unfinished unit without changing existing records"
+    if len(after.units) != len(before.units) + 1 or after.units[index].id != unit_id:
+        raise UnitNotReadyError(rule)
+    unit = after.units[index]
+    if any(u.id == unit_id for u in before.units) or set(unit.task_ids).intersection(t.id for t in before.tasks):
+        raise UnitNotReadyError(rule)
+    if any((repo, feature, tid) in statuses for tid in unit.task_ids):
+        raise UnitNotReadyError("A returned task cannot reuse an indexed task ID")
+    original = json.loads(history.git("show", f"{base}:{path}"))
+    rest = json.loads(raw)
+    rest["units"].pop(index)
+    rest["tasks"] = [t for t in rest["tasks"] if t["id"] not in unit.task_ids]
+    if unit.milestone_id not in {m.id for m in before.milestones}:
+        rest["milestones"] = [m for m in rest["milestones"] if m["id"] != unit.milestone_id]
+    if rest != original:
+        raise UnitNotReadyError(rule)
+    plans[repo, feature] = revision, after
+
+
+def _completion_plan(snapshot, state, sha: str) -> PlanDocument:
+    """Only the bound Git content can replace the snapshot for a returned unit."""
+    binding = state.get("binding", {})
+    if "returned" not in binding:
+        return parse_plan_dict(snapshot)
+    raw = history.git("show", f"{sha}:specs/{snapshot['feature']}/plan.json")
+    return _returned_text(raw, binding)
 
 
 def _binding_record(binding: dict[str, Any] | None, unit: dict[str, Any], run_id: str) -> str:
@@ -386,6 +431,9 @@ class SqliteWorkflowStore(WorkflowIndex):
                     f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
                 )
             latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            if binding and "returned" in binding:
+                _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)
+                issue_index = _index_tasks(latest_plans)
             ready = _compute_ready_units(
                 latest_plans, issue_index, task_statuses, active_leases, repo, feature
             )
@@ -437,19 +485,19 @@ class SqliteWorkflowStore(WorkflowIndex):
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
-                "SELECT repo, feature, unit_id, plan_sha, active FROM runs WHERE run_id = ? AND lease_expires_at > ?",
+                "SELECT repo, feature, unit_id, plan_sha, active, state_json FROM runs WHERE run_id = ? AND lease_expires_at > ?",
                 (run_id, now_iso),
             ).fetchone()
             if row is None or row[4] != 1:
                 conn.execute("ROLLBACK")
                 raise RunNotFoundError(f"Active run not found: {run_id}")
-            repo, feature, unit_id, plan_sha, _ = row
+            repo, feature, unit_id, plan_sha, _, state = row
             snap = conn.execute(
                 "SELECT plan_json FROM plan_snapshots WHERE repo = ? AND feature = ? AND git_sha = ?",
                 (repo, feature, plan_sha),
             ).fetchone()
             assert snap is not None
-            plan = parse_plan_dict(json.loads(snap[0]))
+            plan = _completion_plan(json.loads(snap[0]), json.loads(state), completed_sha)
             unit = next(u for u in plan.units if u.id == unit_id)
             head, receipts = history.verify_unit(repo, plan, unit, completed_sha)
             details = {tid: {"evidence": evidence} for tid in unit.task_ids}
@@ -473,21 +521,23 @@ class SqliteWorkflowStore(WorkflowIndex):
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
-                "SELECT repo, feature, unit_id, plan_sha, active FROM runs WHERE run_id = ?",
+                "SELECT repo, feature, unit_id, plan_sha, active, state_json FROM runs WHERE run_id = ?",
                 (run_id,),
             ).fetchone()
             if row is None or row[4] != 1:
                 conn.execute("ROLLBACK")
                 raise RunNotFoundError(f"Active run not found: {run_id}")
-            repo, feature, unit_id, plan_sha, _ = row
+            repo, feature, unit_id, plan_sha, _, state = row
             snap = conn.execute(
                 "SELECT plan_json FROM plan_snapshots WHERE repo = ? AND feature = ? AND git_sha = ?",
                 (repo, feature, plan_sha),
             ).fetchone()
             assert snap is not None
             plan = parse_plan_dict(json.loads(snap[0]))
-            unit = next(u for u in plan.units if u.id == unit_id)
-            for tid in unit.task_ids:
+            task_ids = () if 'returned' in json.loads(state).get('binding', {}) else next(
+                u.task_ids for u in plan.units if u.id == unit_id
+            )
+            for tid in task_ids:
                 conn.execute(
                     "UPDATE task_states SET status = 'open', updated_at = ? "
                     "WHERE repo = ? AND feature = ? AND task_id = ? AND status = 'in_progress'",
@@ -821,6 +871,9 @@ class PostgresWorkflowStore(WorkflowIndex):
                     f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
                 )
             latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            if binding and "returned" in binding:
+                _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)
+                issue_index = _index_tasks(latest_plans)
             ready = _compute_ready_units(
                 latest_plans, issue_index, task_statuses, active_leases, repo, feature
             )
@@ -874,19 +927,19 @@ class PostgresWorkflowStore(WorkflowIndex):
     ) -> dict[str, Any]:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT repo, feature, unit_id, plan_sha, active FROM workflow.runs WHERE run_id = %s AND lease_expires_at > now() FOR UPDATE",
+                "SELECT repo, feature, unit_id, plan_sha, active, state_json FROM workflow.runs WHERE run_id = %s AND lease_expires_at > now() FOR UPDATE",
                 (run_id,),
             ).fetchone()
             if row is None or not row[4]:
                 conn.rollback()
                 raise RunNotFoundError(f"Active run not found: {run_id}")
-            repo, feature, unit_id, plan_sha, _ = row
+            repo, feature, unit_id, plan_sha, _, state = row
             snap = conn.execute(
                 "SELECT plan_json FROM workflow.plan_snapshots WHERE repo = %s AND feature = %s AND git_sha = %s",
                 (repo, feature, plan_sha),
             ).fetchone()
             assert snap is not None
-            plan = parse_plan_dict(snap[0])
+            plan = _completion_plan(snap[0], state, completed_sha)
             unit = next(u for u in plan.units if u.id == unit_id)
             head, receipts = history.verify_unit(repo, plan, unit, completed_sha)
             details = {tid: {"evidence": evidence} for tid in unit.task_ids}
@@ -908,21 +961,23 @@ class PostgresWorkflowStore(WorkflowIndex):
     def release_run(self, run_id: str) -> dict[str, Any]:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT repo, feature, unit_id, plan_sha, active FROM workflow.runs WHERE run_id = %s FOR UPDATE",
+                "SELECT repo, feature, unit_id, plan_sha, active, state_json FROM workflow.runs WHERE run_id = %s FOR UPDATE",
                 (run_id,),
             ).fetchone()
             if row is None or not row[4]:
                 conn.rollback()
                 raise RunNotFoundError(f"Active run not found: {run_id}")
-            repo, feature, unit_id, plan_sha, _ = row
+            repo, feature, unit_id, plan_sha, _, state = row
             snap = conn.execute(
                 "SELECT plan_json FROM workflow.plan_snapshots WHERE repo = %s AND feature = %s AND git_sha = %s",
                 (repo, feature, plan_sha),
             ).fetchone()
             assert snap is not None
             plan = parse_plan_dict(snap[0])
-            unit = next(u for u in plan.units if u.id == unit_id)
-            for tid in unit.task_ids:
+            task_ids = () if 'returned' in state.get('binding', {}) else next(
+                u.task_ids for u in plan.units if u.id == unit_id
+            )
+            for tid in task_ids:
                 conn.execute(
                     """
                     UPDATE workflow.task_states

@@ -329,6 +329,17 @@ this returned unit. A run that states no tasks takes its assigned tasks from
 that commission, and admits only a unit that its own latest contribution
 review returned, before any unit lands after that review.
 
+For a structured list, after a contribution review returns work, insert
+the unit and its new tasks in `plan.json`. Preserve every old record and
+their order. Give the unit a new milestone if needed. Generate the unchecked
+view with `speckit render tasks specs/FEATURE/plan.json > specs/FEATURE/tasks.md`.
+Bind before implementing. The store checks the insertion and prerequisites
+against Git and leases the exact proposal without publishing it in the index.
+At the commit step include both files and tick only the new tasks in the
+generated view. The checkpoint verifies that view against the renderer and
+runs the acceptance frozen by the lease. Completion requires the Git receipt
+of this unit at the leased plan content.
+
 A run can come back to `execute` when all its assigned tasks are checked. A
 correction then goes into a returned unit, as above. If there is nothing to
 change, advance with `executed`: the commit step makes no commit, and the run
