@@ -787,6 +787,10 @@ Editing `AGENTS`, prompt, skill, directive, or policy text follows the [prose wo
 
 The installed mesh connects **laptop** (`bahamut`), **rack** (`racknerd-dd7c4e1`, `107.174.66.115`), and **Oma** (the Pixel 10's Omalauncher Arch Linux proot). Laptop and rack accounts use `dzack`; Oma uses `oma` with home `/root`. Every direction accepts saved-key, noninteractive authentication without an account-password or private-key-passphrase prompt.
 
+Agent sessions keep the SSH access of the account that starts them, from inside the session's sandbox: GitHub and every mesh host. Coordinator sessions also use the droplet (`droplet`, `159.223.102.204`), which is outside the installed mesh. A launcher or sandbox that stops `ssh` has a defect. Repair it at its owner. The laptop launcher is `limited-agent.zsh` in dotfiles, and `tests/test_limited_agent_ssh.py` there runs `ssh` through it.
+
+Rack's `agent-worker` and `agent-reviewer` accounts hold no SSH key. Their Git configuration rewrites `git@github.com:` to `https://github.com/`, so they read public repositories without a credential. The coordinator's `scripts/review-host` sets this and `scripts/review-host-check` verifies it.
+
 ### Authentication and configuration
 
 - Oma's SSH-client identity is `/root/.ssh/id_ed25519`. Its public key was added to rack's `~/.ssh/authorized_keys` and laptop's `/home/dzack/.config/reverse-sshd/authorized_keys`.
