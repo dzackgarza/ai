@@ -52,7 +52,7 @@ a CI verdict on agent behavior.
 - `opencode/configs/` owns the fragments compiled into `~/.config/opencode/opencode.json`.
 - OpenCode maintenance targets the current stable upstream release.
 - `justfile` owns `just install`, `just build`, and `just test`.
-- [`workflow-authoring/`](workflow-authoring/README.md) is the tool for writing agent workflows in Lean, auditing them against a library of properties and exporting them to Spec Kit and TLA+. It is a package of its own, and a push that changes only it does not start the tests of this repo. Its checks are `python3 tests/run.py` there.
+- [`spec-kit/workflows/formal/`](spec-kit/workflows/README.md#authoring-workflows) holds every agent workflow as a typed Lean definition. The build checks them, reports which laws hold in every completed run ([run-laws.tsv](spec-kit/workflows/run-laws.tsv)) and writes the Spec Kit and TLA+ files.
 - A skill owned by another repo gets edited and committed *in that repo*.
 - Skill descriptions: one sentence, at most 160 characters, starting with "Use when", naming a concrete object or operation. The routing table is keyed on concrete objects and operations -- not on situations an agent has to classify first.
 - Use `just test-skill-cli [CASE]` to check the skill CLI. CI runs the Markdown and skill-vault checks.

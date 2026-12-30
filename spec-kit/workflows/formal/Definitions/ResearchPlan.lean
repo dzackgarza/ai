@@ -1,4 +1,4 @@
-import Author
+import ResearchReview
 
 namespace OpenMath.Definitions.ResearchPlan
 
@@ -209,6 +209,9 @@ def workflow : Workflow := {
           verdict := "await_statement_review_result",
           first := "reviewed",
           conduct := {
+            judges := some {
+              of := ["formalize-statement"],
+              read := some (Review.reading "review-statement" "statement") },
             outcomes := [.judged "reviewed" .route Forms.policies],
             uses := ["premises.json"],
             review := some {
@@ -346,6 +349,9 @@ def workflow : Workflow := {
               verdict := "await_design_review_result",
               first := "received",
               conduct := {
+                judges := some {
+                  of := ["design"],
+                  read := some (Review.reading "review-design" "design") },
                 outcomes := [.judged "received" .route Forms.policies],
                 review := some {
                   briefs := .clerk,
@@ -412,6 +418,9 @@ def workflow : Workflow := {
                 verdict := "await_spec_review_result",
                 first := "received",
                 conduct := {
+                  judges := some {
+                    of := ["specify"],
+                    read := some (Review.reading "review-spec" "spec") },
                   outcomes := [.judged "received" .route Forms.policies],
                   review := some {
                     briefs := .clerk,
@@ -474,6 +483,9 @@ def workflow : Workflow := {
               verdict := "await_plan_review_result",
               first := "received",
               conduct := {
+                judges := some {
+                  of := ["prepare-tasks"],
+                  read := some (Review.reading "review-plan" "plan") },
                 outcomes := [.judged "received" .route Forms.policies],
                 review := some {
                   briefs := .clerk,

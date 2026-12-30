@@ -3049,9 +3049,20 @@ A Spec Kit constitution should normally include:
 For a choice from fixed observations, use the [decision tree library](decision-trees.md).
 Its evaluator and proofs apply to any question and result types.
 
-The [tool for authoring checked workflows](../../docs/workflow-authoring-tool.md) has its goal,
-requirements and plan in one document. It replaces the plan to prove statements about each program. The
-rest of this section describes the definitions that exist today.
+A workflow is written once, as a typed value in [Definitions](formal/Definitions). The build checks it,
+says which laws it keeps, and writes the Spec Kit files and the TLA+ models from it. These requirements of
+the owner hold for all work on this code:
+
+- It is a means to author workflows in general. A law is stated once, over any workflow, and belongs to a
+  library that grows. No law or proof is written for one workflow, because it would say nothing about the
+  next one. A new workflow needs neither a new proof nor a change of the library.
+- The definition is a formal data structure. No prose and no free string carries a meaning that a check or
+  a later step depends on.
+- A question about a law has the answer that it holds, or a run that breaks it. The answer is a report,
+  because its purpose is to know exactly what a workflow guarantees.
+- Every loop has a largest number of passes. A check speaks only about what the workflow declares and never
+  about data or behaviour outside it.
+- Before you build a part, look for an existing tool or language that does it, and adapt that.
 
 The [assurance register](formal/Assurance.md) links each of the 115
 historical requirements to its checked theorems and assumptions. Its
@@ -3067,7 +3078,7 @@ remains to be proved. Use the following locations when changing behavior.
 
 | Change | Authoritative source | Required check |
 | --- | --- | --- |
-| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version, required paths and `promises`: what a completed run guarantees. Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
+| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version, required paths, `promises` (what a completed run guarantees) and `judges` (what a review is about). Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
 | Repository, milestone, feature, task, correction, amendment | [Ordered.lean](formal/Ordered.lean) | Preserve the accepted prefix, all original duties, dependency order and exclusive assignment. |
 | Producer, original consumer, recovery and effect eligibility | [Recovery.lean](formal/Recovery.lean) | Recheck the occurrence and authorization at the effect. Prove chain descent and return to the consumer. |
 | Bind, stage, commit, release and recovery of one unit | [UnitLife.lean](formal/UnitLife.lean) | `Stage.observe` reads the state, `UnitLife.decide` decides and `Stage.performWrites` writes in the listed order. A command holds no guard of its own, because the theorems in [UnitLifeProof.lean](formal/UnitLifeProof.lean) speak only about `decide`: every state has a permitted action, every refusal names one, and a step that stopped after any of its writes can be repeated. |
@@ -3169,6 +3180,20 @@ clerk takes a form there. To give the gate another label repairs nothing. To see
 repaired, run `just check-breaches WORKFLOW GATE LAW…`. If you find that a
 declaration was too kind, correct it: in a workflow that otherwise reads as before the added breach is
 accepted. If a row was always wrong, leave it.
+
+A gate that accepts or reviews work also declares which work, in `judges`:
+
+- `of` names every gate that makes or changes the work, also the ones that only repair it. A gate left out
+  is a change that the check cannot see.
+- `read` is for a gate where a program prints the verdict afterwards: the step, the name of the printed
+  value, the values that accept (`accepts`) and all others that it can print (`rejects`). Take it from the
+  code that prints it, as `Review.reading` does for the research reviews. Without `read` the verdict is the
+  answer at the gate.
+
+From this the build computes [run-laws.tsv](run-laws.tsv): whether five of the laws hold in every run that
+the workflow can complete, and for each one that does not, a run that breaks it. It answers what a single
+gate cannot show, such as work that changed after its review. It refuses nothing. After a change, compare
+its rows for your workflow, and read [what they mean](../../docs/workflow-laws.md#the-laws-over-whole-runs-computed).
 
 The build discovers modules automatically. New public inputs become
 `--param NAME=VALUE` bindings at admission. The launcher reserves lifecycle,

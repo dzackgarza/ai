@@ -1,4 +1,4 @@
-import Author
+import ResearchReview
 
 namespace OpenMath.Definitions.ResearchTask
 
@@ -326,6 +326,9 @@ def workflow : Workflow := {
               first := "received",
               guarded := true,
               conduct := {
+                judges := some {
+                  of := ["deliver-mathematical-obligations"],
+                  read := some (Review.reading "review-mathematical-delivery" "delivery") },
                 outcomes := [.judged "received" .route Forms.policies],
                 review := some {
                   standard := .reviewer,
@@ -535,6 +538,9 @@ def workflow : Workflow := {
                 first := "received",
                 guarded := true,
                 conduct := {
+                  judges := some {
+                    of := ["execute-task"],
+                    read := some (Review.reading "review-result" "result") },
                   outcomes := [.judged "received" .route Forms.policies],
                   review := some {
                     standard := .reviewer,
@@ -631,6 +637,9 @@ def workflow : Workflow := {
                   first := "received",
                   guarded := true,
                   conduct := {
+                    judges := some {
+                      of := ["deliver-task"],
+                      read := some (Review.reading "review-delivery" "delivery") },
                     outcomes := [.judged "received" .route Forms.policies],
                     review := some {
                       standard := .reviewer,

@@ -183,6 +183,7 @@ def workflow : Workflow := {
           first := "accepted",
           alternatives := ["redesign", "not_converged"],
           conduct := {
+            judges := some { of := ["product-ideation", "interaction-design"] },
             outcomes := [.judged "accepted" .approval Forms.contribution, .setback "redesign", .overruled "not_converged"],
             writes := ["debt.md", "review-not-converged.md"],
             uses := ["product-design.md"],
@@ -285,6 +286,7 @@ def workflow : Workflow := {
             first := "aligned",
             alternatives := ["aligned_replan", "repair", "not_converged"],
             conduct := {
+              judges := some { of := ["specify", "revise-spec", "plan-repair"] },
               outcomes := [.judged "aligned" .approval Forms.contribution, .judged "aligned_replan" .approval Forms.contribution,
                 .setback "repair", .overruled "not_converged"],
               writes := ["debt.md", "review-not-converged.md"],
@@ -312,6 +314,7 @@ def workflow : Workflow := {
           first := "approve",
           alternatives := ["repair"],
           conduct := {
+            judges := some { of := ["plan"] },
             outcomes := [.judged "approve" .approval Forms.contribution, .setback "repair"],
             uses := ["product-design.md"],
             review := some { briefs := .clerk, attempts := .clerk, recorded := true } },
@@ -409,6 +412,7 @@ def workflow : Workflow := {
           first := "consistent",
           alternatives := ["repair"],
           conduct := {
+            judges := some { of := ["specify", "revise-spec", "plan", "checklist", "tasks", "repair-artifacts"] },
             outcomes := [.relayed "consistent", .setback "repair"],
             writes := ["debt.md"],
             review := some {} },
@@ -593,6 +597,7 @@ def workflow : Workflow := {
             alternatives := ["tasks_appended"],
             guarded := true,
             conduct := {
+              judges := some { of := ["execute"] },
               outcomes := [.judged "aligned" .approval Forms.contribution, .setback "tasks_appended"],
               review := some {
                 briefs := .clerk,

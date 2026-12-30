@@ -234,6 +234,7 @@ def workflow : Workflow := {
           alternatives := ["revise"],
           guarded := true,
           conduct := {
+            judges := some { of := ["implement"] },
             outcomes := [.approved "complete", .setback "revise"],
             uses := ["request.md", "commit-message.txt"] },
           brief := .text ("Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++

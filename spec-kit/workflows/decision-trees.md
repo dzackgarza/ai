@@ -1,7 +1,7 @@
 # Author a decision tree
 
 Use [DecisionTree](formal/DecisionTree.lean) for a finite decision from stable
-yes/no observations. Use a [workflow](../../docs/workflow-authoring-tool.md)
+yes/no observations. Use a [workflow](README.md#authoring-workflows)
 when an action changes the state or a later answer can change.
 
 The library uses Lean core. From `~/ai/spec-kit/workflows/formal`, run

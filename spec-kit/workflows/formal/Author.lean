@@ -349,6 +349,7 @@ def Gate.misdeclared (id : String) (g : Gate) (w : Workflow) : Option String :=
       | .reads step _ | .observed step => some step
       | _ => none)
     ++ (c.review.map fun r => r.frozen.toList ++ r.examined.toList ++ r.bound.toList).getD []
+    ++ (c.judges.map fun j => j.of ++ j.read.toList.map (·.step)).getD []
   let known := fun (step : String) => match step.splitOn "/" with
     | [workflow, _] => g.brief.targets.contains workflow
     | _ => steps.contains step

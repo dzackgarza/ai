@@ -98,6 +98,22 @@ def reviewed (investigation review bound verdict : String) (request : Json) : Ex
     ("request_sha256", .str bound), ("conclusion", get request "claim"), ("owner", get request "owner"),
     ("evidence", get request "evidence")])
 
+/-- The assessment that the step prints. -/
+def reading (step : String) : Laws.PrintedVerdict :=
+  { step, name := "kind", accepts := ["accepted-independent-assessment"], rejects := ["adverse-independent-assessment"] }
+
+theorem reviewed_read {investigation review bound verdict : String} {request judged : Json}
+    (is : reviewed investigation review bound verdict request = .ok judged) (step : String) :
+    text (get judged "kind") ∈ (reading step).accepts ++ (reading step).rejects := by
+  unfold reviewed at is
+  split at is
+  · cases is
+  · split at is
+    · cases is; exact .tail _ (.head _)
+    · split at is
+      · cases is
+      · cases is; exact .head _
+
 theorem own_review_refused {run bound verdict : String} {request : Json} :
     reviewed run run bound verdict request
       = .error "The causal assessor must be a distinct native review run" := by

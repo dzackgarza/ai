@@ -1,4 +1,4 @@
-import Breaches
+import RunLaws
 import ExtensionChecks
 import Lower
 import Extensions.Execute
@@ -24,7 +24,44 @@ def expect (ok : Bool) (events : String) : IO Unit := do
   let result := replayRequest [workflow] request
   unless result.isOk == ok do throw (IO.userError s!"unexpected trace result for {events}")
 
+/-- Small workflows for the laws over whole runs: one that breaks each law in some run, and one that keeps
+it in every run. -/
+def wholeRuns : List (String × Laws.Law × String × List Instruction) :=
+  let gate := fun (id : String) (outcomes : List Laws.Outcome) (judges : Option Laws.Judgement) =>
+    Instruction.gate id {
+      verdict := id, brief := .text "", first := (outcomes.map (·.choice)).headD ""
+      alternatives := (outcomes.map (·.choice)).drop 1, conduct := { outcomes, judges } }
+  let work := gate "work" [.claim "done", .setback "stuck"] none
+  let of := some { of := ["work"] }
+  let review := gate "review" [.judged "accepted" .approval Forms.contribution, .setback "repair"] of
+  let stuck := condition! "{{ steps.work.output.choice == 'stuck' }}"
+  let repair := condition! "{{ steps.review.output.choice == 'repair' }}"
+  let small := condition! "{{ inputs.small == 'yes' }}"
+  let stop := fun (id : String) (c : Condition) => Instruction.branch id c [.halt (id ++ "-halt") "stop"] []
+  let reading := fun (rejects : List String) => [work,
+    gate "review" [.judged "received" .route Forms.contribution]
+      (some { of := ["work"], read := some { step := "read", name := "verdict", accepts := ["accepted"], rejects } }),
+    .shell "read" { run := "flow look", json := true },
+    stop "adverse" (condition! "{{ steps.read.output.data.verdict == 'repair' }}")]
+  [("an author who accepts the own work", .notOwnJudge, "broken", [work, gate "review" [.approved "accepted"] of]),
+    ("a reviewer who accepts", .notOwnJudge, "kept", [work, review]),
+    ("a review that small work leaves out", .claimantProves, "broken", [work, .branch "b" small [] [review]]),
+    ("a review of all work", .claimantProves, "kept", [work, review]),
+    ("work after its review", .exactScope, "broken", [work, review, .branch "b" repair [work] []]),
+    ("a review after each repair", .exactScope, "kept", [.loop "l" repair 3 [work, review]]),
+    ("an adverse verdict that nothing follows", .verdictBinds, "broken", [work, review]),
+    ("an adverse verdict that ends the run", .verdictBinds, "kept", [work, review, stop "s" repair]),
+    ("a printed verdict without its other values", .verdictBinds, "broken", reading []),
+    ("a printed verdict with its other values", .verdictBinds, "kept", reading ["repair"]),
+    ("work that is not done", .badNews, "broken", [work, review]),
+    ("a run that stops when work is not done", .badNews, "kept", [work, stop "s" stuck, review]),
+    ("a review that does not say of what", .exactScope, "unstated", [work, gate "review" [.approved "accepted"] none])]
+
 def main : IO Unit := do
+  for (label, law, state, steps) in wholeRuns do
+    let rows := (Laws.runRows {ex with steps}).filter fun r => r.law == law && (r.state == "broken") == !r.run.isEmpty
+    unless rows.map (·.state) == [state] do
+      throw (IO.userError s!"the laws over whole runs decide wrongly on {label}")
   IO.ofExcept Evidence.regressions
   IO.ofExcept ex.validate
   bad {ex with inputs := []}
