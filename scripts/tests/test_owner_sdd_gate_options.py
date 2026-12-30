@@ -12,7 +12,7 @@ from pathlib import Path
 
 import clerk_fixture
 
-from test_task_bound_commits import fixture_commission, task_document, with_milestone
+from task_fixture import fixture_commission, task_document, with_milestone
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -119,6 +119,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, place)
         register = place / "c"
         env = {**os.environ, **clerk_fixture.establish(register), "SPECIFY_INIT_DIR": str(self.workspace)}
+        env["SPECKIT_DEFINITIONS"] = str(clerk_fixture.definitions(register)[0])
 
         def flow(*arguments):
             return clerk_fixture.flow(register, self.workspace, env, *arguments)
@@ -193,7 +194,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("no review of the present documents", advance("aligned").stderr)
         specification.write_text("The fixture has one reader.\n")
         aligned = advance("aligned_replan")
-        self.assertEqual(json.loads(aligned.stdout)["current_step_id"].split(":")[-1], "plan", aligned.stderr)
+        self.assertEqual(json.loads(aligned.stdout)["current_step_id"].split(":")[-1], "plan", aligned.stdout)
 
         retained = advance("retained")
         self.assertEqual(json.loads(retained.stdout)["current_step_id"].split(":")[-1], "review-plan", retained.stderr)
@@ -204,6 +205,77 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual((subject["phase"], sorted(subject["files"])), ("plan", ["plan.md", "product-design.md", "spec.md"]))
         approved = advance("approve")
         self.assertEqual(json.loads(approved.stdout)["current_step_id"], "git-push-plan", approved.stderr)
+
+    def test_a_supervisor_passes_its_gates_with_statements_that_the_clerk_filed(self):
+        place = Path(tempfile.mkdtemp(prefix="c-"))
+        self.addCleanup(shutil.rmtree, place)
+        register = place / "c"
+        env = {**os.environ, **clerk_fixture.establish(register), "SPECIFY_INIT_DIR": str(self.workspace)}
+
+        def flow(*arguments, **stated):
+            return subprocess.run([clerk_fixture.BINARY, "speckit", *arguments], cwd=self.workspace, env=env,
+                input=json.dumps(stated), capture_output=True, text=True, timeout=60)
+
+        def advance(result):
+            state = json.loads(flow("next", run).stdout)
+            return flow("advance", run, state["occurrence_id"], result)
+
+        def reached(done):
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            return json.loads(done.stdout)["gate"]["step_id"].split(":")
+
+        for arguments in (("config", "user.name", "Fixture"), ("config", "user.email", "fixture@example.invalid"),
+                ("remote", "add", "origin", "https://github.com/dzackgarza/fixture"),
+                ("commit", "-q", "--allow-empty", "--no-verify", "-m", "Before")):
+            subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+        clerk_fixture.published(register, self.workspace)
+
+        def work(name):
+            (self.workspace / name).write_text("Done.\n")
+            for arguments in (("add", name), ("commit", "-qm", f"Add {name}\n\nSpec-Kit-Run: worker", "--no-verify")):
+                subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+            clerk_fixture.published(register, self.workspace)
+            return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.workspace, check=True, capture_output=True,
+                text=True).stdout.strip()
+        run = json.loads(flow("start", "--workflow", "drive-agent", "fixture session").stdout)["run_id"]
+        visit = {"reason": "tick", "read": ["the diff"], "findings": [], "actions": [], "unread": []}
+        opening = {"repository": "dzackgarza/fixture", "branch": "main", "writers": []}
+
+        self.assertIn(f"speckit-flow file {run}", advance("grounded").stderr)
+        self.assertNotEqual(flow("file", run, **visit).returncode, 0)
+        filed = json.loads(flow("file", run, **opening).stdout)
+        self.assertEqual((filed["kind"], filed["run"]), ("supervision-opening", run))
+        self.assertIn("brief", reached(advance("grounded")))
+        self.assertIn("takes no statement", flow("file", run, **visit).stderr)
+        for result, gate in (("briefed", "launch"), ("launched", "await"), ("woken", "look")):
+            self.assertIn(gate, reached(advance(result)))
+        for ending, gate in (("session_ended", "await"), (None, "settle")):
+            self.assertIn("no supervision-visit", advance("looked").stderr)
+            self.assertEqual(flow("file", run, **visit).returncode, 0)
+            self.assertIn(gate, reached(advance("looked")))
+            if ending:
+                self.assertIn("look", reached(advance(ending)))
+        self.assertIn("no supervision-settlement", advance("settled").stderr)
+
+        def settle():
+            return json.loads(flow("file", run, open=["T002 is unfinished"], next="Continue T002.").stdout)
+
+        self.assertEqual(settle()["commits"], [])
+        self.assertIn("left no commit", advance("settled").stderr)
+        revision = work("one.txt")
+        self.assertEqual(settle()["commits"], [{"commit": revision, "outcome": "not reviewed"}])
+        self.assertIn(f"Without an accepted review: {revision}", advance("settled").stderr)
+        subject = {"phase": "contribution", "repository": "dzackgarza/fixture", "runs": ["worker"], "unit": "T001",
+            "revision": revision, "commits": None, "authority": ["https://github.com/dzackgarza/fixture/issues/1"],
+            "policies": [], "request": None, "files": {}, "withheld": []}
+        filed = clerk_fixture.file(register, "worker", "request", {"subject": subject, "files": {}})
+        self.assertEqual(filed.returncode, 0, filed.stderr)
+        requirement = {"requirement": "One file", "source": "issue", "status": "met", "path": "one.txt"}
+        clerk_fixture.answer(register, answer={"verdict": "aligned", "findings": [], "requirements": [requirement]})
+        subprocess.run([register / "reviewer", filed.stdout.strip()], check=True, env=env, capture_output=True)
+        self.assertIn("Without an accepted review", advance("settled").stderr)
+        self.assertEqual(settle()["commits"][0]["outcome"], "aligned")
+        self.assertEqual(json.loads(advance("settled").stdout)["status"], "completed")
 
     def test_the_contribution_gate_reads_only_the_register(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
@@ -455,8 +527,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
         def advance(route):
             return subprocess.run(
-                [REPOSITORY / "scripts/speckit-flow", "advance", state["run_id"], state["occurrence_id"], route],
-                cwd=self.workspace, capture_output=True, text=True, timeout=30,
+                ["speckit-flow", "advance", state["run_id"], state["occurrence_id"], route],
+                cwd=self.workspace, env=self.environment(), capture_output=True, text=True, timeout=30,
             )
 
         self.assertIn("Record the intake observations", advance("source").stderr)
@@ -639,14 +711,28 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         (directory / "invalidation.json").unlink(missing_ok=True)
         return investigation
 
-    def flow(self, *args, env=None):
-        merged = {**os.environ, **(env or {})}
-        merged["PATH"] = f"{REPOSITORY / 'scripts'}:{merged.get('PATH', '')}"
+    def environment(self, env=None):
+        if not hasattr(self, "programs"):
+            place = Path(tempfile.mkdtemp(prefix="c-"))
+            self.addCleanup(shutil.rmtree, place)
+            self.register = place / "c"
+            clerk_fixture.establish(self.register)
+            _, self.programs = clerk_fixture.definitions(self.register)
+        merged = {**os.environ, **(env or {}), "CLERK_FIXTURE": str(self.register)}
+        merged["PATH"] = f"{self.programs}:{REPOSITORY / 'scripts'}:{merged.get('PATH', '')}"
         merged.pop("GIT_INDEX_FILE", None)
         merged.pop("SPECKIT_GIT_RUN", None)
         merged.pop("SPECKIT_GIT_STEP", None)
         merged.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
+        return merged
+
+    def flow(self, *args, env=None):
+        merged = self.environment(env)
         observe_route(self.workspace, args)
+        divided = self.workspace / ".specify/workflows/runs" / args[1] / "decomposition.md" if len(args) > 1 else None
+        if args[0] == "advance" and args[-1] == "accepted" and divided.is_file():
+            filed = clerk_fixture.design(self.register, self.workspace, args[1], merged)
+            self.assertEqual(filed.returncode, 0, filed.stderr)
         result = subprocess.run(
             ["speckit-flow", *args],
             cwd=self.workspace,
@@ -915,6 +1001,10 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
 
+        directory = self.workspace / ".specify/workflows/runs" / decomposition
+        (directory / "decomposition.md").write_text(
+            "Divide the correction into T001 (first.txt) and T002 (second.txt).\n"
+        )
         for verdict in ("decomposed", "accepted"):
             result, planning = self.flow(
                 "advance", decomposition, planning["occurrence_id"], verdict, env=env
@@ -939,12 +1029,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             ))
         )
         self.git("add", "specs")
-        directory = self.workspace / ".specify/workflows/runs" / decomposition
         (directory / "commit-message.txt").write_text(
             "Divide the source correction into T001 and T002\n"
-        )
-        (directory / "decomposition.md").write_text(
-            "Divide the correction into T001 (first.txt) and T002 (second.txt).\n"
         )
         result, planning = self.flow(
             "advance", decomposition, planning["occurrence_id"], "written", env=env
@@ -1008,6 +1094,12 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             "decompose",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.git("remote", "add", "origin", "https://github.com/dzackgarza/fixture")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "-q", "--allow-empty", "--no-verify", "-m", "Before")
+        (self.workspace / ".specify/workflows/runs" / planning["run_id"] / "decomposition.md").write_text(
+            "Planning flaw. The acceptance asks for a file and forbids it.\n"
+        )
         for verdict in ("planning_flaw", "accepted"):
             result, planning = self.flow(
                 "advance", planning["run_id"], planning["occurrence_id"], verdict

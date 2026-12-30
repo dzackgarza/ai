@@ -84,17 +84,20 @@ def reviewDesk (filer : String) : Desk := {
   filer := filer,
   role := if filer == "agent-reviewer" then .reviewer else .worker }
 
-/-- Hands an assignment to the clerk and returns the filed entry with its signature. -/
-def assign (form : Json) : IO Json := do
+/-- Hands a form to the clerk and returns the filed entry with its signature. -/
+def handed (command name : String) (form : Json) : IO Json := do
   let trust ← trusted.get
-  let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ ["assign"]) form.compress
-  demand (code == 0) s!"The clerk did not take the assignment. {Orchestrator.strip problem}"
+  let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ [command]) form.compress
+  demand (code == 0) s!"The clerk did not take the {name}. {Orchestrator.strip problem}"
   let some number := (Orchestrator.strip output).toNat? | refused s!"The clerk answered {output}"
   withRegister trust fun snapshot => do
     let path := snapshot.register / "entries" / entryName number
     let token := carried (← IO.FS.readFile path) (← IO.FS.readFile (path.toString ++ ".asc"))
     discard <| opened trust token
     return token
+
+/-- Hands an assignment to the clerk and returns the filed entry with its signature. -/
+def assign (form : Json) : IO Json := handed "assign" "assignment" form
 
 /-- Hands the request to the clerk and starts the reviewer, which runs as its own user and goes on when
 this program stops. It returns when the register holds the review. The caller passes only the number of

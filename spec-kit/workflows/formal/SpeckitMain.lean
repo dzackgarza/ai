@@ -2,6 +2,7 @@ import SpeckitStart
 import Plan
 import Intake
 import Contribution
+import Supervised
 import Observe
 
 open Lean
@@ -230,7 +231,10 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         if result == "findings_applied" then
           refused s!"A corrected contribution takes a new review: speckit-flow review {run}."
         if result == "aligned" then Contribution.require run
-      if let some kind := Contribution.documents.find? (·.gate == id) then Contribution.requireDocuments run kind result
+      if let some kind := Contribution.kindAt id then
+        if kind.gate == id then Contribution.requireDocuments run kind result else Contribution.requireClosed run kind
+      Supervised.require run result state gate
+      if id == "write-tasks" && result == "written" then Contribution.requireDivision run
       if workflow == "owner-sdd" && result != "reject" &&
           (id == "intake" || (id == "authorization" && result == "implement")) then
         let path := directory / "intake.json"
@@ -490,6 +494,9 @@ def dispatch (arguments : List String) : IO Unit := do
       cmd := "/usr/bin/python3"
       args := #["-I", program.toString, (← IO.appPath).toString, run, place] ++ (args.every "writer").toArray }
     halt (← child.wait)
+  if command == "publish-review" then
+    Contribution.publishDefinition (args.position 0)
+    return
   let project : System.FilePath := ".specify"
   if !["lanes", "reclaim", "allocate"].contains command then
     if !(← project.isDir) then refused "Run from the root of an initialized Spec Kit project."
@@ -515,6 +522,9 @@ def dispatch (arguments : List String) : IO Unit := do
     handle.unlock
     return
   if command == "assign" then halt (← stage ("assign" :: run :: args.every "busy"))
+  if command == "file" then
+    IO.println (indented 0 (← Supervised.file run))
+    return
   if command == "bind" then
     let state ← loadJson ((← runDirectory run) / "state.json")
     let feature := args.option "feature"

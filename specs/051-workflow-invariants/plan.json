@@ -59,6 +59,14 @@
       "inspect": "Open driver.tsv through generate.tsv under reviews/. Check each source function's disposition and any new invariant against the register, then run just check-invariants.",
       "acceptance_cmd": "just check-invariants",
       "budget_hours": 30
+    },
+    {
+      "id": "v1.7",
+      "title": "Workflow definitions and driven sessions are checked by a program where an agent's word decided",
+      "deliverable": "A changed workflow definition reaches main only after a filed review of exactly that text, a reviewed definition cannot change without a new review, and a program observes that a driven session started and ended.",
+      "inspect": "Open L1-02, W6-033, W6-034 and W6-037 in invariants.md, then run just check-invariants L1-02 W6-033 W6-034 W6-037.",
+      "acceptance_cmd": "just check-invariants L1-02 W6-033 W6-034 W6-037",
+      "budget_hours": 14
     }
   ],
   "units": [
@@ -913,6 +921,77 @@
       "task_ids": [
         "T060"
       ]
+    },
+    {
+      "id": "U62",
+      "milestone_id": "v1.7",
+      "paths": [
+        "docs/workflow-laws.md",
+        "scripts/tests/test_reviewed_planning.py",
+        "scripts/tests/test_workflow_design.py",
+        "spec-kit/workflows/README.md",
+        "spec-kit/workflows/breaches.tsv",
+        "spec-kit/workflows/formal/Contribution.lean",
+        "spec-kit/workflows/formal/Definitions/WorkflowDesign.lean",
+        "spec-kit/workflows/formal/WorkflowDesign.lean",
+        "spec-kit/workflows/formal/manifest.json",
+        "spec-kit/workflows/workflow-design.yml",
+        "specs/051-workflow-invariants/invariants.md",
+        "specs/051-workflow-invariants/invariants.tsv",
+        "specs/051-workflow-invariants/plan.json",
+        "specs/051-workflow-invariants/tasks.md"
+      ],
+      "budget_hours": 6,
+      "agent_class": "open-high",
+      "task_ids": [
+        "T062"
+      ]
+    },
+    {
+      "id": "U63",
+      "milestone_id": "v1.7",
+      "paths": [
+        "docs/workflow-laws.md",
+        "scripts/tests/test_reviewed_planning.py",
+        "spec-kit/workflows/formal/Generate.lean",
+        "spec-kit/workflows/formal/Judged.lean",
+        "spec-kit/workflows/formal/manifest.json",
+        "specs/051-workflow-invariants/invariants.md",
+        "specs/051-workflow-invariants/invariants.tsv",
+        "specs/051-workflow-invariants/plan.json",
+        "specs/051-workflow-invariants/tasks.md"
+      ],
+      "budget_hours": 3,
+      "agent_class": "open-high",
+      "task_ids": [
+        "T063"
+      ]
+    },
+    {
+      "id": "U64",
+      "milestone_id": "v1.7",
+      "paths": [
+        "docs/coordinating-agents.md",
+        "scripts/tests/test_session.py",
+        "spec-kit/workflows/breaches.tsv",
+        "spec-kit/workflows/drive-agent.yml",
+        "spec-kit/workflows/formal/Definitions/DriveAgent.lean",
+        "spec-kit/workflows/formal/Flow.lean",
+        "spec-kit/workflows/formal/Session.lean",
+        "spec-kit/workflows/formal/SpeckitMain.lean",
+        "spec-kit/workflows/formal/lakefile.toml",
+        "spec-kit/workflows/formal/manifest.json",
+        "spec-kit/workflows/invariants/Cases/W6_037.lean",
+        "specs/051-workflow-invariants/invariants.md",
+        "specs/051-workflow-invariants/invariants.tsv",
+        "specs/051-workflow-invariants/plan.json",
+        "specs/051-workflow-invariants/tasks.md"
+      ],
+      "budget_hours": 5,
+      "agent_class": "open-high",
+      "task_ids": [
+        "T064"
+      ]
     }
   ],
   "tasks": [
@@ -1526,6 +1605,38 @@
         "R1"
       ],
       "acceptance": "```console\n$ just check-review generate unnamed\n```",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+    },
+    {
+      "id": "T062",
+      "description": "A changed workflow definition is reviewed before it reaches main. Role: repair. Agent: open-high. Proves: L1-02. Full text: [records/units/T062.md](records/units/T062.md).",
+      "prerequisites": [],
+      "requirements": [
+        "R1"
+      ],
+      "acceptance": "```console\n$ just generate-workflows\n$ just check-invariants L1-02\n$ just test-file scripts/tests/test_reviewed_planning.py\n```",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+    },
+    {
+      "id": "T063",
+      "description": "A reviewed workflow definition changes on main only with a new review. Role: repair. Agent: open-high. Proves: L1-02. Full text: [records/units/T063.md](records/units/T063.md).",
+      "prerequisites": [
+        "T062"
+      ],
+      "requirements": [
+        "R1"
+      ],
+      "acceptance": "```console\n$ just generate-workflows\n$ just check-invariants L1-02\n$ just test-file scripts/tests/test_reviewed_planning.py\n```",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+    },
+    {
+      "id": "T064",
+      "description": "A program observes that a driven session started and ended. Role: repair. Agent: open-high. Proves: W6-033, W6-034, W6-037. Full text: [records/units/T064.md](records/units/T064.md).",
+      "prerequisites": [],
+      "requirements": [
+        "R1"
+      ],
+      "acceptance": "```console\n$ just generate-workflows\n$ just check-invariants W6-037 W6-033 W6-034\n$ just test-file scripts/tests/test_session.py\n```",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
   ]

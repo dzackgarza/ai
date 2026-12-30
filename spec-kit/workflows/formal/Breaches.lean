@@ -44,11 +44,14 @@ def unwritten (w : Workflow) (c : Conduct) : List String :=
   let written := (gates w).flatMap (·.2.writes)
   c.uses.filter (!written.contains ·)
 
+/-- The row of a workflow whose work nobody but its author looks at. -/
+def alone (workflow : String) : Row :=
+  ⟨s!"L{Law.notOwnJudge.number}", workflow, "", "nobody else reviews the work", true, ""⟩
+
 def found (w : Workflow) : List Row :=
   Law.all.flatMap fun law =>
     let name := s!"L{law.number}"
-    (if law = .notOwnJudge && unreviewed ((gates w).map (·.2))
-      then [⟨name, w.id, "", "nobody else reviews the work", true, ""⟩] else [])
+    (if law = .notOwnJudge && unreviewed ((gates w).map (·.2)) then [alone w.id] else [])
     ++ (gates w).flatMap fun (id, conduct) =>
       (conduct.breaches law).map (⟨name, w.id, id, ·, true, ""⟩)
       ++ (conduct.unjudged law).map (fun (detail, step) => ⟨name, w.id, id, detail, false, step⟩)
@@ -59,11 +62,21 @@ def header : String := "law\tworkflow\tgate\tdetail\tstate\tstep"
 /-- The text of the list. -/
 def listing (found : List Row) : String := "\n".intercalate (header :: found.map Row.text) ++ "\n"
 
+/-- The laws that only a review can keep or break. Their rows name the review and no result. -/
+def reviewLaws : List String :=
+  [Law.separateReviewer, .ownExamination, .noBackChannel, .everyAttempt, .standardFirst, .exactScope].map
+    fun law => s!"L{law.number}"
+
+/-- The first review of a workflow whose work nobody else looked at before. What it still lacks weighs
+less than the review that was missing, so it must not cost more to add it than to stay without one. -/
+def firstReview (now before : List Row) (r : Row) : Bool :=
+  reviewLaws.contains r.law && before.contains (alone r.workflow) && !now.contains (alone r.workflow)
+
 /-- The breaches that no earlier list holds, in workflows whose text changed since. A breach in a
 workflow that reads as before existed all the time and was declared wrongly: to add it must not cost
 more than to leave it out. -/
 def fresh (now before : List Row) (changed : String → Bool) : List Row :=
-  now.filter fun r => r.broken && !before.contains r && changed r.workflow
+  now.filter fun r => r.broken && !before.contains r && changed r.workflow && !firstReview now before r
 
 /-- The steps of another workflow that a review relies on and that the workflow does not have. -/
 def missing (all : List Workflow) : List String :=
@@ -74,11 +87,17 @@ def missing (all : List Workflow) : List String :=
         else some s!"{w.id}/{id} relies on {step}, which does not exist"
       | _ => none
 
-/-- While no list refuses a workflow, each breach in a workflow that changed was there before. -/
+/-- While no list refuses a workflow, each breach in a workflow that changed was there before, or it
+says what the first review of that workflow still lacks and the graver row is gone. -/
 theorem no_new_breach {now before : List Row} {changed : String → Bool}
     (ok : fresh now before changed = []) {r : Row} (mem : r ∈ now) (broken : r.broken = true)
-    (moved : changed r.workflow = true) : r ∈ before := by
-  simpa [fresh, moved, broken] using List.filter_eq_nil_iff.mp ok r mem
+    (moved : changed r.workflow = true) :
+    r ∈ before ∨ (r.law ∈ reviewLaws ∧ alone r.workflow ∈ before ∧ alone r.workflow ∉ now) := by
+  have held := List.filter_eq_nil_iff.mp ok r mem
+  by_cases old : r ∈ before
+  · exact .inl old
+  · right
+    simpa [firstReview, moved, broken, old, and_assoc] using held
 
 /-! ## Rows that are gone -/
 
@@ -136,11 +155,6 @@ def renewed (before after : Reading) (gate step : String) : Bool :=
       ((r.briefs.lookup gate).getD "").contains (Brief.start "" workflow "").message
     starts after && !starts before
   | _ => after.runs.lookup step != before.runs.lookup step
-
-/-- The laws that only a review can keep or break. Their rows name the review and no result. -/
-def reviewLaws : List String :=
-  [Law.separateReviewer, .ownExamination, .noBackChannel, .everyAttempt, .standardFirst, .exactScope].map
-    fun law => s!"L{law.number}"
 
 /-- Why a row may be gone. Each reason is read from the text of the two workflows, and none from the
 declaration alone:

@@ -14,39 +14,39 @@ the method.
 <!-- counts -->
 | Mark | Reason | Program entries | General entries | Law entries |
 | --- | --- | --- | --- | --- |
-| proved | A theorem states the whole entry about a function that the running program calls | 150 | 0 | 1 |
-| open | false: a counterexample is given | 124 | 0 | 15 |
-| open | not-stated: no theorem and no known counterexample | 514 | 40 | 8 |
+| proved | A theorem states the whole entry about a function that the running program calls | 151 | 0 | 2 |
+| open | false: a counterexample is given | 123 | 0 | 15 |
+| open | not-stated: no theorem and no known counterexample | 608 | 40 | 8 |
 | open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 31 | 0 | 9 |
-| open | part proved: a theorem about a running function covers only a part of the entry | 28 | 0 | 0 |
+| open | part proved: a theorem about a running function covers only a part of the entry | 27 | 0 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
-| **Total** | | **922** | **40** | **37** |
+| **Total** | | **1015** | **40** | **38** |
 
-Together: 999 entries, 151 proved, 848 open.
+Together: 1093 entries, 153 proved, 940 open.
 
 Entries that serve each law. An entry can serve several.
 
 | Law | Entries | Proved | Of the open ones, false |
 | --- | --- | --- | --- |
-| L1 | 18 | 3 | 5 |
+| L1 | 22 | 3 | 5 |
 | L2 | 21 | 3 | 6 |
-| L3 | 11 | 1 | 2 |
-| L4 | 17 | 2 | 3 |
+| L3 | 17 | 1 | 2 |
+| L4 | 23 | 2 | 3 |
 | L5 | 30 | 4 | 7 |
 | L6 | 6 | 0 | 2 |
 | L7 | 10 | 0 | 0 |
-| L8 | 15 | 1 | 1 |
+| L8 | 17 | 1 | 1 |
 | L9 | 13 | 0 | 2 |
-| L10 | 68 | 7 | 17 |
-| L11 | 30 | 1 | 8 |
-| L12 | 15 | 4 | 2 |
-| L13 | 27 | 4 | 3 |
+| L10 | 95 | 8 | 16 |
+| L11 | 63 | 1 | 8 |
+| L12 | 17 | 5 | 2 |
+| L13 | 32 | 4 | 3 |
 | L14 | 11 | 1 | 2 |
 | L15 | 9 | 2 | 1 |
-| L16 | 9 | 1 | 1 |
+| L16 | 11 | 1 | 1 |
 | L17 | 14 | 0 | 3 |
-| L18 | 33 | 1 | 7 |
-| none: correctness of one program | 732 | 124 | 84 |
+| L18 | 34 | 1 | 6 |
+| none: correctness of one program | 769 | 125 | 84 |
 <!-- end counts -->
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one

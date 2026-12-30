@@ -260,6 +260,19 @@ def L8_02a : Prop :=
         (Clerk.natural (get entry "number"), text (get finding "id")) ∈ Clerk.held register asked) ∧
   ∀ answer : Clerk.Answer, Clerk.judge answer = .aligned → ∀ settled ∈ answer.earlier, settled = true
 
+/-- When the newest finished review of the documents of a run refused them, each request for that kind of document is
+among the earlier ones of the contribution, and those for the design, the specification and the plan are also among the
+earlier ones of the analysis. So L8-02a puts their holding findings to a later reviewer. -/
+def L12_02 : Prop :=
+  ∀ (register : List Json) (subject newest entry : Json) (phase : String),
+    (get subject "phase" = .str "contribution" ∧ phase ∈ ["design", "spec", "plan", "analysis", "decomposition"]
+      ∨ get subject "phase" = .str "analysis" ∧ phase ∈ ["design", "spec", "plan"]) →
+      ((register.filter fun e => get e "form" == .str "request" && get (get e "subject") "phase" == .str phase
+        && Clerk.ofRuns subject e).reverse.findSome? (Clerk.reviewOf register)) = some newest →
+      get newest "outcome" = .str "adverse" →
+        entry ∈ register → get entry "form" = .str "request" → get (get entry "subject") "phase" = .str phase →
+          Clerk.ofRuns subject entry = true → entry ∈ Clerk.precedingFor register subject
+
 /-- The last step of a workflow with promises passes only when the recorded answers and the recorded order of the
 steps show each promise that the step carries. -/
 def W7_085a : Prop :=

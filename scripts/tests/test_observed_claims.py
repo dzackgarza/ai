@@ -187,26 +187,26 @@ class ObservedClaimsTest(unittest.TestCase):
 
     def test_the_failing_test_of_a_defect_is_run_before_the_correction(self):
         message = self.regression({"reproduce": "red_verified"})
-        self.assertIn("No commit names the failing test", self.observe("reproduced").stderr)
+        self.assertIn("No commit names the failing test", self.observe("defect").stderr)
         cases = {"grep -q green made.txt": 0, "true": 1, "absent-program": 1, "timeout 0.1 sleep 5": 1}
         for command, status in cases.items():
             message.write_text(f"Show the defect\n\nRegression: {command}\n")
-            seen = self.observe("reproduced")
+            seen = self.observe("defect")
             self.assertEqual(seen.returncode, status, command + seen.stderr)
         self.assertIn("exit status 124", seen.stderr)
 
     def test_the_test_of_a_repaired_defect_succeeds(self):
         self.git("commit", "-q", "--allow-empty", "-m", "Another defect\n\nRegression: true")
         message = self.regression({"reproduce": "already_fixed"})
-        self.assertIn("No command shows", self.observe("repaired").stderr)
+        self.assertIn("No command shows", self.observe("defect").stderr)
         for command, status in {"false": 1, "absent-program": 1, "test -d specs": 0}.items():
             message.write_text(f"Regression: {command}\n")
-            seen = self.observe("repaired")
+            seen = self.observe("defect")
             self.assertEqual(seen.returncode, status, command + seen.stderr)
 
     def test_the_test_that_showed_the_defect_succeeds_at_the_end(self):
         self.git("commit", "-q", "--allow-empty", "-m", "Show the defect\n\nRegression: grep -q green made.txt")
-        self.assertEqual(self.observe("reproduced").returncode, 0)
+        self.assertEqual(self.observe("defect").returncode, 0)
         red = {"reproduce": "red_verified"}
         self.regression({**red, "execute": "executed"})
         self.assertIn("must succeed now", self.observe("accepted").stderr)

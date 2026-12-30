@@ -1,5 +1,7 @@
+import Judged
 import RegisterDesk
 import SpeckitBase
+import Design
 
 open Lean
 open OpenMath.Wire
@@ -14,18 +16,29 @@ open OpenMath.Proof (refused)
 
 def gates : List String := ["audit-contribution", "independent-review"]
 
-/-- A gate that accepts documents, with the results that need an aligned review and the result that
-returns the documents to their author. -/
+/-- A gate that accepts documents, with the results that need an aligned review, the result that returns the
+documents to their author, the gate after its loop where the author can go on with open findings, and the step after
+the loop that reads the filed review again. -/
 structure Documents where
   gate : String
   phase : String
   accepts : List String
   returns : String
+  closes : Option String := none
+  confirms : Option String := none
 
 def documents : List Documents := [
-  ⟨"review-product-design", "design", ["accepted"], "redesign"⟩,
-  ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair"⟩,
-  ⟨"review-plan", "plan", ["approve"], "repair"⟩]
+  ⟨"review-product-design", "design", ["accepted"], "redesign", none, some "confirm-design-review"⟩,
+  ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair", none, some "confirm-specification-review"⟩,
+  ⟨"review-plan", "plan", ["approve"], "repair", none, some "confirm-plan-review"⟩,
+  ⟨"analyze", "analysis", ["consistent"], "repair", some "analysis-not-converged",
+    some "confirm-analysis-review"⟩,
+  ⟨"review-decomposition", "decomposition", ["accepted"], "repair", none,
+    some "confirm-decomposition-review"⟩,
+  ⟨"evaluate", "definition", ["complete"], "revise", none, none⟩]
+
+def kindAt (gate : String) : Option Documents :=
+  documents.find? fun kind => kind.gate == gate || kind.closes == some gate || kind.confirms == some gate
 
 /-- The reviews after which the author can close a loop of documents that no review accepted. -/
 def rounds : Nat := 3
@@ -76,47 +89,119 @@ def locator (value : String) : String :=
 
 /-- Starting an exact unit replaces the issue in work_unit by feature:tasks. The
 published issue still belongs to the review, alongside the precise scope. -/
-private def sources (identity place plan issue : String) : List String :=
-  ([locator identity, place, locator plan, locator issue].filter (!blank ·)).eraseDups
+private def sources (identity place plan issue : String) (divided : String := "") : List String :=
+  ([locator identity, divided, place, locator plan, locator issue].filter (!blank ·)).eraseDups
 
 #guard sources "specs/001:T001" "specs/001:T001" "" "owner/project#3" ==
   ["specs/001:T001", "https://github.com/owner/project/issues/3"]
 #guard sources "owner/project#3" "specs/001" "owner/project#3" "" ==
   ["https://github.com/owner/project/issues/3", "specs/001"]
 
-private def authority (claim : Stage.Claim) (state : Json) (place : String) : IO Json := do
+private def authority (claim : Stage.Claim) (state : Json) (place : String) (divided : String := "") : IO Json := do
   let plan := text (get (get state "inputs") "plan_authority")
   let issue ← if claim.workflow == "owner-sdd" && !claim.tasks.isEmpty && (Speckit.issueOf claim.identity).isNone then do
       let found ← Stage.findMatching false claim
       pure (text (get (get (found.closed.getD .null) "commission") "issue"))
     else pure ""
-  return toJson (sources claim.identity place plan issue)
+  return toJson (sources claim.identity place plan issue divided)
 
-/-- The design is a private file of the run. It leaves this host for the reviewer, so it does not carry the
-words of the request. -/
-def ownWords (run design : String) : IO Unit := do
+/-- A document in the directory of a run is private. It leaves this host for the reviewer, so it does not carry
+the words of the request. -/
+def ownWords (run name content : String) : IO Unit := do
   let request := Stage.runs / run / "request.md"
   if !(← Stage.isFile request) then return
   for line in (← IO.FS.readFile request).splitOn "\n" do
     let words := line.trimAscii.toString
-    if words.length ≥ 60 && words.contains ' ' && (design.splitOn words).length > 1 then
-      refused (s!"product-design.md repeats a line of request.md: \"{(words.take 40).toString}\". The reviewed text leaves "
+    if words.length ≥ 60 && words.contains ' ' && (content.splitOn words).length > 1 then
+      refused (s!"{name} repeats a line of request.md: \"{(words.take 40).toString}\". The reviewed text leaves "
         ++ "this host, and request.md can hold private words of the owner. State the goal in your own words.")
 
-/-- The documents of a review: the design of the run and, after the design, each text of its feature. A
-name in the request has no directory, so `a/b.md` becomes `a__b.md`. -/
-def filesOf (run phase : String) (feature : Option String) : IO (List (String × String)) := do
-  let design := Stage.runs / run / "product-design.md"
+/-- The run whose work a decomposition divides, which holds the request and the report of the implementer. -/
+def dividedBy (run : String) : IO String := do
+  return text (get (get (← Stage.stateOf run) "inputs") "parent_run")
+
+/-- The division of a unit and the report of the agent that did not land it. -/
+def division (run : String) : IO (List (String × String)) := do
+  let parent ← dividedBy run
+  let tasks := text (get (get (← Stage.stateOf run) "inputs") "task_ids")
+  let report := s!"too-large-{if tasks.isEmpty then "unit" else tasks}.md"
   let mut found : List (String × String) := []
+  for (name, path) in [("decomposition.md", Stage.runs / run / "decomposition.md"),
+      ("too-large.md", Stage.runs / parent / report)] do
+    if !(← Stage.isFile path) then refused s!"{path} is missing. The review of a decomposition reads it."
+    let content ← IO.FS.readFile path
+    ownWords parent name content
+    found := found ++ [(name, content)]
+  return found
+
+/-- The checkout whose workflow definitions every run on this host uses. -/
+def library : IO String := do return (← Design.home) ++ "/ai"
+
+/-- The definition that the run installed. -/
+def definitionName (run : String) : IO String := do
+  return text (get (get (get (get (get (← Stage.stateOf run) "step_results") "installed") "output") "data") "name")
+
+/-- A definition as it stands in that checkout and as it stood when the work began, the questions of the laws as
+the run read them before the plan, the rows that the build computes for the definition from the conduct
+that its author declared, and what the author's plan says of the bound decision. The run records each of them from a
+program, so its author states nothing here. The plan and the feature stay out: their repository can be private. -/
+def definition (run : String) : IO (List (String × String)) := do
+  let state ← Stage.stateOf run
+  let data := fun step => get (get (get (get state "step_results") step) "output") "data"
+  let name ← definitionName run
+  let place ← Design.definitionOf name
+  if name.isEmpty || !(← Stage.isFile place) then refused s!"Run {run} has no installed definition. The review reads it."
+  let root ← library
+  let git := fun arguments => Design.git (#["-C", root] ++ arguments)
+  let path := s!"spec-kit/workflows/{name}.yml"
+  let started := text (get (← Stage.stateOf ((← runsOf run).getLastD run)) "created_at")
+  let earlier := (← git #["rev-list", "-1", s!"--before={started}", "HEAD"]).trimAscii.toString
+  let before ← if earlier.isEmpty || blank (← git #["ls-tree", "--name-only", earlier, "--", path]) then pure []
+    else (fun content => [("before.yml", content)]) <$> git #["show", s!"{earlier}:{path}"]
+  let list := (← IO.FS.readFile (root ++ "/spec-kit/workflows/breaches.tsv")).splitOn "\n"
+  let listed := list.zipIdx.filterMap fun (line, index) =>
+    if index == 0 || (line.splitOn "\t")[1]? == some name then some line else none
+  let plan := Json.mkObj (("route", get (get (get (get state "step_results") "plan") "output") "choice")
+    :: ["name", "decision", "before", "shortcut", "refused_by", "not_done", "standard"].map
+      fun key => (key, get (data "proposal") key))
+  for key in ["shortcut", "standard"] do ownWords run "work.md" (text (get (data "proposal") key))
+  let questions := text (get (data "authority") "questions")
+  if blank questions then refused s!"Run {run} did not record the questions of the laws. They are the standard of the review."
+  return before ++ [("after.yml", ← IO.FS.readFile place), ("standard.md", questions ++ "\n"), ("breaches.tsv", "\n".intercalate listed ++ "\n"), ("design.json", plan.pretty ++ "\n")]
+
+/-- A run that starts at the analysis writes no specification, plan, checklist and tasks, and no reviewer reads them
+before the analysis. Only the author says that these documents are current, so the reviewer of the analysis gets this
+statement with them. -/
+def startAtAnalysis (run : String) : IO (List (String × String)) := do
+  let results := get (← Stage.stateOf run) "step_results"
+  if get (get (get results "intake") "output") "choice" != .str "analyze" then return []
+  let place := Stage.runs / run / "intake.json"
+  let seen ← if ← Stage.isFile place then IO.ofExcept (Json.parse (← IO.FS.readFile place)) else pure Json.null
+  let lines := ["specification", "plan", "checklist", "tasks", "evidence"].map fun key =>
+    s!"- {key}: {Stage.filled (text (get seen key)) |>.getD "not recorded"}"
+  let content := "# Start at the analysis\n\nThis run wrote none of the stages before the analysis and had none of them reviewed. "
+    ++ "Its author stated at the start what was present:\n\n" ++ "\n".intercalate lines ++ "\n"
+  ownWords run "run-start.md" content
+  return [("run-start.md", content)]
+
+/-- The documents of a review: the design of the run and, after the design, each text of its feature, and before these the division of
+a unit when that is reviewed. The list of
+findings that hold nothing, `debt.md`, is written after a review, so it is none of them. A name in the request
+has no directory, so `a/b.md` becomes `a__b.md`. -/
+def filesOf (run phase : String) (feature : Option String) : IO (List (String × String)) := do
+  if phase == "definition" then return ← definition run
+  let design := Stage.runs / run / "product-design.md"
+  let mut found ← if phase == "decomposition" then division run else pure []
   if ← Stage.isFile design then
     let content ← IO.FS.readFile design
-    ownWords run content
-    found := [("product-design.md", content)]
+    ownWords run "product-design.md" content
+    found := found ++ [("product-design.md", content)]
+  if phase == "analysis" then found := found ++ (← startAtAnalysis run)
   if phase != "design" then
     if let some directory := feature then
       let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
         directory ++ "/*.md", directory ++ "/plan.json"])
-      for name in names.eraseDups do
+      for name in names.eraseDups.filter (· != directory ++ "/debt.md") do
         let some path := Stage.after (directory ++ "/") name | continue
         if ← Stage.isFile name then found := found ++ [(path.replace "/" "__", ← IO.FS.readFile name)]
   if found.isEmpty then
@@ -126,7 +211,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
 /-- The review that the pending gate of the run asks for. -/
 def phaseOf (run : String) : IO String := do
   let gate := text (get (← Stage.stateOf run) "current_step_id")
-  return ((documents.find? fun kind => (gate.splitOn ":").contains kind.gate).map (·.phase)).getD "contribution"
+  return (((gate.splitOn ":").findSome? kindAt).map (·.phase)).getD "contribution"
 
 structure Asked where
   subject : Json
@@ -136,11 +221,16 @@ def documentsAsked (run phase : String) : IO Asked := do
   let state ← Stage.stateOf run
   let claim ← Stage.runContext run state
   let remote := (← Stage.destination).getD "origin"
-  let repository := Stage.remoteSlug (← Stage.git ["remote", "get-url", "--push", remote])
+  let shared := phase == "definition"
+  let repository := Stage.remoteSlug (← if shared then Design.git #["-C", ← library, "remote", "get-url", "--push", "origin"]
+    else Stage.git ["remote", "get-url", "--push", remote])
   let files ← filesOf run phase claim.feature
-  let request := Stage.runs / run / "request.md"
+  let owner ← if phase == "decomposition" then dividedBy run else pure run
+  let request := Stage.runs / owner / "request.md"
+  let divided ← if owner == run then pure "" else (locator ·.identity) <$> (Stage.stateOf owner >>= Stage.runContext owner)
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
-  let stated ← authority claim state (claim.feature.getD "")
+  let stated ← if shared then pure (toJson ["docs/workflow-laws.md"])
+    else authority claim state (claim.feature.getD "") divided
   let subject := Json.mkObj [("phase", .str phase), ("repository", .str repository), ("runs", toJson (← runsOf run)),
     ("unit", .str claim.identity), ("revision", .null), ("commits", .null),
     ("authority", stated), ("policies", .arr #[]), ("request", digest),
@@ -206,10 +296,48 @@ def standing (asked : Json) : IO (Option (Json × Json)) := do
     | _, _ => continue
   return none
 
+def judgedPages : String := "spec-kit/workflows/definition-reviews"
+
+/-- The reviews of definitions that the pages of a directory hold. A page is the request and its reviews, each with
+the signature of the clerk, so a page that anybody else wrote or changed is refused. -/
+def judgements (directory : System.FilePath) : IO (List Laws.FiledReview) := do
+  if !(← directory.isDir) then return []
+  let trust ← Clerk.trusted.get
+  let names := ((← directory.readDir).toList.map (·.fileName)).mergeSort fun a b => !Decidable.decide (b < a)
+  names.mapM fun (name : String) => do
+    let entries ← (rows (← Orchestrator.load (directory / name))).mapM fun page => do
+      try Clerk.opened trust page catch problem => refused s!"{directory / name} is no review: {problem}"
+    let request := entries.headD .null
+    let subject := get request "subject"
+    let outcome := (Clerk.reviewOf entries request).map (get · "outcome")
+    if get subject "phase" != .str "definition" || outcome != some (.str "aligned") then
+      refused s!"{directory / name} holds no accepted review of a workflow definition."
+    let read := fun file => text (get (get subject "files") file)
+    return { text := read "after.yml", rows := read "breaches.tsv", number := Clerk.natural (get request "number") }
+
 def standingDocuments (asked : Json) : IO (Option (Json × Json)) := do
   let register ← Clerk.readRegister
   let some entry := Clerk.requestOf register asked | return none
   return (Clerk.reviewOf register entry).map ((entry, ·))
+
+/-- Copies the accepted review of the definition of this run, as the clerk signed it, to the place where the build
+reads it. -/
+def publishDefinition (run : String) : IO Unit := do
+  let asked ← documentsAsked run "definition"
+  let accepted := (← standingDocuments asked.subject).filter fun (_, answer) => get answer "outcome" == .str "aligned"
+  let some (request, answer) := accepted
+    | refused "The register has no accepted review of the present definition. 'speckit-flow review' asks for one."
+  let trust ← Clerk.trusted.get
+  let pages ← Clerk.withRegister trust fun snapshot =>
+    (get request "number" :: rows (get answer "reviews")).mapM fun number => do
+      let path := (snapshot.register / "entries" / Clerk.entryName (Clerk.natural number)).toString
+      return Clerk.carried (← IO.FS.readFile path) (← IO.FS.readFile (path ++ ".asc"))
+  let directory : System.FilePath := (← library) ++ "/" ++ judgedPages
+  IO.FS.createDirAll directory
+  let place := directory / s!"{← definitionName run}.json"
+  IO.FS.writeFile place ((toJson pages).pretty ++ "\n")
+  discard <| judgements directory
+  IO.println place
 
 def reportDocuments (run : String) (kind : Documents) (entry answer : Json) : Json :=
   let words := if get answer "outcome" == .str "aligned" then " or ".intercalate kind.accepts else kind.returns
@@ -232,10 +360,21 @@ def verdictsOn (run phase : String) : IO Nat := do
     && get (get entry "subject") "phase" == .str phase && (rows (get (get entry "subject") "runs")).contains (.str run)
     && (Clerk.reviewOf register entry).isSome).length
 
+/-- The newest finished review of the same documents for the same work. The gate for the design comes before the run
+has a feature, and a later request names that feature in its authority, so the authority is left out here. -/
+def standingText (asked : Json) : IO (Option (Json × Json)) := do
+  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  return register.reverse.findSome? fun entry =>
+    let subject := get entry "subject"
+    if get entry "form" == .str "request" && settled subject == settled asked
+        && get subject "files" == get asked "files" then (Clerk.reviewOf register entry).map ((entry, ·))
+    else none
+
 /-- What a result of a gate for documents needs. The result that returns them needs nothing. -/
-def requireDocuments (run : String) (kind : Documents) (result : String) : IO Unit := do
+def requireDocuments (run : String) (kind : Documents) (result : String)
+    (standing : Json → IO (Option (Json × Json)) := standingDocuments) : IO Unit := do
   if kind.accepts.contains result then
-    let some (entry, answer) ← standingDocuments (← documentsAsked run kind.phase).subject
+    let some (entry, answer) ← standing (← documentsAsked run kind.phase).subject
       | refused (s!"The register has no review of the present documents. Request it with speckit-flow review {run}. "
           ++ s!"{kind.returns} and block need no review.")
     if get answer "outcome" != .str "aligned" then
@@ -246,6 +385,61 @@ def requireDocuments (run : String) (kind : Documents) (result : String) : IO Un
     if filed < rounds then
       refused (s!"The register has {filed} finished reviews of this kind for the run. not_converged needs {rounds}. "
         ++ s!"Select {kind.returns}, or request a review with speckit-flow review {run}.")
+
+/-- Going on with open findings needs the reviews that show them, or an aligned review after the last correction. -/
+def requireClosed (run : String) (kind : Documents)
+    (standing : Json → IO (Option (Json × Json)) := standingDocuments) : IO Unit := do
+  let found ← standing (← documentsAsked run kind.phase).subject
+  if (found.map fun (_, answer) => get answer "outcome") == some (.str "aligned") then return
+  let answers := get (← Stage.stateOf run) "step_results"
+  if get (get (get answers "authorization") "output") "choice" == .str "plan_only"
+      && !(Clerk.judgedAgain (.str "analysis")).contains kind.phase then
+    refused (s!"This run ends with its plan, so no later review reads the open findings. Correct them and request the "
+      ++ s!"review again with speckit-flow review {run}, or end the run as not complete with speckit-flow block.")
+  let filed ← verdictsOn run kind.phase
+  if filed < rounds then
+    refused (s!"The register has {filed} finished reviews of this kind for the run and no aligned review of the present "
+      ++ s!"documents. Request it with speckit-flow review {run}, correct its holding findings and request it again. "
+      ++ s!"continue needs an aligned review or {rounds} finished ones.")
+
+/-- The documents that this run passed at its gate are still the text that the filed review read, and HEAD holds that
+text. The gate asked for the review before the run went on; here the loop has ended, and the next step reads the
+documents. At a refusal the run stands at the step `kind.confirms`, so `speckit-flow review` asks for a review of the
+present text. -/
+def confirmed (run : String) (kind : Documents) : IO Json := do
+  let state ← Stage.stateOf run
+  let choice := fun (step : String) =>
+    Stage.filled (text (get (get (get (get state "step_results") step) "output") "choice"))
+  let some chosen := choice kind.gate | refused s!"Run {run} has not passed {kind.gate}."
+  let closed := kind.closes.bind choice
+  try
+    if chosen == kind.returns && closed.isSome then requireClosed run kind standingText
+    else requireDocuments run kind chosen standingText
+  catch problem => refused (s!"{problem}\nThe run has passed the gate, so no result can be selected here. Restore the "
+    ++ s!"text that the review accepted, or request the review of the present text with speckit-flow review {run}. "
+    ++ s!"Then run speckit-flow resume {run}.")
+  if !["design", "decomposition"].contains kind.phase then
+    if let some directory := (← Stage.runContext run state).feature then
+      let changed := (Stage.outputLines (← Stage.git ["status", "--porcelain", "--untracked-files=all", "--", directory ++ "/*.md"])).filter
+        fun line => !line.endsWith (directory ++ "/debt.md")
+      if !changed.isEmpty then
+        refused ("HEAD does not hold the reviewed text of these documents. Commit the corrected text, or restore the committed text, and request its "
+          ++ s!"review with speckit-flow review {run}, then run speckit-flow resume {run}.\n" ++ "\n".intercalate changed)
+  return Json.mkObj [("gate", .str kind.gate), ("choice", .str (closed.getD chosen))]
+
+/-- The tasks are written from the division that a review accepted. -/
+def requireDivision (run : String) : IO Unit := do
+  let register ← Clerk.readRegister
+  let reviewed := register.reverse.find? fun entry => get entry "form" == .str "request"
+    && get (get entry "subject") "phase" == .str "decomposition"
+    && (rows (get (get entry "subject") "runs")).contains (.str run) && (Clerk.reviewOf register entry).isSome
+  let present ← Orchestrator.fileDigest (Stage.runs / run / "decomposition.md")
+  let holds := reviewed.any fun entry =>
+    ((Clerk.reviewOf register entry).map (get · "outcome")) == some (.str "aligned")
+      && get (get (get entry "subject") "files") "decomposition.md" == .str present
+  if !holds then
+    refused ("decomposition.md is not the text that the review accepted. Restore that text, or record with "
+      ++ "speckit-flow block why the division has to change.")
 
 def report (run : String) (entry answer : Json) : Json :=
   let aligned := get answer "outcome" == .str "aligned"

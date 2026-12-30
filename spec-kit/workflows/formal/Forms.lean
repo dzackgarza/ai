@@ -36,35 +36,38 @@ def policies : Form := {
   absent := [("publication", .null)],
   looked := [("files", .contents), ("outcome", .status), ("filed", .time)] }
 
-/-- The clerk takes these two. -/
-theorem taken : [contribution, policies].map Form.id = Form.taken := rfl
+/-- What the supervisor of a worker's session states before the worker starts. The branch is the one that the
+worker pushes to. The clerk enters where it stands, so every later commit belongs to the session. -/
+def opening : Form := {
+  id := "supervision-opening", filer := .orchestrator,
+  fields := [⟨"repository", .reference, stated⟩, ⟨"branch", .reference, stated⟩, ⟨"writers", .shortfall, .list prose⟩],
+  looked := [("run", .run), ("filed", .time), ("revision", .commit)] }
 
-/-- In place of the reason to wake in `supervise.md`. -/
-def waking : Form := {
-  id := "supervision-waking", filer := .orchestrator,
-  fields := [⟨"reason", .reason, Schema.literal ["event", "tick", "owner", "allowance"]⟩],
-  looked := [("run", .run), ("time", .time), ("session", .status)] }
-
-/-- In place of the record of a review in `supervise.md`. The orchestrator says what it read and
+/-- One look at the worker, in place of a paragraph in `supervise.md`. The supervisor says what it read and
 found; it is no verdict, and a verdict comes only from an entry of the reviewer. -/
 def visit : Form := {
   id := "supervision-visit", filer := .orchestrator,
-  fields := [⟨"read", .sight, Schema.list prose⟩, ⟨"findings", .sight, Schema.list prose⟩,
-    ⟨"actions", .deed, Schema.list prose⟩, ⟨"unread", .shortfall, Schema.list prose⟩],
-  looked := [("run", .run), ("time", .time), ("commits", .commit), ("changes", .contents),
-    ("fixed_inputs", .contents)] }
+  fields := [⟨"reason", .reason, among ["event", "tick", "owner", "allowance"]⟩, ⟨"read", .sight, .list prose⟩,
+    ⟨"findings", .sight, .list prose⟩, ⟨"actions", .deed, .list prose⟩, ⟨"unread", .shortfall, .list prose⟩],
+  looked := [("run", .run), ("filed", .time), ("revision", .commit), ("commits", .commit)] }
 
-/-- In place of `settle.md`. `open` holds the work and the findings that are left. -/
+/-- In place of `settle.md`. `open` holds the work and the findings that are left. The clerk enters each commit
+of the session with the verdict that the register has on it. -/
 def settlement : Form := {
   id := "supervision-settlement", filer := .orchestrator,
-  fields := [⟨"open", .shortfall, Schema.list prose⟩, ⟨"next", .reason, prose⟩],
-  looked := [("run", .run), ("time", .time), ("commits", .commit), ("uncommitted", .contents),
-    ("open_runs", .status), ("verdict", .verdict)] }
+  fields := [⟨"open", .shortfall, .list prose⟩, ⟨"next", .reason, prose⟩],
+  looked := [("run", .run), ("filed", .time), ("revision", .commit), ("commits", .verdict)] }
 
-theorem forms_sound : [contribution, policies, waking, visit, settlement].all Form.sound = true := by decide +kernel
+/-- The records of a supervisor. -/
+def supervision : List Form := [opening, visit, settlement]
+
+/-- The clerk takes these. -/
+theorem taken : ([contribution, policies] ++ supervision).map Form.id = Form.taken := rfl
+
+theorem forms_sound : ([contribution, policies] ++ supervision).all Form.sound = true := by decide +kernel
 
 /-- The records of supervision can say that the work is not done. -/
-theorem forms_admit_shortfall : [visit, settlement].all (·.asks .shortfall) = true := by decide
+theorem forms_admit_shortfall : supervision.all (·.asks .shortfall) = true := by decide
 
 /-! ## A workflow can keep every law -/
 

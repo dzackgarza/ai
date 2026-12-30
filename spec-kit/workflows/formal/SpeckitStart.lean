@@ -297,6 +297,7 @@ def shapes : List (String × Shape) :=
    ("advance", { options := ["plan-revision", "authority", "allocation", "decomposition"] ++ checkpoint, least := 3, most := 3 }),
    ("review", { least := 1, most := 1 }),
    ("reviewer", { options := ["writer"], flags := ["availability"], most := 1 }),
+   ("publish-review", { least := 1, most := 1 }), ("file", { least := 1, most := 1 }),
    ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
    ("bind", { options := ["feature", "tasks"], least := 1, most := 1 }),
    ("resume", { options := ["plan-revision", "authority", "allocation"] ++ checkpoint, least := 1, most := 1 }),

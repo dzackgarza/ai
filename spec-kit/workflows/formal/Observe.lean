@@ -1,6 +1,7 @@
 import Stage
 import Plan
 import Concluded
+import Contribution
 
 /-!
 Program steps that look at a fact which an agent has just claimed at a gate. The gate takes the word of
@@ -479,6 +480,12 @@ def decomposed (run : String) : IO Json := do
         ++ s!"Bring that commit into the branch and run speckit-flow resume {run}."))
   return Json.mkObj [("decomposed", .str child)]
 
+/-- The gate is one that the program knows as a gate for documents, and their filed review still stands. -/
+def reviewed (run gate : String) : IO Json := do
+  let some kind := Contribution.documents.find? (·.gate == gate)
+    | throw (IO.userError s!"{gate} is no gate for the review of documents.")
+  Contribution.confirmed run kind
+
 /-- The last step of a run: its record has to show each promise that the run started with. -/
 def concluded (run : String) : IO Json := do
   let promises ← IO.ofExcept (Concluded.parsed (← IO.ofExcept (Json.parse (← setting "GUARANTEES"))))
@@ -497,11 +504,14 @@ def run (arguments : List String) : IO Json := do
   | ["accepted"] => accepted name
   | ["planned"] => planned name
   | ["reproduced"] => reproduced name
+  | ["defect"] =>
+    if choiceOf (← stateOf name) "reproduce" == .str "already_fixed" then repaired name else reproduced name
   | ["finished"] => finished name
   | ["repaired"] => repaired name
   | ["decomposed"] => decomposed name
+  | ["reviewed", gate] => reviewed name gate
   | ["conclusion"] => concluded name
-  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe decomposed | flow observe conclusion")
+  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe defect | flow observe decomposed | flow observe reviewed GATE | flow observe conclusion")
 
 def main (arguments : List String) : IO UInt32 := do
   match ← (run arguments).toBaseIO with
