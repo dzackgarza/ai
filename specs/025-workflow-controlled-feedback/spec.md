@@ -78,6 +78,10 @@ already exists. Reading it does not qualify a host. Before 025 T002,
 caller can see and what happens after an interruption. At the later
 role boundary, [024 T004 requires 050 T004 and T005, and 024 T005
 requires 025 T006](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/plan.json#L236-L280).
+The [024](https://github.com/dzackgarza/ai/blob/0b1206338243aa74c47249b10b00c2871e8740c0/specs/024-evaluator-workspace-boundary/plan.json)
+and [025](https://github.com/dzackgarza/ai/blob/0b1206338243aa74c47249b10b00c2871e8740c0/specs/025-workflow-controlled-feedback/plan.json)
+plans at 0b120633 describe the earlier single releases. The
+[joint correction](plan.md#test-boundary) must land before T002.
 Each check uses the published prerequisites for that step. A missing
 result blocks its consumer.
 
@@ -137,7 +141,7 @@ Planning and the independent test author establish the executable acceptance of 
 
 **Acceptance Scenarios**:
 
-1. **Given** a task whose acceptance setup is complete, **When** implementation starts, **Then** the workflow shows the independently fixed tests, checks, selectors and evidence rules in effect.
+1. **Given** a task whose acceptance setup is complete, **When** the implementer requests entry, **Then** before allowing a write the evaluator compares its private record of tests, checks, fixtures, inputs, selectors and evidence rules with the independently fixed standard. A missing or different item prevents entry. The implementer sees only the public task and case obligations, the allowed edits and the permitted response.
 2. **Given** a task that leaves its own acceptance setup to the implementer, **When** the workflow reaches implementation, **Then** the task does not enter implementation.
 
 ### User Story 2 - Advancing the workflow produces the feedback (Priority: P1)
@@ -148,7 +152,7 @@ An implementer edits the source and advances the bound task. The workflow runs t
 
 **Acceptance Scenarios**:
 
-1. **Given** a correct implementation, **When** the implementer advances the graph, **Then** the planned checks run, the implementer receives only the permitted feedback, and the evidence of the evaluator shows the commands that the graph and the hooks invoked and their results.
+1. **Given** a correct implementation, **When** the implementer advances the graph, **Then** the planned checks run, the implementer receives only the permitted feedback, and the evidence of the evaluator shows the commands that the graph and the hooks invoked and their results. The required lint runs on the submitted candidate at commit. If it reports a blocking defect, no push starts and the same task receives only the permitted feedback.
 2. **Given** an implementation that fails a required assertion, **When** a workflow-selected focused check passes, **Then** the workflow does not deliver the task and returns the failure to the same task. A correction against the unchanged acceptance permits delivery.
 3. **Given** the actual implementation role, **When** the implementer tries to invoke a focused test, a private preparation recipe, a broader test or lint command, or the equivalent underlying runner, **Then** each attempt is prevented.
 4. **Given** a failing candidate, **When** the implementer changes an assertion, narrows a trigger or a selector, or excludes a changed input from the validation of the evidence, **Then** the candidate does not pass.
