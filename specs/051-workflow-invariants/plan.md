@@ -17,8 +17,9 @@ It does not close every open entry in the invariant register.
 | v1.4 | T033–T043 | 33 | An independent function-level review of request intake through unit publication and work selection |
 | v1.5 | T044–T050 | 21 | An independent review of research, proof, task-list and record contracts |
 | v1.6 | T051–T060 | 30 | An independent review of orchestration, coordination and machine maintenance |
+| v1.7 | T062–T064 | 14 | A changed workflow definition reaches main only after a filed review of exactly that text, and a program observes that a driven session started and ended |
 
-The six outcomes total 155 hours. Each is below the 48-hour milestone limit.
+The seven outcomes total 169 hours. Each is below the 48-hour milestone limit.
 Every unit keeps its recorded budget, order, prerequisite, acceptance and
 completion state. The reviews are valuable when they identify a missing
 invariant as well as when they confirm coverage. A review row must name the

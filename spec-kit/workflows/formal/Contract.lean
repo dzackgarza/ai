@@ -277,6 +277,11 @@ def commission : Schema :=
     preset "red_regression" (.optional evidence) .null,
     preset "enforcement" (among ["pending"]) "pending"]) admitted
 
+/-- The conclusion, the owner and the evidence with which an investigation ends without a repair. -/
+def diagnosis : Schema :=
+  .refine (.record "Diagnosis" true [need "conclusion" claim, need "owner" owner, need "evidence" (.list evidence)])
+    fun record => if (rows (get record "evidence")).isEmpty then some "A diagnosis needs causal evidence" else none
+
 theorem review_user_refused {record : Json} (ok : admitted record = none) :
     (get record "repair_workflow" == .str "review") = false := by
   unfold admitted admittedBy at ok

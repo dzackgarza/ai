@@ -15,7 +15,7 @@ from pathlib import Path
 REGISTER = Path("/var/lib/clerk")
 LIBRARY = Path("/usr/local/lib/clerk")
 REVIEWERS = 2
-DOCUMENTS = ("design", "spec", "plan")
+DOCUMENTS = ("design", "spec", "plan", "analysis", "decomposition", "definition")
 sys.path.insert(0, str(LIBRARY))
 import reviewers
 

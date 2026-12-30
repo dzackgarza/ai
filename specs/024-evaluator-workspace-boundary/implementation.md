@@ -1,5 +1,9 @@
 # Working on an assigned change
 
+This draft describes one candidate for the public interface. Only a
+revision that T002 selects after the baseline and publishes with
+independent approval may accompany an assignment.
+
 ## Entry and submission
 
 Use the native Spec Kit assignment to obtain the task, intended

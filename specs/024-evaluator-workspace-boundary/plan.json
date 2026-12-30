@@ -214,7 +214,7 @@
     },
     {
       "id": "T002",
-      "description": "Survey the evaluation environments of lab benchmarks and the evidence of #69. Compare the fixed host isolation mechanism with the constrained workspaces of #118 and the minimal environments of #151 under FR-002 on every path of FR-003. Verify the two views of the repository and timing reader with the owner of #84. Check the rejection of actual comparison values under FR-006, the retry route and independent escalation against T001. Verify each enforcing provider. Record the comparison, recommendation, fixed choice and rejection reasons in plan.md and on #119. Publish the verified implementation.md revision with the comparison.",
+      "description": "Survey the evaluation environments of lab benchmarks and the evidence of #69. Use the recorded T001 observations to compare the proposed host isolation mechanism with the constrained workspaces of #118 and the minimal environments of #151 under FR-002 on every path of FR-003. Select the isolation mechanism and the two views of the repository and timing history with the owner of #84. Decide which feedback fields, including any safe actual comparison values, satisfy FR-006 across retries. Select the retry route and independent escalation. Verify each enforcing provider. Record the comparison, recommendation, decisions and rejection reasons in plan.md and on #119. Publish the selected immutable implementation.md revision after independent approval.",
       "prerequisites": [
         "T001"
       ],

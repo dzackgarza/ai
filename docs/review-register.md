@@ -16,7 +16,7 @@ to have the work reviewed.
 | User | Can | Cannot |
 | --- | --- | --- |
 | `clerk` | Read the key in its home. Write the register in `/var/lib/clerk`. | Log in. |
-| `agent-worker` | Read the register. Run `clerk request` and `clerk assign` as the clerk. | Read the clerk's home, write the register, file a review, start a reviewer. |
+| `agent-worker` | Read the register. Run `clerk request` and `clerk assign` as the clerk, not `clerk supervise`: a worker does not supervise itself. | Read the clerk's home, write the register, file a review, start a reviewer. |
 | `agent-reviewer` | Read the register. Run `clerk review` as the clerk, and `review-chat NUMBER` as the reader. | Read the clerk's home or the login of the models, write the register, file a request or an assignment. |
 | the reader | Hold the client logins and read the usage limits. | Choose what the models are asked. `review-chat` takes it from the register. |
 
@@ -55,6 +55,12 @@ environment variable or file selects another key or register.
   the acceptance of the plan. The clerk checks on GitHub that the tasks are open at that
   revision and that the acceptance names it, and records who wrote the acceptance, when,
   and its digest. The same assignment is filed once.
+- A **statement of a supervisor** belongs to a `drive-agent` run: where the session starts, each look at
+  the worker, and the end. The supervisor states what it read, found, did, and did not read. The clerk
+  reads the worker's branch from GitHub and adds its revision, the commits since the last entry, and
+  whether the history was rewritten. At the end it lists every commit of the session with the verdict of its
+  newest request, or `not reviewed`. The supervisor cannot state a verdict. Commits
+  of others on the same branch are listed too.
 - A review that did not finish is filed with the reason. The request stays open.
 
 Before it reads a verdict, the program checks the order of all entries and the
@@ -66,7 +72,7 @@ register.
 ## Ask for a review
 
 ```sh
-speckit-flow review RUN_ID                                    # a contribution, or a design, specification or plan at its gate
+speckit-flow review RUN_ID                                    # a contribution, or the documents of a feature at their gate
 speckit-flow start --workflow review --request DIR review:DIR # a frozen research request
 ```
 
@@ -82,24 +88,49 @@ Then repeat the first command. It reads the filed review.
 
 The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same
-kind of the same runs. For a design, a specification or a plan it gets the text of the
-documents as they are in the checkout, and the commits that the run has published
-so far. The author of these documents is not named in them, so the clerk cannot
+kind of the same runs. For a design, a specification, a plan, a
+decomposition or the analysis of a feature's documents it gets the text of the documents as they are
+in the checkout, and the commits that the run has published so far. For a workflow definition it gets
+the text before and after the change, the rows that the build computes for it and the questions that a
+step has to answer. The author of these documents is not named in them, so the clerk cannot
 tell when a reviewer is the model that wrote them. The reviewer
-gets no message from the author. The clerk and the reviewer read GitHub without
-a credential, so the repository must be public and the commits pushed.
+gets no message from the author. Push the commits before requesting review.
+The clerk checks the published history when it files a revision. Its Git
+credential helper uses `direnv` to load `GITHUB_TOKEN` from the clerk's
+`~/.envrc`. The host installer copies just that token from the reader.
+Rerun the installer after rotating it. The reader uses its own login to
+fetch source and issues for a filed request, including private repositories.
 
 `review-request` calls the root-owned `/usr/local/bin/review-chat NUMBER` as the reader.
 The number is the only input. The program verifies each filed file against its digest and
-prepares a private directory with the request, evidence and earlier reviews. The model
-receives the fixed prompt from `/usr/local/lib/clerk` and reads the evidence as files.
-The reader keeps the logins. The reviewer account receives the reports and their receipts.
+prepares the request, evidence and earlier reviews. Each model starts in a fresh,
+writable copy inside [Anthropic Sandbox Runtime](https://github.com/anthropics/sandbox-runtime).
+It can search the source, change files and run checks there. The GitHub login, the
+register and the original evidence stay outside. The copy disappears when the
+client exits. The reviewer account receives the reports and their receipts.
+
+The runtime starts outside the source tree. Only the client enters the copy.
+The runtime masks subscription credentials inside the sandbox. Codex reads
+the identity claims locally, so its mask covers the signature and the full
+access and refresh tokens.
 
 Before each launch, [reviewer selection](../spec-kit/workflows/README.md#reviewer-invocation)
 uses the reader's `usage-limits` report. It excludes the credited writers and models that have
 already answered. A retry reuses a completed answer for the same prompt. If the clients cannot
 provide both reports, the reviewer files any complete report and records the interruption.
 Repeat the gate command to request the outstanding reading.
+
+## File what a supervisor saw
+
+At `ground`, `look` and `settle` of a `drive-agent` run:
+
+```sh
+speckit-flow file RUN_ID < answer.json
+```
+
+The brief of the gate names the fields. The gate opens when the register has the statement for this
+pass of the gate, so each look needs its own. `settled` also needs an accepted review of every commit of the
+session. Without it, or without a clerk on the machine, the answer is `not_done`, which needs no statement.
 
 ## Assign research work
 

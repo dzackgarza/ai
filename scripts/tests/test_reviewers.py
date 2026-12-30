@@ -305,7 +305,7 @@ class ReviewerTests(unittest.TestCase):
 
 
 class TestReviewGates(unittest.TestCase):
-    def test_session_command_accepts_only_the_authorized_gate(self):
+    def test_session_command_refuses_the_gates_of_the_clerk(self):
         project = fixture.TaskBoundCommitTest()
         self.addCleanup(project.doCleanups)
         project.setUp()
@@ -314,34 +314,22 @@ class TestReviewGates(unittest.TestCase):
         result, state = project.flow("start", unit)
         self.assertEqual(result.returncode, 0, result.stderr)
         run = state["run_id"]
-        reviews = state["review_gates"]["you_start_the_reviewer"]
-        self.assertIn("usage-limits", reviews["rule"])
-        self.assertIn(f"speckit-flow reviewer {run}", reviews["rule"])
+        self.assertNotIn("you_start_the_reviewer", state["review_gates"])
+        gates = state["review_gates"]["the_clerk_has_it_reviewed"]["gates"]
+        seen = set()
         for verdict in fixture.TO_EXECUTE:
-            if verdict in ("accepted", "consistent"):
+            step = state["gate"]["step_id"]
+            if step in gates:
                 refused = subprocess.run(
-                    ["speckit-flow", "reviewer", run], input="", text=True,
+                    ["speckit-flow", "reviewer", run], input="prompt", text=True,
                     cwd=project.workspace, env=project.env, capture_output=True, timeout=30
                 )
                 self.assertNotEqual(refused.returncode, 0)
-                reason = "not waiting for a session reviewer" if verdict == "accepted" else "fixed review prompt"
-                self.assertIn(reason, refused.stderr)
-                if verdict == "consistent":
-                    for decision in ("repair", "repaired"):
-                        result, state = project.flow("advance", run, state["occurrence_id"], decision)
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn("analysis-loop:analyze:1", state["occurrence_id"])
-                    repeated = subprocess.run(
-                        ["speckit-flow", "reviewer", run], input="", text=True,
-                        cwd=project.workspace, env=project.env, capture_output=True, timeout=30
-                    )
-                    self.assertNotEqual(repeated.returncode, 0)
-                    self.assertIn("fixed review prompt", repeated.stderr)
-                    self.assertIn(f"speckit-flow reviewer {run}", state["reviewer"])
-                    return
+                self.assertIn("not waiting for a session reviewer", refused.stderr)
+                seen.add(step)
             result, state = project.flow("advance", run, state["occurrence_id"], verdict)
             self.assertEqual(result.returncode, 0, result.stderr)
-        self.fail("The fixture never reached its analysis gate.")
+        self.assertIn("analyze", seen)
 
 
 if __name__ == "__main__":

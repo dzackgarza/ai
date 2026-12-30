@@ -11,15 +11,25 @@
 
 ## Workspace and feedback decisions
 
-Use a fresh directory containing only the assigned source and the
-[public contract](implementation.md). Bind the actual identity,
-session and allowed operations on the host. The following choices
-apply to [025](../025-workflow-controlled-feedback/plan.md#comparison-with-t001)
-as well. T002 verifies them against the T001 observations, the lab
-benchmark environments and the evidence in [#69](https://github.com/dzackgarza/ai/issues/69).
-It publishes the comparison and approved contract revision on #119.
+After T001 records the baseline, T002 selects the isolation mechanism,
+the two views of the repository and its timing history, the feedback
+fields and the retry route. [The assignment on #119](https://github.com/dzackgarza/ai/issues/119#issuecomment-7778940935)
+requires that order. For each decision compare the observed cases with
+the benchmark environments and the evidence in [#69](https://github.com/dzackgarza/ai/issues/69).
+Check every access path in FR-003 and qualify both views with the
+timing owner. Compare withholding actual values with returning only
+values demonstrably safe under FR-006, including repeated attempts.
+Compare a bound retry with a fresh authorized session that preserves
+the task, the standard and prior evidence. Reject any route that lets
+the worker change its evaluation or inspect hidden material.
 
-| Access | Enforcing owner and choice | Why the alternative fails |
+The candidate below uses a fresh directory containing only the assigned
+source and a [draft public contract](implementation.md). It binds identity,
+session and permissions on the host. T002 may select another mechanism
+that meets all the requirements. [025](../025-workflow-controlled-feedback/plan.md#comparison-with-t001)
+uses the approved result.
+
+| Access | Enforcing owner and candidate | Risk to check |
 | --- | --- | --- |
 | Files, links and mounts | 050 T004 materializes the allowed files. 050 T005 checks submitted paths and changes. Here T004 admits only the assigned view, rejects link escapes and omits shared mounts. | A constrained checkout as in [#118](https://github.com/dzackgarza/ai/issues/118) still needs protection from other readable files. |
 | Git, remotes, logs and timing reader | T004 gives the evaluator the full checkout and the existing authorized reader of [#84](https://github.com/dzackgarza/ai/issues/84). It gives the implementer no Git objects, remotes, logs, timing files or access to that reader. | Filtering the latest tree leaves the same selectors in tracked history. Removing that history would lose evidence. |
@@ -29,20 +39,22 @@ It publishes the comparison and approved contract revision on #119.
 The evaluator uses a separate checkout as in an external benchmark
 evaluation. The source editor has no route to that checkout. T003
 verifies the unchanged public input and the denials at every access path.
-T002 validates the two views with the timing owner and reports each
-observed gap. A failed verification blocks delivery.
+T002 records the evidence, recommendation, selection, enforcing
+providers and reasons for rejecting each alternative here and on #119.
+Any missing protection blocks approval.
 
 ## What the implementer receives
 
-T002 verifies the public contract above against the recorded evidence
-and publishes its approved revision. T003 checks this exact input.
+T002 writes the selected decisions into the public contract and
+publishes its independently approved revision on #119. T003 checks
+this exact input. The draft cannot authorize entry.
 
 The host supplies only that contract from the approved T002 revision
 alongside the editable source. It checks the revision and content on
 entry, retry and handoff. A missing, altered or stale contract halts
 entry. T003 checks both that this input is available unchanged and that
 the workspace cannot reach the planning discussion, tests or evaluator
-evidence. Any change to a decision goes back to the planner for approval
+evidence. After publication, any change returns to the planner for approval
 before the host supplies a new revision.
 
 ## Who can run the demonstration
@@ -73,7 +85,7 @@ Each pair of units has two hours and a separate publication. The six
 units retain their original checks and budgets. The [task list](tasks.md)
 names the prerequisites for each unit.
 
-1. At v1.0a, T001 records the original observations and T002 verifies
+1. At v1.0a, T001 records the original observations and T002 selects
    and publishes the [public contract](implementation.md). The independent
    author of [025 T002](../025-workflow-controlled-feedback/plan.md#milestone-and-order)
    compares that revision with the completed 025 T001 baseline before

@@ -134,8 +134,8 @@ not a shell command. On resume the step fetches the owned `main` and accepts
 only when it contains the commit.
 
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
-A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
-`plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
+A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`
+and `plan` stages, so the next step reads the staged document from `HEAD`.
 Its `implement` stage edits workflow definitions, which keep their own commit rule.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
@@ -342,8 +342,10 @@ one unchecked unit immediately before the first unfinished unit, or before
 the end marker when every unit is finished. Bind it before editing. Once the
 run's assigned tasks are checked, the commission that admitted them admits
 this returned unit. A run that states no tasks takes its assigned tasks from
-that commission, and admits only a unit that its own latest contribution
-review returned, before any unit lands after that review.
+that commission: the one whose digest the guard of its last landing recorded,
+not another open commission for the same work. It admits only a unit that its
+own latest contribution review returned, before any unit lands after that
+review.
 
 In a structured list, a prerequisite that an `owner-sdd` run delivered is met
 for other holders once the latest contribution request that covers the run has
@@ -791,6 +793,28 @@ installed` compares both names with the delivered definition, because a check th
 only the plan mentions refuses nothing. A design receipt covers delivery of the change.
 Operational acceptance stays with the original assignment.
 
+The author of a definition is the one who gains when a step looks right, so the
+author does not judge it. `complete` at `evaluate` needs a review that the
+[clerk](../../docs/review-register.md) filed. Request it with
+`speckit-flow review RUN_ID`. The program gives the reviewer the definition as it is
+installed in `$HOME/ai`, the one that stood there when the run began, the rows of
+[breaches.tsv](breaches.tsv) for it, the four questions as the run read them before the plan, and the
+answers of the plan for the bound decision. The feature and the plan stay out, because
+their repository can be private; the reviewer reads the shared definitions, so
+their repository must be public. The gate refuses `complete` when the definition
+or its rows changed after the review. `revise` needs no review.
+
+The review comes after the delivery, so a poor definition can be in use until the
+next pass. A review before the installation needs the change on a branch, and the
+workflow has no step for that yet.
+
+`speckit-flow publish-review RUN_ID` copies the accepted review, with the signatures of the clerk,
+to `definition-reviews/NAME.json` in `$HOME/ai`; commit it there. The build has no access to the
+register, so it reads these copies. It checks each signature and lists in [judged.tsv](judged.tsv)
+every definition whose text and rows are still those that the review read. A change of either takes
+the definition off that list, so the list never says that a changed text was judged. A `unjudged` row
+stays in `breaches.tsv`: an entry in `judged.tsv` is the answer to it.
+
 ## Coordination
 
 [Coordinating agents](../../docs/coordinating-agents.md) states what a coordinating session does. Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
@@ -1099,11 +1123,17 @@ Return a defective plan to its planning owner for correction.
 ## Artifact analysis and delivery
 
 `owner-sdd` owns both loops. The `analysis-loop` runs at most three analyses.
-The `analyze` gate message states the full first analysis, the later checks of
-the repair, which findings hold the loop open, the `debt.md` ledger, the rule
-for findings whose remedy is an open task, and owner decisions. After a third
-analysis that still holds the loop open, the `analysis-not-converged` gate
-assigns each open finding its owner and the run continues. The `delivery-loop`
+`speckit-flow review RUN_ID` at the gate `analyze` hands the design, where the run
+has one, and each text of the feature directory to the clerk, without `debt.md`.
+A reviewer that the author does not brief judges them together with
+[document.md](clerk/document.md) and [analysis.md](clerk/analysis.md). What the
+[design review](#product-design-review) says about `request.md` holds here too.
+`repair` needs no review. `consistent` needs an aligned review of the present
+texts. After a third `repair` the run continues from the gate
+`analysis-not-converged`; `continue` needs an aligned review of
+the present texts or three finished analyses of this run in the register. In a
+`plan_only` run it always needs the aligned review, because no later review
+would read the findings that are still open. The `delivery-loop`
 runs execute, converge, audit-contribution and deliver; a finding at any of
 the last three returns to execution, and `delivery-not-complete` fails the run
 after 10 passes without verified delivery. The gate messages state the
@@ -1159,8 +1189,8 @@ run's binding, or the run has no task list and `specs/NAME/tasks.md` does not
 exist at `HEAD` or in the working tree. The commit of the split refuses a new
 task list unless every task in it is unfinished and named in the reviewed
 `decomposition.md`. The coordinating agent holds the run and gives planning to a fresh non-author
-planner and review to a separate fresh independent reviewer, each with its fixed prompt
-below and nothing else. The acceptance of the original unit does not change in
+planner with its fixed prompt below and nothing else. The [clerk](#decomposition-review)
+gives the review to a reviewer that no agent briefs. The acceptance of the original unit does not change in
 this workflow.
 
 The implementing run continues only with the completed decomposition run:
@@ -1187,8 +1217,9 @@ reviews did not converge and continue it with
 
 The planner's whole prompt is this block, with `REPOSITORY`, `RUN_ID`,
 `PARENT_RUN`, `FEATURE` and `TASKS` filled in. For a run without a task list,
-`TASKS` is the word `unit`. On a pass after a review, the
-coordinator lists under it only the paths of the earlier review reports.
+`TASKS` is the word `unit`. On a pass after a review, the coordinator saves the
+answer that `speckit-flow review` printed, unchanged, and lists only its path
+under the prompt.
 
 ```text
 You are the planner of a decomposition in REPOSITORY, decomposition run
@@ -1217,7 +1248,10 @@ The report is the implementer's account. Read the logs themselves.
 Write REPOSITORY/.specify/workflows/runs/RUN_ID/decomposition.md with the
 parts below. Edit no other file.
 
-Unit. The unit and its acceptance, word for word, with their locators.
+Unit. The unit and its acceptance, word for word, with their locators. The
+document goes to a reviewer on another host. When the acceptance stands only in
+request.md, state each clause in your own words instead: the program refuses a
+line of request.md, because that file can hold private words of the owner.
 
 Evidence. For each approach that the implementer tried: what it did, the
 first check or step that failed, and the locator of the log line. Then the
@@ -1286,57 +1320,22 @@ fails. When you find one, correct the subtasks and repeat.
 Return decomposed or planning_flaw, and the path of the document.
 ```
 
-### Decomposition reviewer prompt
+### Decomposition review
 
-The reviewer's whole prompt is this block, with the same five values filled
-in. The coordinator states no summary and no conclusion to the reviewer.
+The review goes through the [clerk](#contribution-review). At
+`review-decomposition` run:
 
-```text
-You are the independent reviewer of a decomposition in REPOSITORY,
-decomposition run RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not
-land in implementing run PARENT_RUN. When TASKS is the word unit, the unit is
-the whole work of PARENT_RUN, which has no task list: its acceptance is the
-owner's request (and, for a bug, its recorded failing regression), and the
-subtasks become the new REPOSITORY/FEATURE/tasks.md. You did not attempt the
-unit and you did not plan its decomposition.
-
-Read in full first: the owner's request at
-REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md; the specification,
-plan and task list in REPOSITORY/FEATURE, where they exist; the unit and its acceptance; the
-report REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md and
-every log that it names.
-
-Before you read the decomposition, write down the clauses of the original
-acceptance, your own diagnosis of the kind of difficulty from the logs, and
-the place where a cut must fall.
-
-Then read REPOSITORY/.specify/workflows/runs/RUN_ID/decomposition.md and
-judge it:
-1. Evidence. Each cited log says what the document says that it says.
-2. Diagnosis. It follows from the evidence. Where it differs from yours,
-   the evidence must settle the difference.
-3. For a planning flaw: try to meet the acceptance as written. When a
-   correct implementation or a correct proof could meet it, the flaw is not
-   shown.
-4. For subtasks, each one: it lands alone, with a commit that passes the
-   repository's checks; its acceptance is one check that can fail and names
-   its recipe; it is smaller than the unit in the respect that the diagnosis
-   names; the step at which the implementer stopped is isolated. It is not
-   the unit under a new name, a slice by file, or a new requirement.
-5. Composition. Check each step of the derivation. Then build the strongest
-   state that you can in which the acceptance of every subtask holds and
-   the original acceptance fails. For a proof, check that each lemma's
-   hypotheses are available where the lemma is used, and that no lemma
-   restates the original statement. Report the state or the step that
-   fails.
-6. The original acceptance is in the document word for word, and the
-   acceptance of the last subtask includes it. Nothing weakens it.
-
-A decomposition that you would have cut differently is not a finding when
-it passes these six checks. Each finding cites its evidence. Return
-accepted when no finding remains, otherwise repair with the findings. Read
-only: edit nothing and advance no run.
+```sh
+speckit-flow review RUN_ID
 ```
+
+The reviewer gets `decomposition.md`, the implementer's report from the
+directory of the implementing run, the documents of the feature, the published
+authority and the repository. Its questions are in
+[clerk/decomposition.md](clerk/decomposition.md). `accepted` needs an aligned
+review of the present documents, also for a planning flaw. `repair` and `block`
+need none. The program refuses to write the tasks from a `decomposition.md` that
+changed after its review.
 
 ## Research programme workflows
 
@@ -1434,7 +1433,7 @@ feature directory, `.specify/memory/constitution.md` and `AGENTS.md` must be
 unchanged. Two kinds of files of the feature directory may differ: `debt.md`,
 and a file that the `Paths:` line of a unit of the reviewed `tasks.md` names.
 The accepted plan already says that a task writes the files of its `Paths:`
-line, and a debt finding becomes a row of `debt.md` and never starts a review
+line, and a debt finding never starts a review
 ([Review findings](#review-findings)). A check that counted either as a
 changed plan stopped every later task of the feature after its first landed
 task or debt row (dzackgarza/ai#209). `spec.md`, `plan.md`, the files below
@@ -2300,9 +2299,8 @@ does not edit the reviewed text or publish its annotations.
 ## Review findings
 
 These rules govern each independent review of the general graphs: the product
-design review, the specification review, the plan review, the contribution audit of
-`owner-sdd` and the independent reading of the three prose workflows. The artifact analysis
-has the equivalent rules in [Artifact analysis and delivery](#artifact-analysis-and-delivery).
+design review, the specification review, the plan review, the artifact analysis, the contribution
+audit of `owner-sdd` and the independent reading of the three prose workflows.
 
 **One complete report.** Apply follow-up limits only to a valid, complete prior
 review. For transfers, `SOURCE014` of
@@ -2393,17 +2391,19 @@ reading.
 another review (`redesign`, `repair`, `tasks_appended`, or work that remains
 for the writer). With no holding finding the verdict is the passing one. The
 author corrects a debt finding at once when a short edit closes it. Each
-other debt finding becomes one row of `debt.md` in the feature directory, or
-in the run directory when the run has no feature directory. A debt finding of
-a contribution review needs no row: it stays in the filed review. A debt finding
-never starts a review: a changed `debt.md` leaves the accepted plan of its
-feature valid ([Binding an assignment](#binding-an-assignment)).
+other debt finding stays in the filed review, and the author writes no list of
+them, because an author who restates a finding can soften it. A debt finding
+never starts a review. The `debt.md` files that features already have stay as
+they are: a change of one leaves the accepted plan of its feature valid
+([Binding an assignment](#binding-an-assignment)).
 
-**The end of the loop.** The design, specification and plan reviews of
-`owner-sdd` have at most three rounds. When the third report still has a
-holding finding, the author gives each open finding its owner, records the
-owners in `review-not-converged.md` in the run directory and selects
-`not_converged`. The review of a contribution has no such limit and no such
+**The end of the loop.** The reviews of design, specification, plan and the
+documents together in `owner-sdd` have at most three rounds. When the third report still has a
+holding finding, the author selects `not_converged` and goes on. That does not
+decide the finding: the clerk lists it for the reviewer of the analysis and of
+the finished contribution, and the work is accepted only when a file shows the
+correction or shows that the finding was wrong (`precedingFor` in
+[Register.lean](formal/Register.lean), invariant L12-02). The review of a contribution has no such limit and no such
 exit: an adverse review ends in a correction that is reviewed again, or in
 `speckit-flow block` with the reason.
 
@@ -2411,35 +2411,38 @@ exit: an adverse review ends in a correction that is reviewed again, or in
 
 ### Reviewer invocation
 
-The gate determines who starts the reviewer. `speckit-flow start` and
-`speckit-flow next RUN --holder SESSION` list the two sets of gates under
-`review_gates`. At a gate, `reviewer` gives its instruction.
+Every review gate of the present definitions belongs to the clerk.
+`speckit-flow start` and `speckit-flow next RUN --holder SESSION` list these
+gates under `review_gates`. At a gate, `reviewer` gives its instruction:
+`speckit-flow review RUN` files the request, and the gate reads the verdict
+from the [review register](../../docs/review-register.md). Only the clerk can
+file a verdict.
 
-For a session review, run these commands in the authoritative checkout.
+`speckit-flow reviewer --availability` reads the limits of the reviewer
+clients without starting a model.
+
+A definition can still leave a review to the session that drives the run. Its
+gate then names no `speckit-flow review`, and `review_gates` lists it under
+`you_start_the_reviewer`. No present definition has such a gate. For one, run this in the
+authoritative checkout.
 
 ```sh
-speckit-flow reviewer --availability
 speckit-flow reviewer RUN --writer MODEL < PROMPT
 ```
 
-The first command reads limits without starting a model. The second takes
-the gate's fixed prompt and evidence locations on standard input. Give paths
-relative to this checkout. Include the applicable rules when they live outside
-it. Repeat `--writer` for each credited model. Keep the author's reasoning,
-proposed verdict and conversation out of the prompt. Keep private material
-out of the review. Use the checkout that contains the work, including the
-current edits and the gate's artifacts.
+The command takes the gate's fixed prompt and evidence locations on standard
+input. Give paths relative to this checkout. Include the applicable rules when
+they live outside it. Repeat `--writer` for each credited model. Keep the
+author's reasoning, proposed verdict and conversation out of the prompt. Keep
+private material out of the review. Use the checkout that contains the work,
+including the current edits and the gate's artifacts.
 
 A fresh client returns the report with the run, occurrence, model, start
 and end times and digests of the prompt and client output. Retain the actual
 report at the gate's evidence location. The command leaves the gate open.
 If no reviewer finishes, the run can continue in the same checkout with
-`speckit-flow next RUN --holder ITS_SESSION`.
-
-For clerk reviews, follow the command of the gate. Product design,
-specification, plan, contribution and registered research reviews use the
-[review register](../../docs/review-register.md). Only the clerk can file
-a verdict. The session command refuses these gates.
+`speckit-flow next RUN --holder ITS_SESSION`. The command refuses the gates of
+the clerk.
 
 Both paths start each reviewer in its own temporary copy inside Anthropic
 Sandbox Runtime. The reviewer can edit files and run checks. Its changes
@@ -2504,8 +2507,10 @@ The register, its key and its users are described in
 
 ### Independent execution
 
-This procedure governs the reviews that an agent still starts itself:
-artifact analysis and decomposition.
+This procedure governs a review outside the gates, which an agent starts itself
+because the owner asks for it. No gate takes its result: an agent that starts,
+briefs and reports its own review can choose what comes out, so each review that
+a gate needs goes through the clerk.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's
@@ -2574,12 +2579,9 @@ only when the output of a compiler, a type checker or a linter reports it.
 ```
 
 Wait for the reviewer's actual completed response, and keep it at the
-existing evidence owner. The conclusion is the reviewer's. Record it through
-`speckit-flow advance` for the current gate occurrence: `tasks_appended`
-when the reviewer concludes that work remains, `aligned` when it concludes
-that none remains. The coordinating agent does not soften the response,
-select from it or reinterpret it. It cannot manufacture the response, adopt
-a reviewer persona to approve its own work, or advance before review
+existing evidence owner. The conclusion is the reviewer's. The coordinating agent does not soften the
+response, select from it or reinterpret it. It cannot manufacture the response, adopt
+a reviewer persona to approve its own work, or report a result before the review
 finishes. Obtain the completed independent review; do not substitute another
 reviewer harness. Missing, incomplete,
 invalid, or stale review evidence blocks delivery. When the reviewer says
@@ -3190,7 +3192,7 @@ comparison.
 From these declarations the build computes [breaches.tsv](breaches.tsv): which of the
 [laws](../../docs/workflow-laws.md) each gate breaks, and in the rows marked `unjudged` what only its
 author says to be kept. A change that adds a breach is refused: a workflow that accepts a claim teaches
-the next agent that the claim is enough. A row that is gone is refused too, unless the workflow gives
+the next agent that the claim is enough. Only what the first review of a workflow still lacks is accepted. A row that is gone is refused too, unless the workflow gives
 the reason: a new or changed command observes the result, the result or the file is dropped, or the
 clerk takes a form there. To give the gate another label repairs nothing. To see whether a gate is
 repaired, run `just check-breaches WORKFLOW GATE LAW…`. If you find that a

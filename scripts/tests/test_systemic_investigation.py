@@ -1006,7 +1006,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             )
             runs = workspace / ".specify/workflows/runs"
 
-            def flow(*args):
+            def flow(*args, status=0):
                 result = subprocess.run(
                     ["speckit-flow", *args],
                     cwd=workspace,
@@ -1015,7 +1015,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                     text=True,
                     timeout=60,
                 )
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
                 return json.loads(result.stdout)
 
             first = flow(
@@ -1056,8 +1056,24 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "advance", first["run_id"], state["occurrence_id"], "diagnosis-only"
             )
             state = flow(
-                "advance", first["run_id"], state["occurrence_id"], "delivered"
+                "advance", first["run_id"], state["occurrence_id"], "delivered", status=1
             )
+            self.assertEqual(state["status"], "failed", state)
+            self.assertIn("diagnosis-record", state["current_step_id"], state)
+            (first_dir / "diagnosis.json").write_text(
+                json.dumps(
+                    {
+                        "conclusion": {
+                            "kind": "narrative",
+                            "premise": "Fixture premise",
+                            "conclusion": "Fixture conclusion",
+                        },
+                        "owner": {"kind": "workflow", "locator": "fixture owner"},
+                        "evidence": ["fixture reproduction"],
+                    }
+                )
+            )
+            state = flow("resume", first["run_id"])
             self.assertEqual(state["status"], "completed", state)
             completed = len(list(runs.glob("*/state.json")))
 

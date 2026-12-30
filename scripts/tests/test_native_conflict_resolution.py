@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_task_bound_commits import TO_EXECUTE, HELPER, TaskBoundCommitTest
+from task_fixture import HELPER, TO_EXECUTE, TaskFixture
 
 BASE_MACROS = """{
   "macros": {
@@ -54,7 +54,7 @@ RACE_RESOLVED_EMIT = (
 )
 
 
-class NativeConflictResolutionTest(TaskBoundCommitTest):
+class NativeConflictResolutionTest(TaskFixture):
     def test_staged_resolution_resumes_native_push(self) -> None:
         macro_path = self.workspace / "vocabularies/macros.json"
         emit_path = self.workspace / "tools/qualc/emit.py"
