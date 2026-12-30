@@ -90,6 +90,8 @@ Apply [research preservation and source ownership](docs/operating-constraints.md
 
 ## Bugs
 
+**Always fix the cause of a problem that persists or comes back.** A restart or workaround can restore service while leaving the next failure just as likely. Keep the task open until a permanent fix is in place and you've verified it under the conditions that caused the failure.
+
 Apply `Policy.failure` to the available evidence. Use the [reproduction and regression rules](docs/operating-constraints.md#bugs) and the [reproduce stage](spec-kit/workflows/owner-sdd.yml).
 
 ## Engineering and code style
