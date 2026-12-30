@@ -329,6 +329,13 @@ this returned unit. A run that states no tasks takes its assigned tasks from
 that commission, and admits only a unit that its own latest contribution
 review returned, before any unit lands after that review.
 
+In a structured list, a prerequisite that an `owner-sdd` run delivered is met
+once its latest contribution request in the clerk's register has two finished
+reviews and every finished review is aligned. A completed task that no store run
+delivered is met by its commit. `speckit ready` and `speckit bind` apply this
+rule, and `awaiting_review` in `speckit status` names each prerequisite that
+still waits, with the state of its review and its request number.
+
 For a structured list, after a contribution review returns work, insert
 the unit and its new tasks in `plan.json`. Preserve every old record and
 their order. A correction belongs to the result whose check exposed it.
