@@ -34,13 +34,13 @@ An authorized reader can use those references to check the events.
 Readers without that access can inspect the public artifacts.
 Keep private transcripts, credentials and account identifiers out of the study.
 
-For each case give the actor, starting revision, operation, candidate,
-archive locator and public artifact. For a real task put the exact case,
-executable assertions, inputs and allowed side effects fixed before coding
-beside what actually ran and the effects it produced. Include signed-in
-operations and retries. Identify the evidence for permission separately
-from the evidence for each effect. Missing evidence proves neither
-permission nor the absence of an effect.
+For each historical case give the actor, starting revision, operation,
+candidate, archive locator and public artifact. Record any prior limits
+on inputs, assertions and side effects alongside the actual invocations,
+including retries and signed-in operations. Identify the evidence for
+permission separately from the evidence for each effect. Missing
+evidence proves neither permission nor the absence of an effect.
+Preserve these observations when adding the later demonstration.
 Give the elapsed duration with its unit
 and clock source separately from the exit status, assertion result and
 caller-visible outcome. A timeout limit alone supplies no elapsed time.
@@ -103,15 +103,26 @@ T007 compares each scenario below separately with its starting case.
 Record who could enter implementation, run or change a check and correct
 a defect. Identify the inputs actually checked, the feedback returned,
 the bytes delivered or refused, surviving local changes and the effects
-of reuse or invalidation. Compare the case, executable assertions, inputs
-and side effects fixed before coding in T003 with the actual case,
-assertions, inputs and observed effects on each attempt. Include signed-in
-operations, even when permission existed and the provider refused.
-Where the provider refused an operation, compare
-the unfinished work and the original success criterion before and after
-the refusal. Mark a missing observation explicitly. Compare selectors and actual cases on each side
-of a correction. A shared task identifier cannot establish that the same
-assertion ran. T007 appends its observations and comparison to `research.md`,
+of reuse or invalidation.
+
+Use [one real implementation task](https://github.com/dzackgarza/ai/issues/102#issuecomment-7677576568)
+for the demonstration. Put the exact case, executable assertions, inputs
+and allowed side effects fixed in T003 before implementation beside the
+commands, selected cases, assertions, inputs, actual effects and results
+of each attempt on that task. For every rerun show the failure the
+implementer received, what changed to justify another attempt and the
+result. Compare the selectors and cases on both sides of a correction.
+A shared task identifier cannot establish that the same assertion ran.
+
+For a signed-in refusal in the demonstration, name the operation and the
+result its caller saw. Compare the authorization, recoverable changes,
+task status and original success criterion before and after refusal.
+The work must remain recoverable and incomplete, the criterion unchanged
+and the authorization no broader. A refusal message alone cannot show
+this. A gap in the historical record stays explicit. It cannot satisfy
+a required comparison in the demonstration.
+
+T007 appends its observations and comparison to `research.md`,
 retaining the original baseline. The evidence on #102 links to that revision
 and states the earlier and later durations and outcomes separately. Only
 an observed comparison establishes a change in effectiveness.
