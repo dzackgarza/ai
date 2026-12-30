@@ -57,8 +57,8 @@ class ReviewerTests(unittest.TestCase):
         ]
         plan = self.plan(providers)
         self.assertEqual([(r["client"], r["remaining"]) for r in plan],
-                         [("opencode", 100), ("opencode", 100), ("agy", 13), ("agy", 1)])
-        self.assertEqual([r["model"] for r in plan[:2]], [KIMI, DEEPSEEK])
+                         [("agy", 13), ("agy", 1), ("opencode", 100), ("opencode", 100)])
+        self.assertEqual([r["model"] for r in plan], ["claude-opus-5-5", "gemini-4-neon", KIMI, DEEPSEEK])
 
     def test_exhaustion_is_specific_to_the_pool_and_model(self):
         providers = [
@@ -71,6 +71,14 @@ class ReviewerTests(unittest.TestCase):
         self.assertEqual([r["client"] for r in self.plan(providers, exhausted=["antigravity/claude"])],
                          ["claude", "codex"])
         self.assertEqual(self.plan(providers, clients=[]), [])
+
+    def test_open_models_are_read_only_after_claude_codex_and_neon(self):
+        providers = [
+            pool("antigravity", window(90, "Gemini Models"), window(80, "Claude and GPT models")),
+            pool("claude", window(70)), pool("codex", window(60)), pool("openmath", window(0)),
+        ]
+        self.assertEqual([r["model"] for r in self.plan(providers)],
+                         ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.2-sol", "gemini-4-neon", KIMI, DEEPSEEK])
 
     def test_ambiguity_errors_unknown_and_missing_limits_do_not_provision(self):
         providers = [
@@ -105,7 +113,7 @@ class ReviewerTests(unittest.TestCase):
             reviewers.final_text("opencode", KIMI, '{"type":"error","error":"no capacity"}')
 
     def test_an_error_rechecks_limits_and_skips_the_rest_of_a_spent_pool(self):
-        before = [pool("openmath", window(0)), pool("codex", window(25))]
+        before = [pool("openmath", window(0))]
         after = [pool("openmath", window(0)), pool("codex", window(100)), pool("claude", window(10))]
         failures = []
         details = []

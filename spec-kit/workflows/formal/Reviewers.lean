@@ -13,11 +13,12 @@ structure Route where
   model : String
   deriving ToJson
 
+/-- The order of this list is the order of selection: Claude, Codex, Neon, and the open models last. -/
 def routes : List Route :=
-  [⟨"antigravity", "agy", "gemini-4-neon"⟩,
-   ⟨"antigravity", "agy", "claude-opus-5-5"⟩,
-   ⟨"codex", "codex", "gpt-6.2-sol"⟩,
+  [⟨"antigravity", "agy", "claude-opus-5-5"⟩,
    ⟨"claude", "claude", "claude-sonnet-5-5"⟩,
+   ⟨"codex", "codex", "gpt-6.2-sol"⟩,
+   ⟨"antigravity", "agy", "gemini-4-neon"⟩,
    ⟨"openmath", "opencode", "moonshotai/kimi-k3.1-pro"⟩,
    ⟨"openmath", "opencode", "deepseek/deepseek-v4.1-flash"⟩]
 
@@ -57,7 +58,7 @@ theorem eligibility (read : Fact → Bool) :
 
 def select (input : Json) : List (Route × Nat) :=
   let names := fun key => (rows (get input key)).map text
-  let candidates := routes.filterMap fun r =>
+  routes.filterMap fun r =>
     let left := remaining r (rows (get input "providers"))
     let ok := eligible.eval fun
       | .installed => (names "clients").contains r.client
@@ -66,7 +67,6 @@ def select (input : Json) : List (Route × Nat) :=
           !(r.model == "gemini-4-neon" && Clerk.wrote (names "writers") "Gemini Neon")
       | .fresh => !(names "used").contains r.model
     if ok then some (r, left) else none
-  candidates.mergeSort fun a b => a.2 >= b.2
 
 def plan (input : Json) : Except String Json :=
   .ok (toJson ((select input).map fun (r, left) =>
