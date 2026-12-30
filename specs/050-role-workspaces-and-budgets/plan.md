@@ -114,3 +114,37 @@ The two-feature case in [T009](records/v1.1.md)
 checks both readings of the same receipt.
 The original 28 hours and all the unit receipts remain identifiable.
 The original T003 assertions apply unchanged.
+
+### Disposition of request 742
+
+This section replaces the two statements that T016 still waits for
+independent acceptance: the one above and the one in the
+[T009 record](records/v1.1.md).
+
+Requests 677 and 742 returned T016 and its predecessors. Request 685
+has no signed decision. No further review was requested. By the owner's
+direction of 31 December 2026, relayed by the coordinator, request 742 is
+settled by the answers in this table and the review workflow is skipped for T016.
+The register keeps decisions 754 and 755 as adverse. Neither
+reviewer approved the contribution.
+
+| Finding | Answer |
+| --- | --- |
+| 754 F1, 755 F2 (683 F1) | The overrun is real. T016 used 1.1 hours against one hour and landed above its cap. It should have stopped at the cap and returned to planning with `task_too_large`. Planning run a869c611 took the return afterwards: T009 now waits for T016 and counts its receipt. The unit has no unfinished work to decompose. The box stays checked because it is rendered from the landed commit. It does not state that the budget was kept. |
+| 754 F2, 754 F3 | The two commits belong to other work, as [the section on returned units](#which-checks-apply-to-a-returned-unit) states. |
+| 755 F1 (684 F1) | The T003 record is the same at its binding parent 88eb2f5b and now. The command after this table prints one digest twice. The five checks were fixed before the task was bound. |
+| 755 F3 (684 F2) | The return rule admits T011 to T016 as separate units. Each has its own row in the table of returns. Their records stay. |
+| 683 F2 | The comment on `releasePublishedHolds` in Stage.lean is removed. |
+
+```sh
+d=specs/050-role-workspaces-and-budgets
+for rev in 88eb2f5b HEAD; do
+  git show "$rev:$d/records/v1.1.md" | sed -n '/^## T003:/,/^## T[0-9].*:/p' | sed '/^## T003:/!{ /^## T/d; }' | sha256sum
+done
+```
+
+The budget trailers of the landed units of v1.1a add to 2.2 of 29 hours:
+T003 0.5, T011 0.2, T012 0.3, T013 0.1, T014 0.0, T015 0.0 and T016 1.1.
+T008 and T010 landed without a budget trailer, so their hours are not in
+this sum. The overrun is one of the unit and not of the milestone. No
+allowance changes.
