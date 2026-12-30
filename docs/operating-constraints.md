@@ -832,6 +832,7 @@ After integration and any hooks that can change the result, check review and acc
 
 ## Environments and disk use
 
+- When shrinking Git history, keep any temporary rollback copy local and discard it after verifying the published refs, a fresh checkout and any migrated data. Retain or upload a history archive only if I request one. Copies consume storage wherever they live, so report the change in clone size separately from measured space reclaimed on each host or service.
 - Use `uv`-managed venvs; reuse one shared venv where dependencies allow, keeping definitions reproducible.
 - Monitor disk use. The global post-commit hook may run `clean-agent-temps delete` for the calling agent's private scratch. Keep other maintenance outside commit and push hooks. Protect live processes, tmux sockets, active jobs, my work and warm caches about to be reused.
 - Reuse one checkout per repo. Workers remove their own clones/worktrees once committed and verified pushed (`trash` + `git worktree prune`), and prune merged branches locally and remotely. Check clone/worktree leaks:
