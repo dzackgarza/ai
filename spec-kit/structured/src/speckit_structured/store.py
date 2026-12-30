@@ -306,12 +306,16 @@ CREATE TABLE IF NOT EXISTS verdicts (
 class WorkflowIndex:
     """Index Git task commits and the independent clerk's signed reviews."""
 
-    def load_plan(self, repo, git_sha, plan, initial_states=None):
-        """Index one plan, or refuse it when it closes a cycle between milestones."""
-        self.index_plans(repo, git_sha, [plan], initial_states, refuse_cycles=True)
+    def load_plan(self, repo, git_sha, plan, initial_states=None, siblings=None):
+        """Index one plan, or refuse it when it closes a cycle between milestones.
+
+        The siblings replace the stored plans of the same repository in that check.
+        """
+        self.index_plans(repo, git_sha, [plan], initial_states, refuse_cycles=True, siblings=siblings)
 
     def index_plans(
-        self, repo, git_sha, plans, initial_states=None, *, receipts=None, replaces=None, refuse_cycles=False
+        self, repo, git_sha, plans, initial_states=None, *, receipts=None, replaces=None, refuse_cycles=False,
+        siblings=None,
     ):
         """Index plans at a revision. A recovery names the lost revision that it replaces."""
         if receipts is None:
@@ -324,16 +328,18 @@ class WorkflowIndex:
             if refuse_cycles:
                 latest, _, statuses, _, _ = self._read_world(conn)
                 known = {key: document for key, (_, document) in latest.items()}
+                known.update(siblings or {})
+                known.update({(repo, plan.feature): plan for plan in plans})
                 for plan in plans:
                     if cycle := milestones.find_cycle(known, statuses, (repo, plan.feature)):
                         raise milestones.MilestoneCycleError(cycle)
             conn.commit()
 
-    def milestone_cycles(self, plans, completed=()) -> list[str]:
+    def milestone_cycles(self, plans, completed=(), siblings=None) -> list[str]:
         """Describe the milestone cycles of these plans, by (repository, feature), among the indexed plans."""
         with self._connect() as conn:
             latest, _, statuses, _, _ = self._read_world(conn)
-        known = {**{key: document for key, (_, document) in latest.items()}, **plans}
+        known = {**{key: document for key, (_, document) in latest.items()}, **(siblings or {}), **plans}
         statuses.update({node: "completed" for node in completed})
         found = (milestones.find_cycle(known, statuses, owner) for owner in plans)
         return [cycle for cycle in found if cycle]

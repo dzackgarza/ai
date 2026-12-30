@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .checkout import _document, _receipts
-from .plan import PlanDocument, PlanUnit
+from .plan import PlanDocument, PlanUnit, load_plan
 
 
 def git(*args: str) -> str:
@@ -119,6 +119,35 @@ def _fetch() -> tuple[set[str], str]:
     if not default:
         raise ValueError("origin names no default branch")
     return {"origin/" + name for name in re.findall(r"(?m)\trefs/heads/(\S+)$", listed)}, "origin/" + default[1]
+
+
+def siblings(store, repo: str, *, committed: bool) -> dict[tuple[str, str], PlanDocument]:
+    """The indexed plans of this repository as the checkout has them, at HEAD or in its files.
+
+    One change can divide the milestones of several features. The stored copies of the other
+    features are then older than the change. A stored plan that this checkout lacks stays.
+    """
+    if origin() != repo:
+        return {}
+    head, top = (git("rev-parse", name).strip() for name in ("HEAD", "--show-toplevel"))
+    found, missing = {}, {}
+    for row in store.status(repo=repo):
+        old, path = row["plan_sha"], "specs/" + row["feature"]
+        if old not in missing:
+            missing[old] = lacks(old, head)
+        if missing[old]:
+            continue
+        try:
+            if not committed:
+                plan = load_plan(Path(top, path, "plan.json"))
+            elif git("ls-tree", "--name-only", head, "--", path + "/plan.json").strip():
+                plan = _document(git, head, path)
+            else:
+                continue
+        except (OSError, ValueError):
+            continue
+        found[(repo, row["feature"])] = plan
+    return found
 
 
 def recover(store, repo: str, feature: str | None) -> dict[str, str]:

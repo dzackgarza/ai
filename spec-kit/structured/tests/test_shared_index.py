@@ -200,3 +200,19 @@ def test_status_reports_a_committed_cycle_and_still_answers(hosts, capsys):
     write("002-second", f"{REPO}#2", {"v1": {"T001": [], "T002": [cross(1, "T002")]}})
     rows, said = status(capsys)
     assert len(rows) == 2 and "Milestone cycle: " in said
+
+
+def test_one_change_can_divide_the_milestones_of_another_feature(hosts, capsys):
+    write("001-first", f"{REPO}#1", {"v1": {"T001": [cross(2, "T001")], "T002": ["T001"]}})
+    write("002-second", f"{REPO}#2", {"v1": {"T001": [], "T002": [cross(1, "T002")]}})
+    git("tag", "cyclic")
+    git("reset", "-q", "--hard", "HEAD~2")
+    load()
+    load("002-second")
+    git("merge", "-q", "--ff-only", "cyclic")
+    assert "Milestone cycle: " in status(capsys)[1]
+    write("002-second", f"{REPO}#2", {"v1": {"T001": []}, "v2": {"T002": [cross(1, "T002")]}})
+    assert main(["validate", "specs/001-first/plan.json"]) == 0
+    assert load() == 0
+    assert load("002-second") == 0
+    assert status(capsys)[1] == ""

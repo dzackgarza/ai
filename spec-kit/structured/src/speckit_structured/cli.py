@@ -164,7 +164,8 @@ def _milestone_check(db: str | None, plan_path: Path, plan: PlanDocument, comple
     repo = history.origin(plan_path.resolve().parent) or (plan.issue or "").split("#")[0]
     try:
         cycles = store.milestone_cycles({(repo, plan.feature): plan},
-                                        [(repo, plan.feature, tid) for tid in completed])
+                                        [(repo, plan.feature, tid) for tid in completed],
+                                        history.siblings(store, repo, committed=False))
     except psycopg.OperationalError as exc:
         return f"not checked: {exc}"
     if cycles:
@@ -296,7 +297,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             if history.origin() == args.repo:
                 history.recover(store, args.repo, plan.feature)
-            store.load_plan(args.repo, args.sha, plan, initial_states=init_states)
+            store.load_plan(args.repo, args.sha, plan, initial_states=init_states,
+                            siblings=history.siblings(store, args.repo, committed=True))
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
         _print_json({"loaded": True, "repo": args.repo, "feature": plan.feature, "sha": args.sha})
