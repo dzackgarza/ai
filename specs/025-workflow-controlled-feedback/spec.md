@@ -74,13 +74,14 @@ The [historical request](https://github.com/dzackgarza/ai/issues/102)
 predates the [structured plans and their reader](https://github.com/dzackgarza/ai/commit/b390f90a6ce5fdffc1336fe3585255f23184b896).
 The [public interface](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/implementation.md)
 already exists. Reading it does not qualify a host. Before 025 T002,
-024 T002 must verify the selected isolation mechanism, the fields a
-caller can see and what happens after an interruption. At the later
+024 T002 must select and publish the isolation mechanism, the two views
+of the repository and timing history, the fields a caller can see and
+the retry route after grounding those decisions in 024 T001. At the later
 role boundary, [024 T004 requires 050 T004 and T005, and 024 T005
 requires 025 T006](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/plan.json#L236-L280).
 This revision pairs [024](../024-evaluator-workspace-boundary/plan.json)
-(Git blob `9ef84f96bda0ced16650dd1cd4979600e8e3f6b3`) with
-[025](plan.json) (Git blob `a3223cc9d783cc69e6b1e0d5bcad0772fe68bc40`).
+(Git blob `f3783decd3fe169408454245fb29b482706bedac`) with
+[025](plan.json) (Git blob `f39ff641bf826fd1899921bd012419207bcdce3f`).
 The [workspace ledger](../024-evaluator-workspace-boundary/tasks.md)
 separates the public contract, enforced workspace and independent result
 into v1.0a, v1.0b and v1.0c. The [feedback ledger](tasks.md) separates

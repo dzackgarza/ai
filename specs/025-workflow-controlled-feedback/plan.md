@@ -84,7 +84,7 @@ takes the submitted bytes in the fourth row. Receipt reuse cannot certify
 a different caller in the last row. The planner recommends and selects
 the following mechanisms. T001 retains the observations. Before wiring a
 check, the independent author of T002 compares each row with the completed
-T001 study and the public contract verified in 024 T002. Only T007
+T001 study and the public contract selected and published in 024 T002. Only T007
 measures whether the remedies work. A later change of the selection requires a
 separate planning revision with independent approval.
 
@@ -115,8 +115,8 @@ this checkout. The joint revision contains the following Git objects.
 
 | Feature | Plan source | Generated task list |
 | --- | --- | --- |
-| [024](../024-evaluator-workspace-boundary/plan.json) | `9ef84f96bda0ced16650dd1cd4979600e8e3f6b3` | `daad3b7f4ec80479ef4fd5c34c2a703a21e58452` |
-| [025](plan.json) | `a3223cc9d783cc69e6b1e0d5bcad0772fe68bc40` | `d4c44e634e304a990d3d7b8e664a676b4dc606e7` |
+| [024](../024-evaluator-workspace-boundary/plan.json) | `f3783decd3fe169408454245fb29b482706bedac` | `aa213ab2f1f06a52b42b5255962cca1df5c38a22` |
+| [025](plan.json) | `f39ff641bf826fd1899921bd012419207bcdce3f` | `b03f745a5712428a6c1eaecdfd3ef8a99245b07c` |
 
 After T001 and 024 T002, the [T002 acceptance](tasks.md#unit-u02-t002)
 parses both files with `parse_plan_json`. It checks each release and
@@ -128,11 +128,14 @@ applies. Compare the [024 plan](../024-evaluator-workspace-boundary/plan.md#work
 and its [published tasks](../024-evaluator-workspace-boundary/tasks.md)
 with the [published interface](../024-evaluator-workspace-boundary/implementation.md).
 The 025 prerequisites name 024 T002 for the recipes and 024 T004 for the
-independent workspace. The planner fixed the interface and prerequisites
-in this revision. The assertions in T002 verify the declared dependencies
-and the presence of the interface. A discrepancy goes back to the planner
-outside the task list. The test author makes no design choice.
-The operative clauses are as follows. Supply only the approved contract
+independent workspace. The prerequisite order is fixed. After its baseline,
+024 T002 selects the isolation, repository and timing views, feedback
+fields and retry route. The independent author of 025 T002 verifies
+the declared dependencies and the approved interface before wiring
+the checks. A discrepancy returns to the planner. The test author cannot
+choose or change the interface.
+
+For the current candidate, supply only the approved contract
 and assigned source. On entry, retry and handoff check identity, session,
 revision and paths. The evaluator alone can read the tests and full
 diagnostics. Return only the task state, counts, exit, resource stops,
