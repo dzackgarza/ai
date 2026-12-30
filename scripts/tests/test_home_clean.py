@@ -123,6 +123,97 @@ class SageCleanupTest(unittest.TestCase):
             self.assertEqual((scratch / "tracked").read_text(), "input")
             self.assertEqual(recent.read_text(), "recent")
 
+    def test_daily_cleanup_purges_cold_build_output_and_keeps_what_is_in_service(self) -> None:
+        project = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            repo = root / "gitclones/app"
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            (repo / ".gitignore").write_text(
+                "target/\nnode_modules/\n.venv/\n.lake/\nrelease/\n.specify/workflows/runs/\n")
+            (repo / "src").mkdir()
+            (repo / "src/main.rs").write_text("fn main() {}\n")
+
+            def cargo(base: Path) -> Path:
+                (base / "target/debug").mkdir(parents=True)
+                (base / "Cargo.toml").write_text("[package]\n")
+                (base / "target/CACHEDIR.TAG").write_bytes(b"Signature: 8a477f597d28d172789f06886806bc55\n")
+                (base / "target/debug/app").write_text("binary")
+                return base / "target"
+
+            def node(base: Path, lock: bool = True) -> Path:
+                (base / "node_modules/package").mkdir(parents=True)
+                (base / "package.json").write_text("{}\n")
+                if lock:
+                    (base / "bun.lock").write_text("{}\n")
+                (base / "node_modules/package/index.js").write_text("module.exports = 1\n")
+                return base / "node_modules"
+
+            def venv(base: Path) -> Path:
+                (base / ".venv/bin").mkdir(parents=True)
+                (base / "uv.lock").write_text("version = 1\n")
+                (base / ".venv/pyvenv.cfg").write_text("home = /usr/bin\nuv = 0.9.0\n")
+                (base / ".venv/bin/tool").write_text("#!/bin/sh\n")
+                return base / ".venv"
+
+            cold_target = cargo(repo)
+            cold_modules = node(repo)
+            cold_venv = venv(repo)
+            formal = repo / "formal"
+            (formal / ".lake/build/lib").mkdir(parents=True)
+            (formal / "lakefile.toml").write_text('name = "formal"\n')
+            (formal / "lake-manifest.json").write_text("{}\n")
+            (formal / ".lake/build/lib/Formal.olean").write_text("olean")
+            release = repo / "release"
+            (release / "linux-unpacked").mkdir(parents=True)
+            (release / "builder-effective-config.yaml").write_text("directories:\n  output: release\n")
+            (release / "linux-unpacked/app").write_text("binary")
+            run_target = cargo(repo / ".specify/workflows/runs/r1/t1")
+            unlocked = node(repo / "tool", lock=False)
+            warm = node(repo / "web")
+            served = venv(repo / "svc")
+            daemon = node(repo / "daemon")
+            live = cargo(repo / "live")
+            vendored = node(repo / "vendored")
+            subprocess.run(["git", "-C", repo, "add", "-f", "vendored/node_modules/package/index.js"], check=True)
+
+            commands = root / ".local/bin"
+            commands.mkdir(parents=True)
+            (commands / "tool").symlink_to(served / "bin/tool")
+            units = root / ".config/systemd/user"
+            units.mkdir(parents=True)
+            (units / "daemon.service").write_text(
+                "[Service]\nWorkingDirectory=%h/gitclones/app/daemon\nExecStart=/usr/bin/bun run start\n")
+
+            old = time.time() - 10 * 86400
+            for path in (*repo.rglob("*"), repo):
+                if ".git" not in path.relative_to(repo).parts[:1]:
+                    os.utime(path, (old, old), follow_symlinks=False)
+            os.utime(warm / "package/index.js", None)
+            temp = root / "tmp"
+            temp.mkdir()
+            worker = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], cwd=live.parent)
+            try:
+                env = dict(os.environ, HOME=folder, TMPDIR=str(temp), REPO=str(project), PATH="/usr/bin:/bin")
+                subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"], env=env, check=True)
+            finally:
+                worker.kill()
+                worker.wait()
+
+            for purged in (cold_target, cold_modules, cold_venv, formal / ".lake", release, run_target):
+                self.assertFalse(purged.exists(), purged)
+            for manifest in ("Cargo.toml", "package.json", "bun.lock", "uv.lock", "formal/lake-manifest.json"):
+                self.assertTrue((repo / manifest).is_file(), manifest)
+            self.assertEqual((repo / "src/main.rs").read_text(), "fn main() {}\n")
+            self.assertTrue((unlocked / "package/index.js").is_file())
+            self.assertTrue((warm / "package/index.js").is_file())
+            self.assertTrue((vendored / "package/index.js").is_file())
+            for used in (served, daemon, live):
+                self.assertTrue(used.is_dir(), used)
+                self.assertGreater((used / ".in-use").stat().st_mtime, time.time() - 3600, used)
+            for unused in (unlocked, warm, vendored):
+                self.assertFalse((unused / ".in-use").exists(), unused)
+
     def test_home_recipe_preserves_recently_used_project_cache(self) -> None:
         project = Path(__file__).resolve().parents[2]
         just = shutil.which("just")
