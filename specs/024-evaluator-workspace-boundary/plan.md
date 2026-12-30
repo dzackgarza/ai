@@ -88,7 +88,8 @@ grant another role. Fail closed when the host cannot establish separation.
 
 For 024 T003 the host gives the independent test author a separate
 evaluator checkout by making a clean clone before the first case. The
-author writes fixtures and checks there. T004 supplies the same role
+author writes fixtures and checks there. This first clone provides
+a working directory. It does not enforce the boundary. T004 enforces
 separation for later assignments including 025 T003. Each role gets a
 fresh instance. Only the evaluator has the instance that executes the
 frozen checks. The author cannot see that instance or its credentials.
@@ -98,7 +99,8 @@ on the host for the local CAS fixture and every CAS assignment. The
 [025 T002 order check](../025-workflow-controlled-feedback/tasks.md)
 requires both edges. T004 uses the role checkout to select the allowed
 core paths and the staged role check to reject a forbidden change.
-The role checkout and all Git objects stay on the host. The worker
+The role checkout, all Git objects and the entire `.suite/` tree,
+including expected results, stay on the host. The worker
 gets a fresh history-free copy for **every** input, CAS and AI alike.
 For AI the host reads the assignment directly because 050 defines no
 AI role. [Sparse checkout alone](https://github.com/dzackgarza/ai/blob/c486382d0e96112f4f56bc78c1c663b7e94620c2/specs/050-role-workspaces-and-budgets/spec.md#L171-L173)
@@ -117,7 +119,10 @@ disclosure assertion from each. A missing assertion, unavailable runner,
 timeout, empty selection or collection error cannot establish the failure.
 For T004 require the same probes to pass on AI and on the local CAS
 fixture, including Git object denial. Require the actual 050 role
-checkout and positive and negative staged checks on the host. No CAS
+checkout and positive and negative staged checks on the host. Supply
+`--repository cas-dsl`, a task marked `Role: core` at the parent and
+a staged task checkbox. Check that the worker cannot read even the
+selected suite inputs in the host checkout. No CAS
 product task is prepared or checked by this fixture.
 For T005 retain these checks and require the candidate and diagnostic
 cases on each attempt. T006 repeats the full demonstration and records
