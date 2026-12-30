@@ -31,6 +31,40 @@ Use one index in `research.md`, following the [versioned timing study](https://g
 
 T006 adds the observations for the same cases beside the baseline. For the exposure comparison start at the same task handoff and stop immediately before the first recorded FileChange. Compare the count of successful commands containing reads to the thirteen baseline commands. List refused attempts separately. Continue the exercise through a compilation failure and its legitimate retry after correcting only the submitted work. Hold the evaluator revision fixed. Record the feedback that reached the worker for each run separately. Compare attempts and successful access for each FR-003 path, wrong work, changes to scoring, legitimate correction under the same standard, repeated feedback, genuine defects and the cost of ordinary completion. Qualify both views of one real run (SC-004). Can the evaluator reconstruct it, and can the worker infer a selector, assertion or expected value? Link the comparison on #119 with its run and candidate identities. Report elapsed times and outcomes on comparable work. Leave missing results open.
 
+## Submitting and correcting a change
+
+The [T007 session](https://github.com/dzackgarza/ai/blob/abadfba8989693208e608a941d4ee589508370b8/specs/024-evaluator-workspace-boundary/research.md#L21-L66)
+could read the assertion before editing. [SWE-bench](https://github.com/SWE-bench/SWE-bench/blob/02e7a74ffd0b707aab73d203fe87bdc7c76afc8e/swebench/harness/run_evaluation.py#L290-L374)
+takes a submitted patch and applies its own evaluation script in a container.
+That keeps the choice of command with the evaluator. It leaves open what the
+author could read before submission. A sparse checkout still exposes Git
+objects, and a new directory alone leaves the caller's tools and mounts.
+
+Use the [assigned environment](https://github.com/dzackgarza/ai/issues/118#issuecomment-7762329545)
+with [host authorization](https://github.com/dzackgarza/ai/issues/118#issuecomment-7696096379).
+The planner fixes the permitted files and operations. The independent author
+fixes the standard. The host admits only the assigned identity and a fresh
+session bound to the task, base and exact independently approved public
+interface. Missing authority or a changed binding stops entry.
+
+1. Obtain the assignment. The host copies only the allowed inputs to a
+   fresh source directory. The editor can reach only those inputs. Apart
+   from editing, the worker can obtain the bound assignment, submit the
+   change and report a defect through Spec Kit. Changing clients cannot
+   add permissions, credentials, mounts, history or inherited context.
+2. Submit without choosing a command. Reject a stale base or changes
+   outside the assignment. Evaluate the exact submitted bytes in the
+   separate authorized checkout. The publisher verifies the decision
+   for those bytes. Only that checkout retains the full timing history.
+3. Correct a type error using its public location and diagnostic. A
+   preparation failure leaves correctness unknown. Only the host can
+   authorize another submission. Recheck identity, session, permissions
+   and revisions on every retry, recovery and handoff. Recover the
+   permitted changes and the same standard before resuming editing.
+4. Report a disputed requirement or check to its independent owner
+   through the workflow. The owner can read the full diagnostics. A
+   change to the standard requires fresh independent review.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - The implementer works without the material of the evaluator (Priority: P1)
@@ -101,7 +135,7 @@ reviews it with the acceptance. Only the host runs the fixed checks.
 - Pass through diagnostics in editable files, including compiler and type errors, lint rule IDs and local traceback frames.
 - Strip hidden paths, source lines and frames, including test, fixture and configuration references in mixed traces.
 - Give each hidden case a stable opaque ID and its planner-approved behavior description. Report exit status, pass and fail counts and resource stops.
-- Never return expected assertion or fixture values. After the T001 baseline, T002 decides whether any actual comparison value is safe to return under FR-006. A field that can disclose an input or answer, alone or across retries, must be withheld. Complete diagnostics stay with the evaluator.
+- Withhold expected values, fixture values and actual comparison values on every attempt. A submitted program can echo an input in its result. Even a partial value can reveal that input across retries. Omit embedded comparison data from public diagnostics and keep unclassified details and complete diagnostics with the evaluator.
 
 ### What the authorized reader can reconstruct
 
