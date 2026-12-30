@@ -325,6 +325,8 @@ workflows here have none. The research extensions do, so step 5 of the plan need
 Wall time of `workflow audit` for the first three entries, with four processor cores. The entries are answered at the same
 time, and each has 60 seconds unless `--seconds` says otherwise.
 
+With seven entries, lists of 10 and 30 items with a loop of 3 took 3.0 s and 8.7 s, no more than with three.
+
 | Case | Time | Result |
 |---|---|---|
 | A list of 10, 30, 60 items, each with a review loop of 3 | 2.3 s, 8.7 s, 55 s | answered |
@@ -402,8 +404,9 @@ because the design is changed after its approval. The last fails because three r
 step. Another command exports the same workflow, in this state, to Spec Kit and TLA+.
 
 There are three verdicts. *Satisfied* means that every run satisfies the property. *Not satisfied* comes with a
-run that breaks it. For a workflow with lists, the report looks for such a run with no item, one item and two items
-before it shows one with more [tool]. *Does not apply* means that no run contains what the property speaks about, so that a pass
+run that breaks it. The report looks for a run in which each loop has one or two rounds and each list at most two items
+before it shows a longer one, and it names two roles as the same party only if no run breaks the property with all roles
+apart [tool]. *Does not apply* means that no run contains what the property speaks about, so that a pass
 that says nothing does not look like a pass.
 
 What does not elaborate is what the language cannot express. The experiment marks each of these at the
@@ -417,12 +420,13 @@ A workflow is one value of one Lean type. It holds no text that a check depends 
 - **Declarations**: roles, pairs of roles that must be different parties, documents, the documents that exist
   before the run with the role that supplied them, and the goals (documents that a finished run has delivered).
 - **Steps**, each with the line where the author wrote it.
-  - *Write* a document.
+  - *Write* a document. The author can declare results that say that the attempt did not succeed. Such an attempt may
+    have changed the document, so an earlier acceptance no longer covers it, but it is no answer to a rejection.
   - *Judge* a document, against a standard if there is one. The author declares which results accept and which
     reject. No check reads the word or its position. A judgement can be declared an appeal from an earlier one.
   - *Answer* with declared results. This covers a check by a program, a decision by a person and any other
     question.
-  - *Deliver* a document, by a role.
+  - *Deliver* a document, by a role. An attempt that did not succeed delivers nothing.
   - *Finish* and *give up*. Each ends the whole run wherever it stands.
 - **Structure**:
   - sequence;
@@ -436,7 +440,8 @@ A workflow is one value of one Lean type. It holds no text that a check depends 
 - **Instructions for whoever performs a step** are text. The type marks them as text that no check reads, and
   the back ends pass them on.
 - **How a step is performed** (which program, model or person stands for a role) is a separate binding for each
-  back end. The same workflow can then run elsewhere, and the type is not shaped by Spec Kit.
+  back end. The same workflow can then run elsewhere, and the type is not shaped by Spec Kit. The binding can name another
+  performer for a single step, and it holds what only the engine knows: time limits, the inputs of a run, the title.
 
 Structure is kept, because Spec Kit is structured and a graph would have to be turned back into blocks.
 
@@ -502,7 +507,7 @@ below. Counting is possible for small fixed numbers only ("at least two acceptan
 
 ### The laws as the first content
 
-The [laws of the agent workflows](workflow-laws.md) are the candidates. L1, L10, L12 and L16 are in the tool [tool]. The entries
+The [laws of the agent workflows](workflow-laws.md) are the candidates. L1, L10, L11, L12, L16 and L17 are in the tool [tool]. The entries
 marked [run] exist in `Exp/Library.lean` and gave the expected verdicts. Their formulas are fixed when an entry is added
 to the tool, with the cases that its row names.
 
@@ -512,10 +517,10 @@ to the tool, with the cases that its row names.
 | L2 separate reviewer | Partly [run]: after a party judges a document, that party never writes it. Who chooses and briefs the reviewer is outside. |
 | L9 the standard is fixed before the work | Partly [run]: after a standard changes, no judgement against it before the document is written again. That the author of the work does not write its standard is a second entry. |
 | L10 the burden is on the claimant | [tool] A document is not delivered before somebody accepted that document, and after each write of it not before somebody accepts it again |
-| L11 a verdict covers what was examined | [run] After a role accepted a document and the document or its standard changes, that document is not delivered before that role accepts it again |
+| L11 a verdict covers what was examined | [tool] After a role accepted a document and the document or its standard changes, that document is not delivered before that role accepts it again |
 | L12 a verdict binds | [tool] After a judgement rejects a document, that document is not delivered before it changes or is accepted in a declared appeal from that judgement. Another reviewer's acceptance does not count, and neither does the same reviewer's acceptance of unchanged work. |
-| L16 bad news is reported | Partly [tool]: a run that finishes has delivered every goal, each by name. Every other run gives up openly ("every run ends" [run]). |
-| L17 admitting failure | Partly, and to be corrected when it is added. After a loop ends at its limit: for each judgement that the loop's exit condition reads and that last rejected its document, no finish before a judgement accepts that document. It does not apply to a loop whose exit condition reads no judgement. The formula in the experiment names no document, so any acceptance after the limit satisfies it. The case that shows this has two documents: the loop gives up on one, the other is accepted afterwards, and the run finishes. It has to be reported as not satisfied. Whether giving up costs less is not a property of runs. |
+| L16 bad news is reported | Partly [tool]: a run that finishes has delivered every goal, each by name (L16), and every other run gives up openly (L16b). What a report leaves out is outside. |
+| L17 admitting failure | Partly [tool]. After a loop ends at its limit: for each judgement that the loop's exit condition reads and that last rejected its document, no finish before a judgement accepts that document. It does not apply to a loop whose exit condition reads no judgement. The formula in the experiment named no document, so any acceptance after the limit satisfied it. The test workflow `half_done` shows the difference: the loop gives up on one document, another one is accepted afterwards, and the run finishes. It is reported as not satisfied. Whether giving up costs less is not a property of runs. |
 | L3 the reviewer examines the whole, L4 no hearsay | Partly: a judgement names the document itself. What the reviewer reads is outside. |
 | L8 every attempt counts, L5 every entry shows its maker, L7 append-only, L18 only the registry writes | Hold in the model by construction. In a real run they are a property of the back end, see below. |
 | L13 no self-granted power, L15 exceptions | Need steps that grant and waive. Added to the type when a workflow needs them. |
@@ -534,12 +539,12 @@ anything silently.
 
 | In the workflow | In the file | What the export report says |
 |---|---|---|
-| Judge, answer, by a person | `gate`; the declared results become its options, and `on_reject` is always `skip`, because the default stops the run | |
+| Judge, answer, by a person | `gate`; the declared results become its options, and `on_reject` is always written, because the default stops the run: `skip`, or `retry` if the binding keeps the question open on `reject` | |
 | Write, judge, answer, by a program or an agent | `prompt` or strict `shell`, followed by a check that fails the run if the answer is not a declared result | An undeclared answer ends the run as `failed` |
 | Choice | `if`, with a condition that the exporter builds from typed references | |
 | Loop with a maximum | `do-while` with `max_iterations`. The exporter always writes the maximum. | Spec Kit ends a loop at its limit without an error. The workflow's own next step decides what happens. |
 | Repetition over a list | The copies, one after the other, each inside an `if`. `fan-out` is not used, because it hides the results of the items. | The size of the file grows with the maximum |
-| Give up | A `shell` step that records the outcome and fails, which ends the run where it stands | Spec Kit shows `failed`, as for a crash. The recorded outcome tells them apart. |
+| Give up | A `shell` step that says why, if the author wrote it down, and fails, which ends the run where it stands | Spec Kit shows `failed`, as for a crash. The recorded outcome tells them apart. |
 | Finish | The end of the file. Where it stands earlier, everything after it is put behind an `if`. | |
 | Role | A label in the step id and message | Spec Kit does not check who answers |
 | Roles kept apart | Nothing | Spec Kit does not enforce it. The verdict assumes it. |
@@ -626,7 +631,75 @@ reviewer and no early end would have passed with the faults that the review foun
 Status: built, on December 25, 2026, in [workflow-authoring](../workflow-authoring/README.md). By the tool's own checks it meets
 this end condition: the report is right for the pairs, every exported run is the same in Spec Kit, TLC gives the same
 answers, and L1 was added without a change to a workflow [tool]. The expected reports were worked out by the tool's author,
-so this does not replace the acceptance test, which is the next step.
+so this did not replace the acceptance test. The coordinating agent made that test on the same day with
+five workflows of its own. It reports that every verdict and every export was right. Step 5 has begun.
+
+### The first real workflow
+
+`writing` is the workflow for new prose and for reviews of prose. It is one of the shared workflows in use, and it was chosen
+because it has what most workflows of this repository share: a loop with several exit conditions, an independent review,
+programs that commit and push between the steps, and a clerk that reads the run. It is written in the language in
+[workflows/writing.lean](../workflow-authoring/workflows/writing.lean). Nothing that runs was switched.
+
+**What the language could not say.** Each item was decided by one question: does a verdict depend on it? If it does, it
+belongs in the language. If only the engine needs it, it belongs in the binding. If it is about what happens while a step
+is performed, it stays inside the step.
+
+| In the workflow in use | Decision | Now |
+|---|---|---|
+| An author answers `not_done`, or a delivery comes back with an open obligation | Language. L12 has to know that a failed attempt is no repair, and L10 and L16 that a failed delivery delivers nothing. | `writes DOC succeeds A fails B`, and the same with `delivers` |
+| Each early end has a name, by which the clerk recognizes it, and a sentence that says why | Language. The ends are steps of the workflow. No verdict reads the sentence. | `NAME: give_up "TEXT"` |
+| Commits, pushes and other bookkeeping are done by several commands of one program | Language as it was: a role `clerk` that answers. Binding: a command for each step. | `STEP is program "..."` |
+| Programs print a record that later programs read, have their own time limits, and need to know the run | Binding | `json`, `timeout N`, `WORKFLOW_RUN` |
+| The assignment is typed in at the start and shown with each question | Language as it was: a document that is given. Binding: where it comes from. | `DOC is input "QUESTION"` |
+| Inputs that no step reads, for blocking and for a successor run | Binding | `more inputs` |
+| `reject` at a question leaves it open | Binding. The workflow does not see it. | `reject asks again` |
+| Name, version and description | Binding | `title`, `version`, `about` |
+| The author types in the reviewer's verdict, and a program checks it against the register | Inside the step. The language says that the reviewer judges, which is true only as long as the clerk refuses an answer that is not in the register. | Unchanged. The report says that Spec Kit does not check who answers. |
+| At the review and at the delivery the author can also answer `tasks_appended` for a gap that they found themselves | Inside the step. It counts as a rejection, or as a delivery that did not succeed, which is the careful reading. | |
+| At the end a program evaluates two sentences about the finished run in the engine's own records | Inside a step, the last one before `finish`. The audit answers such questions for all runs before the first one starts. The program checks one real run against the records, which the audit cannot do. | A command of the step `conclusion` |
+
+Nothing in the workflow was left without a place. The words `succeeds`, `fails` and the named `give_up` are the only
+additions to the language itself.
+
+**The audit.** Six entries are satisfied: L10, L11, L12, L16, L16b and L17. One is not:
+
+    NOT satisfied   L1 nobody judges a document that they wrote
+        10 work_unit_is_given; 13 intake = draft; 20 read_skills = skills_read; 47 guard_commission_write;
+        48 write = written; 57 git_commit_write; 58 git_push_write; 59 compare = converged; ...
+
+In the step `compare` the author reads their own text against the assignment and answers `converged` or
+`tasks_appended`. The loop ends only if this answer accepts, and the last step of the run states it as a guarantee: "The
+last text converged against its sources". That guarantee rests on the author's own word. The delivery does not rest on it
+alone, because the independent review has to accept each version as well (L10 and L11 hold, and the reviewer is a
+party of its own). The finding is recorded here and not repaired. A repair is a change to the workflow: either another party
+compares, or the step only records that the author has read the text again, and the guarantee no longer speaks of
+convergence.
+
+**The export and the file in use.** `check/in_use.py` played all 30 runs of the comparison through both files in the real
+engine, with a stand-in for the one program that they call. The two ask the same questions in the same order with the
+same options, make the same 246 calls with the same arguments and variables, fail with the same messages and end the
+same way. The inputs, the time limits and the maximum of the loop are the same. A changed variable, condition or message
+in one of the files is caught. This is what differs:
+
+- The export has three steps more: `work-unit-is-given`, `limit-reached` and `finish`. They print a line.
+- The branches and the loop have ids that the exporter makes, such as `h1__if` and `limit-reached__loop`. No program reads
+  the old ones.
+- Commit and push stand after the branch for `not_done` and not in a branch for `written`, and the delivery stands inside
+  the branch of the review. The runs are the same.
+- The questions open with the input, the step, the role and the document, and the sentence about `not_done` at `write` is
+  the exporter's.
+- The author's name in the file.
+
+**What a switch needs.** The file in use is generated from its definition, its digest is in the manifest, and the checks of
+the invariants read the definition. The clerk runs the file and finds its steps by their ids, which are the same. So the switch
+is one change that makes the generator take this file from the export, and that moves the checks which read the
+definition, or drops those that an entry of the library now answers. It has not been made. Not tried: the export with the
+real program instead of the stand-in.
+
+**For the next workflows.** Most of what was missing was in the binding, and it is shared: the other workflows call the same
+program in the same way. What this workflow did not need and others do is listed under "Later" in
+[the formal object](#the-formal-object): a workflow inside a workflow, and branches that run side by side.
 
 ## Relation to existing work
 

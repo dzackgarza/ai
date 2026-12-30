@@ -89,12 +89,15 @@ lake exe workflow audit /tmp/release_note.lean
 release_note
   satisfied       L1 nobody judges a document that they wrote
   satisfied       L10 nothing is delivered before somebody accepted it as it stands
+  does not apply  L11 an acceptance does not cover a later change of the work or of its standard
   satisfied       L12 after a rejection, no delivery before a change or a successful appeal
   NOT satisfied   L16 a finished run has delivered every goal
       11 draft; 13 check = ok; 17 publish = later; 20 finish
+  satisfied       L16b every run ends by finishing or by giving up
+  satisfied       L17 no finish after a loop gave up on rejected work, unless that work is accepted later
 ```
 
-The last line is a finding: when the owner answers `later`, the run ends as finished although the note was not published.
+L16 is a finding: when the owner answers `later`, the run ends as finished although the note was not published.
 Whether that is meant is the author's decision, and the workflow can be exported either way.
 
 **3. Export it** to the directory `out/release_note`.
@@ -134,14 +137,15 @@ Kit ignores an input that no step reads, and the run stays paused.
 ```bash
 echo "First release." > note.md
 run=$(ls -t .specify/workflows/runs | head -n 1)
-specify workflow resume "$run" --input s0_draft=done
-specify workflow resume "$run" --input s4_publish=now
-specify workflow resume "$run" --input s5_ship=done       # Status: completed
+specify workflow resume "$run" --input draft_result=done
+specify workflow resume "$run" --input publish_result=now
+specify workflow resume "$run" --input ship_result=done     # Status: completed
 cd "$OLDPWD"
 ```
 
-`specify workflow status "$run"` names the step that a paused run waits for. In a later round of a loop it shows the id
-as `s2_limit_reached__loop:s0_draft:1`, and the input is still `s0_draft`. The answers are in
+`specify workflow status "$run"` names the step that a paused run waits for. A step has the name that the
+author gave it, with `-` for `_`. In a later round of a loop the id is longer, such as `limit-reached__loop:draft:1`, and
+the input is still `draft_result`. The answers are in
 `.specify/workflows/runs/$run/state.json`.
 
 At a terminal, choose an option. Do not close a question with Ctrl-D, because Spec Kit then takes the last option.
@@ -168,13 +172,14 @@ or a branch.
 | Step | Meaning |
 |---|---|
 | `NAME: ROLE writes DOC` | The role writes or changes the document. |
+| `NAME: ROLE writes DOC succeeds A \| B fails C \| D` | The same, with results that say whether it succeeded. After a failed attempt the document counts as possibly changed, so an earlier acceptance no longer covers it, but a rejection still stands. `fails` can be left out. |
 | `NAME: ROLE judges DOC accepts A \| B rejects C \| D` | One of the results. The author says which of them accept and which reject. |
 | `NAME: ROLE judges DOC against DOC2 accepts ...` | The same, against a standard. |
 | `NAME: ROLE judges DOC overruling STEP accepts ...` | An appeal: this judgement decides again what the earlier step judged. `against` comes before `overruling`. |
 | `NAME: ROLE answers A \| B` | One of the results of any other question. |
-| `NAME: ROLE delivers DOC` | The document leaves the workflow. |
+| `NAME: ROLE delivers DOC` | The document leaves the workflow. `succeeds` and `fails` work as with `writes`: a failed delivery delivers nothing. |
 | `finish` | The run ends here as finished, also inside a loop or a branch. |
-| `give_up` | The run ends here as given up. |
+| `give_up` | The run ends here as given up. `NAME: give_up "TEXT"` gives this end a name and says why. Both can be left out. |
 | `if CONDITION then` ... `else` ... | `else` can be left out. |
 | `at_most N times` ... `until CONDITION` | The body runs at least once and at most N times. The condition is tested after each round. |
 | `for_each ITEM at_most N with DOC, DOC` ... | The body runs for each item of a list. Before each item the workflow asks whether there is one more. The documents after `with` exist once for each item, and `with` can be left out. |
@@ -198,16 +203,22 @@ the workflow, and the audit does not depend on it.
 | Line | Meaning |
 |---|---|
 | `ROLE is person` | A question to a person. This is also what a role without a line gets. |
-| `ROLE is program "COMMAND"` | A command for `sh`, run in the project. |
+| `ROLE is program "COMMAND"` | A command for `sh`, run in the project. `timeout N` after it ends the run as failed when a step takes longer than N seconds. |
 | `ROLE is agent "INTEGRATION" model "MODEL"` | An agent, through an integration of Spec Kit such as `claude` or `codex`. `model` can be left out. |
 | `ITEM is ...` | Who says whether there is one more item, for the `ITEM` of a `for_each`: a person, program or agent that answers `yes` or `no`. |
+| `STEP is ...` | Who performs this one step, instead of whoever performs the role. For a step with one result, `json` after the command (before `timeout`) says that the program prints JSON, which Spec Kit then keeps as the output of the step. |
+| `DOC is input "QUESTION"` | A `given` document that the person who starts the run types in. Every question and every agent that uses it is shown the text. |
+| `more inputs NAME, NAME` | Further inputs of the run, which are recorded and which no step reads. |
+| `reject asks again` | Every question to a person also offers `reject`, which keeps the question open. Spec Kit records it, and the workflow does not see it. |
+| `title "TEXT"`, `version "TEXT"`, `about "TEXT"` | What Spec Kit shows of the workflow. |
 | `DOC in "PATH"` | The file of a document. Spec Kit then records the digest of the file at each step that uses it. For a document of a list, item 2 of `docs/change.md` is `docs/change-2.md`. |
 
 - **A program answers with the last line that it prints**, and that line is one of the declared results. A program that
   signals with its exit code needs a translation: `just test && echo pass || echo fail`. If it exits with an error
   itself, the run fails. For a step with one result (`writes`, `delivers`) what it prints does not matter.
 - **A program is told which step it performs** in the variables `WORKFLOW_STEP` (such as `check`, or `task 2: review`
-  inside a list) and `WORKFLOW_DOCUMENT` (the file of the step's document, if it has one).
+  inside a list), `WORKFLOW_DOCUMENT` (the file of the step's document, if it has one) and `WORKFLOW_RUN` (the id of the
+  run).
 - **An agent** gets the step, the document, the text of the step and the declared results, and it is asked to end with a
   line that is one of them. An answer that is not declared ends the run as `failed`.
 - **Nothing checks who answers.** That two roles are different parties, and that a role is one party for the whole run,
@@ -219,15 +230,18 @@ the workflow, and the audit does not depend on it.
 panel_or
   satisfied       L1 nobody judges a document that they wrote
   satisfied       L10 nothing is delivered before somebody accepted it as it stands
+  does not apply  L11 an acceptance does not cover a later change of the work or of its standard
   NOT satisfied   L12 after a rejection, no delivery before a change or a successful appeal
-      12 draft; 13 sec = pass; 14 sp = fail; 16 ship; 17 finish
+      11 draft; 12 sec = fail; 13 sp = pass; 15 ship; 16 finish
   does not apply  L16 a finished run has delivered every goal
+  satisfied       L16b every run ends by finishing or by giving up
+  does not apply  L17 no finish after a loop gave up on rejected work, unless that work is accepted later
 ```
 
 | Verdict | Meaning |
 |---|---|
 | satisfied | Every run of the workflow satisfies the property. |
-| NOT satisfied | The run below the line breaks it. Each entry is the line in the file, the step, and its result. `(...) x 9` is a part that repeats. `if these are the same party: a = b` says that the run breaks the property only if one party stands behind both roles, which `apart a from b` rules out. With a list, it is a run with at most two items if there is one. |
+| NOT satisfied | The run below the line breaks it. Each entry is the line in the file, the step, and its result. `(...) x 9` is a part that repeats. `if these are the same party: a = b` says that the run breaks the property only if one party stands behind both roles, which `apart a from b` rules out. Where there is one, it is a run with few rounds of the loops and at most two items of the lists. |
 | does not apply | No run of the workflow contains what the property speaks about. |
 | not finished | There was no answer after the time limit. This says nothing about the workflow. `--seconds N` changes the limit. |
 
@@ -237,10 +251,18 @@ The properties, in detail:
   with `given` counts as writing. Two roles can be the same party unless the workflow keeps them `apart`.
 - **L10.** A document is not delivered before a judgement of that document accepted it, and after each later change it is
   not delivered before a judgement accepts it again.
+- **L11.** After a judgement accepted a document, and then the document or the standard that it was judged against is
+  written, the document is not delivered before the same role accepts it again. L10 is content with the acceptance of
+  anybody, and it does not look at standards.
 - **L12.** After a judgement rejects a document, that document is not delivered before it is written again, or before a
   judgement that is declared as `overruling` this one accepts it. The acceptance of another reviewer does not count.
 - **L16.** No run reaches `finish` before each document that is declared as a `goal` was delivered. A run that gives up is
   not a finished run. The property does not apply to a workflow that declares no goal, and `panel_or` declares none.
+- **L16b.** Every run reaches `finish` or `give_up`. A run that goes past the last line ends without saying how the work
+  stands.
+- **L17.** A loop ends at its maximum, and the latest result of a judgement that its `until` reads was a rejection. Then
+  no `finish` comes before a judgement accepts that same document. The property does not apply to a loop whose `until`
+  reads no judgement.
 
 ## Size
 
@@ -264,7 +286,14 @@ speaks of an acceptance or a rejection, say of which document, and add a workflo
 python3 tests/run.py ~/.local/share/tla/tla2tools.jar    # without the jar, TLC is not asked
 ```
 
-They compare the report of each test workflow with the one worked out by hand, run each export in Spec Kit, damage
+An export that is to replace a workflow file of this repository is compared with that file first. This plays every run of
+`runs.json` through both, and lists what only one of them has:
+
+```bash
+python3 check/in_use.py out/writing ../spec-kit/workflows/writing.yml
+```
+
+`tests/run.py` compares the report of each test workflow with the one worked out by hand, run each export in Spec Kit, damage
 exports on purpose to see that the comparison notices, and ask TLC. They take minutes and are apart from every other check
 of this repository.
 
@@ -275,4 +304,5 @@ of this repository.
 | `WorkflowTool/Library.lean`, `Audit.lean` | the properties and the report |
 | `WorkflowTool/SpecKit.lean`, `Tla.lean`, `Runs.lean` | the back ends, and the runs for the comparison |
 | `tla/` | what a run and a property are in TLA+. The same for every workflow. |
-| `workflows/`, `tests/` | example workflows and the checks |
+| `workflows/` | two examples, and `writing`, which is the workflow for prose of this repository |
+| `check/`, `tests/` | the comparisons of an export with its workflow and with a file in use, and the checks of the tool |

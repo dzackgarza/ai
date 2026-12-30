@@ -1,18 +1,24 @@
 # The verdicts, worked out by hand from the sentence of each property and the text of each workflow.
 # yes: satisfied, NO: not satisfied, n/a: no run is one that the property speaks about.
-workflow         L1   L10  L12  L16
-design_review    yes  yes  yes  yes
-panel_or         yes  yes  NO   n/a
-late_polish      NO   NO   yes  yes
-early_end        yes  yes  n/a  yes
-inverted         yes  NO   NO   n/a
-panel            yes  yes  yes  yes
-panel_stale      yes  yes  n/a  n/a
-appeal           yes  yes  yes  yes
-tasks            yes  NO   NO   n/a
-moved_standard   yes  yes  NO   yes
-empty_talk       n/a  n/a  n/a  n/a
-nested           yes  yes  yes  yes
-fragile          yes  yes  yes  n/a
-mixed_team       NO   yes  yes  NO
-half_done        yes  yes  n/a  NO
+workflow         L1   L10  L11  L12  L16  L16b L17
+design_review    yes  yes  n/a  yes  yes  yes  yes
+panel_or         yes  yes  n/a  NO   n/a  yes  n/a
+writing          NO   yes  yes  yes  yes  yes  yes
+late_polish      NO   NO   NO   yes  yes  NO   yes
+early_end        yes  yes  n/a  n/a  yes  yes  n/a
+inverted         yes  NO   n/a  NO   n/a  yes  n/a
+panel            yes  yes  yes  yes  yes  yes  yes
+panel_stale      yes  yes  NO   n/a  n/a  yes  n/a
+appeal           yes  yes  n/a  yes  yes  yes  yes
+tasks            yes  NO   n/a  NO   n/a  yes  n/a
+moved_standard   yes  yes  n/a  NO   yes  yes  n/a
+empty_talk       n/a  n/a  n/a  n/a  n/a  yes  n/a
+nested           yes  yes  n/a  yes  yes  yes  yes
+fragile          yes  yes  n/a  yes  n/a  yes  yes
+mixed_team       NO   yes  yes  yes  NO   yes  yes
+half_done        yes  yes  n/a  n/a  NO   yes  NO
+failed_change    yes  NO   n/a  NO   yes  yes  n/a
+lost_delivery    yes  NO   NO   n/a  NO   yes  n/a
+no_verdict       yes  n/a  n/a  n/a  n/a  yes  n/a
+late_rescue      yes  yes  n/a  NO   NO   yes  NO
+late_request     yes  yes  NO   n/a  yes  yes  n/a

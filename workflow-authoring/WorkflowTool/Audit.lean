@@ -36,30 +36,57 @@ inductive Verdict (w : Workflow)
 def Workflow.moreItems (w : Workflow) : List w.decls.Answer := w.steps.flatMap fun s => match w.decls.act s with
   | .another _ => (List.finRange (w.decls.count s)).filterMap fun r => if r.val == 0 then some ⟨s, r⟩ else none
   | _ => []
-/-- A run that breaks `φ` and has at most two items in its lists, if there is one. A run that satisfies "`φ`, or there
-is another item" says nothing about `φ`, but one that breaks it breaks `φ` without that item. -/
+/-- The same workflow with no maximum above `max`. -/
+def Prog.lowered {D : Decls} (max : Nat) : Prog D → Prog D
+  | .skip => .skip
+  | .act s => .act s
+  | .seq p q => .seq (p.lowered max) (q.lowered max)
+  | .ite c p q => .ite c (p.lowered max) (q.lowered max)
+  | .loop n b c l => .loop (min n (max - 1)) (b.lowered max) c l
+theorem Prog.lowered_steps {D : Decls} (max : Nat) (p : Prog D) : (p.lowered max).steps = p.steps := by
+  induction p <;> simp_all [Prog.lowered, Prog.steps]
+theorem Prog.lowered_limits {D : Decls} (max : Nat) (p : Prog D) :
+    (p.lowered max).limitsAtLoops = p.limitsAtLoops := by
+  induction p <;> simp_all [Prog.lowered, Prog.limitsAtLoops]
+def Workflow.lowered (w : Workflow) (max : Nat) : Workflow :=
+  {w with
+    prog := w.prog.lowered max
+    inOrder := by rw [Prog.lowered_steps]; exact w.inOrder
+    limits := by rw [Prog.lowered_limits]; exact w.limits}
+def Prog.mostRounds {D : Decls} : Prog D → Nat
+  | .skip | .act _ => 0
+  | .seq p q | .ite _ p q => max p.mostRounds q.mostRounds
+  | .loop n b _ _ => max (n + 1) b.mostRounds
+/-- A run that breaks `φ` with few rounds of the loops and few items in the lists, if there is one. A run of the lowered
+workflow in which no loop ends at its maximum is a run of the workflow. A run that satisfies "`φ`, or there is another
+item" says nothing about `φ`, but one that breaks it breaks `φ` without that item. -/
 def shortest (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Nat)) :=
   let more := w.moreItems
-  ([0, 1, 2].filter (· < more.length)).findSome? fun n => match ask w (.or φ (.eventually (anyOf ((more.drop n).map
-      fun a => ev {kind := .answer, answer := some a})))) with
+  let items := [0, 1, 2].filter (· < more.length) |>.map fun n => (more.drop n).map fun a => ev {kind := .answer, answer := some a}
+  let small := ([1, 2].filter (· < w.prog.mostRounds)).findSome? fun n => (items ++ [[]]).findSome? fun other =>
+    match ask (w.lowered n) (.or φ (.eventually (anyOf (ev {kind := .limit} :: other)))) with
+    | .nonEmpty run _ => some run
+    | .empty _ => none
+  small <|> items.findSome? fun other => match ask w (.or φ (.eventually (anyOf other))) with
     | .nonEmpty run _ => some run
     | .empty _ => none
 
 /-- Asks with all roles apart, then with each pair in turn as the same party, so that a report names equal parties only
 where they matter. -/
-def breaking (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Nat)) :=
-  match ask w φ with
-  | .empty _ => none
-  | .nonEmpty run _ =>
+def breaking (w : Workflow) (φs : List (F w.decls)) : Option (List (State w.decls × Nat)) :=
+  match φs.filterMap fun φ => match ask w φ with | .empty _ => none | .nonEmpty run _ => some (φ, run) with
+  | [] => none
+  | (φ, run) :: more =>
     let pairs := w.pairs.filter fun (a, b) => !w.apart.contains (a, b) && !w.apart.contains (b, a)
-    let try_ (but : Option (w.decls.Role × w.decls.Role)) (_ : Unit) : Option (List (State w.decls × Nat)) :=
+    let try_ (but : Option (w.decls.Role × w.decls.Role)) (φ : F w.decls) : Option (List (State w.decls × Nat)) :=
       match ask (w.allApart but) φ with
       | .nonEmpty run _ => some ((shortest (w.allApart but) φ).getD run)
       | .empty _ => none
-    some (((try_ none :: pairs.map fun p => try_ (some p)).findSome? (· ())).getD ((shortest w φ).getD run))
+    some (((none :: pairs.map some).findSome? fun but => ((φ, run) :: more).findSome? fun (φ, _) => try_ but φ).getD
+      ((shortest w φ).getD run))
 
 def Entry.verdict (e : Entry) (w : Workflow) : Verdict w :=
-  if (e.applies w).all fun φ => (someRun w φ).isNone then .doesNotApply else match (e.says w).findSome? (breaking w) with
+  if (e.applies w).all fun φ => (someRun w φ).isNone then .doesNotApply else match breaking w (e.says w) with
     | none => .satisfied
     | some run => .broken run
 

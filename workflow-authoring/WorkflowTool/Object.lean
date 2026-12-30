@@ -5,8 +5,9 @@ Names and instructions are text. No check reads them.
 -/
 namespace WorkflowTool
 
-/-- What a declared result means. The author declares it. No check reads the word. -/
-inductive Meaning | accepts | rejects | plain
+/-- What a declared result means. The author declares it. No check reads the word. `failed` is a result of a writing or
+a delivery that did not succeed. -/
+inductive Meaning | accepts | rejects | plain | failed
   deriving DecidableEq, Hashable, Repr, Inhabited
 
 /-- The names of one or more results. A step without a result could not be left. -/
@@ -23,10 +24,10 @@ inductive Kind | write | judge | answer | deliver | finish | giveUp | limit
 `another` is the question whether a list has another item. `limit` records that a loop ended at its maximum. -/
 inductive Act (roles docs : Nat)
   | given (role : Fin roles) (doc : Fin docs)
-  | write (role : Fin roles) (doc : Fin docs)
+  | write (role : Fin roles) (doc : Fin docs) (succeeds : Words) (fails : List String)
   | judge (role : Fin roles) (doc : Fin docs) (standard : Option (Fin docs)) (accepts rejects : Words)
   | answer (role : Fin roles) (results : Words)
-  | deliver (role : Fin roles) (doc : Fin docs)
+  | deliver (role : Fin roles) (doc : Fin docs) (succeeds : Words) (fails : List String)
   | another (list : String)
   | finish
   | giveUp
@@ -38,6 +39,7 @@ variable {roles docs : Nat}
 def results : Act roles docs → List (String × Meaning)
   | judge _ _ _ yes no => yes.all.map (·, .accepts) ++ no.all.map (·, .rejects)
   | answer _ rs => rs.all.map (·, .plain)
+  | write _ _ yes no | deliver _ _ yes no => yes.all.map (·, .plain) ++ no.map (·, .failed)
   | another _ => [("yes", .plain), ("no", .plain)]
   | _ => [("done", .plain)]
 def kind : Act roles docs → Kind
@@ -49,10 +51,10 @@ def kind : Act roles docs → Kind
   | giveUp => .giveUp
   | limit => .limit
 def role : Act roles docs → Option (Fin roles)
-  | given r _ | write r _ | judge r .. | answer r _ | deliver r _ => some r
+  | given r _ | write r .. | judge r .. | answer r _ | deliver r .. => some r
   | _ => none
 def doc : Act roles docs → Option (Fin docs)
-  | given _ d | write _ d | judge _ d .. | deliver _ d => some d
+  | given _ d | write _ d .. | judge _ d .. | deliver _ d .. => some d
   | _ => none
 def standard : Act roles docs → Option (Fin docs)
   | judge _ _ s .. => s
