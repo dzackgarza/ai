@@ -26,7 +26,10 @@ def main (arguments : List String) : IO UInt32 := do
   | ["laptop"] =>
     OpenMath.Clerk.trusted.set { OpenMath.Clerk.laptop with key := trust.key, pause := 50 }
     OpenMath.Clerk.checkConnection
-    OpenMath.Clerk.obtain (← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))) "RUN_ID" "speckit-flow review RUN_ID"
+    let form ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
+    OpenMath.Clerk.obtain form "RUN_ID" "speckit-flow review RUN_ID"
+    if (← OpenMath.Contribution.standingText (form.getObjValD "subject")).isNone then
+      throw (IO.userError "The laptop does not find the review that rack filed.")
     return 0
   | "fixture" :: role :: rest =>
     try
