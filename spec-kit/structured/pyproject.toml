@@ -21,3 +21,6 @@ speckit = "speckit_structured.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/speckit_structured"]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
