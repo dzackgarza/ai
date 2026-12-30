@@ -247,6 +247,15 @@ for root, patterns in scopes.items():
     except OSError as error:
         print(f"{root}: {error}", file=sys.stderr)
         failed = True
+# Agents clone into <repository>/.git/ai-review-ci beside the retained test output, which is not a checkout and stays.
+for repository in sorted((home / "gitclones").iterdir()):
+    for marker in sorted((repository.resolve() / ".git/ai-review-ci").glob("*/.git")):
+        path = marker.parent
+        try:
+            count += abandoned(path) and clean(path, False)
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"{path}: {error}", file=sys.stderr)
+            failed = True
 if subprocess.run(["trash-empty", "--trash-dir", trash, "-f"]).returncode:
     failed = True
 print(f"Removed {count} expired worker directories.")
