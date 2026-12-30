@@ -68,6 +68,26 @@ these paths in either order and return to the index after following a link.
   trees therefore failed to establish acceptance of the committed candidate.
   The service deployment has no such demonstrated mismatch.
 
+### From an observation to a test
+
+Before wiring a check in T002, the independent test author reads the
+completed T001 study and the public [workspace contract](../024-evaluator-workspace-boundary/implementation.md)
+that [024 T002](../024-evaluator-workspace-boundary/tasks.md#unit-u02-t002)
+has verified and published. For each proposed case compare the original
+event and outcome, the selected host control and the failure that the
+assertion must distinguish. An entry on #102 links the comparison to both
+revisions. For example, event 6463 stopped during compilation. A later
+prepared run reached the assertions. A check that credits the first
+attempt with the later result fails the comparison.
+
+If a prerequisite is missing, the task stays closed. A contradiction
+returns to the planner with the case and the conflicting evidence before
+the author connects any recipe. The test author cannot change the
+criterion to make the trial pass. The implementer receives only the
+public contract and the feedback fields it permits.
+
+### Comparing the delivered result
+
 T007 compares each scenario below separately with its starting case.
 Record who could enter implementation, run or change a check and correct
 a defect. Identify the inputs actually checked, the feedback returned,

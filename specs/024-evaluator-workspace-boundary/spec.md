@@ -101,7 +101,7 @@ reviews it with the acceptance. Only the host runs the fixed checks.
 - Pass through diagnostics in editable files, including compiler and type errors, lint rule IDs and local traceback frames.
 - Strip hidden paths, source lines and frames, including test, fixture and configuration references in mixed traces.
 - Give each hidden case a stable opaque ID and its planner-approved behavior description. Report exit status, pass and fail counts and resource stops.
-- Never return expected assertion or fixture values. T002 decides from evidence whether an actual value can pass FR-006. Complete diagnostics stay with the evaluator.
+- Never return expected assertion or fixture values. Withhold actual comparison values as well. T002 verifies this decision against the evidence under FR-006. Complete diagnostics stay with the evaluator.
 
 ### What the authorized reader can reconstruct
 
