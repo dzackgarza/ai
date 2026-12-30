@@ -94,6 +94,11 @@ def _awaited(
     ]
 
 
+def _without_adverse(awaiting: AwaitingReview) -> AwaitingReview:
+    """An adverse review returned the work, so its correction can rest on that delivery."""
+    return {key: decision for key, decision in awaiting.items() if decision[0] != register.ADVERSE}
+
+
 def _not_ready(
     repo: str, feature: str, unit_id: str, plans: dict[tuple[str, str], tuple[str, PlanDocument]],
     issue_index: IssueIndex, awaiting: AwaitingReview,
@@ -590,6 +595,7 @@ class SqliteWorkflowStore(WorkflowIndex):
             if binding and "returned" in binding:
                 _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)
                 issue_index = _index_tasks(latest_plans)
+                awaiting = _without_adverse(awaiting)
             ready = _compute_ready_units(
                 latest_plans, issue_index, task_statuses, active_leases, awaiting, repo, feature
             )
@@ -1039,6 +1045,7 @@ class PostgresWorkflowStore(WorkflowIndex):
             if binding and "returned" in binding:
                 _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)
                 issue_index = _index_tasks(latest_plans)
+                awaiting = _without_adverse(awaiting)
             ready = _compute_ready_units(
                 latest_plans, issue_index, task_statuses, active_leases, awaiting, repo, feature
             )

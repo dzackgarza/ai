@@ -1,5 +1,6 @@
 """A delivered prerequisite is met once the clerk's register accepts its contribution."""
 
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -203,6 +204,37 @@ def test_the_holder_binds_its_own_correction_after_an_adverse_review(project, fi
     with pytest.raises(UnitNotReadyError):
         project.store.bind_unit(REPO, PROVIDER, "U02", holder=OTHER)
     project.store.bind_unit(REPO, PROVIDER, "U02", holder=OWNER)
+
+
+def _returned(project):
+    """Propose a correction that rests on T001 in the checkout; return its binding."""
+    path = project.root / "specs" / PROVIDER / "plan.json"
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    correction = _plan(PROVIDER, "example/project#1", {"T001": [], "T004": ["T001"]}).to_dict()
+    plan["units"].insert(1, correction["units"][1])
+    plan["tasks"].append(correction["tasks"][1])
+    raw = json.dumps(plan)
+    path.write_text(raw, encoding="utf-8")
+    return {"unit": "U04", "tasks": ["T004"], "paths": ["src"], "feature": f"specs/{PROVIDER}",
+            "base_sha": project.git("rev-parse", "HEAD"), "returned": hashlib.sha256(raw.encode()).hexdigest()}
+
+
+def test_another_holder_binds_the_unit_that_an_adverse_review_returned(project, file_entry):
+    request = _request(file_entry, [project.deliver()], "aligned", "adverse")
+    _assert_waits(project, "adverse", request)
+    lease = project.store.bind_unit(REPO, PROVIDER, "U04", holder=OTHER, binding=_returned(project))
+    assert lease["task_ids"] == ["T004"]
+    _assert_waits(project, "adverse", request)
+
+
+@pytest.mark.parametrize("state", ["no request", "pending"])
+def test_a_returned_unit_waits_without_an_adverse_review(project, file_entry, state):
+    commit = project.deliver()
+    if state == "pending":
+        _request(file_entry, [commit], "aligned")
+    project.sync()
+    with pytest.raises(UnitNotReadyError, match=rf"accepted review: T001 \({state}"):
+        project.store.bind_unit(REPO, PROVIDER, "U04", holder=OTHER, binding=_returned(project))
 
 
 def test_a_later_request_covers_every_commit_of_its_run(project, file_entry):

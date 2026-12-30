@@ -333,9 +333,11 @@ In a structured list, a prerequisite that an `owner-sdd` run delivered is met
 for other holders once the latest contribution request that covers the run has
 two finished reviews and every finished review is aligned. It is met at once for
 the holder that delivered it, so a run binds its next units and its corrections
-before the review of the whole contribution. A completed task that no store run
+before the review of the whole contribution. A unit that a review returned can
+rest on a delivery whose decision is adverse, whichever run binds it. A completed task that no store run
 delivered is met by its commit. `speckit bind` applies the rule for its holder
-and `speckit ready --holder HOLDER` lists that holder's units. Both commands and
+and `speckit ready --holder HOLDER` lists that holder's units. `speckit ready`
+lists a run's own next unit only when called with `--holder`. Both commands and
 `speckit status` first index the decisions of the clerk's register by run, as
 `speckit register-sync` does when the register changes. `awaiting_review` in
 `speckit status` names each prerequisite that still waits, with the state of its
