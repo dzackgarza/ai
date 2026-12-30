@@ -12,9 +12,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import history, register
+from . import history, prior, register
 from .convert import convert_itree_tasks_md
-from .plan import load_plan, parse_plan_json
+from .plan import PlanDocument, load_plan, parse_plan_json
 from .render import (
     render_graph_dot,
     render_graph_mermaid,
@@ -147,6 +147,13 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _completed(plan_path: Path, plan: PlanDocument) -> dict[str, dict[str, Any]]:
+    from .checkout import completion_states
+
+    root = plan_path.resolve().parent.parent.parent
+    return completion_states(root, plan) if (root / ".git").exists() else {}
+
+
 def _print_json(data: Any) -> None:
     print(json.dumps(data, indent=2))
 
@@ -166,6 +173,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "validate":
         plan = load_plan(Path(args.plan_path))
+        completed = _completed(Path(args.plan_path), plan)
+        gaps = [tid for unit in plan.units for tid in prior.unsearched(plan, unit, completed)]
+        if gaps:
+            raise SystemExit(prior.refusal(plan.feature, gaps))
         _print_json(
             {
                 "valid": True,
@@ -225,13 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         plan = load_plan(Path(args.plan_path))
-        states: dict[str, dict[str, Any]] = {}
-        if not args.repo:
-            from .checkout import completion_states
-
-            root = Path(args.plan_path).resolve().parent.parent.parent
-            if (root / ".git").exists():
-                states = completion_states(root, plan)
+        states = {} if args.repo else _completed(Path(args.plan_path), plan)
         if args.repo:
             if store is not None:
                 states = store.task_states_for(args.repo, plan.feature)

@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import prior
+
 TASK_ID_RE = re.compile(r"^T[0-9]+[a-z]?$")
 ISSUE_REF_RE = re.compile(r"^[^/\s#]+/[^/\s#]+#[1-9][0-9]*$")
 VALID_AGENT_CLASSES = frozenset({"standard", "open-standard", "open-high", "weaker", "frontier"})
@@ -93,6 +95,7 @@ class PlanDocument:
     milestones: tuple[PlanMilestone, ...]
     units: tuple[PlanUnit, ...]
     tasks: tuple[PlanTask, ...]
+    formalization_search: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -143,6 +146,7 @@ class PlanDocument:
                 }
                 for t in self.tasks
             ],
+            **({"formalization_search": self.formalization_search} if self.formalization_search else {}),
         }
 
 
@@ -322,7 +326,12 @@ def parse_plan_dict(raw: dict[str, Any]) -> PlanDocument:
         milestones=milestones,
         units=tuple(units),
         tasks=tuple(tasks),
+        formalization_search=raw.get("formalization_search"),
     )
+    if "formalization_search" in raw:
+        found = prior.problems(raw["formalization_search"], {t.id for t in tasks})
+        if found:
+            raise PlanIntegrityError("; ".join(found))
     validate_plan_integrity(plan)
     return plan
 

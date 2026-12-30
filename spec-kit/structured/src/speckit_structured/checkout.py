@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from . import prior
 from .plan import CrossRepoRef, PlanDocument, PlanTask, parse_plan_json
 
 
@@ -188,6 +189,7 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
                             missing.append(dep.format())
                     elif dep not in done and dep not in unit.task_ids:
                         missing.append(dep)
+            missing.extend(f"search record of {tid}" for tid in prior.unsearched(plan, unit, done))
             edits = []
             if dirty and unit.paths:
                 for pattern in unit.paths:
@@ -209,6 +211,7 @@ def next_work(feature: str | None = None) -> dict[str, Any]:
         candidates = touched + ([] if any(not r["unmet"] for r in touched) else ready[:1])
         for row in candidates:
             row["contract"] = [contract[tid] for tid in row["tasks"]]
+            row["formalization_search"] = prior.records(plan, row["tasks"])
             row["acceptance_cmd"] = next(m.acceptance_cmd for m in plan.milestones
                                         if m.id == row["milestone"])
         result.append({"feature": path, "workflow": plan.workflow, "total": len(plan.tasks),

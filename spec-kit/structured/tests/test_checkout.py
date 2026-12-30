@@ -240,3 +240,28 @@ def test_returned_unit_leases_the_exact_addition_until_its_git_receipt(checkout,
     assert states["T003"]["completed_sha"] == sha
     assert states["T001"]["completed_sha"] == base
     assert states["T002"]["status"] == "open"
+
+
+def test_only_unfinished_lean_tasks_need_a_recorded_search(checkout, capsys):
+    from speckit_structured.cli import main
+
+    path = Path("specs/001-first/plan.json")
+    plan = json.loads(path.read_text())
+    plan["units"][0]["paths"] = ["First.lean"]
+    plan["units"][1]["paths"] = ["Second.lean"]
+    path.write_text(json.dumps(plan))
+    git("commit", "-qam", "Write Lean")
+    assert next_work("specs/001-first")["features"][0]["blocked"] == {
+        "U01": ["search record of T001"], "U02": ["T001", "search record of T002"]}
+    git("commit", "--allow-empty", "-qm", "Done\n\nSpec-Kit-Tasks: T001\nSpec-Kit-Step: git-commit-execute\nSpec-Kit-Feature: specs/001-first")
+    with pytest.raises(SystemExit, match="for T002"):
+        main(["validate", str(path)])
+    plan["formalization_search"] = {"sources": [], "records": [{
+        "tasks": ["T002"], "searched_on": "2026-12-30", "sources": [], "queries": [], "result": "internal",
+        "matches": [], "note": "It checks this project's own export."}]}
+    path.write_text(json.dumps(plan))
+    assert main(["validate", str(path)]) == 0
+    git("commit", "-qam", "Record the search")
+    (row,) = next_work("specs/001-first")["features"][0]["inspect"]
+    assert row["unmet"] == []
+    assert row["formalization_search"][0]["result"] == "internal"

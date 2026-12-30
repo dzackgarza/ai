@@ -178,6 +178,13 @@ load into the shared `workflow.*` store with `speckit load`, and generate human-
 Markdown/DAG views strictly one-way via `speckit render tasks` / `speckit render graph`.
 Never store mutable completion checkboxes inside `plan.json`.
 
+**Search before a Lean task.** Published formalizations grow every few weeks, so a proof that
+a plan calls for may already exist. Before writing a task whose unit has a `.lean` path, search
+Mathlib and the recent releases through the formalization corpus, and record the result in
+`formalization_search`. A result that exists becomes a task to use or port it. `speckit validate`
+refuses an open Lean task without a record. The fields and results are defined in
+[Search before proving](../../../spec-kit/workflows/README.md#search-before-proving).
+
 **One unit is one commit.** A unit is one task, or tasks so tightly coupled that they land
 together. Derive units from each milestone's `deliverable`, `inspect`, `acceptance_cmd`, and
 `budget_hours` (at most 4h per unit and 48h per milestone). Give each task explicit
