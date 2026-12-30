@@ -27,7 +27,8 @@ def workflow : Workflow := {
       json := true,
       timeout := some 3600,
       env := [
-        ("REVIEW_REQUEST", "{{ inputs.request }}")
+        ("REVIEW_REQUEST", "{{ inputs.request }}"),
+        ("REVIEW_RUN_ID", "{{ context.run_id }}")
       ],
       run := "set -eu\n" ++
         "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review obtain \"$REVIEW_REQUEST\""

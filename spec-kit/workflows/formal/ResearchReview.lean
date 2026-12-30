@@ -431,13 +431,14 @@ def filedVerdict (directory : String) (record : Json) : IO Json := do
   let some request := Clerk.requestOf register subject
     | refused s!"The register has no review request for this work. File it with flow review obtain {directory}"
   let some review := Clerk.reviewOf register request
-    | refused s!"The reviewer has not filed the review of request {(get request "number").compress}. {Clerk.startReviewer}"
+    | refused s!"The reviewer has not filed the review of request {(get request "number").compress}. {Clerk.startReviewer (get request "number").compress}"
   verdictOf record (← applicablePolicies record) (get review "answer")
 
 def obtain (directory : String) : IO Unit := do
   let record ← load (directory ++ "/request.json")
   reviewFiles directory record
-  Clerk.obtain (← filing directory record)
+  let run := ((← IO.getEnv "REVIEW_RUN_ID").filter (!blank ·)).getD "RUN_ID"
+  Clerk.obtain (← filing directory record) run s!"speckit-flow resume {run}"
   let verdict ← filedVerdict directory record
   emit (Json.mkObj [("verdict", get verdict "verdict"), ("findings", get verdict "findings")])
 
@@ -779,6 +780,7 @@ def main (arguments : List String) : IO UInt32 := do
     act arguments
     return 0
   catch problem =>
+    if let some code := Stage.after "\x00" (toString problem) then return (code.toNat?.getD 1).toUInt32
     IO.eprintln problem
     return 1
 

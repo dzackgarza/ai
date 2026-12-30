@@ -134,8 +134,11 @@ def turnCommand (run place workflow : String) (inputs : Json) : Turn.Act → Str
     ("successor_command", ["speckit-flow", "start", dashes ++ "workflow", successor, dashes ++ "supersede", run]
       ++ bound ++ [((text (get inputs "work_unit")).splitOn "@").headD ""])
 
-def byClerk : String :=
-  "The clerk files the request and a reviewer that you neither start nor brief judges it; run the command of the gate."
+def byClerk (run : String) : String :=
+  "The clerk files the request and a reviewer that you neither start nor brief judges it; run the command of the gate. "
+    ++ s!"A session that sudo refuses the reviewer gets exit status {Clerk.awaitsDriver} and the NUMBER of the filed request. "
+    ++ s!"{Clerk.startReviewer "NUMBER"} The session gives its driver that command. When the review is filed, it runs "
+    ++ s!"speckit-flow next {run} and then the command of the gate again."
 
 def bySession (run : String) : String :=
   s!"At this gate run speckit-flow reviewer {run} {dashes}writer MODEL < PROMPT in the authoritative checkout. "
@@ -150,9 +153,9 @@ def reviewsOf (run workflow step : String) (taken : Bool) : List (String × Json
     [("review_gates", Json.mkObj ((if session.isEmpty then [] else
         [("you_start_the_reviewer", Json.mkObj [("gates", toJson session), ("rule", .str (bySession run))])])
       ++ (if clerk.isEmpty then [] else
-        [("the_clerk_has_it_reviewed", Json.mkObj [("gates", toJson clerk), ("rule", .str byClerk)])])))]
+        [("the_clerk_has_it_reviewed", Json.mkObj [("gates", toJson clerk), ("rule", .str (byClerk run))])])))]
   let here := if session.contains step then [("reviewer", Json.str (bySession run))]
-    else if clerk.contains step then [("reviewer", Json.str byClerk)] else []
+    else if clerk.contains step then [("reviewer", Json.str (byClerk run))] else []
   ahead ++ here
 
 def describe (initial : Json) (context : Bool := false) (holder : String := "") : IO Json := do

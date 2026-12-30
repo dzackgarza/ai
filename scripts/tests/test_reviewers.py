@@ -3,6 +3,7 @@
 import json
 import os
 import pwd
+import re
 import runpy
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import clerk_fixture
 import test_task_bound_commits as fixture
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
@@ -172,7 +174,7 @@ class ReviewerTests(unittest.TestCase):
             root = Path(directory)
             for name in ("files", "entries", "review", "library"):
                 (root / name).mkdir()
-            for name in ("policies.md", "material.sh"):
+            for name in ("policies.md", "workflow-output.md", "material.sh"):
                 path = root / "library" / name
                 path.write_bytes((CLERK / name).read_bytes())
                 path.chmod(0o600)
@@ -237,6 +239,81 @@ class ReviewerTests(unittest.TestCase):
             self.assertEqual((result / "evidence/revision").read_text().strip(), head)
             self.assertIn("+uncommitted change", (result / "contribution.patch").read_text())
             self.assertEqual((result / "others.txt").read_text(), "")
+
+    def test_the_reviewer_is_told_what_the_workflow_itself_wrote(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            role = pwd.getpwuid(os.getuid()).pw_name
+            for name in ("library", "entries", "files", "review", "published"):
+                (root / name).mkdir()
+            for name in ("contribution.md", "workflow-output.md", "material.sh"):
+                (root / "library" / name).write_bytes((CLERK / name).read_bytes())
+                (root / "library" / name).chmod(0o600)
+            work = root / "published"
+            env = {"HOME": directory, "PATH": os.environ["PATH"]}
+
+            def git(*arguments):
+                return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *arguments],
+                                      cwd=work, env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+            def commit(message, step=None, **files):
+                for path, text in files.items():
+                    path = work / {"tasks": f"{feature}/tasks.md", "plan": f"{feature}/plan.md", "other": "specs/002-b/plan.md",
+                                   "source": "src/a.py", "record": "records/timing/one.jsonl",
+                                   "stray": "records/timing/two.jsonl"}[path]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+                git("add", ".")
+                trailers = f"\n\nSpec-Kit-Run: run-1\nSpec-Kit-Step: {step}" if step else ""
+                git("commit", "-qm", message + trailers)
+                return git("rev-parse", "HEAD")
+
+            feature = "specs/001-a"
+            git("init", "-q", "-b", "main")
+            base = commit("Plan", tasks="- [ ] T1\n", source="1\n")
+            repair = commit("Repair", "git-commit-repair-artifacts", plan="p\n", other="p\n", source="2\n")
+            unit = commit("Deliver", "git-commit-execute", tasks="- [x] T1\n", source="3\n", record="{}\n")
+            edited = commit("Edit a record", "git-commit-execute", record="{1}\n")
+            unattributed = commit("By hand", stray="{}\n")
+            git("switch", "-q", "-c", "remote", base)
+            outside = commit("Work of others", other="q\n")
+            git("switch", "-q", "main")
+            git("merge", "-q", "-X", "ours", "-m", "Merge remote main", "remote")
+            merge = git("rev-parse", "HEAD")
+            (root / ".gitconfig").write_text(
+                f'[url "{work.as_uri()}"]\n    insteadOf = https://github.com/dzackgarza/fixture\n')
+            subject = {"files": {}, "policies": [], "authority": [], "phase": "contribution", "revision": merge,
+                       "repository": "dzackgarza/fixture", "unit": f"{feature}:T1"}
+            entry = {"number": 7, "form": "request", "subject": subject, "earlier": [], "facts": {
+                "base": base, "commits": [repair, unit, edited, unattributed], "others": [merge, outside]}}
+            material = runpy.run_path(str(CLERK / "review-chat"))["material"]
+            prompt, _ = material(root / "review", entry, json.dumps(entry), root, root / "library", role, role)
+            output = json.loads((root / "review/workflow-output.json").read_text())
+
+        self.assertIn("## What the workflow itself writes".removeprefix("#"), prompt)
+        self.assertIn("The following are not findings against the author", prompt)
+        self.assertIn("It is a finding when such a commit also", prompt)
+        self.assertEqual(
+            [(c["commit"], c["kind"], c["workflow_paths"], c["feature_paths"], c["other_paths"]) for c in output["commits"]],
+            [(repair, "planning", [], [f"{feature}/plan.md"], ["specs/002-b/plan.md", "src/a.py"]),
+             (unit, "unit", ["records/timing/one.jsonl", f"{feature}/tasks.md"], [], ["src/a.py"]),
+             (edited, "unit", [], [], ["records/timing/one.jsonl"]),
+             (unattributed, "other", [], [], ["records/timing/two.jsonl"]),
+             (merge, "merge", [], [], [])])
+
+    def test_the_list_for_the_reviewer_holds_the_names_that_the_workflow_uses(self):
+        stage = (WORKFLOWS / "formal/Stage.lean").read_text()
+        rules = json.loads((CLERK / "material.sh").read_text().split("rules='", 1)[1].split("'\n", 1)[0])
+
+        def names(definition):
+            body = stage.split(f"def {definition} : List String :=", 1)[1].split("]", 1)[0]
+            return {name.removeprefix("git-commit-") for name in re.findall('"([^"]+)"', body)}
+
+        self.assertEqual(set(rules["planning_steps"]), names("planningSteps") | names("validatingSteps"))
+        self.assertIn(f'def timing : String := "{rules["timing"]}"', stage)
+        self.assertIn(f'"-m", "{rules["merge_subject"]}"', stage)
+        for path in rules["generated"]:
+            self.assertTrue((WORKFLOWS.parents[1] / path).is_file(), path)
 
     def test_reviewer_can_build_in_a_private_copy_and_leave_the_original_untouched(self):
         with tempfile.TemporaryDirectory() as parent:
@@ -330,6 +407,46 @@ class TestReviewGates(unittest.TestCase):
             result, state = project.flow("advance", run, state["occurrence_id"], verdict)
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("analyze", seen)
+
+    def test_a_session_that_sudo_refuses_the_reviewer_hands_the_request_to_its_driver(self):
+        project = fixture.TaskBoundCommitTest()
+        self.addCleanup(project.doCleanups)
+        project.setUp()
+        unit = "specs/001-fixture"
+        project.commission_for_feature(unit)
+        result, state = project.flow("start", unit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = state["run_id"]
+        command = "sudo -n -u agent-reviewer /usr/local/bin/review-request"
+        rule = state["review_gates"]["the_clerk_has_it_reviewed"]["rule"]
+        gates = state["review_gates"]["the_clerk_has_it_reviewed"]["gates"]
+        for part in ("exit status 4", f"{command} NUMBER", "driver", f"speckit-flow next {run}"):
+            self.assertIn(part, rule)
+        for verdict in fixture.TO_EXECUTE:
+            if state["gate"]["step_id"] in gates:
+                break
+            result, state = project.flow("advance", run, state["occurrence_id"], verdict)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"{command} NUMBER", state["reviewer"])
+
+        reviewer = project.register / "reviewer"
+        allowed = reviewer.read_text()
+
+        def review(program):
+            reviewer.write_text(program)
+            return clerk_fixture.design(project.register, project.workspace, run, project.env)
+
+        refused = review("#!/bin/sh\necho 'sudo: a password is required' >&2\nexit 1\n")
+        self.assertEqual((refused.returncode, refused.stdout), (4, ""), refused.stderr)
+        for part in ("Request 1 is filed", "sudo: a password is required", f"{command} 1", "driver",
+                     f"speckit-flow next {run}", f"speckit-flow review {run}"):
+            self.assertIn(part, refused.stderr)
+        broken = review("#!/bin/sh\necho 'jq: parse error' >&2\nexit 5\n")
+        self.assertEqual(broken.returncode, 1)
+        self.assertIn("jq: parse error", broken.stderr)
+        read = review(allowed)
+        self.assertEqual(read.returncode, 0, read.stderr)
+        self.assertEqual(json.loads(read.stdout)["request"], 1)
 
 
 if __name__ == "__main__":

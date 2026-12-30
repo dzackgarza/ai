@@ -348,7 +348,7 @@ def reviewDocuments (run : String) (kind : Documents) : IO Json := do
   let asked ← documentsAsked run kind.phase
   if let some (entry, answer) ← standingDocuments asked.subject then return reportDocuments run kind entry answer
   Clerk.obtain (Json.mkObj [("subject", asked.subject),
-    ("files", Json.mkObj (asked.files.map fun (name, content) => (name, Json.str content)))])
+    ("files", Json.mkObj (asked.files.map fun (name, content) => (name, Json.str content)))]) run s!"speckit-flow review {run}"
   match ← standingDocuments asked.subject with
   | some (entry, answer) => return reportDocuments run kind entry answer
   | none => refused "The register holds no review of these documents. Run the command again."
@@ -454,7 +454,7 @@ def review (run : String) : IO Json := do
   if let some kind := documents.find? (·.phase == phase) then return ← reviewDocuments run kind
   let asked ← subject run
   if let some (entry, answer) ← standing asked then return report run entry answer
-  Clerk.obtain (Json.mkObj [("subject", asked), ("files", Json.mkObj [])])
+  Clerk.obtain (Json.mkObj [("subject", asked), ("files", Json.mkObj [])]) run s!"speckit-flow review {run}"
   match ← standing asked with
   | some (entry, answer) => return report run entry answer
   | none => refused "The review is filed for a revision that this checkout no longer has. Request it again."

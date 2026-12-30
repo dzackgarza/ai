@@ -71,11 +71,11 @@ def material(folder, entry, source, register=REGISTER, library=LIBRARY, clerk="c
         if (found["form"] == "request" and found["number"] in earlier) or found.get("request") in earlier:
             (folder / "earlier" / path.name).write_text(text)
     if subject["policies"]:
-        prompts = ["policies.md"]
+        prompts = ["policies.md", "workflow-output.md"]
     elif subject["phase"] in DOCUMENTS:
         prompts = ["document.md", subject["phase"] + ".md"]
     else:
-        prompts = ["contribution.md"]
+        prompts = ["contribution.md", "workflow-output.md"]
     prompt = "\n\n".join(written(library / name, installer).rstrip() for name in prompts)
     script = written(library / "material.sh", installer)
     env = {"HOME": str(folder.parent), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",

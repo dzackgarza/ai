@@ -13,12 +13,15 @@ The current directory holds everything that you need:
 - `before/`: the repository at `base`.
 - `after/`: the repository at `revision`.
 - `contribution.patch`: each commit of the contribution with its diff.
+- `workflow-output.json`: the files and the commits of the contribution that the
+  workflow itself wrote. The section "What the workflow itself writes" below says
+  what is no finding there, and what still is one.
 - `authority/`: the published text that authorized the work, with its author
   and dates, read from GitHub. The folder is empty when the subject names no
   published text outside the repository.
 - `others.txt`: the message and the changed paths of each commit in `others`.
   A commit there that belongs to this work is part of the contribution, and its
-  missing attribution is a holding finding.
+  missing attribution is a holding finding, except for a merge of the workflow.
 - When `revision` is null, the agent states that it changed no file. There is no
   contribution, and `before/` and `after/` are the default branch as it stands. Judge
   whether the request asked for something that is not there.

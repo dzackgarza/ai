@@ -35,6 +35,7 @@ steps:
     output_format: json
     env:
       REVIEW_REQUEST: '{{ inputs.request }}'
+      REVIEW_RUN_ID: '{{ context.run_id }}'
     run: |-
       set -eu
       "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review obtain "$REVIEW_REQUEST"

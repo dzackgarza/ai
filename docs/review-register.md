@@ -77,14 +77,20 @@ speckit-flow start --workflow review --request DIR review:DIR # a frozen researc
 ```
 
 Both file the request. A user that may start the reviewer also starts it and
-waits for the review. For `agent-worker` the command prints the number of the
-request, and the orchestrator starts the reviewer:
+waits for the review. A session that may not, such as one of `agent-worker`, gets
+exit status 4 and a message with the number of the request. The request is filed,
+and the work has not failed. The session gets no `sudo` for this. It gives its
+driver the command of the message, and the driver starts the reading on rack:
 
 ```sh
 sudo -n -u agent-reviewer /usr/local/bin/review-request NUMBER
 ```
 
-Then repeat the first command. It reads the filed review.
+When the review is filed, the session runs `speckit-flow next RUN_ID` and repeats
+the first command, which reads the filed review. A run of the `review` workflow
+fails in its step `obtain-review` with the same message. Continue it with
+`speckit-flow resume RUN_ID`. Asking again for the same work gives the same number.
+Any other failure has exit status 1.
 
 The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same
@@ -94,7 +100,10 @@ in the checkout, and the commits that the run has published so far. For a workfl
 the text before and after the change, the rows that the build computes for it and the questions that a
 step has to answer. The author of these documents is not named in them, so the clerk cannot
 tell when a reviewer is the model that wrote them. The reviewer
-gets no message from the author. Push the commits before requesting review.
+gets no message from the author. For work with commits, `workflow-output.json` lists the
+files and commits that the workflow wrote itself, such as timing records and
+`repair-artifacts` commits. The [clerk's text](../spec-kit/workflows/clerk/workflow-output.md)
+says that these are no findings, and which changes in them still are. Push the commits before requesting review.
 The clerk checks the published history when it files a revision. Its Git
 credential helper uses `direnv` to load `GITHUB_TOKEN` from the clerk's
 `~/.envrc`. The host installer copies just that token from the reader.

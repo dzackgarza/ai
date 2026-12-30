@@ -2418,6 +2418,14 @@ gates under `review_gates`. At a gate, `reviewer` gives its instruction:
 from the [review register](../../docs/review-register.md). Only the clerk can
 file a verdict.
 
+A session that `sudo` refuses the reviewer, such as one of `agent-worker`, gets exit
+status 4 from `speckit-flow review RUN`. The request is filed by then. The message
+names its number and the command with which the driver of the session starts the
+reading. After the review is filed, the session runs `speckit-flow next RUN` and then
+the command that the message names. `review_gates` and `reviewer` state this at the
+start and at each hand-over. The step `obtain-review` of a `review` run stops in the
+same way. See [Ask for a review](../../docs/review-register.md#ask-for-a-review).
+
 `speckit-flow reviewer --availability` reads the limits of the reviewer
 clients without starting a model.
 
@@ -2486,7 +2494,8 @@ The command computes what is reviewed from the run and the history: the
 repository, the run with the runs that it continues, the revision, the owning
 issue and the task scope. The clerk reads the commits of these runs from
 GitHub, files the request and signs it. The reviewer runs as another user,
-reads the commits, the issue, the rules of the base revision and each earlier
+reads the commits, the issue, the rules of the base revision, the
+[list of what the workflow itself wrote](clerk/workflow-output.md) and each earlier
 review of the runs, and gives its answer to the clerk. The command prints the
 filed answer. An answer without a line of the reviewed revision for each
 requirement is filed as adverse.

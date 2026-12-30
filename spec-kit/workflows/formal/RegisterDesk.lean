@@ -101,8 +101,10 @@ def assign (form : Json) : IO Json := handed "assign" "assignment" form
 
 /-- Hands the request to the clerk and starts the reviewer, which runs as its own user and goes on when
 this program stops. It returns when the register holds the review. The caller passes only the number of
-the request, so nothing from the author reaches the reviewer outside the filed form. -/
-def obtain (form : Json) : IO Unit := do
+the request, so nothing from the author reaches the reviewer outside the filed form. A user that sudo refuses
+the reviewer gets the step of its driver and the exit status awaitsDriver. `run` is the run that waits and
+`again` the command that reads the filed review. -/
+def obtain (form : Json) (run again : String) : IO Unit := do
   let trust ← trusted.get
   let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ ["request"]) form.compress
   demand (code == 0) s!"The clerk did not take the request. {Orchestrator.strip problem}"
@@ -118,8 +120,11 @@ def obtain (form : Json) : IO Unit := do
   let (reviewed, before) ← found
   if reviewed then return
   let (code, _, problem) ← ran (trust.reviewer.headD "") (trust.reviewer.tail ++ [number])
-  demand (code == 0 || code == 3) (s!"Request {number} is filed, and this user does not start its review. "
-    ++ s!"{Orchestrator.strip problem} {startReviewer}")
+  let problem := Orchestrator.strip problem
+  if code != 0 && code != 3 && (lines problem).any (fun line => line.startsWith "sudo: " || line.startsWith "Sorry, user ") then
+    IO.eprintln (handToDriver number run again problem)
+    throw (IO.userError s!"\x00{awaitsDriver}")
+  demand (code == 0 || code == 3) s!"Request {number} is filed, and its reading did not start. {problem} {startReviewer number}"
   repeat
     let (reviewed, now) ← found
     if reviewed then return

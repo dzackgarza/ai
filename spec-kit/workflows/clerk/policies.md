@@ -20,6 +20,9 @@ The current directory holds everything that you need:
   trees. For work without commits both trees show the same published snapshot.
   `contribution.patch` holds each commit with its diff.
 - `others.txt`: the other commits in that range.
+- `workflow-output.json`: the files and the commits of the work that the workflow
+  itself wrote. The section "What the workflow itself writes" below says what is
+  no finding there, and what still is one.
 - `authority/`: the published text that authorized the work, with its author
   and dates, read from GitHub.
 - `earlier/`: every earlier request and review of these runs, also a review

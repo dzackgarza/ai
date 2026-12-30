@@ -205,7 +205,7 @@
     "research-task.yml":
       "7f337c90639ad14813f5a34b267b9f680d4f39634f55600bc99ec713e5d00e82",
     "review.yml":
-      "b254f728e3ad1dbfa5b21b228fba57b4532740677b29c4465398becc703b0d48",
+      "9cea98959448dfa0856e2035aeb75b41b982d7ef59b7366fa645208c4cf48f3d",
     "source-transfer.yml":
       "97cbc7f3909e88245a9c1f48d7ad7066289472c364511ef012ea3f2e45b8d366",
     "statement-construction.yml":
@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "0847e6a098a53f31c76c149d14f258ab4ebc65d3aea9531bddf616c56bfea300",
+      "68a7588cb16250b69a429f8d55fb19fe7a42a9ccefebde62d0b527b75981dbbb",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -277,7 +277,7 @@
     "Definitions/ResearchTask.lean":
       "afc4303538467605539762752fc4f74a0ae59bbe6e005c1e522cd2550a54d45a",
     "Definitions/Review.lean":
-      "92a871066cba580fa72bc2ae9bf48c0ca9eb2ce1f223b611556fbf8852c4a2cc",
+      "3461f5118045cabf3a9be15740d1899d33e016c690bebdb4890e240009ac393c",
     "Definitions/SourceTransfer.lean":
       "5cd2902c0d8cacbb557a4a977b02aa4d9c5578f91643abfe8dbee113c7bf6f57",
     "Definitions/StatementConstruction.lean":
@@ -375,7 +375,7 @@
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
     "FlowFixture.lean":
-      "633067b8a12a2f1631fdd94d130885350f17495a8c1814e694fccc43a37e719c",
+      "2b291fafb62fb322ee29ac943804f663183a9b26fba9818d45575694dda3f35c",
     "FlowProof.lean":
       "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Forms.lean":
@@ -457,9 +457,9 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "352d1b03fa3e0b1c011e606353afefaceb0244362f86f017cac08b5ede84201c",
+      "2c980839aea20e4080bffe7c9762e809e225eb663c2a6e3f1009df029555e516",
     "RegisterDesk.lean":
-      "f272dd15940fb1d4aa847e432759f10e013f7bd792eb01e65bb6dabf9003893b",
+      "8e0deab1d2d6a452bd7928f1a19f81ff0cd3bca622e7f4d9490c5914986b8e78",
     "Regression.lean":
       "c0c52f6ecc90a04fd0a3576ed9ac89746fdf5b80646818cdc6e35c284081e4cd",
     "Replay.lean":
@@ -467,7 +467,7 @@
     "Research.lean":
       "bcbe1bece58342cf376157712481fedbd17ea5c33f107caf6e63b7db60bfb089",
     "ResearchReview.lean":
-      "dd0a971ac9e763cda0bbea10c2bc9da756fb67d63e722422ef15641c370ba4f0",
+      "3ae9d6828ec172009062eb282b32e3f30e0f59cf75df4681856d0ca7a256ec01",
     "Returns.lean":
       "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
     "Reviewers.lean":
@@ -489,7 +489,7 @@
     "SpeckitOrder.lean":
       "21becdc84c7ea25702da49667ae0082a5bd42c26edcf947ebe6867574852244d",
     "SpeckitStart.lean":
-      "cb19e4838b48e83c4a256bff7a329f2b2bc315f80ea6902e2a0204c3b6d8d10a",
+      "2c3eb0a11c6bb818b93a7ad7759ea928aa2db4d774a6f4f0d2bf67bc91b52306",
     "Stage.lean":
       "26cf8767d00212c61cb362a67ee3f40a36e9d7994526d66c6e5c9ed22f1249e7",
     "Stop.lean":

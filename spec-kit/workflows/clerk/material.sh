@@ -25,6 +25,53 @@ printf '%s\n' "$base" > evidence/base
 printf '%s\n' "$revision" > evidence/revision
 candidate archive "$base" | tar -x -C before
 field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
+# What the native workflow staged and committed itself. formal/Stage.lean owns these names
+# (planningSteps, validatingSteps, timing, mergeCommit), and test_reviewers.py compares them.
+rules='{
+  "planning_steps": ["specify", "revise-spec", "plan", "plan-repair", "checklist", "tasks", "repair-artifacts",
+    "specification-corrections", "analysis-corrections", "write-tasks"],
+  "merge_subject": "Merge remote main",
+  "timing": "records/timing",
+  "generated": ["spec-kit/workflows/formal/manifest.json", "spec-kit/workflows/breaches.tsv",
+    "spec-kit/workflows/run-laws.tsv"],
+  "kinds": {
+    "unit": "delivers the bound tasks and checks their boxes in tasks.md",
+    "planning": "a planning step of the workflow, such as repair-artifacts",
+    "correction": "the correction of a unit that the checks of the push refused",
+    "merge": "the workflow merged the remote main, also to deliver a held unit",
+    "other": "a commit of no step named here"
+  }
+}'
+for list in commits others; do
+  field ".facts.$list[]?" | while read -r commit; do
+    parents=$(candidate show -s --format=%P "$commit")
+    if [[ $list == others && $parents != *' '* ]]; then continue; fi
+    candidate -c core.quotePath=false show --format= --name-status --no-renames "$commit" |
+      jq -R -s --argjson rules "$rules" --slurpfile subject subject.json --arg commit "$commit" --arg parents "$parents" \
+        --arg title "$(candidate show -s --format=%s "$commit")" \
+        --arg step "$(candidate show -s --format='%(trailers:key=Spec-Kit-Step,valueonly,separator=%x2C)' "$commit")" \
+        --arg stated "$(candidate show -s --format='%(trailers:key=Spec-Kit-Feature,valueonly,separator=%x2C)' "$commit")" '
+        (if $stated != "" then $stated else ($subject[0].unit // "" | split(":")[0] // "" | split("@")[0] // "") end
+          | if startswith("specs/") then rtrimstr("/") else "" end) as $feature
+        | ([$step | scan("git-(commit|push)-([a-z-]+)")] | last // ["", ""]) as [$act, $name]
+        | (if ($parents | contains(" ")) then (if $title == $rules.merge_subject then "merge" else "other" end)
+           elif $name == "" then "other"
+           elif $act == "push" then "correction"
+           elif $name == "execute" then "unit"
+           elif ($rules.planning_steps | index($name)) then "planning"
+           else "other" end) as $kind
+        | [split("\n")[] | select(. != "") | split("\t") | {status: .[0], path: .[1]}] as $files
+        | [$files[] | select(
+            ($step != "" and .status == "A" and (.path | startswith($rules.timing + "/") and endswith(".jsonl")))
+            or ($kind == "unit" and $feature != "" and .path == $feature + "/tasks.md")
+            or (.path as $path | $rules.generated | index($path))) | .path] as $written
+        | [$files[].path | select(. as $path | $written | index($path) | not)] as $rest
+        | {commit: $commit, kind: $kind, step: $step, workflow_paths: $written,
+           feature_paths: [$rest[] | select($feature != "" and startswith($feature + "/"))],
+           other_paths: [$rest[] | select($feature == "" or (startswith($feature + "/") | not))]}'
+  done
+done | jq -s --argjson rules "$rules" '{rules: $rules, commits: .}' > workflow-output.json
+
 if jq -e '.phase == "contribution" or (.policies | length > 0)' subject.json > /dev/null; then
   field '.facts.others[]?' | while read -r commit; do
     candidate show --stat --format='commit %H%nrun %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)%n%n%B' "$commit"
