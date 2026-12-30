@@ -128,9 +128,11 @@ class SageCleanupTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             repo = root / "gitclones/app"
-            subprocess.run(["git", "init", "-q", repo], check=True)
-            (repo / ".gitignore").write_text(
-                "target/\nnode_modules/\n.venv/\n.lake/\nrelease/\n.specify/workflows/runs/\n")
+            busy = root / "gitclones/busy"
+            for checkout in (repo, busy):
+                subprocess.run(["git", "init", "-q", checkout], check=True)
+                (checkout / ".gitignore").write_text(
+                    "target/\nnode_modules/\n.venv/\n.lake/\nrelease/\n.specify/workflows/runs/\n")
             (repo / "src").mkdir()
             (repo / "src/main.rs").write_text("fn main() {}\n")
 
@@ -141,11 +143,10 @@ class SageCleanupTest(unittest.TestCase):
                 (base / "target/debug/app").write_text("binary")
                 return base / "target"
 
-            def node(base: Path, lock: bool = True) -> Path:
+            def node(base: Path) -> Path:
                 (base / "node_modules/package").mkdir(parents=True)
                 (base / "package.json").write_text("{}\n")
-                if lock:
-                    (base / "bun.lock").write_text("{}\n")
+                (base / "bun.lock").write_text("{}\n")
                 (base / "node_modules/package/index.js").write_text("module.exports = 1\n")
                 return base / "node_modules"
 
@@ -169,11 +170,14 @@ class SageCleanupTest(unittest.TestCase):
             (release / "builder-effective-config.yaml").write_text("directories:\n  output: release\n")
             (release / "linux-unpacked/app").write_text("binary")
             run_target = cargo(repo / ".specify/workflows/runs/r1/t1")
-            unlocked = node(repo / "tool", lock=False)
+            unlocked = node(repo / "tool")
+            (repo / "tool/bun.lock").unlink()
             warm = node(repo / "web")
-            served = venv(repo / "svc")
-            daemon = node(repo / "daemon")
-            live = cargo(repo / "live")
+            read = node(repo / "lint")
+            served = venv(busy / "svc")
+            daemon = node(busy / "daemon")
+            live = cargo(busy / "live")
+            workspace = node(busy)
             vendored = node(repo / "vendored")
             subprocess.run(["git", "-C", repo, "add", "-f", "vendored/node_modules/package/index.js"], check=True)
 
@@ -183,13 +187,15 @@ class SageCleanupTest(unittest.TestCase):
             units = root / ".config/systemd/user"
             units.mkdir(parents=True)
             (units / "daemon.service").write_text(
-                "[Service]\nWorkingDirectory=%h/gitclones/app/daemon\nExecStart=/usr/bin/bun run start\n")
+                "[Service]\nWorkingDirectory=%h/gitclones/busy/daemon\nExecStart=/usr/bin/bun run start\n")
 
             old = time.time() - 10 * 86400
-            for path in (*repo.rglob("*"), repo):
-                if ".git" not in path.relative_to(repo).parts[:1]:
-                    os.utime(path, (old, old), follow_symlinks=False)
-            os.utime(warm / "package/index.js", None)
+            for checkout in (repo, busy):
+                for path in (*checkout.rglob("*"), checkout):
+                    if ".git" not in path.relative_to(checkout).parts[:1]:
+                        os.utime(path, (old, old), follow_symlinks=False)
+            os.utime(warm / "package/index.js", (old, time.time()))
+            os.utime(read / "package/index.js", (time.time(), old))
             temp = root / "tmp"
             temp.mkdir()
             worker = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], cwd=live.parent)
@@ -208,7 +214,7 @@ class SageCleanupTest(unittest.TestCase):
             self.assertTrue((unlocked / "package/index.js").is_file())
             self.assertTrue((warm / "package/index.js").is_file())
             self.assertTrue((vendored / "package/index.js").is_file())
-            for used in (served, daemon, live):
+            for used in (served, daemon, live, workspace, read):
                 self.assertTrue(used.is_dir(), used)
                 self.assertGreater((used / ".in-use").stat().st_mtime, time.time() - 3600, used)
             for unused in (unlocked, warm, vendored):
