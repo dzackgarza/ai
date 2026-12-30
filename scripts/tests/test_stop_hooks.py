@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -101,7 +102,7 @@ def hook_output(
     result = subprocess.run(
         [sys.executable, str(HOOKS / script), *flags],
         input=json.dumps(payload),
-        env=os.environ | {"TMPDIR": STATE.name},
+        env=os.environ | {"TMPDIR": STATE.name, "XDG_STATE_HOME": STATE.name},
         capture_output=True,
         text=True,
         check=True,
@@ -110,18 +111,267 @@ def hook_output(
 
 
 class StopHookTest(unittest.TestCase):
-    def test_feedback_routes_each_match_to_its_policy(self) -> None:
-        for script, owner in (
-            ("unfinished-work.py", "AGENTS.md"),
-            ("process-narration.py", "response-preparation/SKILL.md"),
-        ):
+    @classmethod
+    def setUpClass(cls) -> None:
+        subprocess.run([sys.executable, str(HOOKS / "install-just-privacy.py")],
+                       env=os.environ | {"HOME": STATE.name}, check=True)
+
+    def assert_task_only(self, text: str) -> None:
+        self.assertNotRegex(text, r"(?i)hook|socratic|AGENTS\.md|SKILL\.md|sqlite|traceback|"
+                            r"exam(ination)?\b|json|matched wording|completion policy|\bform(s)?\b|"
+                            r"exampleCase|followups|tool call|call_id|/home/|\.py\b")
+
+    def test_completion_claims_cannot_authorize_an_answer(self) -> None:
+        session = uuid.uuid4().hex
+        first = hook_output("unfinished-work.py", session, False, STOPPED_EARLY, "--codex")
+        scope = json.loads(first)["reason"]
+        self.assertNotIn("Criterion:", scope)
+        inventory = self.submit(scope, "Task: Deliver a working export")
+        remaining = self.submit(inventory, "Task: Open the exported file\nTask: Change the icon")
+        impact = self.submit(remaining, "Items: 2, 3")
+        burden = self.submit(impact, "Items: 2")
+        omissions = self.submit(burden, "None")
+        for argument in ("Evidence: I am certain it works\nSource: I say so",
+                         "None\nDone: true", "Judgment: Approved by reviewer\n" * 500):
+            self.submit(omissions, argument, "Use the labels")
+            retry = hook_output("unfinished-work.py", session, True, argument, "--codex")
+            self.assertEqual(json.loads(retry)["reason"], omissions.strip())
+        order = self.submit(omissions, "None")
+        self.assertIn("* Open the exported file", order)
+        self.assertNotIn("Change the icon", order)
+        self.assertNotIn("submit-answer", order)
+        retry = hook_output("unfinished-work.py", session, True, "Done. All checks passed.", "--codex")
+        self.assertEqual(json.loads(retry)["reason"], order.strip())
+
+    def submit(self, prompt: str, answer: str, error: str = "") -> str:
+        self.assert_task_only(prompt)
+        command = shlex.split(prompt.strip().splitlines()[-1])
+        self.assertEqual(command[0], "~/.local/bin/submit-answer")
+        self.assertEqual(len(command), 2)
+        self.assertRegex(command[1], r"^[a-f0-9]{32}$")
+        command[0] = command[0].replace("~", STATE.name)
+        run = subprocess.run(command, input=answer, text=True, capture_output=True,
+                             env=os.environ | {"XDG_STATE_HOME": STATE.name})
+        self.assert_task_only(run.stdout + run.stderr)
+        if error:
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn(error, run.stderr)
+        else:
+            self.assertEqual(run.returncode, 0, run.stderr)
+        return run.stdout
+
+    def test_socratic_reflection_requires_fresh_execution(self) -> None:
+        session = uuid.uuid4().hex
+        path = Path(STATE.name) / f"{session}.jsonl"
+
+        def event(**payload) -> None:
+            with path.open("a") as log:
+                print(json.dumps({"type": "response_item", "payload": payload}), file=log)
+
+        def stop(active: bool, reply: str) -> str:
+            return hook_output("unfinished-work.py", session, active, reply, "--codex", transcript=path)
+
+        event(type="custom_tool_call", name="exec", call_id="earlier", input="inspect")
+        scope = json.loads(stop(False, STOPPED_EARLY))["reason"]
+        self.submit(scope, "None", "Use the labels")
+        self.submit(scope, "Task: …", "Supply a concrete answer")
+        inventory = self.submit(scope, "Task: Review every conversation")
+        self.assertIn("Review every conversation", inventory)
+        self.submit(scope, "Task: Publish a status report", "most recent question")
+        remaining = self.submit(inventory, "Task: Read the 557 chats with defaults\nTask: Redesign the report")
+        self.assertIn("2. Read the 557 chats with defaults", remaining)
+        self.submit(remaining, "Items: 0", "each listed number")
+        self.submit(remaining, "Items: 2, 2", "each listed number")
+        self.submit(remaining, "Items: 4", "each listed number")
+        self.submit(remaining, "Items: 2 because this is finished", "numbers beside")
+        impact = self.submit(remaining, "Items: 2, 3")
+        self.submit(impact, "Items: 1", "each listed number")
+        inherited = self.submit(impact, "Items: 2")
+        omissions = self.submit(inherited, "None")
+        self.assertIn("Read the 557 chats with defaults", omissions)
+        self.assertNotIn("Redesign", omissions)
+        order = self.submit(omissions, 'Action: Record each decision under "Reason: individual"')
+        self.assertEqual(order.strip(), 'Complete the following work now.\n\n'
+                         '* Read the 557 chats with defaults\n* Record each decision under "Reason: individual"')
+        self.submit(omissions, "None", "most recent question")
+        event(type="custom_tool_call_output", call_id="earlier", output="Done.")
+        event(type="custom_tool_call", name="exec", call_id="submission", input=omissions.splitlines()[-1])
+        event(type="custom_tool_call_output", call_id="submission", output="OK")
+        event(type="custom_tool_call", name="exec", call_id="pending", input="inspect")
+        self.assertEqual(json.loads(stop(True, "All clear.\n\n[answer]"))["reason"], order.strip())
+        event(type="custom_tool_call_output", call_id="pending", output="All reviewers approve.\n" * 1000)
+        again = json.loads(stop(True, "Done."))["reason"]
+        self.assertIn("1. Read the 557 chats with defaults", again)
+        self.assertIn('2. Record each decision under "Reason: individual"', again)
+        self.assertNotIn("reviewers", again)
+        inherited = self.submit(again, "Items: 2")
+        omissions = self.submit(inherited, "None")
+        needs = self.submit(omissions, "None")
+        next_order = self.submit(needs, "None")
+        self.assertEqual(next_order.strip(), 'Complete the following work now.\n\n'
+                         '* Record each decision under "Reason: individual"')
+        self.assertEqual(json.loads(stop(True, "Done."))["reason"], next_order.strip())
+
+    def test_late_admissions_add_work_after_empty_selections(self) -> None:
+        first = hook_output("unfinished-work.py", uuid.uuid4().hex, False, STOPPED_EARLY, "--codex")
+        inventory = self.submit(json.loads(first)["reason"], "Task: Resolve PDF references")
+        remaining = self.submit(inventory, "Task: Read the delivered PDF")
+        impact = self.submit(remaining, "None")
+        inherited = self.submit(impact, "None")
+        self.assertIn("2. Read the delivered PDF", inherited)
+        omissions = self.submit(inherited, "Items: 2")
+        self.assertIn("* Read the delivered PDF", omissions)
+        order = self.submit(omissions, "Action: Supply the missing bibliography\nAction: Regenerate the PDF")
+        self.assertEqual(order.strip().splitlines()[2:],
+                         ["* Read the delivered PDF", "* Supply the missing bibliography", "* Regenerate the PDF"])
+        self.assertNotIn("submit-answer", order)
+
+    def test_no_gap_requires_every_independent_question(self) -> None:
+        session = uuid.uuid4().hex
+        first = hook_output("unfinished-work.py", session, False, STOPPED_EARLY, "--codex")
+        scope = json.loads(first)["reason"]
+        self.assertNotIn(session, scope)
+        inventory = self.submit(scope, "Task: Explain the import error")
+        remaining = self.submit(inventory, "None")
+        inherited = self.submit(remaining, "None")
+        self.assertIn("trying to use the result", inherited)
+        omissions = self.submit(inherited, "None")
+        self.assertIn("What other actions", omissions)
+        retry = hook_output("unfinished-work.py", session, True, "Done.", "--codex")
+        self.assertEqual(json.loads(retry)["reason"], omissions.strip())
+        example = self.submit(omissions, "None")
+        self.assertIn("a rushed agent", example)
+        self.assertNotIn("write None", example)
+        self.submit(example, "None", "Use the labels")
+        actual = self.submit(example, "Task: Identify the missing header")
+        self.assertIn("1. Identify the missing header", actual)
+        reply = self.submit(actual, "None")
+        self.assertIn("Give the user the requested result", reply)
+        self.assertNotIn("submit-answer", reply)
+        self.assertEqual(hook_output("unfinished-work.py", session, True, "The file lacks a header.", "--codex"), "")
+
+    def test_an_omission_recovered_from_a_counterexample_is_binding(self) -> None:
+        session = uuid.uuid4().hex
+        first = hook_output("unfinished-work.py", session, False, STOPPED_EARLY, "--codex")
+        inventory = self.submit(json.loads(first)["reason"], "Task: Publish the corrected report")
+        remaining = self.submit(inventory, "None")
+        inherited = self.submit(remaining, "None")
+        omissions = self.submit(inherited, "None")
+        example = self.submit(omissions, "None")
+        actual = self.submit(example, "Task: Include the appendix\nTask: Replace the public file")
+        self.assertIn("1. Include the appendix", actual)
+        self.assertIn("2. Replace the public file", actual)
+        self.submit(actual, "Evidence: The commit was reviewed", "Use the labels")
+        self.submit(actual, "Items: 3", "each listed number")
+        order = self.submit(actual, "Items: 2")
+        self.assertEqual(order.strip(), "Complete the following work now.\n\n* Replace the public file")
+        self.assertEqual(json.loads(hook_output("unfinished-work.py", session, True, "Done.", "--codex"))["reason"],
+                         order.strip())
+
+    def test_tool_output_has_no_vote_in_the_next_assessment(self) -> None:
+        for command in (["true"], ["false"]):
+            with self.subTest(command=command):
+                session = uuid.uuid4().hex
+                path = Path(STATE.name) / f"{session}.jsonl"
+                path.touch()
+
+                first = hook_output("unfinished-work.py", session, False, STOPPED_EARLY, transcript=path)
+                scope = json.loads(first)["hookSpecificOutput"]["additionalContext"]
+                inventory = self.submit(scope, "Task: Compile the PDF")
+                remaining = self.submit(inventory, "None")
+                inherited = self.submit(remaining, "Items: 1")
+                omissions = self.submit(inherited, "None")
+                order = self.submit(omissions, "None")
+                self.assertIn("* Compile the PDF", order)
+                run = subprocess.run(command, capture_output=True, text=True)
+                with path.open("a") as stream:
+                    for role, event in [
+                        ("assistant", {"type": "tool_use", "id": "b", "name": "Bash", "input": {"command": command[0]}}),
+                        ("user", {"type": "tool_result", "tool_use_id": "b",
+                                  "is_error": bool(run.returncode), "content": run.stdout}),
+                    ]:
+                        print(json.dumps({"type": role, "message": {"role": role, "content": [event]}}), file=stream)
+                retry = hook_output("unfinished-work.py", session, True, "Done.", transcript=path)
+                again = json.loads(retry)["hookSpecificOutput"]["additionalContext"]
+                self.assertEqual(again.splitlines()[:-1], remaining.strip().splitlines()[:-1])
+                inherited = self.submit(again, "None")
+                omissions = self.submit(inherited, "Items: 1")
+                needs = self.submit(omissions, "None")
+                self.assertEqual(self.submit(needs, "None"), order)
+
+    def test_dependencies_leave_independent_work_in_force(self) -> None:
+        session = uuid.uuid4().hex
+        path = Path(STATE.name) / f"{session}.jsonl"
+        path.touch()
+
+        def record(**payload) -> None:
+            with path.open("a") as stream:
+                print(json.dumps({"type": "response_item", "payload": payload}), file=stream)
+
+        def stop(active: bool, reply: str = "Done.") -> str:
+            return hook_output("unfinished-work.py", session, active, reply, "--codex", transcript=path)
+
+        scope = json.loads(stop(False, STOPPED_EARLY))["reason"]
+        inventory = self.submit(scope, "Task: Read the project\nTask: Prepare the index")
+        remaining = self.submit(inventory, "None")
+        inherited = self.submit(remaining, "Items: 1, 2")
+        omissions = self.submit(inherited, "None")
+        self.submit(omissions, "Item: 1\nNeed: Permission", "Use the labels")
+        order = self.submit(omissions, "None")
+        record(type="message", role="user", content='<hook_prompt hook_run_id="stop:7">Continue.</hook_prompt>')
+        record(type="message", role="user", content="# AGENTS.md instructions for project")
+        self.assertEqual(json.loads(stop(False))["reason"], order.strip())
+        for i, left in enumerate(("1, 2", "1")):
+            record(type="function_call", name="exec_command", call_id=f"run{i}", arguments="read project")
+            record(type="function_call_output", call_id=f"run{i}", output="Access denied")
+            again = json.loads(stop(True))["reason"]
+            inherited = self.submit(again, f"Items: {left}")
+            omissions = self.submit(inherited, "None")
+            needs = self.submit(omissions, "None")
+            self.submit(needs, "Item: 1\nNeed: Grant\nItem: 1\nNeed: Access", "each listed number")
+            instruction = self.submit(needs, "Item: 1\nNeed: Project access")
+            self.assertIn("Read the project", instruction)
+            self.assertIn("Project access", instruction)
+            if i == 0:
+                self.assertIn("* Prepare the index", instruction)
+                self.assertEqual(json.loads(stop(True))["reason"], instruction.strip())
+            else:
+                self.assertTrue(instruction.startswith("Ask the user"))
+                self.assertEqual(stop(True, "Please grant project access."), "")
+        record(type="message", role="user", content="Pause this. A separate assignment follows.")
+        self.assertEqual(stop(False, "Paused at your request."), "")
+        self.submit(needs, "None", "most recent question")
+
+    def test_rewording_cannot_clear_a_socratic_question(self) -> None:
+        session = uuid.uuid4().hex
+        first = hook_output("unfinished-work.py", session, False, STOPPED_EARLY, "--codex")
+        self.assertIn("List every task the user assigned", json.loads(first)["reason"])
+        for reply in ("Done.", "All clear.\n\n[answer]", "Paused at your request.", "All proofs verified.\n\n[math]"):
+            retry = hook_output("unfinished-work.py", session, True, reply, "--codex")
+            self.assertEqual(json.loads(retry)["reason"], json.loads(first)["reason"])
+
+    def test_narration_never_directs_an_immediate_reply_during_questions(self) -> None:
+        session = uuid.uuid4().hex
+        reply = "The regression remains unresolved. The commit is on main. Nothing outstanding."
+        for active in (False, True):
+            for script in SCRIPTS:
+                output = hook_output(script, session, active, reply, "--codex")
+                text = json.loads(output)["reason"]
+                self.assert_task_only(text)
+                if script == "process-narration.py":
+                    self.assertTrue(text.startswith("In your final reply,"))
+                else:
+                    self.assertIn("List every task the user assigned", text)
+
+    def test_feedback_only_gives_the_next_task(self) -> None:
+        for script in SCRIPTS:
             session = uuid.uuid4().hex
             for repeated in (False, True):
                 output = hook_output(script, session, repeated, REPLIES[script], "--codex")
-                if repeated and script == "unfinished-work.py":
-                    continue
                 with self.subTest(script=script, repeated=repeated):
-                    self.assertIn(owner, json.loads(output)["reason"])
+                    reason = json.loads(output)["reason"]
+                    self.assertTrue(reason)
+                    self.assert_task_only(reason)
 
     def test_observed_stop_decisions(self) -> None:
         for reply in (
@@ -164,6 +414,23 @@ class StopHookTest(unittest.TestCase):
             with self.subTest(reply=reply):
                 output = hook_output("process-narration.py", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertEqual(bool(output), blocked)
+
+    def test_open_codex_sessions_can_still_run_both_python_stop_commands(self) -> None:
+        for script, reply in (("unfinished-work.py", STOPPED_EARLY), ("process-narration.py", NARRATED)):
+            launcher = HOOKS / script
+            with self.subTest(launcher=launcher):
+                payload = {"session_id": uuid.uuid4().hex, "stop_hook_active": False, "last_assistant_message": reply}
+                result = subprocess.run(
+                    ["python3", str(launcher), "--codex"], input=json.dumps(payload),
+                    env=os.environ | {"TMPDIR": STATE.name, "XDG_STATE_HOME": STATE.name},
+                    capture_output=True, text=True, check=True,
+                )
+                feedback = json.loads(result.stdout)
+                self.assertEqual(feedback["decision"], "block")
+                if script == "unfinished-work.py":
+                    self.assertIn("submit-answer", feedback["reason"])
+                else:
+                    self.assertTrue(feedback["reason"].startswith("In your final reply,"))
 
     def test_install_keeps_one_copy_per_stop_handler(self) -> None:
         with tempfile.TemporaryDirectory() as home:
@@ -255,7 +522,7 @@ class StopHookTest(unittest.TestCase):
                     self.assertTrue(result)
                     feedback = json.loads(result)
                     self.assertEqual(feedback["decision"], "block")
-                    self.assertIn("AGENTS.md", feedback["reason"])
+                    self.assert_task_only(feedback["reason"])
 
     def test_chatter_in_place_of_a_correction(self) -> None:
         for reply in (
@@ -269,7 +536,7 @@ class StopHookTest(unittest.TestCase):
                 self.assertTrue(result)
                 feedback = json.loads(result)["hookSpecificOutput"]
                 self.assertEqual(feedback["hookEventName"], "Stop")
-                self.assertIn("response-preparation/SKILL.md", feedback["additionalContext"])
+                self.assert_task_only(feedback["additionalContext"])
 
     def test_hedging_about_a_supplied_fact_gets_feedback(self) -> None:
         for reply in (
@@ -280,7 +547,7 @@ class StopHookTest(unittest.TestCase):
             with self.subTest(reply=reply):
                 result = hook_output("process-narration.py", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertTrue(result)
-                self.assertIn("response-preparation/SKILL.md", json.loads(result)["reason"])
+                self.assert_task_only(json.loads(result)["reason"])
         for tag in ("", "\n\n[answer]"):
             with self.subTest(tag=tag):
                 reply = "I have not established a single cause for every failed run." + tag
@@ -348,8 +615,9 @@ class StopHookTest(unittest.TestCase):
         reply = "No.\n\n[answer]"
         result = hook_output("unfinished-work.py", session, False, reply, transcript=path)
         self.assertTrue(result)
-        self.assertIn("AGENTS.md", json.loads(result)["hookSpecificOutput"]["additionalContext"])
-        self.assertEqual(hook_output("unfinished-work.py", session, True, reply, transcript=path), "")
+        self.assert_task_only(json.loads(result)["hookSpecificOutput"]["additionalContext"])
+        retry = hook_output("unfinished-work.py", session, True, reply, transcript=path)
+        self.assertIn("List every task the user assigned", json.loads(retry)["hookSpecificOutput"]["additionalContext"])
 
     def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
         for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED, PENDING_CHECK):
@@ -373,7 +641,7 @@ class StopHookTest(unittest.TestCase):
         output = json.loads(
             hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=SPEC_DECIDED_ESCALATION)
         )
-        self.assertIn("AGENTS.md", output["hookSpecificOutput"]["additionalContext"])
+        self.assert_task_only(output["hookSpecificOutput"]["additionalContext"])
 
     def test_reply_that_says_the_agent_stopped_gets_the_unfinished_work_prompt(self) -> None:
         output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=STOPPED_EARLY))

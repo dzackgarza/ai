@@ -20,19 +20,44 @@ def exampleRoute (s : Fin 101) : String × String :=
   else if s.val ≤ 90 then ("gpt-5.5", "high")
   else ("gpt-5.5", "xhigh")
 
+def projected (s : Fin 101) (low middle high : Nat) : Nat :=
+  if s.val ≤ 50 then low + ((middle - low) * (s.val - 20) + 15) / 30
+  else middle + ((high - middle) * (s.val - 50) + 10) / 20
+
+def outputTokens (s : Fin 101) : Nat := projected s 797 3214 6343
+
+def elapsedSeconds (s : Fin 101) : Nat := projected s 38 168 358
+
+theorem costs_mono {a b : Fin 101} (h : a ≤ b) :
+    outputTokens a ≤ outputTokens b ∧ elapsedSeconds a ≤ elapsedSeconds b := by
+  change a.val ≤ b.val at h
+  unfold outputTokens elapsedSeconds projected
+  split <;> split <;> omega
+
+def scored (s : Fin 101) (fields : List (String × Json) := []) : Json :=
+  let (model, effort) := exampleRoute s
+  Json.mkObj <| fields ++ [("points", toJson s.val), ("band", toJson (band s)),
+    ("exampleRoute", Json.mkObj [("model", toJson model), ("effort", toJson effort)]),
+    ("estimate", Json.mkObj [
+      ("outputTokens", toJson (outputTokens s)), ("elapsedSeconds", toJson (elapsedSeconds s)),
+      ("basis", toJson "docs/task-complexity.md#score-to-cost"),
+      ("method", toJson (if s.val < 20 then "pooled" else if s.val > 70 then "extrapolated"
+        else "interpolated"))])]
+
 structure ScoreInput where
   points : Nat
   rationale : String
   deriving FromJson, ToJson
 
 def score (j : Json) : Except String Json := do
-  let x ← (closedRecord instFromJsonScoreInput).fromJson? j
-  if x.rationale.trimAscii.isEmpty then throw "Explain the score"
-  if h : x.points < 101 then
-    let s : Fin 101 := ⟨x.points, h⟩
-    let (model, effort) := exampleRoute s
-    return Json.mkObj [("score", j), ("band", toJson (band s)),
-      ("exampleRoute", Json.mkObj [("model", toJson model), ("effort", toJson effort)])]
+  let n ← match j with
+    | .num _ => j.getNat?
+    | _ => do
+      let x ← (closedRecord instFromJsonScoreInput).fromJson? j
+      if x.rationale.trimAscii.isEmpty then throw "Explain the score"
+      pure x.points
+  if h : n < 101 then
+    return scored ⟨n, h⟩ [("score", j)]
   else throw "Score must be in 0 through 100"
 
 inductive Scope where
@@ -153,6 +178,14 @@ theorem points_band (b : Band) (f : Factors) : band (points b f) = b := by
 
 theorem points_mono (b : Band) (x y : Factors) (h : x.total ≤ y.total) :
     (points b x).val ≤ (points b y).val := interpolate_mono b h
+
+structure Features where
+  profile : Profile
+  factors : Factors
+  deriving FromJson, ToJson
+
+def predict (b : Band) (f : Factors) (fields : List (String × Json) := []) : Json :=
+  scored (points b f) (("factorTotal", toJson f.total) :: fields)
 
 inductive Discovery where
   | none | extraStep | interaction | expensiveFailure
@@ -369,24 +402,21 @@ def Rubric.result (x : Rubric) : Json :=
   let b := x.band
   let scores := (List.finRange 101).filter fun s => Estimation.band s == b
   let drift := x.childDrift.foldl worst x.exposure.drift
-  let base := Json.mkObj [("basis", toJson x), ("band", toJson b),
+  let fields := [("basis", toJson x),
     ("lower", toJson b.lower), ("upper", toJson (b.lower + b.width)),
     ("size", toJson x.scope.size), ("batching", toJson x.scope.size.dispatch),
     ("issueDrift", toJson drift), ("review", review drift)]
-  let base := match x.observed with
+  let base := match x.ratings with
+    | none => Json.mkObj <| fields ++ [("band", toJson b),
+        ("exampleRoutes", toJson (scores.map exampleRoute).eraseDups)]
+    | some f => predict b f fields
+  match x.observed with
     | none => base
     | some o => base.setObjVal! "revision" (Json.mkObj [
         ("intakeBand", toJson x.profile.band),
         ("intakePoints", toJson (x.factors.map fun f => (points x.profile.band f).val)),
         ("observedFloor", toJson o.floor), ("observedFactors", toJson o.factors),
         ("ratings", toJson x.ratings), ("measurements", toJson (o.comparisons.map Comparison.result))])
-  match x.ratings with
-  | none => base.setObjVal! "exampleRoutes" (toJson (scores.map exampleRoute).eraseDups)
-  | some f =>
-    let s := points b f
-    let (model, effort) := exampleRoute s
-    ((base.setObjVal! "factorTotal" (toJson f.total)).setObjVal! "points" (toJson s.val)).setObjVal!
-      "exampleRoute" (Json.mkObj [("model", toJson model), ("effort", toJson effort)])
 
 structure Reference where
   source : String

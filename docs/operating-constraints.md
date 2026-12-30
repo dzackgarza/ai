@@ -16,17 +16,18 @@ the diff and the run record. Never supply an intended verdict as evidence.
 
 | Key | Input | Result |
 | --- | --- | --- |
+| `guide` | [The assignment and current operation](#guided-routing) | The next questions, restrictions or instructions for that step |
 | `context` | [Operations](#procedure-index) and their observed facts | All applicable procedure decisions |
 | `procedure` | A [rule](#procedure-index) with `yes` and `no` lists | Next observation or action |
 | `activities` | `operations` from the [activity vocabulary](#activity-vocabulary) and optional `vaultFailed` | Ordered skills and duties without duplicates |
 | `continuation` | List of true `WorkFact` values | Next action for the open assignment |
-| `socratic` | [Ordered forms and observations](stop-hook-obligations.md#run-the-lean-module) for one assignment | Next question or instruction with the agent's own answers filled in |
+| `socratic` | [Task lists and independent selections](stop-hook-obligations.md#run-the-lean-module) for one assignment | Next question or instruction carrying the outstanding actions |
 | `publication` | List of true `PublicationFact` values | Publication destination |
 | `question` | `Exchange` | Response obligation |
 | `catalogue` | `"tasks"` | [Task names, operations, outcomes and possible routes](#task-routing) |
 | `assignment` | [`Assignment`](#task-routing) with `first` and optional `rest` | Missing observations or selected workflows, intake, inputs, existing runs and Git checkpoint |
-| `score`, `rubric`, `estimate` | [Task estimates](#task-estimates) with optional [work observed since intake](task-complexity.md) | Historical lookup, task score or cost range with workflow decisions |
-| `predict`, `backtest` | [Comparable attempts](#predicting-from-past-attempts) | Historical outcomes or errors on a held-out task |
+| `predict`, `score`, `rubric`, `estimate` | [Task estimates](#task-estimates) with optional [work observed since intake](task-complexity.md) | Complexity, output tokens and elapsed seconds, or cost ranges with workflow decisions |
+| `history`, `backtest` | [Comparable attempts](#predicting-from-past-attempts) | Historical outcomes or errors on a held-out task |
 | `intake` | `assigned` and the native [observation](../spec-kit/workflows/formal/Intake.lean) | Earliest applicable software stage |
 | `review` | `ReviewRecord` with [scored findings](#workflow-obligations) | Review action, reviewer and disposition of each current finding |
 | `report` | `Report` | Whether to ask the owner and whether to send a message |
@@ -49,6 +50,58 @@ and no failure. The proofs cover the declared workflow semantics. The truth
 of observations, external program results and agent judgments remains an input.
 
 For `continuation` and `publication`, omitted facts are false. Establish them before routing. Use `verified` only for the whole assignment with its required acceptance evidence. Check every touched repository for `allLanded` and `untrackedResolved`. A repository with no applicable task or file satisfies that particular condition. Preserve unrelated work. Use `overBudget` for an implementation task past its planned budget, `requiresOwner` for the result of `Report.needed` and `eventDue` for an outstanding event you own. A pause must come from the owner.
+
+### Guided routing
+
+Start with `guide.assignment`. Use the [task fields](#task-routing) for the whole request.
+An empty `guide` lists families. Supply `guide.family` to see the buckets for one topic.
+The detailed `catalogue`, `assignment`, `context` and `activities` queries expose the
+same decisions separately for inspection.
+
+From `~/ai/spec-kit/workflows/formal`, this example routes a requested workflow change.
+It then checks a required edit to a YAML file. Each call uses its own evidence.
+
+```sh
+jq -n '
+  {first:{bucket:"turnFindingsIntoRules",operation:"implement",target:"editWorkflow"}} as $job |
+  [
+    {guide:{assignment:$job,yes:["namedByRequest","ownerDecided"],
+      no:["exampleMarker","continuationMarker","planConflictsWithHigherRule",
+          "includedScriptedRoute","separatelyBilled","privateMessage"]}},
+    {guide:{assignment:$job,at:["edit"],yes:["strictlyRequired","jsonOrYaml"],
+      no:["namedByRequest","includedScriptedRoute","separatelyBilled","privateMessage"]}}
+  ]' | lake --quiet exe policy route
+```
+
+Omitting `at` selects `request`. For each new operation, give its [names](#procedure-index)
+in `at` and any additional [activities](#activity-vocabulary) in `activities`. Both
+are arrays. Supply only facts you checked for that operation. A missing fact stays
+unknown. Keep the answers while resolving that step. Recheck them when the evidence changes.
+For `review`, supply the [review record](#workflow-obligations) in `guide.review`.
+
+If you need evidence to estimate the work, check `repository` and `skill`
+separately. A ready response for those operations covers only collection.
+Return to the original assignment with what you found.
+
+For a size estimate, give `guide.scope` from the returned choices or use
+`assignment.size`. For example, `multipleSubsystems` describes work spanning
+several subsystems. An estimate of context demand can accompany either.
+Keep the original estimate and supply [new evidence](task-complexity.md)
+in `guide.observed` as the work changes. The router applies the estimator's
+complexity and drift ratings to the whole assignment.
+
+Use the returned `read` sections and `next` instructions at that step. An operation in
+a mixed assignment can name its one-based `part`. The first task is 1. The checkpoint
+still covers all tasks. Start a selected workflow from the owning project. Put its
+recorded ID in that task's `run` and follow the returned native command. Only the
+current gate can assign work in a run.
+
+The router asks for the applicable records in `guide`. Use `failure` for
+the observed defect and diagnostic scope, `question` for what the answer
+reveals, and `report` for an owner decision or update. Include `question`
+for a follow-up on an existing task. For `continuation` and `publication`,
+list only the true facts as described above. The underlying policy decisions
+also apply when called separately.
 
 ### Task routing
 
@@ -128,6 +181,12 @@ still needs the applicable checks, permission for each operation and
 evidence at the point of use. Reassess if the assigned deliverable changes.
 
 ### Task estimates
+
+For a new task pass `predict` the initial `profile` and `factors`. It computes
+the complexity score and derives `estimate.outputTokens` and
+`estimate.elapsedSeconds` from that score alone. With a known score, pass
+`{"score":47}` directly. See [score to cost](task-complexity.md#score-to-cost)
+for a runnable example and calibration limits.
 
 From `spec-kit/workflows/formal`, pass the calculations to the policy.
 The numbers below illustrate the arithmetic.
@@ -228,7 +287,7 @@ ranges. Historical extremes can miss future costs.
 
 #### Predicting from past attempts
 
-Pass `predict` a source, a target task ID, a cohort and measured attempts.
+Pass `history` a source, a target task ID, a cohort and measured attempts.
 Use one accounting convention and one acceptance check for a cohort.
 Give each independent attempt a unique ID. Include failures. Keep all
 turns spent on the same outcome together, including recovery and verification.
@@ -313,7 +372,7 @@ Evaluate the revised text again after paraphrasing.
 | --- | --- |
 | [Scope and evidence](#scope-and-evidence) | `request` for each proposed action |
 | [Repository intake](#repository-intake) | `repository`, `skill` for each selected skill |
-| [Packages and privileges](#packages-and-privileges) | `install`, `command` |
+| [Packages](#packages-and-privileges) and [command privileges](#command-privileges) | `install`, `command` |
 | [File changes](#file-and-history-constraints) | `edit`, `delete`, `vendorChange` |
 | [Work obligations](#work-obligations) | `brokenTool`, `externalEvent` |
 | [Git delivery](#git-delivery) | `gitUpdate`, `concurrentWork`, `commit`, `hookChange`, `issueEdit` |
@@ -370,7 +429,7 @@ checks every procedure against the library's path semantics.
 Before starting work in any repo:
 
 1. Layout: `tree -a -L 3 -I .git` (adjust depth as needed).
-2. Read in full when present: `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `justfile`, `.specify/memory/constitution.md`, and directory-specific rules.
+2. Read `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `justfile`, `.specify/memory/constitution.md` and directory-specific rules in full where present. Reuse a source already read through another symlink. Check each distinct local file.
 3. Scan all Markdown paths (including hidden/deeper dirs); open unfamiliar files and read immediately relevant docs/style rules in full.
 4. Consult the repo wiki index and relevant pages when present.
 5. Code work: read relevant Spec Kit spec, plan, tasks, contracts, and design docs in full.
@@ -378,28 +437,60 @@ Before starting work in any repo:
 
 ## Packages and privileges
 
-- **Packages & privileges:** Use `sudo -n` for privileged commands within the assigned task, including system package operations. The host’s sudo rules grant standing approval for commands that run without a password. If authentication is required, give me the exact command for a separate terminal. `!` cannot run interactive `sudo`. Prefer `uvx`/`bunx`. Download or build system tools from source only when neither temporary execution nor a system package exists. Add repo-local dependencies via `uv`/`bun` in the managed venv and commit manifests and lockfiles, including dev and test dependencies.
-- `bun`/`uv` manage packages; `uvx`/`bunx` run one-off tools (`cc-safety-net` blocks `npm`, `pip`, `pip3`).
+Use `uv` or `bun` for project dependencies in the managed environment. Commit manifests and lockfiles, including dev and test dependencies. Prefer `uvx` or `bunx` for one-off tools.
+
+### System tools
+
+Download or build a system tool from source only when neither temporary execution nor a system package is available.
+
+### Command privileges
+
+Use `sudo -n` for privileged commands within the assigned task, including system package operations. The host’s sudo rules grant standing approval for commands that run without a password. If authentication is required, give me the exact command for a separate terminal. `!` cannot run interactive `sudo`.
 
 ## File and history constraints
 
+For a removal, delete the material completely. Keep explanations in Git history and omit references to it from the result, commit and reply.
+
 - **Formatter output is canonical:** re-stage and commit hook rewrites; never amend away, restore, or tune formatter config.
-- Destructive git ops (`checkout --`, `reset --hard`, `restore`, `stash`, `clean`, history rewrites) run only when literally asked (`cc-safety-net` blocks them). When an uncommitted edit blocks an update of the checkout, commit that edit as it is, then merge the remote `main`; do not stop and do not ask me.
-- Deletions go through `trash <path>` (`cc-safety-net` blocks `rm`, `find -delete`); stop and tell me if `trash` is missing.
+- A Git operation that can discard work or rewrite history requires my literal request. When an uncommitted edit blocks an update, commit that edit as it is, then merge the remote `main` without waiting for confirmation.
 - **No upstream PRs.** A change that a third-party dependency or vendored library needs goes into a `dzackgarza` fork of it, or is absorbed into my repository. Pick the one that fits; this is not a question for me. Never open a pull request against an upstream or third-party repository, and never offer one as an option in a plan, an escalation or a decision put to me.
 - Edit JSON/YAML with `jq`, `yq`, or a script, never by hand.
 - **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
 
+### Recoverable deletion
+
+Use `trash <path>` for authorized deletions. Stop the deletion and tell me if `trash` is missing.
+
+### Emptying the trash
+
+Leave the trash intact so the owner can recover deleted files. Only the owner can empty it manually.
+
 ## Writing and rendering
+
+When writing for others, lead with what the reader needs to know or do. Use only material intended for that audience.
 
 - **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
 - **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: AGENTS.global.md stays in my voice.
 - **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
 - **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Questions](#questions).
 
+## Tuning a prompt
+
+When [tuning a prompt](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices), start from the version in use. Preserve required formats and conventions. Evaluate a general style rule on the same tasks with and without the rule at production reasoning settings.
+
+## Checking motion
+
+For coded animation, specify motion and interactions. Inspect rendered frames between key poses when available. A planted foot can slide even when both endpoint poses look right.
+
+## Listening to audio
+
+Use `recording` before evaluating sound. Supply `nativeListeningSucceeded` for the relevant recording. If playback failed, supply `shortClipTried` for a test of a short excerpt.
+
 ## Skill loader
 
-`~/ai/opencode/skills` is the assembled `skills` vault. Prefer `skill-cli` over harness skill tools: `skill-cli list [--descriptions]`, `skill-cli get NAME` (exact name or qualified path; prints absolute path to read with file tools; misses suggest near matches), `skill-cli --help`. If missing, run `just install` in `~/ai`. Never run system `skill` (it signals processes).
+Route `skill` for each selection. Read it silently once at the point of use. References provide detail. Preserve the assignment and its independent acceptance requirements when applying a skill.
+
+`~/ai/opencode/skills` is the assembled vault. Use `skill-cli list --descriptions` for discovery. `skill-cli get NAME` accepts an exact name or qualified path and prints the absolute path to read. A miss suggests near matches. If `skill-cli` is missing, put `cliAvailable` in `guide.no` and resubmit the `skill` step. The system `skill` command signals processes.
 
 ## Activity vocabulary
 
@@ -473,13 +564,17 @@ Read each returned skill at the time of use. The following names identify additi
 
 Use `speckit-plan` for the itree work unit and `plan` for plan quality.
 
-**Bounded work:** inspect the owning surface, load the skills needed for the actual change and its proof, make the change, and run the focused acceptance checks. Do not turn a bounded task into a planning, review, or policy-remediation assignment merely because another skill exists. Apply the [Spec Kit workflow and trivial-task rules](../AGENTS.global.md#spec-kit-workflows); neither a small diff nor a short proof waives required workflow stages, artifacts, hooks, or acceptance evidence.
+**Bounded work:** inspect the owning surface, load the skills needed for the actual change and its proof, make the change, and run the focused acceptance checks. Apply the [workflow obligations](#workflow-obligations). A skill cannot expand the assignment. A small diff or short proof must still meet the assigned acceptance conditions.
 
 For example, the bounded Claude-usage diagnosis in `usage-limits` calls for inspecting the affected usage reader; a reported bug there still requires the focused red/green regression under [Bugs](#bugs), even for a one-line fix. A bounded AGS usage-UI change in `dotfiles-ags` calls for checking the affected UI behavior rather than auditing unrelated configuration. A direct, bounded prompt-source correction calls for verifying meaning and diff, not inventing a behavioral regression or a feature plan. Changes to executable automation still require proof of the requested behavior.
 
 **Protected routes:** for long-horizon work, progressively disclose the relevant skills and follow the applicable workflow through acceptance. High-risk boundaries (startup, persistence, external APIs, GitHub state, branch protection, review gates, memory migration, shared quality control) retain their required tracking and boundary proof. Corrections and remaining work retain the full live goal and its unresolved acceptance criteria; follow `handling-corrections` when triggered. Actual PR feedback routes through `pr-feedback-triage`; negative findings retain their required investigation and remediation routes, including `fixing-slop` when applicable. Do not use the bounded-work rule to evade those routes, bridge-burning policies, or substantive obligations by substituting a narrower administrative deliverable.
 
 ## Scope and evidence
+
+My directions settle what I want. Recheck a disputed claim against its evidence. If it stands, explain why. If you find an error, identify it and correct the work that depended on it. My own messages settle conflicts with agent-written accounts of my requirements.
+
+When I say `e.g.`, apply the broader principle. For `etc.`, enumerate and extend the indicated pattern. Otherwise keep the literal scope. Preserve a method I specified and get my agreement before substituting a different result.
 
 ### My prompts are precise instructions, not conversation
 
@@ -523,9 +618,13 @@ State exactly what each check establishes. Distinguish the properties proved abo
 
 ## Git delivery
 
+Use `dzackgarza@gmail.com` for agent commits. Keep history append-only, including forward reverts. Check each commit against `CONTRIBUTING.md`, supply missing policy IDs and cite non-obvious ones. Preserve work you cannot attribute to this session.
+
+Use `SPECKIT_TRIVIAL=1` for direct commits and authorized direct pushes. Leave workflow checkpoints to the active run.
+
 - **Land everything.** Leave every touched repo with each finished task landed by its workflow and no undecided untracked files; don't ask permission.
 
-Planning decides what lands and when. The Spec Kit workflow commits and pushes to `main` at the task and milestone boundaries that the plan fixed; the implementing agent never does. An agent makes its own commits only on the direct route ([Spec Kit workflows](../AGENTS.global.md#spec-kit-workflows)). No branches or PRs for ordinary work.
+Planning decides what lands and when. The Spec Kit workflow commits and pushes to `main` at the task and milestone boundaries fixed in the plan. An agent makes its own commits only on the [direct route](#workflow-obligations). Use `publication` to choose the destination of an authorized delivery. No branches or PRs for ordinary work.
 
 - **Choose the result before the work.** Name the person, the complete behavior or mathematical result they gain and how they can check it. Then derive the tasks. Apply [milestone planning](../spec-kit/workflows/README.md#milestones-and-budgets) to every boundary, especially one with three or fewer tasks. Publish when the result is complete. Project and version totals are estimates with no ceiling.
 - **Time budgets.** A task fits in a few hours and a milestone in two days, both counted as continuous work. The plan states each task's budget and the workflow refuses a list that exceeds them. An overrun is a signal to act on at once: stop, decompose or replan. It is never extra time.
@@ -536,7 +635,7 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
 - **Force every repo into this shape.** Align its justfile visibility, Git hooks and Spec Kit workflow, and enroll it (`git config speckit.nativeGit true`), until work that did not follow a Spec Kit task cannot land. See the `justfile` skill.
 
 - **Branch** only when concurrent tasks edit interacting files and concurrency beats merge/re-verification cost (sequential work on `main` is almost always cheaper).
-- **PR** in my repositories only when direct push is impossible (some cloud setups) or for occasional heavy CI. Never against an upstream repository (see Hard rules in AGENTS.global.md). If repo settings block `main`, change them or ask me — don't switch to PRs.
+- **PR** in my repositories only when direct push is impossible (some cloud setups) or for occasional heavy CI. Follow [the third-party source rule](#file-and-history-constraints). If repo settings block `main`, change them or ask me.
 - **Documentation-only changes need no verification.** When every changed path is documentation (constitutions, specs, plans, tasks, research records, READMEs, `TODO.md`, instruction files), commit with `git commit --no-verify -- <own paths>`, put `[skip ci]` in the commit subject, and push with `git push --no-verify`. Do not wait on, work around or repair a hook or a CI run for such a change. A commit that changes code, tests, recipes or hooks goes through the hooks and CI.
 - **Hook directives:** Edit `/home/dzack/ai/hooks/pre-commit.md` and `hooks/pre-push.md`, never the hook scripts.
 - **GitHub issue corrections:** Comment naming what was wrong. If editing the body, use `~~strikethrough~~` beside the correction rather than rewriting history; prune only text that would actively mislead.
@@ -553,7 +652,7 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
   | current decisions and unresolved obligations | the owning repo artifact or GitHub issue |
   | current inventories, comparisons, status | the authoritative sources, queried when needed |
   | a durable lesson or corrected expectation that is not my stated opinion or correction | the agent-memory vault |
-  | an opinion, preference or correction of mine | its guidance owner ([Memory & Tools](../AGENTS.global.md#memory--tools)) |
+  | an opinion, preference or correction of mine | its [guidance owner](#guidance-ownership) |
 
 - **What reaches me.** I own the work; I am not the engineer on each task. Inside an assigned task, the inputs of `Policy.askOwner` decide whether a question comes to me; this rule decides which work is routed to me at all. Agent-finishable work in any of my repositories (a ready patch to land, stuck work to salvage, a review, an install) goes to an agent, never to me; decisions that my specs, issues and skills already make are not put to me again. Only items that are urgent and important, where no agent can act and no spec decides, reach me. Rank with [`scripts/urgency-boxes`](../scripts/urgency-boxes) over measured, evidence-backed inputs (rule: ai#155), never by subjective sorting; ranking covers project work only, never my conferences, travel or personal mail. When trivial work stalls, report the systemic cause, not the chore; a report names problems in words, per `response-preparation`. Inputs I curated myself, such as alerts and subscriptions, have already been selected for relevance; propose no second filter over them. [Reporting up the chain](#reporting-up-the-chain) gives the reasons and decides every case this rule does not list.
 
@@ -562,6 +661,8 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
 - **I am the only reader of what you build for me.** Your default reader is a stranger who needs the thing introduced. I own the accounts, asked for the screen and see it every day. My existing vocabulary, distinctions and mental models are binding requirements: the tool fits them, never trains me to fit the tool. A confusing artifact is evidence for changing the artifact, not for teaching its reader to accept it. Name the decision I make when I look, start from an empty surface, and add only what that decision needs. Then cover each word and mark in the result: if I can still decide, delete it. This covers every widget, page, dashboard, report and CLI output, and titles as much as text from a tool. Worked cases: `design`, *Screens for the owner*.
 
 ## Reporting up the chain
+
+For requested updates, follow the owner's schedule. Without a schedule, report a finding or change of course while the owner can still act on it. Skip unchanged status.
 
 - **Reversible decisions & three checks before asking me.** Pick and go on reversible choices. Ask me only when: (1) governing docs and my messages don't answer it (name them), (2) it's inside the current task, and (3) each answer changes the next action. Otherwise decide from sources or drop it.
 - **Success is expected.** A completion report gives the outcome; anything else in it must pass [Reporting up the chain](#reporting-up-the-chain).
@@ -729,7 +830,7 @@ After integration and any hooks that can change the result, check review and acc
 - Reuse one checkout per repo. Workers remove their own clones/worktrees once committed and verified pushed (`trash` + `git worktree prune`), and prune merged branches locally and remotely. Check clone/worktree leaks:
 
 ```bash
-find / -xdev -name .git -prune -printf '%h\n' 2>/dev/null | sed -E 's/-[^/]*$//' | sort | uniq -c | sort -rn | head
+fd --hidden --no-ignore --one-file-system --prune --case-sensitive --glob .git / | sed -E 's@/\.git/?$@@; s/-[^/]*$//' | sort | uniq -c | sort -rn | head
 git -C <repo> worktree list
 ```
 

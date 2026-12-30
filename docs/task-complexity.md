@@ -6,6 +6,41 @@ returns the current score and retains the initial score under `revision`.
 A dependency first discovered during verification counts toward the task's
 complexity. So does work spent recovering from an agent's own mistakes.
 
+## Score to cost
+
+From `spec-kit/workflows/formal`, use `predict` for a new task or `score` for a
+score you already have. These two requests give the same estimate.
+
+```sh
+jq -n '[
+  {predict:{profile:"multiStepCoordination", factors:{
+    coupling:"moderate", difficulty:"moderate", ambiguity:"low",
+    drift:"low", verificationBurden:"moderate"}}},
+  {score:47}
+]' | lake --quiet exe policy route | jq '{points, estimate}'
+```
+
+The profile selects the band and the five ratings place the predicted
+complexity within it. The example gives 47 points. Both cost functions
+take only those points, giving 2,972 output tokens and 155 elapsed seconds.
+The full `rubric` query uses the same functions whenever it returns points.
+Rescoring gives an estimate for the whole task at the revised score.
+It does not subtract work already done.
+
+The [55 assessed Codex tasks](#what-the-recorded-tasks-showed) provide three
+pairs of medians. I placed each pair at the midpoint of its reported score
+interval, rounding half points down. The resulting anchors are 20, 50 and
+70. Each function interpolates linearly between adjacent anchors and rounds
+to the nearest integer, with ties up. Below 20 it retains the pooled
+median. Above 70 it extends the last slope and marks the result
+`extrapolated`. The sample contains no critical group.
+
+These are provisional planning estimates. The groups were assessed after
+the work, so their medians describe realized complexity. Accuracy on
+predicted intake scores remains unmeasured. Output excludes input and cache
+reads. Elapsed time includes tool waits and excludes gaps between turns.
+Neither quantity measures peak context demand.
+
 ## What to count
 
 Follow one outcome from the first request through the last attempt at the
@@ -158,7 +193,7 @@ jq -Rn '
        finding:.[4],
        discovery:(if .[4]=="intervened" then "interaction" else "none" end)
      }})}] as $rows |
-  {predict:{source:"Matched workflow receipts",cohort:$cohort,
+  {history:{source:"Matched workflow receipts",cohort:$cohort,
             target:"next",rubric:$rubric,attempts:$rows}}' |
 lake env lean -s65536 --run ../OperatingPolicy.lean route |
 jq '{attempts,assessed,raised,judged,medianBand,outcomes}'

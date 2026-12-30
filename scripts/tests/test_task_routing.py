@@ -16,6 +16,219 @@ def task(bucket, operation, **fields):
 
 
 class TaskRoutingTest(unittest.TestCase):
+    def test_guidance_follows_the_assignment_and_the_current_operation(self):
+        fixture = gate_options.OwnerWorkflowGateTest()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        identity = "recover the assigned gate"
+        fixture.commission(identity, "owner-sdd")
+        started, initial = fixture.flow("start", identity)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        run_id = initial["run_id"]
+        mount = {"first": task("mountAndSyncStorage", "operate")}
+        build = {"first": task("integrateComponents", "implement")}
+        large = {**build, "size": "l"}
+        known = {**large, "specification": "detailed"}
+        mixed = {**large, **mount, "rest": [build["first"]], "specification": "absent"}
+        statement = {"first": task("stateAndProveResult", "implement")}
+        audio = {"first": task("evaluateSoundQuality", "verify")}
+        question = {"first": task("integrateComponents", "explain")}
+        run = {"first": task("resumeAndFinishWork", "recover", run=run_id)}
+        answer = {
+            "asksWhyAgentActed": False, "complaintAfterFailure": False, "assignedByOwner": True,
+            "presentedAsComplete": True, "answer": "literal",
+        }
+        reply = {"yes": ["factObserved", "completeLiteralAnswer"], "no": ["substantiveMath"]}
+        progress = {"yes": ["factObserved"], "no": ["completeLiteralAnswer", "substantiveMath"]}
+        report = {
+            "asked": False, "ownerResearchGoalReached": False, "decidedByAuthority": True,
+            "inScope": True, "changesAction": False, "reversible": True,
+            "urgent": False, "important": True, "agentCanResolve": True,
+        }
+        review = {
+            "kind": "contribution", "evidence": "current", "rounds": 0,
+            "findings": [], "rackAvailable": False,
+        }
+
+        def guide(assignment, *at, yes=(), no=(), **fields):
+            facts = {"yes": ["namedByRequest", *yes], "no": [
+                "privateMessage", "includedScriptedRoute", "separatelyBilled", *no,
+            ]}
+            if at:
+                facts["at"] = at
+            else:
+                facts["yes"].append("ownerDecided")
+                facts["no"].extend(["exampleMarker", "continuationMarker", "planConflictsWithHigherRule"])
+            return {"assignment": assignment, **facts, **fields}
+
+        cases = {
+            "topics": {},
+            "systems": {"family": "systems"},
+            "scope": {"assignment": mount},
+            "mount": guide(mount),
+            "question": guide(question),
+            "estimate": guide(build),
+            "focused edit": guide(build, scope="focusedEdit"),
+            "wide": guide(build, scope="multipleSubsystems"),
+            "growth": guide(build, scope="focusedEdit", observed={
+                "source": "integration test", "finding": "A service and its CLI share this interface.",
+                "discovery": "interaction",
+            }),
+            "small": guide({**build, "size": "xs"}),
+            "spec": guide(large),
+            "plan": guide(known),
+            "stale": guide({**known, "plan": "stale"}),
+            "mixed": guide(mixed),
+            "checkpoint": guide(mixed, "commit"),
+            "partial checkpoint": guide(mixed, "commit", part=1),
+            "direct commit": guide(
+                {**mount, "changes": [{"kind": "documentation", "additions": 4, "deletions": 1}]}, "commit",
+                yes=["nonobviousRule"], no=["destructiveGit", "editBlocksUpdate", "hookRewrote", "policyIdsMissing"],
+            ),
+            "run": guide(run),
+            "stale review": guide(run, "review", review=review, yes=["inputsChanged"]),
+            "statement": guide(statement),
+            "prove": guide({**statement, "approvedStatement": True}),
+            "workflow": guide({
+                "first": task("turnFindingsIntoRules", "implement", target="editWorkflow"),
+            }, activities=["agentText", "workflow", "transcript"]),
+            "audio": guide(audio, "recording", no=["nativeListeningSucceeded", "shortClipTried"]),
+            "unheard": guide(audio, "recording", no=["nativeListeningSucceeded"], yes=["shortClipTried"]),
+            "edit": guide(mount, "edit", yes=["jsonOrYaml"]),
+            "command": guide(mount, "command", no=["privilegeRequired"]),
+            "dependency": guide(mount, "install", yes=["repoDependency"], no=["privilegeRequired"]),
+            "system tool": guide(
+                mount, "install", yes=["systemPackageAvailable", "privilegeRequired", "passwordless"],
+                no=["repoDependency", "temporaryRunnerAvailable"],
+            ),
+            "unbound": guide({**known, "plan": "stale"}, "edit", yes=["jsonOrYaml"]),
+            "direct part": guide(mixed, "edit", yes=["jsonOrYaml"], part=1),
+            "workflow part": guide(mixed, "edit", yes=["jsonOrYaml"], part=2),
+            "bound": guide(run, "edit", yes=["jsonOrYaml"]),
+            "unfinished plan": guide(
+                {**mixed, "first": task("executePlan", "recover")}, "edit", yes=["jsonOrYaml"], part=1,
+            ),
+            "gather": guide(build, "repository", no=["layoutInspected"]),
+            "gather and edit": guide(build, "repository", "edit", yes=["jsonOrYaml"], no=["layoutInspected"]),
+            "load": guide(build, "skill", yes=["cliAvailable"], no=["alreadyLoaded"]),
+            "project cli": guide(build, "skill", no=["cliAvailable", "alreadyLoaded"]),
+            "question draft": guide(question, "reply", **reply),
+            "literal": guide(question, "reply", question=answer, **reply),
+            "incomplete": guide(question, "reply", question={**answer, "answer": "missing"}, **progress),
+            "cause": guide(question, "reply", question={**answer, "asksWhyAgentActed": True}, **progress),
+            "corrected": guide(
+                question, "reply", question={**answer, "asksWhyAgentActed": True},
+                continuation=["verified", "allLanded", "untrackedResolved"], **progress,
+            ),
+            "open": guide(mount, "reply", continuation=["authorizedStep"], **progress),
+            "done": guide(mount, "reply", continuation=["verified", "allLanded", "untrackedResolved"], **progress),
+            "diagnosis": guide(mount, "codeDefect", failure={"evidence": "code", "diagnosisOnly": True}),
+            "no update": guide(mount, "report", report=report),
+            "paid": {"assignment": build, "yes": ["separatelyBilled"], "no": ["includedScriptedRoute"]},
+        }
+        result = subprocess.run(
+            ["lake", "env", "lean", "-s65536", "--run", "../OperatingPolicy.lean", "route"],
+            cwd=FORMAL, input=json.dumps([{"guide": case} for case in cases.values()]),
+            text=True, capture_output=True, timeout=50,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        replies = dict(zip(cases, map(json.loads, result.stdout.splitlines()), strict=True))
+
+        def ready(key):
+            return replies[key]["ready"]
+
+        def destination(key):
+            return ready(key)["destinations"][0]
+
+        with self.subTest("discovery before dispatch"):
+            self.assertIn("systems", replies["topics"]["observe"]["families"])
+            buckets = replies["systems"]["observe"]["buckets"]
+            self.assertIn("mountAndSyncStorage", buckets)
+            self.assertNotIn("integrateComponents", buckets)
+            self.assertIn("namedByRequest", replies["scope"]["observe"]["facts"])
+        with self.subTest("only the relevant instructions reach a bounded task"):
+            for key in ("mount", "small", "question"):
+                self.assertEqual(destination(key)["route"], "direct")
+                self.assertNotIn("speckit-flow", json.dumps(ready(key)))
+                self.assertNotIn("reading-transcripts", ready(key)["skills"])
+            self.assertNotIn("git-guidelines", ready("question")["skills"])
+        with self.subTest("new evidence changes the next question"):
+            self.assertIn("multipleSubsystems", replies["estimate"]["observe"]["scope"]["inputs"])
+            self.assertEqual(destination("focused edit")["route"], "direct")
+            for label in ("wide", "growth"):
+                self.assertEqual(list(replies[label]["observe"]["assignment"]), ["specification"])
+            for key, field in (("estimate", "estimate"), ("spec", "specification"),
+                               ("plan", "plan"), ("statement", "approvedStatement")):
+                self.assertEqual(set(replies[key]), {"observe"})
+                missing = replies[key]["observe"]["assignment"]
+                self.assertEqual(list(missing), [field])
+                self.assertTrue(missing[field]["question"])
+                self.assertTrue(missing[field]["inputs"])
+            self.assertEqual(destination("stale")["intake"], "plan")
+            self.assertIn("speckit-flow", destination("stale")["instruction"])
+            self.assertEqual(destination("prove")["route"], "research-task")
+            self.assertIn("mathematics", ready("prove")["skills"])
+        with self.subTest("preserve the whole assignment at delivery"):
+            self.assertEqual([d["intake"] for d in ready("mixed")["destinations"]], [None, "feature"])
+            self.assertEqual([d["parts"] for d in ready("mixed")["destinations"]], [[1], [2]])
+            self.assertEqual(ready("mixed")["checkpoint"], "workflowCheckpoint")
+            self.assertEqual(ready("run")["runs"], [f"speckit-flow next {run_id}"])
+            self.assertFalse(ready("run")["destinations"])
+            program, *args = ready("run")["runs"][0].split()
+            self.assertEqual(program, "speckit-flow")
+            resumed, state = fixture.flow(*args)
+            self.assertEqual(resumed.returncode, 0, resumed.stderr)
+            self.assertEqual(state["occurrence_id"], initial["occurrence_id"])
+            self.assertEqual(replies["checkpoint"], replies["partial checkpoint"])
+            self.assertEqual(ready("direct commit")["actions"]["checks"]["action"], "skipHooksAndCi")
+            self.assertEqual(replies["stale review"]["review"]["action"], "obtainEvidence")
+            self.assertIn("deliveryEvidence", replies["stale review"]["restricted"])
+            for key, rule, action in (("checkpoint", "checks", "advanceWorkflow"),
+                                      ("paid", "cost", "exclude"), ("unheard", "audio", "withholdListeningVerdict")):
+                self.assertEqual(set(replies[key]), {"restricted"})
+                self.assertEqual(replies[key]["restricted"][rule]["action"], action)
+                self.assertTrue(replies[key]["restricted"][rule]["instruction"])
+        with self.subTest("guidance follows the operation"):
+            command = ready("command")
+            self.assertEqual(command["actions"]["privilege"]["action"], "runUnprivileged")
+            self.assertNotIn("next", command)
+            self.assertNotIn("docs/operating-constraints.md#packages-and-privileges", command["read"])
+            self.assertEqual(ready("dependency")["actions"]["package"]["action"], "addManagedAndCommitLocks")
+            system = ready("system tool")
+            self.assertEqual(system["actions"]["package"]["action"], "installSystem")
+            self.assertNotIn("uv or bun", " ".join(system.get("next", [])))
+            skills = ready("workflow")["skills"]
+            self.assertEqual(skills.count("procedure-enforcement"), 1)
+            self.assertIn("reading-transcripts", skills)
+            self.assertIn("writing-for-agent-audiences", skills)
+            self.assertIn("config-file-editing", ready("edit")["skills"])
+            self.assertNotIn("destinations", ready("edit"))
+            self.assertEqual(ready("edit")["actions"]["editing"]["action"], "editWithStructuredTool")
+            self.assertEqual(ready("audio")["actions"]["audio"]["action"], "listenToShortClip")
+            self.assertNotIn("audio", ready("edit")["actions"])
+        with self.subTest("an edit cannot outrun the assigned workflow"):
+            for label, intake in (("unbound", "plan"), ("workflow part", "feature"), ("unfinished plan", "feature")):
+                self.assertEqual(set(replies[label]), {"restricted"})
+                self.assertEqual(replies[label]["restricted"]["workflow"]["intake"], intake)
+            self.assertEqual(ready("direct part")["actions"]["editing"]["action"], "editWithStructuredTool")
+            self.assertEqual(ready("bound")["runs"], ready("run")["runs"])
+        with self.subTest("gather evidence without authorizing work"):
+            self.assertEqual(ready("gather")["actions"]["reading"]["action"], "inspectLayout")
+            self.assertNotIn("destinations", ready("gather"))
+            self.assertEqual(ready("load")["actions"]["skills"]["action"], "loadSelectedSkill")
+            self.assertEqual(ready("project cli")["actions"]["skills"]["action"], "loadProjectSkill")
+            self.assertEqual(set(replies["gather and edit"]), {"observe"})
+        with self.subTest("follow through on the actual decision"):
+            self.assertIn("question", replies["question draft"]["observe"])
+            self.assertEqual(ready("literal")["question"]["action"], "answerOnly")
+            self.assertEqual(replies["incomplete"]["restricted"]["question"]["action"], "answerAndRepair")
+            self.assertEqual(replies["cause"]["restricted"]["question"]["action"], "explainCauseAndRepair")
+            self.assertEqual(ready("corrected")["continuation"]["action"], "conclude")
+            self.assertEqual(replies["open"]["restricted"]["continuation"]["action"], "continueWork")
+            self.assertEqual(ready("done")["continuation"]["action"], "conclude")
+            self.assertEqual(replies["diagnosis"]["restricted"]["failure"]["action"], "diagnoseOnly")
+            self.assertFalse(replies["no update"]["restricted"]["report"]["send"])
+
     def test_first_decision_and_checkpoint_cover_the_whole_assignment(self):
         mount = task("mountAndSyncStorage", "operate")
         cleanup = task("cleanUpFilesAndReclaimSpace", "operate")

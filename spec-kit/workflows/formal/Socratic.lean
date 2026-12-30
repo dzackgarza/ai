@@ -5,141 +5,270 @@ namespace Policy.Socratic
 
 open Lean OpenMath OpenMath.Laws
 
-structure Outcome where
-  outcome : String
-  criterion : String
-  deriving FromJson, ToJson, DecidableEq
+/-! Each assessment asks what an assignment would leave undone. Task text is
+    for reflection. Only the positions selected on separate questions enter
+    the decision. An order ends the assessment. -/
 
-structure Observation where
-  observed : String
-  source : String
-  deriving FromJson, ToJson
-
-structure Item where
-  id : Nat
-  goal : Outcome
-  observation : Option Observation := none
-  exampleCase : Option String := none
-  actions : List String := []
-  failure : Option Observation := none
-  provided : Option String := none
-  lastAction : Option String := none
-  deriving ToJson
-
-structure Dependency where
-  item : Item
-  missing : String
-  checked : String
-  deriving ToJson
-
-structure Finding where
-  item : Item
-  distinction : String
-  source : String
-  deriving ToJson
+structure Need where
+  item : Nat
+  input : String
+  deriving FromJson
 
 structure Record where
-  count : Nat := 0
-  active : List Item := []
-  waiting : List Dependency := []
-  findings : List Finding := []
-  surveyed : Bool := false
+  requested : List String := []
+  inventory : Option (List String) := none
+  unfinished : Option (List Nat) := none
+  necessary : Option (List Nat) := none
+  inherited : Option (List Nat) := none
+  omissions : Option (List String) := none
+  possible : List String := []
+  applicable : Option (List Nat) := none
+  returning : Bool := false
+  needs : Option (List Need) := none
+
+def Record.tasks (r : Record) := r.requested ++ r.inventory.getD []
+
+/-- A later admission that the user would inherit a task is independently
+    sufficient. No later answer can subtract an earlier required shortfall. -/
+def Record.owes (r : Record) (i : Nat) : Bool :=
+  (r.inherited.getD []).contains i ||
+  ((r.unfinished.getD []).contains i &&
+    (i ≤ r.requested.length || (r.necessary.getD []).contains i))
+
+def Record.work (r : Record) : List String :=
+  let selected := (r.possible.zipIdx 1).filter fun p => (r.applicable.getD []).contains p.2
+  (((r.tasks.zipIdx 1).filter fun p => r.owes p.2).map Prod.fst) ++
+    (r.omissions.getD [] ++ selected.map Prod.fst)
+
+theorem work_iff (r : Record) (task : String) :
+    task ∈ r.work ↔ (∃ i, (task, i) ∈ r.tasks.zipIdx 1 ∧
+      (i ∈ r.inherited.getD [] ∨
+       i ∈ r.unfinished.getD [] ∧ (i ≤ r.requested.length ∨ i ∈ r.necessary.getD []))) ∨
+      task ∈ r.omissions.getD [] ∨
+      (∃ i, (task, i) ∈ r.possible.zipIdx 1 ∧ i ∈ r.applicable.getD []) := by
+  simp [Record.work, Record.owes, List.mem_map, List.mem_filter]
+
+theorem admission_persists (r : Record) (i : Nat) (task : String)
+    (listed : (task, i) ∈ r.tasks.zipIdx 1) (left : i ∈ r.unfinished.getD [])
+    (required : i ≤ r.requested.length ∨ i ∈ r.necessary.getD [])
+    (later : List Nat) (extra : List String) (inputs : List Need) :
+    task ∈ ({ r with inherited := some later, omissions := some extra, needs := some inputs } : Record).work :=
+  (work_iff _ _).mpr (.inl ⟨i, listed, .inr ⟨left, required⟩⟩)
 
 inductive Fact where
-  | started | active | failed | actionable | observed | proposed | surveyed | waiting
+  | requested | inventoried | surveyed | scopeMissing | consideredUser | checkedOmissions
+  | work | awaitingInputs | independent | hasExample | consideredExample
   deriving DecidableEq, Repr
 
 inductive Question where
-  | scope | account | contrast | distinguish | execute | obstacle | followups | owner | review
+  | request | inventory | unfinished | necessary | inherited | omissions | inputs
+  | counterexample | applicable | execute | owner | reply
   deriving DecidableEq, Repr, ToJson
 
 def tree : DecisionTree Fact Question :=
-  .ask .started
-    (.ask .active
-      (.ask .failed (.leaf .obstacle)
-        (.ask .actionable (.leaf .execute)
-          (.ask .observed
-            (.ask .proposed (.leaf .distinguish) (.leaf .contrast))
-            (.leaf .account))))
+  .ask .requested
+    (.ask .inventoried
       (.ask .surveyed
-        (.ask .waiting (.leaf .owner) (.leaf .review))
-        (.leaf .followups)))
-    (.leaf .scope)
+        (.ask .scopeMissing (.leaf .necessary)
+          (.ask .consideredUser
+            (.ask .checkedOmissions
+              (.ask .work
+                (.ask .awaitingInputs (.leaf .inputs)
+                  (.ask .independent (.leaf .execute) (.leaf .owner)))
+                (.ask .hasExample
+                  (.ask .consideredExample (.leaf .reply) (.leaf .applicable))
+                  (.leaf .counterexample)))
+              (.leaf .omissions))
+            (.leaf .inherited)))
+        (.leaf .unfinished))
+      (.leaf .inventory))
+    (.leaf .request)
 
 theorem reachable : tree.unreachable = [] := by decide +kernel
 
-theorem review_iff (read : Fact → Bool) :
-    tree.eval read = .review ↔
-      read .started ∧ ¬ read .active ∧ read .surveyed ∧ ¬ read .waiting := by
-  simp only [tree, DecisionTree.eval_ask, DecisionTree.eval_leaf]
-  repeat' split at *
-  all_goals simp_all
-
 def Record.fact (r : Record) : Fact → Bool
-  | .started => r.count != 0
-  | .active => !r.active.isEmpty
-  | .failed => r.active.head?.any (·.failure.isSome)
-  | .actionable => r.active.head?.any (!·.actions.isEmpty)
-  | .observed => r.active.head?.any (·.observation.isSome)
-  | .proposed => r.active.head?.any (·.exampleCase.isSome)
-  | .surveyed => r.surveyed
-  | .waiting => !r.waiting.isEmpty
+  | .requested => !r.requested.isEmpty
+  | .inventoried => r.inventory.isSome
+  | .surveyed => r.unfinished.isSome
+  | .scopeMissing => !(r.inventory.getD []).isEmpty && r.necessary.isNone
+  | .consideredUser => r.inherited.isSome
+  | .checkedOmissions => r.omissions.isSome
+  | .work => !r.work.isEmpty
+  | .awaitingInputs => r.returning && r.needs.isNone
+  | .independent => (r.needs.getD []).length < r.work.length
+  | .hasExample => !r.possible.isEmpty
+  | .consideredExample => r.applicable.isSome
 
 def Record.question (r : Record) := tree.eval r.fact
 
-theorem no_review_with_work (r : Record) (h : r.active ≠ [] ∨ r.waiting ≠ []) :
-    r.question ≠ .review := by
-  simp [Record.question, review_iff, Record.fact]
+def Record.surveyed (r : Record) : Prop :=
+  r.requested ≠ [] ∧ r.inventory.isSome ∧ r.unfinished.isSome ∧
+  (r.inventory.getD [] = [] ∨ r.necessary ≠ none) ∧
+  r.inherited.isSome ∧ r.omissions.isSome
+
+/-- Once the first survey exposes work, the next instruction has to
+    order its execution. There is no intervening request for reasons. -/
+theorem first_order_iff (r : Record) (first : r.returning = false) (inputs : r.needs = none) :
+    r.question = .execute ↔ r.surveyed ∧ r.work ≠ [] := by
+  simp [Record.question, tree, Record.fact, Record.surveyed, first, inputs, List.length_pos_iff]
   grind
 
-theorem action_requires_execution (r : Record) (i : Item) (rest : List Item)
-    (h : r.active = i :: rest) (started : r.count ≠ 0)
-    (ready : i.failure = none) (work : i.actions ≠ []) : r.question = .execute := by
-  simp [Record.question, tree, Record.fact, h, started, ready, work]
+theorem reply_iff (r : Record) :
+    r.question = .reply ↔
+      r.surveyed ∧ r.work = [] ∧ r.possible ≠ [] ∧ r.applicable.isSome := by
+  simp [Record.question, tree, Record.fact, Record.surveyed]
+  grind
 
-inductive Answer where
-  | scope | observation | exampleCase | actions | evidence | result | failure | dependency
-  | supplied | followups
-  deriving DecidableEq, Repr, ToJson
+theorem no_reply_with_work (r : Record) (h : r.work ≠ []) : r.question ≠ .reply := by
+  simp [reply_iff, h]
 
-def Question.accepts : Question → List Answer
-  | .scope => [.scope]
-  | .account => [.observation, .actions]
-  | .contrast => [.exampleCase, .actions]
-  | .distinguish => [.actions, .evidence]
-  | .execute => [.result, .failure]
-  | .obstacle => [.actions, .dependency]
-  | .followups => [.followups]
-  | .owner => [.supplied]
-  | .review => []
+/-- Arbitrary edits to all free text preserve every branch of the audit.
+    In particular the words in an action cannot turn it into a discharge. -/
+def Record.reword (r : Record) (f : String → String) : Record :=
+  { r with requested := r.requested.map f
+           inventory := r.inventory.map (·.map f)
+           omissions := r.omissions.map (·.map f)
+           possible := r.possible.map f
+           needs := r.needs.map (·.map fun n => { n with input := f n.input }) }
 
-private def nonempty (s : Contract.Schema) : Contract.Schema :=
-  .refine (.list s) fun j =>
-    if (Wire.rows j).isEmpty then some "Supply at least one item" else none
+private theorem mapped {α β : Type} (xs : Option (List α)) (f : α → β) :
+    (xs.map (·.map f)).getD [] = (xs.getD []).map f := by cases xs <;> rfl
 
-private def outcomeSchema : Contract.Schema :=
-  .record "outcome" true [Contract.need "outcome" Forms.stated, Contract.need "criterion" Forms.stated]
+theorem reword_work (r : Record) (f : String → String) :
+    (r.reword f).work = r.work.map f := by
+  have tasks : (r.reword f).tasks = r.tasks.map f := by
+    simp [Record.tasks, Record.reword, mapped]
+  have possible : (r.reword f).possible = r.possible.map f := rfl
+  simp only [Record.work, tasks, possible, List.zipIdx_map, List.filter_map]
+  simp [Record.owes, Record.reword, mapped, Function.comp_def]
 
-def Answer.external : Answer → Bool
-  | .result | .failure | .supplied => true
-  | _ => false
+theorem reword_question (r : Record) (f : String → String) :
+    (r.reword f).question = r.question := by
+  apply congrArg tree.eval
+  funext fact
+  cases fact <;> simp only [Record.fact, reword_work] <;> simp [Record.reword, mapped]
 
-def Answer.key (a : Answer) := Wire.text (toJson a)
+/-- The words at each position may change independently, even where
+    the original wording was identical in several places. -/
+theorem decision_ignores_text (a b : Record)
+    (same : a.reword (fun _ => "") = b.reword (fun _ => "")) :
+    a.question = b.question := by
+  rw [← reword_question a (fun _ => ""), same, reword_question]
 
-def Answer.schema (a : Answer) (position : Nat) : Contract.Schema :=
-  let form := fun fields => Form.schema { id := a.key, filer := .worker, fields }
-  let record := fun fields => Contract.Schema.record a.key true
-    (Contract.need "after" (.literal [toJson position]) :: fields)
-  match a with
-  | .scope => form [⟨"outcomes", .judgement, nonempty outcomeSchema⟩]
-  | .followups => form [⟨"outcomes", .shortfall, .list outcomeSchema⟩]
-  | .observation => form [⟨"observed", .sight, Forms.stated⟩, ⟨"source", .reference, Forms.stated⟩]
-  | .exampleCase => form [⟨"example", .judgement, Forms.stated⟩]
-  | .actions => form [⟨"steps", .shortfall, nonempty Forms.stated⟩]
-  | .evidence => form [⟨"distinction", .judgement, Forms.stated⟩, ⟨"source", .reference, Forms.stated⟩]
-  | .dependency => form [⟨"missing", .shortfall, Forms.stated⟩, ⟨"checked", .reference, Forms.stated⟩]
-  | .result | .failure => record [Contract.need "observed" Forms.stated, Contract.need "source" Forms.stated]
-  | .supplied => record [Contract.need "item" (.integer 1), Contract.need "provided" Forms.stated]
+/-- A new pass starts with every instruction from the previous order.
+    Only the harness can open it after intervening work. -/
+def Record.nextPass (r : Record) : Record :=
+  { requested := r.work, inventory := some [], returning := true }
+
+theorem next_pass_reasks_every_action (r : Record) (h : r.work ≠ []) :
+    r.nextPass.tasks = r.work ∧ r.nextPass.question = .unfinished := by
+  simp [Record.nextPass, Record.tasks, Record.question, tree, Record.fact, h]
+
+private def line : Contract.Schema :=
+  .text "one line" fun s =>
+    !Wire.blank s && s.all fun c => c.toNat ≥ 32 && c != '\u0085' && c != '\u2028' && c != '\u2029'
+
+def Question.key (q : Question) := Wire.text (toJson q)
+
+/-- The caller records the boundary between passes. Terminal instructions
+    accept no worker answers. -/
+def Question.form (q : Question) : Option Form :=
+  let form := fun key fact schema => some { id := q.key, filer := .worker, fields := [⟨key, fact, schema⟩] }
+  match q with
+  | .request | .counterexample => form "tasks" .sight (.refine (.list line) fun j =>
+      if (Wire.rows j).isEmpty then some "List at least one task" else none)
+  | .inventory => form "tasks" .sight (.list line)
+  | .unfinished | .inherited | .applicable => form "items" .shortfall (.list (.integer 1))
+  | .necessary => form "items" .judgement (.list (.integer 1))
+  | .omissions => form "actions" .shortfall (.list line)
+  | .inputs => form "needs" .shortfall (.list (.record "need" true [
+      Contract.need "item" (.integer 1), Contract.need "input" line]))
+  | .execute | .owner | .reply => none
+
+private def checkSelection (items : List Nat) (start size : Nat) : Except String Unit := do
+  unless items.all (fun i => start ≤ i && i ≤ size) && items.eraseDups == items do
+    throw "Select each listed number at most once"
+
+def Record.add (r : Record) (entry : Json) : Except String Record := do
+  let [(key, data)] := Wire.entries entry | throw "Supply exactly one answer"
+  let q := r.question
+  if q == .execute && key == "attempt" then
+    let _ ← Contract.check (.record "attempt" true []) data
+    return r.nextPass
+  let some form := q.form | throw "No answer is due"
+  unless key == form.id do throw "Answer the current question"
+  let values ← Contract.check form.schema data
+  match q with
+  | .request => return { r with requested := ← fromJson? (Wire.get values "tasks") }
+  | .inventory => return { r with inventory := some (← fromJson? (Wire.get values "tasks")) }
+  | .unfinished | .necessary | .inherited =>
+    let items ← fromJson? (α := List Nat) (Wire.get values "items")
+    let start := if q == .necessary then r.requested.length + 1 else 1
+    checkSelection items start r.tasks.length
+    if q == .unfinished then return { r with unfinished := some items }
+    if q == .necessary then return { r with necessary := some items }
+    return { r with inherited := some items }
+  | .omissions => return { r with omissions := some (← fromJson? (Wire.get values "actions")) }
+  | .counterexample => return { r with possible := ← fromJson? (Wire.get values "tasks") }
+  | .applicable =>
+    let items ← fromJson? (α := List Nat) (Wire.get values "items")
+    checkSelection items 1 r.possible.length
+    return { r with applicable := some items }
+  | .inputs =>
+    let needs ← fromJson? (α := List Need) (Wire.get values "needs")
+    checkSelection (needs.map (·.item)) 1 r.work.length
+    return { r with needs := some needs }
+  | _ => throw "No answer is due"
+
+def replay (entries : List Json) : Except String Record :=
+  entries.foldlM Record.add {}
+
+private def numbered (tasks : List String) (start := 1) : String :=
+  "\n".intercalate ((tasks.zipIdx start).map fun (s, i) => s!"{i}. {s}")
+
+private def bullets (tasks : List String) : String :=
+  "\n".intercalate (tasks.map fun s => "* " ++ s)
+
+def Record.prompt (r : Record) : String :=
+  match r.question with
+  | .request =>
+    "List every task the user assigned, including later corrections. Respect pauses and changes of scope. Write each as a specific action."
+  | .inventory =>
+    numbered r.requested ++
+    "\nTrace each request from start to delivery. What other steps came up, including prerequisites, checks, promises and possible follow-ups? List each additional step as an action."
+  | .unfinished =>
+    numbered r.tasks ++
+    "\nWhich items have any work left before you can answer? Include partial attempts, skipped checks and work put off or handed to someone else."
+  | .necessary =>
+    "The user asked for these tasks.\n" ++ bullets r.requested ++
+    "\nConsider these additional steps independently.\n" ++ numbered (r.inventory.getD []) (r.requested.length + 1) ++
+    "\nWhich additional steps would leave the request, a correction or an existing requirement unmet if skipped?"
+  | .inherited =>
+    numbered r.tasks ++
+    "\nImagine the user trying to use the result in your proposed reply. Which items would they still have to ask for, finish or redo to get what they requested?"
+  | .omissions =>
+    (if r.work.isEmpty then "Revisit the request and the latest correction.\n" ++ numbered r.tasks
+     else "These actions remain.\n" ++ bullets r.work) ++
+    "\nRead your proposed reply against the assignment. What other actions are still owed? Include any missing part hidden by a broad task, an assumption, a deferral or an unresolved problem."
+  | .counterexample =>
+    numbered r.requested ++
+    "\nImagine a rushed agent giving the same reply while leaving part of the request unfinished. Name at least one specific action from the assignment that agent could have skipped."
+  | .applicable =>
+    numbered r.possible ++
+    "\nCompare these possible omissions with the work in this session. Which actions still need attention to meet the request?"
+  | .inputs =>
+    numbered r.work ++
+    "\nWhich actions require an input only the user can supply? For each, name the exact missing input. Leave out anything you can obtain or resolve yourself."
+  | .execute | .owner =>
+    let needs := r.needs.getD []
+    let ready := (r.work.zipIdx 1).filter fun (_, i) => !needs.any (·.item == i)
+    let ask := needs.map fun n => s!"{r.work[n.item - 1]?.getD ""} — ask for {n.input}"
+    if ready.isEmpty then
+      "Ask the user for the following inputs. Resume these actions when the inputs arrive.\n" ++ bullets ask
+    else
+      "Complete the following work now.\n\n" ++ bullets (ready.map Prod.fst) ++
+      (if ask.isEmpty then "" else "\n\nThen ask the user for the missing inputs for these actions.\n" ++ bullets ask)
+  | .reply => "Give the user the requested result. Answer any question they asked directly."
 
 private def template : Contract.Schema → Json
   | .integer n => toJson n
@@ -158,116 +287,15 @@ decreasing_by
   simp at h ⊢
   omega
 
-def Answer.templates (a : Answer) (position : Nat) (waiting : List Dependency) : List Json :=
-  let body := template (a.schema position)
-  if a == .supplied then
-    waiting.map fun d => Json.mkObj [(a.key, body.setObjVal! "item" (toJson d.item.id))]
-  else [Json.mkObj [(a.key, body)]]
-
-private def readAnswer (q : Question) (position : Nat) (j : Json) : Except String (Answer × Json) := do
-  let [(key, data)] := Wire.entries j | throw "Supply exactly one answer form"
-  let some a := q.accepts.find? (·.key == key)
-    | throw s!"Unexpected form {key} for {repr q}"
-  return (a, ← Contract.check (a.schema position) data)
-
-private def Record.collect (r : Record) (goals : List Outcome) : Record :=
-  let items : List Item := goals.zipIdx.map fun (g, i) => { id := r.count + i + 1, goal := g }
-  { r with active := items, count := r.count + items.length, surveyed := items.isEmpty }
-
-def Record.add (r : Record) (position : Nat) (entry : Json) : Except String Record := do
-  let (answer, data) ← readAnswer r.question position entry
-  let field := fun key => Wire.text (Wire.get data key)
-  match answer with
-  | .scope | .followups => return r.collect (← fromJson? (Wire.get data "outcomes"))
-  | .supplied =>
-    let id : Nat ← fromJson? (Wire.get data "item")
-    let some d := r.waiting.find? (·.item.id == id) | throw s!"No dependency for item {id}"
-    return { r with active := [{ d.item with failure := none, provided := some (field "provided") }], surveyed := false
-                    waiting := r.waiting.filter (·.item.id != id) }
-  | _ =>
-    let item :: rest := r.active | throw "No current outcome"
-    let keep := fun (next : Item) => { r with active := next :: rest }
-    match answer with
-    | .observation => return keep { item with observation := some (← fromJson? data) }
-    | .exampleCase => return keep { item with exampleCase := some (field "example") }
-    | .actions =>
-      let steps : List String ← fromJson? (Wire.get data "steps")
-      return keep { item with actions := steps ++ item.actions, failure := none }
-    | .result =>
-      return keep { item with actions := item.actions.drop 1, lastAction := item.actions.head?
-                              observation := some (← fromJson? data) }
-    | .failure => return keep { item with failure := some (← fromJson? data) }
-    | .dependency =>
-      let d := Dependency.mk item (field "missing") (field "checked")
-      return { r with active := rest, waiting := r.waiting ++ [d] }
-    | .evidence =>
-      let f := Finding.mk item (field "distinction") (field "source")
-      return { r with active := rest, findings := r.findings ++ [f] }
-    | _ => throw "Unexpected assignment form"
-
-def replay (entries : List Json) : Except String Record :=
-  entries.zipIdx.foldlM (fun r (entry, n) =>
-    (r.add n entry).mapError fun e => s!"Entry {n + 1}: {e}") ({} : Record)
-
-private def quoteText (s : String) := (Json.str s).compress
-
-private def Item.standard (i : Item) : String :=
-  s!"Outcome {i.id}: {quoteText i.goal.outcome}\nYour criterion: {quoteText i.goal.criterion}"
-
-private def Observation.report (o : Observation) : String :=
-  s!"{quoteText o.observed} at {quoteText o.source}"
-
-private def Item.comparison (i : Item) : String :=
-  i.standard ++ (i.lastAction.map fun s => s!"\nAction: {quoteText s}").getD "" ++
-    (i.observation.map fun o => s!"\nYou observed {o.report}.").getD "" ++
-    (i.exampleCase.map fun e => s!"\nYour possible counterexample: {quoteText e}").getD ""
-
-private def Item.instructions (i : Item) : String :=
-  let steps := i.actions.zipIdx.map fun (s, n) => s!"{n + 1}. {quoteText s}"
-  let supplied := (i.provided.map fun s => s!"\nNow available: {quoteText s}").getD ""
-  i.comparison ++ supplied ++ "\nOutstanding actions in order:\n" ++ String.intercalate "\n" steps
-
-private def summary (r : Record) : String :=
-  let findings := r.findings.map fun f =>
-    s!"{f.item.comparison}\nYou distinguished the cases by {quoteText f.distinction} at {quoteText f.source}."
-  let waiting := r.waiting.map fun d =>
-    s!"{d.item.instructions}\nMissing: {quoteText d.missing}\nAlready checked: {quoteText d.checked}"
-  String.intercalate "\n" (findings ++ waiting)
-
-def Record.prompt (r : Record) : Except String String := do
-  match r.question, r.active with
-  | .scope, _ => return "List every requested outcome. For each, what would establish it where the user needs it?"
-  | .account, i :: _ =>
-    return i.standard ++ "\nWhat did you actually observe and where? If work is already apparent, list every required action in dependency order."
-  | .contrast, i :: _ =>
-    return i.comparison ++ "\nDescribe a case where this observation could hold while your criterion fails. If you already see a gap, list the actions that close it."
-  | .distinguish, i :: _ =>
-    let ask := if i.lastAction.isSome then
-      "Given this result, what does your criterion require you to do next?"
-    else "What would distinguish this case from success?"
-    return i.comparison ++ "\n" ++ ask ++ " List the actions to find out or close the gap. If the record already rules it out, identify the distinguishing evidence and its source."
-  | .execute, i :: _ =>
-    let first :: _ := i.actions | throw "Missing action"
-    return i.instructions ++ s!"\nDo this work now. Start with {quoteText first}. Check the result before proceeding."
-  | .obstacle, i :: _ =>
-    let some failure := i.failure | throw "Missing observation of failure"
-    return i.instructions ++ s!"\nThe attempt returned {failure.report}. What can you check or change to make the first action possible? List those prerequisites. If only the user can supply what is missing, name it and the record you checked."
-  | .followups, _ =>
-    return summary r ++ "\nCompare this record with the assignment, corrections, findings and delivery rules. Which additional or independent outcomes do they require? List each with its criterion. Use an empty list if the record covers them all."
-  | .owner, _ =>
-    return summary r ++ "\nAsk the user for the missing inputs. On receipt, identify the item and the supplied input."
-  | .review, _ =>
-    return summary r ++ "\nCheck these claims against the work record and the governing completion policy."
-  | _, _ => throw "Missing outcome"
-
 def route (history : Json) : Except String Json := do
   let entries ← history.getArr?
   let r ← replay entries.toList
-  let q := r.question
-  let templates := fun (external : Bool) =>
-    (q.accepts.filter (·.external == external)).flatMap (·.templates entries.size r.waiting)
-  return Json.mkObj [
-    ("question", toJson q), ("prompt", toJson (← r.prompt)),
-    ("forms", toJson (templates false)), ("records", toJson (templates true)),
-    ("active", toJson r.active), ("waiting", toJson r.waiting), ("findings", toJson r.findings)]
+  let forms := r.question.form.toList.map fun form =>
+    Json.mkObj [(form.id, template form.schema)]
+  let allowNone := r.question.form.any fun form =>
+    let empty := Json.mkObj (form.fields.map fun field => (field.key, Json.arr #[]))
+    (Contract.check form.schema empty).toOption.isSome
+  return Json.mkObj [("question", toJson r.question), ("prompt", toJson r.prompt),
+                     ("forms", toJson forms), ("allowNone", toJson allowNone)]
+
 end Policy.Socratic

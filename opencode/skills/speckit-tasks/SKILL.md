@@ -203,12 +203,12 @@ The first ready unit in list order binds. Each
 task names its acceptance check and the private `just` recipe that runs it at the unit's
 commit. Each milestone names the same for its push, which happens when its last unit
 lands. The implementing agent cannot change
-these and cannot commit; write them so that a unit lands whole. See `AGENTS.global.md`,
-*Git delivery*.
+these or commit. Write them so that a unit lands whole. See
+[Git delivery](../../../docs/operating-constraints.md#git-delivery).
 
 **CRITICAL**: Tasks MUST be organized by user story to enable independent implementation and testing.
 
-**Acceptance tests come first**: planning writes the acceptance tests of each unit and milestone before implementation, and implementers do not change them (`AGENTS.global.md`, *Git delivery*). Generate further test tasks only if the feature specification or the user requests them.
+**Acceptance tests come first.** Planning writes the acceptance tests of each unit and milestone before implementation. Implementers keep them fixed. Generate further test tasks only if the feature specification or the user requests them.
 
 ### Checklist format for software outside owner-sdd
 

@@ -125,3 +125,9 @@ root = "ClerkMain"
 [[lean_exe]]
 name = "flow-fixture"
 root = "FlowFixture"
+
+[[lean_exe]]
+name = "policy"
+srcDir = ".."
+root = "OperatingPolicy"
+weakLeanArgs = ["-s65536"]

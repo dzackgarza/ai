@@ -135,9 +135,9 @@
   "plugin": [
     "./node_modules/opencode-pty/dist/src/v2",
     "./node_modules/@hueyexe/opencode-ensemble/src",
-    "./node_modules/context-mode/build/adapters/opencode",
+    "./node_modules/context-mode",
     "./node_modules/opencode-runtime-fallback",
-    "cc-safety-net@latest"
+    "file:///home/dzack/gitclones/cc-safety-net"
   ],
   "provider": {
     "anthropic": {
