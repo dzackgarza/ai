@@ -19,6 +19,7 @@ class ProductionSyncTest(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="production-sync-test-")))
         self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        self.env.pop("AI_PRODUCTION_CHECKOUT", None)
         self.env |= {
             "HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}",
             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
@@ -57,6 +58,16 @@ class ProductionSyncTest(unittest.TestCase):
 
     def builds(self):
         return len((self.home / "builds").read_text().splitlines())
+
+    def test_host_local_release_updates_without_touching_the_development_tree(self):
+        local = self.home / "release"
+        self.git(self.home, "clone", "-q", self.origin, local)
+        self.env["AI_PRODUCTION_CHECKOUT"] = str(local)
+        self.publish("current")
+        result = self.sync()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((local / "spec-kit/workflows/formal/.lake/build/bin/flow").read_text(), "current")
+        self.assertFalse(self.flow.exists())
 
     def test_sync_leaves_a_work_branch_alone(self):
         checkout = self.home / "Dropbox/repos/ai"

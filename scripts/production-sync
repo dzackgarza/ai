@@ -66,7 +66,7 @@ sync_structured() {
         mkdir -p "$(dirname "$stamp")" && echo "$tree" > "$stamp"
 }
 
-for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
+for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/repos/openmath-status"; do
     formal="$repo/spec-kit/workflows/formal"
     stamp="$formal/.lake/build/flow.sources"
     if [[ -r $stamp && -r $cache/sources && -x $formal/.lake/build/bin/flow ]]; then
