@@ -189,6 +189,21 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertTrue((orphan / ".git").is_dir())
         self.assertEqual((recent / "tracked").read_text(), "edited two hours ago")
 
+    def test_an_abandoned_clone_inside_a_repository_git_directory_goes(self) -> None:
+        scratch = self.clones / "first/.git/ai-review-ci"
+        evidence = scratch / "test-focus/run-1/output.log"
+        evidence.parent.mkdir(parents=True)
+        evidence.write_text("retained test output")
+        old = self.clone(str(scratch / "old-package"))
+        recent = self.clone(str(scratch / "recent-package"))
+        for tree, age in ((old, 4 * 86400), (scratch / "test-focus", 4 * 86400), (recent, 7200)):
+            for path in (*tree.rglob("*"), tree):
+                os.utime(path, (time.time() - age, time.time() - age), follow_symlinks=False)
+        self.run_script()
+        self.assertFalse(old.exists())
+        self.assertTrue((recent / ".git").is_dir())
+        self.assertEqual(evidence.read_text(), "retained test output")
+
 
 if __name__ == "__main__":
     unittest.main()
