@@ -458,6 +458,7 @@ For a removal, delete the material completely. Keep explanations in Git history 
 
 - **Formatter output is canonical:** re-stage and commit hook rewrites; never amend away, restore, or tune formatter config.
 - A Git operation that can discard work or rewrite history requires my literal request. When an uncommitted edit blocks an update, commit that edit as it is, then merge the remote `main` without waiting for confirmation. Do this at once in every checkout that holds such work, and push the result. Use `--no-verify` for that commit, merge and push. Until the work is on the remote it can be lost and it blocks every other session, and the hooks only delay it.
+- **No checkout keeps uncommitted work, and no work in a repository is "unrelated" to your task.** Git serves the agents, not me: you save your work in it, write your history in it and make your rollback points in it. Uncommitted work that you did not make is work that another agent dropped. A crash destroys everything that is not committed and pushed. When you find a checkout in that state, you own it: commit and push the work on `main`, give it to a subagent, or ask the coordinator to provide agents. Never leave it and work around it. A copy made by hand, a "temporary" branch and a stash are not saves. The coordinator's `AGENTS.md` gives the three cases that permit a branch or a stash and the conditions under which the coordinator skips verification for a save.
 - **No upstream PRs.** A change that a third-party dependency or vendored library needs goes into a `dzackgarza` fork of it, or is absorbed into my repository. Pick the one that fits; this is not a question for me. Never open a pull request against an upstream or third-party repository, and never offer one as an option in a plan, an escalation or a decision put to me.
 - Edit JSON/YAML with `jq`, `yq`, or a script, never by hand.
 - **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
@@ -625,7 +626,7 @@ State exactly what each check establishes. Distinguish the properties proved abo
 
 ## Git delivery
 
-Use `dzackgarza@gmail.com` for agent commits. Keep history append-only, including forward reverts. Check each commit against `CONTRIBUTING.md`, supply missing policy IDs and cite non-obvious ones. Preserve work you cannot attribute to this session.
+Use `dzackgarza@gmail.com` for agent commits. Keep history append-only, including forward reverts. Check each commit against `CONTRIBUTING.md`, supply missing policy IDs and cite non-obvious ones. Preserve work you cannot attribute to this session: commit and push it, as [File and history constraints](#file-and-history-constraints) requires.
 
 Use `SPECKIT_TRIVIAL=1` for direct commits and authorized direct pushes. Leave workflow checkpoints to the active run.
 
