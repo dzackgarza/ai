@@ -44,6 +44,7 @@ def workflow : Workflow := {
         first := "accepted",
         alternatives := ["repair"],
         conduct := {
+          judges := some { of := ["plan-decomposition"] },
           outcomes := [.relayed "accepted", .setback "repair"],
           writes := ["review-N.md"],
           uses := ["decomposition.md"],

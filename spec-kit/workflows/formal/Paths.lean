@@ -166,21 +166,34 @@ def settle (again : View → Bool) (body : List View → Option (List View)) :
     let new ← body (known.filter again)
     if new.all known.contains then some known else settle again body n (join known new)
 
-def after (watched : List Fact) : Code → List View → Option (List View)
+/-- The values that a program prints under a key, where its text admits no other. -/
+abbrev Range := List (String × List String)
+
+/-- What the step printed is in the range. -/
+def Range.admits (range : Range) (step : String) (output : Env) : Prop :=
+  ∀ r ∈ range, r.1.startsWith ("steps." ++ step ++ ".output.") = true → output r.1 ∈ r.2
+
+/-- One of the values is not excluded by the watched facts. -/
+def Range.possible (range : Range) (step : String) (watched : List Fact) (seen : View) : Bool :=
+  range.all fun r => !r.1.startsWith ("steps." ++ step ++ ".output.")
+    || r.2.any fun value => ((place watched (.is r.1 value)).bind (seen[·]?)).getD true
+
+def after (watched : List Fact) (range : Range := []) : Code → List View → Option (List View)
   | .skip, known => some known
-  | .seq a b, known => (after watched a known).bind (after watched b)
+  | .seq a b, known => (after watched range a known).bind (after watched range b)
   | .gate k x xs, known =>
     some (spread (fun v => (x :: xs).flatMap fun value =>
       follow (chosen k value) (some k) watched v) known)
-  | .shell k _, known => some (spread (fun v => follow (refreshed k) (some k) watched v) known)
+  | .shell k _, known =>
+    some (spread (fun v => (follow (refreshed k) (some k) watched v).filter (range.possible k watched)) known)
   | .halt k, _ => if k = "" then none else some []
   | .branch k g a b, known => do
     let side := fun (value : Bool) => spread (fun v => follow (branched k value) none watched v)
       (known.filter fun v => (test watched g).judge v != some !value)
-    return join (← after watched a (side true)) (← after watched b (side false))
+    return join (← after watched range a (side true)) (← after watched range b (side false))
   | .loop _ g _ a, known =>
-    (after watched a known).bind
-      (settle (fun v => (test watched g).judge v != some false) (after watched a) 1000)
+    (after watched range a known).bind
+      (settle (fun v => (test watched g).judge v != some false) (after watched range a) 1000)
 
 /-- Every comparison that a guard of the program makes. -/
 def tested : Code → List Fact
@@ -200,6 +213,7 @@ structure Promise where
   says : String
   about : List String
   claim : Claim
+  range : Range := []
   deriving Repr
 
 def Promise.watched (p : Promise) (program : Code) : List Fact :=
@@ -209,7 +223,7 @@ def Promise.watched (p : Promise) (program : Code) : List Fact :=
 
 def Promise.ends (p : Promise) (program : Code) : Option (List View) :=
   let watched := (p.watched program).eraseDups
-  after watched program (follow begun none watched (view watched (fun _ => "") []))
+  after watched p.range program (follow begun none watched (view watched (fun _ => "") []))
 
 /-- The analysis accepts the promise: no way through the program ends without it. -/
 def Promise.kept (p : Promise) (program : Code) : Bool :=
@@ -391,15 +405,16 @@ def event : Effect → Option String
   | _ => none
 
 /-- The rest of a run that ends without a halt, with the log at its end. -/
-inductive Ends : State → List String → Env → List String → Prop where
-  | done (good : env "$failed" = "") : Ends ⟨[], env⟩ log env log
+inductive Ends (range : Range := []) : State → List String → Env → List String → Prop where
+  | done (good : env "$failed" = "") : Ends range ⟨[], env⟩ log env log
   | step {f : Frame} {r : Rule} {rest : List Frame} {env output : Env}
       (mem : r ∈ f.rules) (allowed : r.1.enabled env = true)
-      (more : Ends (successor r rest env output) (extend (event r.1) log) out final) :
-      Ends ⟨f :: rest, env⟩ log out final
+      (stated : ∀ k, r.1 = .success k → range.admits k output)
+      (more : Ends range (successor r rest env output) (extend (event r.1) log) out final) :
+      Ends range ⟨f :: rest, env⟩ log out final
 
-def Leaves (watched : List Fact) (known : List View) (rest : List Frame) (out : Env) (final : List String) :
-    Prop := ∃ env log, view watched env log ∈ known ∧ Ends ⟨rest, env⟩ log out final
+def Leaves (range : Range) (watched : List Fact) (known : List View) (rest : List Frame) (out : Env) (final : List String) :
+    Prop := ∃ env log, view watched env log ∈ known ∧ Ends range ⟨rest, env⟩ log out final
 
 theorem set_follows (k v : String) (env : Env) :
     Follows (chosen k v) env fun key => if key == "steps." ++ k ++ ".output.choice" then v else env key := by
@@ -442,21 +457,36 @@ theorem view_kept {watched : List Fact} {known : List View} {env : Env} {log : L
   have := judge_view found
   simp [value] at this
 
-theorem left {watched : List Fact} {c : Code} {known ends : List View} (ok : after watched c known = some ends)
+theorem possible_print {range : Range} {k : String} {watched : List Fact} {env output : Env} {log : List String}
+    (stated : range.admits k output) :
+    range.possible k watched (view watched
+      (fun key => if key.startsWith ("steps." ++ k ++ ".output.") then output key else env key) log) = true := by
+  simp only [Range.possible, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', List.any_eq_true]
+  intro r mem
+  cases printed : r.1.startsWith ("steps." ++ k ++ ".output.") with
+  | false => exact .inl rfl
+  | true =>
+    refine .inr ⟨_, stated r mem printed, ?_⟩
+    cases found : place watched (.is r.1 (output r.1)) with
+    | none => rfl
+    | some n => simp only [Option.bind_some, place_view found, Option.getD_some, Fact.holds, printed, ite_true, beq_self_eq_true]
+
+theorem left {range : Range} {watched : List Fact} {c : Code} {known ends : List View}
+    (ok : after watched range c known = some ends)
     {env out : Env} {log final : List String} {rest : List Frame} (mem : view watched env log ∈ known)
-    (run : Ends ⟨.run c :: rest, env⟩ log out final) : Leaves watched ends rest out final := by
+    (run : Ends range ⟨.run c :: rest, env⟩ log out final) : Leaves range watched ends rest out final := by
   induction c generalizing known ends env log rest with
   | skip =>
     cases ok
     cases run with
-    | step rule _ more =>
+    | step rule _ _ more =>
       simp only [Frame.rules, List.mem_singleton] at rule
       subst rule
       exact ⟨env, log, mem, more⟩
   | seq a b ia ib =>
     obtain ⟨mid, first, second⟩ := Option.bind_eq_some_iff.mp ok
     cases run with
-    | step rule _ more =>
+    | step rule _ _ more =>
       simp only [Frame.rules, List.mem_singleton] at rule
       subst rule
       obtain ⟨env₁, log₁, mem₁, run₁⟩ := ia first mem more
@@ -464,7 +494,7 @@ theorem left {watched : List Fact} {c : Code} {known ends : List View} (ok : aft
   | gate k x xs =>
     cases ok
     cases run with
-    | step rule _ more =>
+    | step rule _ _ more =>
       simp only [Frame.rules, List.mem_map] at rule
       obtain ⟨v, choice, rfl⟩ := rule
       refine ⟨_, _, mem_spread mem (List.mem_flatMap.mpr ⟨v, choice, ?_⟩), more⟩
@@ -475,7 +505,7 @@ theorem left {watched : List Fact} {c : Code} {known ends : List View} (ok : aft
     · cases ok
     · rename_i named
       cases run with
-      | step rule _ more =>
+      | step rule _ _ more =>
         simp only [Frame.rules, List.mem_singleton] at rule
         subst rule
         cases more with
@@ -483,17 +513,18 @@ theorem left {watched : List Fact} {c : Code} {known ends : List View} (ok : aft
   | shell k strict =>
     cases ok
     cases run with
-    | step rule allowed more =>
+    | step rule allowed stated more =>
       rename_i output
       simp only [Frame.rules, List.mem_singleton] at rule
       subst rule
-      exact ⟨_, _, mem_spread mem (mem_follow (print_follows k env output) watched), more⟩
+      exact ⟨_, _, mem_spread mem (List.mem_filter.mpr ⟨mem_follow (print_follows k env output) watched,
+        possible_print (log := extend (some k) log) (stated k rfl)⟩), more⟩
   | branch k g a b ia ib =>
     simp only [after, Option.bind_eq_bind, Option.bind_eq_some_iff] at ok
     obtain ⟨yes, first, no, second, ok⟩ := ok
     cases ok
     cases run with
-    | step rule allowed more =>
+    | step rule allowed _ more =>
       simp only [Frame.rules, List.mem_cons, List.not_mem_nil, or_false] at rule
       rcases rule with rfl | rfl
       · obtain ⟨env₁, log₁, mem₁, run₁⟩ := ia first
@@ -508,20 +539,20 @@ theorem left {watched : List Fact} {c : Code} {known ends : List View} (ok : aft
     obtain ⟨first, once, ok⟩ := Option.bind_eq_some_iff.mp ok
     obtain ⟨from_first, new, again, closed⟩ := settle_sound ok
     have tests : ∀ (n : Nat) (env : Env) (log : List String), view watched env log ∈ ends →
-        Ends ⟨.test k g n a :: rest, env⟩ log out final → Leaves watched ends rest out final := by
+        Ends range ⟨.test k g n a :: rest, env⟩ log out final → Leaves range watched ends rest out final := by
       intro n
       induction n with
       | zero =>
         intro env log mem run
         cases run with
-        | step rule _ more =>
+        | step rule _ _ more =>
           simp only [Frame.rules, List.mem_singleton] at rule
           subst rule
           exact ⟨env, log, mem, more⟩
       | succ n ih =>
         intro env log mem run
         cases run with
-        | step rule allowed more =>
+        | step rule allowed _ more =>
           simp only [Frame.rules, List.mem_cons, List.not_mem_nil, or_false] at rule
           rcases rule with rfl | rfl
           · obtain ⟨env₁, log₁, mem₁, run₁⟩ := ia again
@@ -529,7 +560,7 @@ theorem left {watched : List Fact} {c : Code} {known ends : List View} (ok : aft
             exact ih env₁ log₁ (closed _ mem₁) run₁
           · exact ⟨env, log, mem, more⟩
     cases run with
-    | step rule _ more =>
+    | step rule _ _ more =>
       simp only [Frame.rules, List.mem_singleton] at rule
       subst rule
       obtain ⟨env₁, log₁, mem₁, run₁⟩ := ia once mem more
@@ -541,9 +572,14 @@ def steps (receipts : List Receipt) : List String :=
     | .move (.choose k _) _ | .move (.success k) _ => some k
     | _ => none).reverse
 
-theorem ends_of_replay {receipts : List Receipt} {s : Run} {out : Env} (log : List String)
+/-- Every program printed a value in the range. -/
+def Range.admitsAll (range : Range) (receipts : List Receipt) : Prop :=
+  ∀ k output, .move (.success k) output ∈ receipts → range.admits k output
+
+theorem ends_of_replay {range : Range} {receipts : List Receipt} {s : Run} {out : Env} (log : List String)
+    (stated : range.admitsAll receipts)
     (ran : replay s receipts = some (.active ⟨[], out⟩)) (good : out "$failed" = "") :
-    Ends s.current log out (steps receipts ++ log) := by
+    Ends range s.current log out (steps receipts ++ log) := by
   induction receipts generalizing s log with
   | nil =>
     cases ran
@@ -552,7 +588,7 @@ theorem ends_of_replay {receipts : List Receipt} {s : Run} {out : Env} (log : Li
     cases taken : consume s r with
     | none => simp [replay, taken] at ran
     | some t =>
-      have rest := fun log => ih (s := t) log (by simpa [replay, taken] using ran)
+      have rest := fun log => ih (s := t) log (fun k output mem => stated k output (List.mem_cons_of_mem _ mem)) (by simpa [replay, taken] using ran)
       cases r with
       | move o result =>
         cases s with
@@ -565,7 +601,11 @@ theorem ends_of_replay {receipts : List Receipt} {s : Run} {out : Env} (log : Li
             obtain ⟨rule, picked, rfl⟩ := Option.map_eq_some_iff.mp found
             have allowed := (Bool.and_eq_true_iff.mp (List.find?_some (p := accepts env o) picked)).1
             have same : expected rule.1 = o := picked_tag picked
-            refine .step (output := result) (List.mem_of_find?_eq_some picked) allowed ?_
+            refine .step (output := result) (List.mem_of_find?_eq_some picked) allowed ?_ ?_
+            · intro k printed
+              refine stated k result ?_
+              rw [printed] at same
+              simp [← same, expected]
             have further := rest (extend (event rule.1) log)
             have logged : steps (.move o result :: rs) ++ log
                 = steps rs ++ extend (event rule.1) log := by
@@ -601,9 +641,10 @@ theorem ends_of_replay {receipts : List Receipt} {s : Run} {out : Env} (log : Li
           · simp [consume] at taken
 
 /-- A promise that the analysis accepts holds at the end of every run that ends without a halt: for all
-answers at the gates, all output of the programs and all inputs. -/
+answers at the gates, all inputs and all output of the programs in the stated range. -/
 theorem kept_concludes {program : Code} {p : Promise} (accepted : p.kept program = true) {env out : Env}
     {receipts : List Receipt} (fresh : ∀ key, key.startsWith "inputs." = false → env key = "")
+    (stated : p.range.admitsAll receipts)
     (ran : replay (start program env) receipts = some (.active ⟨[], out⟩)) (good : out "$failed" = "") :
     p.claim.holds (·.holds out (steps receipts)) = true := by
   have ⟨ends, found, accepted⟩ : ∃ ends, p.ends program = some ends ∧ ends.all (fun v =>
@@ -617,7 +658,7 @@ theorem kept_concludes {program : Code} {p : Promise} (accepted : p.kept program
       intro key
       cases input : key.startsWith "inputs." <;> simp [begun, input]
       exact fresh key input) (p.watched program).eraseDups
-  obtain ⟨env₁, log₁, mem, run⟩ := left found first (ends_of_replay [] ran good)
+  obtain ⟨env₁, log₁, mem, run⟩ := left found first (ends_of_replay [] stated ran good)
   cases run with
   | done =>
     have all := List.all_eq_true.mp accepted _ mem
@@ -643,10 +684,11 @@ theorem kept_concludes {program : Code} {p : Promise} (accepted : p.kept program
 /-- A claim that the generator accepted holds at the end of each run that ends without a halt. -/
 theorem conclusion {program : Code} {p : Promise} (accepted : p.held program = true) {env out : Env}
     {receipts : List Receipt} (fresh : ∀ key, key.startsWith "inputs." = false → env key = "")
+    (stated : p.range.admitsAll receipts)
     (ran : replay (start program env) receipts = some (.active ⟨[], out⟩)) (good : out "$failed" = "") :
     p.claim.holds (·.holds out (steps receipts)) = true := by
   rcases Bool.or_eq_true _ _ ▸ accepted with short | long
-  · exact kept_concludes short fresh ran good
-  · exact kept_concludes long fresh ran good
+  · exact kept_concludes short fresh stated ran good
+  · exact kept_concludes long fresh stated ran good
 
 end OpenMath.Paths

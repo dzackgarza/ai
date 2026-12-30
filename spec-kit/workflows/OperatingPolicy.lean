@@ -2023,7 +2023,7 @@ def taskHints (t : Task) : List String :=
   let failure := "Reproduce the behavior. At codeDefect, supply guide.failure with evidence and diagnosisOnly."
   let prose := "Apply WRITE001 in spec-kit/workflows/README.md#writing-workflow and docs/operating-constraints.md#writing-and-rendering."
   match t.work, t.operation, t.bucket with
-  | .workflow, _, _ => ["Check meaning and diff at the workflow source. Use formalize for decisions and docs/workflow-authoring-tool.md for workflow changes."]
+  | .workflow, _, _ => ["Check meaning and diff at the workflow source. Use formalize for decisions and Authoring workflows in spec-kit/workflows/README.md for workflow changes."]
   | .check, _, _ => ["Run the focused case for the affected check. Route check before running it."]
   | _, _, .verifyDisputedClaim => ["Test the disputed premise against the evidence. Explain a conclusion that holds or correct the affected work. Route inquiry before reply."]
   | _, .explain, _ => [inquiry]

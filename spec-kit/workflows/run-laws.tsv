@@ -1,0 +1,176 @@
+law	workflow	gate	work	state	run
+L1	decompose	review-decomposition		broken	plan-decomposition: planning_flaw; review-decomposition: accepted
+L1	drive-agent	review		broken	ground: grounded; brief: briefed; launch: launched; await: session_ended; review: reviewed; settle: settled
+L1	mathematical-monograph	independent-review		kept	
+L1	owner-sdd	review-product-design		kept	
+L1	owner-sdd	review-specification		kept	
+L1	owner-sdd	review-plan		kept	
+L1	owner-sdd	analyze		broken	intake: analyze; authorization: plan_only; product-ideation: framed; interaction-design: proposed; review-product-design: not_converged; revise-spec: retained; review-specification: aligned; analyze: consistent
+L1	owner-sdd	audit-contribution		kept	
+L1	research-plan	await-statement-review		kept	
+L1	research-plan	await-design-review		kept	
+L1	research-plan	await-spec-review		kept	
+L1	research-plan	await-plan-review		kept	
+L1	research-task	await-mathematical-delivery-review		kept	
+L1	research-task	await-result-review		kept	
+L1	research-task	await-delivery-review		kept	
+L1	source-transfer	independent-review		kept	
+L1	systemic-investigation	await-causal-review		kept	
+L1	systemic-investigation	diagnosis-delivery		broken	intake: recorded; isolate-root-cause: diagnosis-only; diagnosis-delivery: delivered
+L1	workflow-design	evaluate		broken	frame: framed; observe: recorded; diagnose: compared; plan: reuse; bind: bound; evaluate: complete
+L1	writing	independent-review		kept	
+L10	decompose	review-decomposition	plan-decomposition	kept	
+L10	drive-agent	review, settle	launch	kept	
+L10	drive-agent	review, settle	await	kept	
+L10	mathematical-monograph	independent-review	develop-subject	kept	
+L10	owner-sdd	review-product-design	product-ideation	kept	
+L10	owner-sdd	review-product-design	interaction-design	kept	
+L10	owner-sdd	review-specification, analyze	specify	kept	
+L10	owner-sdd	review-specification, analyze	revise-spec	kept	
+L10	owner-sdd	review-specification	plan-repair	kept	
+L10	owner-sdd	review-plan, analyze	plan	kept	
+L10	owner-sdd	analyze	checklist	kept	
+L10	owner-sdd	analyze	tasks	kept	
+L10	owner-sdd	analyze	repair-artifacts	kept	
+L10	owner-sdd	audit-contribution	execute	kept	
+L10	research-plan	await-statement-review	formalize-statement	kept	
+L10	research-plan	await-design-review	design	broken	intake: grounded; design: retained; specify: retained; prepare-tasks: submitted; await-plan-review: received; review-plan prints data.verdict = accepted; publish-plan: submitted; verify-plan-publication prints data.verified = true, data.repair_result = another value
+L10	research-plan	await-spec-review	specify	broken	intake: grounded; design: retained; specify: retained; prepare-tasks: submitted; await-plan-review: received; review-plan prints data.verdict = accepted; publish-plan: submitted; verify-plan-publication prints data.verified = true, data.repair_result = another value
+L10	research-plan	await-plan-review	prepare-tasks	kept	
+L10	research-task	await-mathematical-delivery-review	deliver-mathematical-obligations	kept	
+L10	research-task	await-result-review	execute-task	kept	
+L10	research-task	await-delivery-review	deliver-task	broken	read-task prints data.ready = true; execute-task: submitted; check-task-authority prints data.ready = true; await-result-review: received; review-result prints data.verdict = accepted, data.publication.kind = another value; deliver-task: submitted; verify-publication prints data.verified = true, data.repair_result = another value, data.plan_defect = another value; complete-task: submitted; verify-git-task-completion prints data.verified = true
+L10	source-transfer	independent-review	transfer	kept	
+L10	systemic-investigation	await-causal-review, diagnosis-delivery	isolate-root-cause	broken	intake: recorded; isolate-root-cause: mechanical; evaluate-predicate prints data.kind = another value; commission-owner: sealed; verify-enforcement: verified
+L10	workflow-design	evaluate	implement	kept	
+L10	writing	independent-review	write	kept	
+L11	decompose	review-decomposition	plan-decomposition	kept	
+L11	drive-agent	review	launch	kept	
+L11	drive-agent	review	await	kept	
+L11	drive-agent	settle	launch	kept	
+L11	drive-agent	settle	await	kept	
+L11	mathematical-monograph	independent-review	develop-subject	kept	
+L11	owner-sdd	review-product-design	product-ideation	kept	
+L11	owner-sdd	review-product-design	interaction-design	kept	
+L11	owner-sdd	review-specification	specify	kept	
+L11	owner-sdd	review-specification	revise-spec	kept	
+L11	owner-sdd	review-specification	plan-repair	kept	
+L11	owner-sdd	review-plan	plan	kept	
+L11	owner-sdd	analyze	specify	kept	
+L11	owner-sdd	analyze	revise-spec	kept	
+L11	owner-sdd	analyze	plan	kept	
+L11	owner-sdd	analyze	checklist	kept	
+L11	owner-sdd	analyze	tasks	kept	
+L11	owner-sdd	analyze	repair-artifacts	broken	intake: analyze; authorization: plan_only; product-ideation: framed; interaction-design: proposed; review-product-design: accepted; revise-spec: retained; review-specification: aligned; analyze: repair; repair-artifacts: repaired; analyze: repair; repair-artifacts: repaired; analyze: repair; repair-artifacts: repaired; analysis-not-converged: continue
+L11	owner-sdd	audit-contribution	execute	kept	
+L11	research-plan	await-statement-review	formalize-statement	kept	
+L11	research-plan	await-design-review	design	broken	intake: grounded; design: submitted; await-design-review: received; review-design prints data.verdict = accepted; specify: retained; await-spec-review: received; review-spec prints data.verdict = accepted; prepare-tasks: submitted; await-plan-review: received; review-plan prints data.verdict = repair; design: retained; specify: retained; prepare-tasks: submitted; await-plan-review: received; review-plan prints data.verdict = accepted; publish-plan: submitted; verify-plan-publication prints data.verified = true, data.repair_result = another value
+L11	research-plan	await-spec-review	specify	broken	intake: grounded; design: retained; specify: submitted; await-spec-review: received; review-spec prints data.verdict = accepted; prepare-tasks: submitted; await-plan-review: received; review-plan prints data.verdict = repair; design: retained; specify: retained; prepare-tasks: submitted; await-plan-review: received; review-plan prints data.verdict = accepted; publish-plan: submitted; verify-plan-publication prints data.verified = true, data.repair_result = another value
+L11	research-plan	await-plan-review	prepare-tasks	kept	
+L11	research-task	await-mathematical-delivery-review	deliver-mathematical-obligations	kept	
+L11	research-task	await-result-review	execute-task	kept	
+L11	research-task	await-delivery-review	deliver-task	broken	read-task prints data.ready = true; execute-task: submitted; check-task-authority prints data.ready = true; await-result-review: received; review-result prints data.verdict = accepted, data.publication.kind = independent; deliver-task: submitted; verify-publication prints data.verified = true, data.repair_result = true, data.plan_defect = another value; await-delivery-review: received; review-delivery prints data.verdict = repair; read-task prints data.ready = true; execute-task: submitted; check-task-authority prints data.ready = true; await-result-review: received; review-result prints data.verdict = accepted, data.publication.kind = another value; deliver-task: submitted; verify-publication prints data.verified = true, data.repair_result = another value, data.plan_defect = another value; complete-task: submitted; verify-git-task-completion prints data.verified = true
+L11	source-transfer	independent-review	transfer	kept	
+L11	systemic-investigation	await-causal-review	isolate-root-cause	broken	intake: recorded; isolate-root-cause: predicate-unsettled; evaluate-predicate prints data.kind = predicate-unsettled; await-causal-review: reviewed; assess-causal prints data.kind = adverse-independent-assessment; isolate-root-cause: diagnosis-only; evaluate-predicate prints data.kind = another value; diagnosis-delivery: delivered
+L11	systemic-investigation	diagnosis-delivery	isolate-root-cause	kept	
+L11	workflow-design	evaluate	implement	kept	
+L11	writing	independent-review	write	kept	
+L12	decompose	review-decomposition	plan-decomposition	kept	
+L12	drive-agent	review	launch, await	kept	
+L12	drive-agent	settle	launch, await	broken	ground: grounded; brief: briefed; launch: launched; await: session_ended; review: reviewed; settle: settled
+L12	mathematical-monograph	independent-review	develop-subject	kept	
+L12	owner-sdd	review-product-design	product-ideation, interaction-design	broken	intake: analyze; authorization: plan_only; product-ideation: framed; interaction-design: proposed; review-product-design: not_converged; revise-spec: retained; review-specification: not_converged; analyze: consistent
+L12	owner-sdd	review-specification	specify, revise-spec, plan-repair	broken	intake: analyze; authorization: plan_only; product-ideation: framed; interaction-design: proposed; review-product-design: not_converged; revise-spec: retained; review-specification: not_converged; analyze: consistent
+L12	owner-sdd	review-plan	plan	kept	
+L12	owner-sdd	analyze	specify, revise-spec, plan, checklist, tasks, repair-artifacts	kept	
+L12	owner-sdd	audit-contribution	execute	kept	
+L12	research-plan	await-statement-review	formalize-statement	kept	
+L12	research-plan	await-design-review	design	kept	
+L12	research-plan	await-spec-review	specify	kept	
+L12	research-plan	await-plan-review	prepare-tasks	kept	
+L12	research-task	await-mathematical-delivery-review	deliver-mathematical-obligations	kept	
+L12	research-task	await-result-review	execute-task	kept	
+L12	research-task	await-delivery-review	deliver-task	kept	
+L12	source-transfer	independent-review	transfer	kept	
+L12	systemic-investigation	await-causal-review	isolate-root-cause	kept	
+L12	systemic-investigation	diagnosis-delivery	isolate-root-cause	kept	
+L12	workflow-design	evaluate	implement	kept	
+L12	writing	independent-review	write	kept	
+L16	coordinate-workstream	prepare-workflow		kept	
+L16	coordinate-workstream	act		kept	
+L16	coordinate-workstream	recover-capacity		kept	
+L16	coordinate-workstream	verify		kept	
+L16	decompose	plan-decomposition		broken	plan-decomposition: planning_flaw; review-decomposition: accepted
+L16	decompose	write-tasks		kept	
+L16	disk-repair	attribute		kept	
+L16	disk-repair	correct		kept	
+L16	drive-agent	ground		kept	
+L16	drive-agent	brief		kept	
+L16	drive-agent	launch		kept	
+L16	drive-agent	await		kept	
+L16	hourly-github-implementation	recover		kept	
+L16	hourly-github-implementation	select		kept	
+L16	hourly-github-implementation	prepare		kept	
+L16	hourly-github-implementation	execute		kept	
+L16	hourly-github-implementation	retain		broken	recover: ready; select: selected; bind prints data.ready = true; prepare: blocked; retain: deferred; select: selected; bind prints data.ready = true; prepare: prepared; execute: submitted; verify-publication prints data.verified = true; cleanup: cleaned
+L16	hourly-github-implementation	cleanup		kept	
+L16	mathematical-monograph	read-skills		kept	
+L16	mathematical-monograph	develop-subject		kept	
+L16	mathematical-monograph	check-monograph		kept	
+L16	mathematical-monograph	deliver		kept	
+L16	owner-sdd	reproduce		kept	
+L16	owner-sdd	product-ideation		kept	
+L16	owner-sdd	interaction-design		kept	
+L16	owner-sdd	specify		kept	
+L16	owner-sdd	revise-spec		kept	
+L16	owner-sdd	plan-repair		kept	
+L16	owner-sdd	plan		kept	
+L16	owner-sdd	checklist		kept	
+L16	owner-sdd	tasks		kept	
+L16	owner-sdd	repair-artifacts		kept	
+L16	owner-sdd	analysis-not-converged		kept	
+L16	owner-sdd	frame-research		kept	
+L16	owner-sdd	execute		kept	
+L16	owner-sdd	await-decomposition		kept	
+L16	owner-sdd	converge		kept	
+L16	owner-sdd	deliver		kept	
+L16	research-plan	formalize-statement		kept	
+L16	research-plan	publish-statement		kept	
+L16	research-plan	intake		kept	
+L16	research-plan	design		kept	
+L16	research-plan	specify		kept	
+L16	research-plan	prepare-tasks		kept	
+L16	research-plan	publish-plan		kept	
+L16	research-task	scout		kept	
+L16	research-task	falsify		broken	inputs.domain = mathematical-research; scout: scouted; falsify: counterexample; solve-mathematical-task: refuted; check-lean-result prints data.accepted = true; publish-mathematical-proof: submitted; complete-mathematical-task: submitted
+L16	research-task	solve-mathematical-task		kept	
+L16	research-task	diagnose-attempt		broken	inputs.domain = research-contract; scout: scouted; falsify: no_counterexample; solve-mathematical-task: decompose; count-attempt prints data.remaining = 1; check-reduction prints data.checked = another value; diagnose-attempt: tooling_defect; solve-mathematical-task: refuted; count-attempt prints data.remaining = 1; check-lean-result prints data.accepted = true; publish-mathematical-proof: submitted; complete-mathematical-task: submitted
+L16	research-task	publish-mathematical-proof		kept	
+L16	research-task	deliver-mathematical-obligations		kept	
+L16	research-task	complete-mathematical-task		kept	
+L16	research-task	preserve-unsettled-research		kept	
+L16	research-task	execute-task		kept	
+L16	research-task	deliver-task		kept	
+L16	research-task	complete-task		kept	
+L16	research-task	await-plan		kept	
+L16	source-transfer	read-skills		kept	
+L16	source-transfer	read-source		kept	
+L16	source-transfer	transfer		kept	
+L16	source-transfer	compare-source		kept	
+L16	source-transfer	deliver		kept	
+L16	statement-construction	construct		kept	
+L16	systemic-investigation	intake		kept	
+L16	systemic-investigation	isolate-root-cause		kept	
+L16	systemic-investigation	commission-owner		kept	
+L16	systemic-investigation	verify-enforcement		broken	intake: recorded; isolate-root-cause: mechanical; evaluate-predicate prints data.kind = another value; commission-owner: sealed; verify-enforcement: counterevidence; isolate-root-cause: diagnosis-only; evaluate-predicate prints data.kind = another value; diagnosis-delivery: delivered
+L16	workflow-design	frame		kept	
+L16	workflow-design	observe		kept	
+L16	workflow-design	diagnose		kept	
+L16	workflow-design	plan		kept	
+L16	workflow-design	implement		broken	frame: framed; observe: recorded; diagnose: compared; plan: change; implement: replan; observe: recorded; diagnose: compared; plan: reuse; bind: bound; evaluate: complete
+L16	workflow-design	bind		kept	
+L16	writing	read-skills		kept	
+L16	writing	read-source		kept	
+L16	writing	write		kept	
+L16	writing	compare		kept	
+L16	writing	deliver		kept	

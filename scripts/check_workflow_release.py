@@ -51,7 +51,7 @@ def main() -> int:
     if not stale:
         return 0
     print(f"{MANIFEST} records other content for {', '.join(stale)}.", file=sys.stderr)
-    outputs = (names - sources) | {MANIFEST, WORKFLOWS + "breaches.tsv"} | manifest.get("sections", {}).keys()
+    outputs = (names - sources) | {MANIFEST, WORKFLOWS + "breaches.tsv", WORKFLOWS + "run-laws.tsv"} | manifest.get("sections", {}).keys()
     if (sys.argv[1:] == ["--prepare"] and set(stale) <= sources and not changed & outputs
             and not git("diff", "--name-only") and not git("ls-files", "--others", "--exclude-standard")):
         if subprocess.run(["just", "generate-workflows"]).returncode:

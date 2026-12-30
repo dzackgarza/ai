@@ -70,6 +70,7 @@ def workflow : Workflow := {
         verdict := "review_result",
         first := "reviewed",
         conduct := {
+          judges := some { of := ["launch", "await"] },
           outcomes := [.relayed "reviewed"],
           writes := ["supervise.md"],
           review := some {},
@@ -88,6 +89,7 @@ def workflow : Workflow := {
       verdict := "settle_result",
       first := "settled",
       conduct := {
+        judges := some { of := ["launch", "await"] },
         outcomes := [.relayed "settled" .report],
         writes := ["settle.md"],
         review := some {},

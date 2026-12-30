@@ -416,13 +416,54 @@ That stays the matter of the review.
 
 Three laws have no rows. This does not mean that they are kept. L7 concerns the store of the record,
 L14 the recheck of accepted work and the judge of a definition, and L16 what a report leaves out
-until there are forms that ask for it. None of them can be read off one gate. Two evasions are left to
+until there are forms that ask for it. None of them can be read off one gate. The part of L16 that
+whole runs show is in the next section. Two evasions are left to
 the reviewer as well: a gate or a result under a new name, declared to state nothing, has an
 `unjudged` row in place of its breach, and a brief can describe a file without naming it.
 
 [Forms.lean](../spec-kit/workflows/formal/Forms.lean) holds the forms. It also shows that a workflow can
 keep every law at once. The build refuses a gate that rests on a form until a program takes that form
 (`Form.taken`). The clerk takes the forms for the review of a contribution, a product design, a specification, a plan and a research candidate.
+
+### The laws over whole runs, computed
+
+A run can break a law although each of its gates is in order: the work is reviewed, a later step changes
+it, and the run completes on the old review. [RunLaws.lean](../spec-kit/workflows/formal/RunLaws.lean)
+therefore asks five laws of the completed runs of every workflow, and
+[run-laws.tsv](../spec-kit/workflows/run-laws.tsv) lists the answers. No one writes a question or a proof
+for one workflow. The questions follow from what the gates declare, so a workflow that is written tomorrow
+is asked the same ones.
+
+| Law | What it asks of every completed run |
+| --- | --- |
+| L1 | At the end no work stands accepted on the word of a party that gains from it. |
+| L10 | Work that was done was judged by one of the gates that judge it. |
+| L11 | No step that makes the work took place after the last verdict on it. |
+| L12 | When the last verdict was not followed by a change of the work, that verdict accepts. |
+| L16 | The last answer of a step does not say that its work is not done. |
+
+- `kept`: true of every run that completes, whatever the agents answer and the programs print. The theorem
+  `kept_right` says so of the model of the engine.
+- `broken`: the row shows a run that completes and breaks the law, answer by answer. By `broken_right` that
+  run exists in the model. It is one example, and there can be others.
+- `unstated`: the gate accepts or reviews something and does not declare what, so L10, L11 and L12 could
+  not be asked.
+- `undecided`: the search found neither. Then nothing is known.
+
+For each law one theorem says that the decided claim is the sentence of this table (`own_word_right`,
+`unproved_right`, `changed_right`, `overridden_right`, `unsaid_right`). The list refuses nothing and is not
+compared with an earlier one, because a broken row is a question to the author of the workflow and not
+always a defect. L16 is the plainest case: a later step often answers the bad news, and only a reader sees
+that. Read the shown run before you change anything.
+
+Three limits remain. A verdict is only as good as the declaration of the gate, as above. A step counts as a
+change of the work also when its answer says that nothing changed, because that answer is the word of the
+party that made the work. And where a program prints the verdict, runs with a value that it cannot print
+are left out, so the values that the declaration names have to be complete.
+
+Two more laws hold over whole runs and are enforced instead of listed. A definition whose run goes on after
+a loop ran out is refused (`Instruction.settled`). That every run ends is proved for all workflows
+(`Execution.replay_bound`).
 
 ### Records that agents write
 

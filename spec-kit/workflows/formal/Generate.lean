@@ -1,7 +1,7 @@
 import Emit
 import Replay
 import Manifest
-import Breaches
+import RunLaws
 import Definitions.CoordinateWorkstream
 import Definitions.Decompose
 import Definitions.DiskRepair
@@ -227,6 +227,9 @@ def breaches : List Laws.Row := catalog.flatMap (Laws.found ·.2)
 
 def ledger : String := "spec-kit/workflows/breaches.tsv"
 
+/-- What whole runs do with the laws. It is listed and refuses nothing. -/
+def runs : String := "spec-kit/workflows/run-laws.tsv"
+
 def nonempty (content : String) : List String := (content.splitOn "\n").filter (!·.isEmpty)
 
 /-- The commits that this work starts from: where it left the main branch, and the commit before the
@@ -313,6 +316,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
   let gates := gatesText found
   IO.FS.writeFile (staged / "Table.lean") (tableText found)
   IO.FS.writeFile (staged / "breaches.tsv") (Laws.listing breaches)
+  IO.FS.writeFile (staged / "run-laws.tsv") (Laws.runListing (catalog.flatMap (Laws.runRows ·.2)))
   IO.FS.writeFile (staged / "Orchestrator.tla") (current.replace (← IO.ofExcept (Manifest.gates current)) gates)
   let digested := fun (files : List (String × System.FilePath)) => do
     return Json.mkObj ((files.map (·.1)).zip ((← digests (files.map (·.2))).map Json.str))
@@ -328,6 +332,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
     throw (IO.userError s!"Unregistered native definitions: {", ".intercalate unregistered}")
   return (native.map fun (name, file) => (shared repo / name, file))
     ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (ledger, staged / "breaches.tsv"),
+      (runs, staged / "run-laws.tsv"),
       (model, staged / "Orchestrator.tla"),
       ("spec-kit/workflows/formal/manifest.json", staged / "manifest.json")]).map fun (target, file) =>
         (repo / target, file)

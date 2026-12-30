@@ -1,4 +1,4 @@
-import Author
+import Investigation
 
 namespace OpenMath.Definitions.SystemicInvestigation
 
@@ -162,6 +162,9 @@ def workflow : Workflow := {
           verdict := "await_review_result",
           first := "reviewed",
           conduct := {
+            judges := some {
+              of := ["isolate-root-cause"],
+              read := some (Investigation.reading "assess-causal") },
             outcomes := [.judged "reviewed" .route Forms.policies],
             review := some {
               briefs := .clerk,
@@ -194,6 +197,7 @@ def workflow : Workflow := {
           verdict := "diagnosis_result",
           first := "delivered",
           conduct := {
+            judges := some { of := ["isolate-root-cause"] },
             outcomes := [.approved "delivered"],
             uses := ["diagnosis.json"] },
           brief := .text ("Deliver the supported causal conclusion and structural owner recorded in diagnosis.json for\n" ++

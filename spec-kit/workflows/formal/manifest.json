@@ -227,7 +227,7 @@
     "Assurance.lean":
       "f91a72cb24b73cd2a3695c6bffc0ed867c4424567d0c7bcbd0bfb13c846edb45",
     "Author.lean":
-      "3c7d0a48ec16ee67086b93f281a63971fc89754d5e8d31e8fcb70e4362809ebd",
+      "df818a23403200e8f0f76f237420c8d8e0fdc8d79b96207c84e573bfd41eb365",
     "Breaches.lean":
       "5a3f28ec4c5c057f8d8678aae6d5bb914d31b44e5f2739779ac9de5c4cbe10ae",
     "Clerk.lean":
@@ -241,7 +241,7 @@
     "Concluded.lean":
       "616605a01a2feef6a7305b0d53ebb5981dba0aac1f37dcc6bd88e3651cfddfcf",
     "Conduct.lean":
-      "39048d823035800f03784ca11bc8c0d60d866e521810b874717a53781c30da39",
+      "45405e19a1ee621bb7d0297b4866620affaad43e70b69f286dd034a75a969799",
     "Contract.lean":
       "5b9cf9cc0b9d0c99072d8ff21f660e793f6361948cf8eee1afa715266bba3466",
     "Contribution.lean":
@@ -259,35 +259,35 @@
     "Definitions/CoordinateWorkstream.lean":
       "f4416961fc8eaacad70ec693b2618c43bddde90db8e687e1afc48a6a6dfb2dce",
     "Definitions/Decompose.lean":
-      "8f47195db0afae30575cb00e09975b7b6806844f173cff5ebe0274faff02ffcf",
+      "f2bc4c56fb64d6fb95c6561367aa776461148c1f91e75265700ca53af5655e51",
     "Definitions/DiskRepair.lean":
       "d2b360575b6aab812100db598ce6cd9988a47bbcc7614cc5efc8275a0b0364e8",
     "Definitions/DriveAgent.lean":
-      "d80ed16f7c01ce2424472ac8d242a5228966786a21e326e913998c92b259cd19",
+      "7a365774fefec7da76365e96baa0f1e51b28d99e1f083ae99385dab22118f84d",
     "Definitions/HourlyGithubImplementation.lean":
       "02912c100b1952cd9f5271b8b45dd09457dbf9b6ecf506b41dadae48569cf9c8",
     "Definitions/MathematicalMonograph.lean":
-      "eefeb5b4f4f12abce1e9043e0c066e70095131a94b55188b9b414b197135c9c8",
+      "173bef267cd7b2b5a1f1532e469d1199f57440e7fab3b862f6245a4c3254ff3e",
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "ecbb7352a52ae49e507d6c7e18758bf9cd4a220605f125a173073a54c465eafb",
+      "55bee5304272fe704934ec213e95cb3619c4b4359b083293296fb52cb81e3b37",
     "Definitions/ResearchPlan.lean":
-      "90e99a933c605d48144758ea1297f1efe201748c59e573b80bba421e2e9705a8",
+      "983e7b7ff8d73a700a212bb90790dec0ddf2f223f9f9bf38632990975900b28d",
     "Definitions/ResearchTask.lean":
-      "03c9f9eb83dc90790c1f96c3b3483b2ad582be8b1289720483e585c9cd7c9e89",
+      "afc4303538467605539762752fc4f74a0ae59bbe6e005c1e522cd2550a54d45a",
     "Definitions/Review.lean":
       "92a871066cba580fa72bc2ae9bf48c0ca9eb2ce1f223b611556fbf8852c4a2cc",
     "Definitions/SourceTransfer.lean":
-      "5ed2d0529e5f2fc259b0507d3e93d5a67445a7a3a3742dab9b1a438b61538e7d",
+      "5cd2902c0d8cacbb557a4a977b02aa4d9c5578f91643abfe8dbee113c7bf6f57",
     "Definitions/StatementConstruction.lean":
       "807dbe43b0fc969bdce366806480c73bd5ef97f569969d8010016ad992e7a573",
     "Definitions/SystemicInvestigation.lean":
-      "d5bd2a3ff09f0fcce23f77d70d40a4c591b66da7be91f5e9b918933268845cdb",
+      "71b7c8cb43e662509628a708a0e590527d3665edc88e271e975cfe5a1ab62ab5",
     "Definitions/WorkflowDesign.lean":
-      "ba2f4d4f3babbe5cb849e8875267d4bcdeb8cba4b5fce4059c84fcb4d0766438",
+      "977fb92e700ac47269377a0f059a15d1e19861aed2b85622c3b0bff6a2047b93",
     "Definitions/Writing.lean":
-      "1c1d96b7f32a0c0fc0ac7912926ad7f2da452d01eb0d1893428300293c1e31e3",
+      "72af359f7ffd13d4c739b4b142ed631f6fddec30698ffe3a8a08ecbead030a55",
     "Design.lean":
       "0529801cffbd9e3ae26a3249ade0dbe002bed1961b83f6932204ea6449d3649f",
     "Discharge.lean":
@@ -381,7 +381,7 @@
     "Forms.lean":
       "7d5c5ae7505766f87cb2cb459de4b867de6584c4e6bd9a0d64f6c5b9af5524f0",
     "Generate.lean":
-      "6fc92e4a2d5e5ff3a28566ae7b23f40b375f32220700d70655e01bc3eac908ed",
+      "06da690d93e891f71c7715a67c11e665d885479cd463d5d9dd5e7eaf57bce7e1",
     "Guards.lean":
       "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean":
@@ -395,7 +395,7 @@
     "Intake.lean":
       "81ddda584f1e776c2c74acb546097ebe7b64634bf484cc86e9412cead50c2259",
     "Investigation.lean":
-      "004dd634994901d73103cfd65674d91877b843dd908ce12e77deec794ab230ba",
+      "9ed03d72fb7c3536203ca1e9d453603d27f3b27c7d2b1e2dbf22da42a21d80c2",
     "Joins.lean":
       "b5771023b27f34f65761cb363e23027d79cb9ad6d4a047492fb53a44e8fb2975",
     "Lanes.lean":
@@ -433,7 +433,7 @@
     "OwnershipProof.lean":
       "ed5a75a7d8c133f662105bd25de790be2075bcccca07d1b9fb86a2e6f1568f83",
     "Paths.lean":
-      "3a3897a352c2097622598c04a45162eb4d434d12caeba745396ba1a512ee2e14",
+      "85e78f4033a3afc58128baba55c43e785c47b03164a2ba2004420ed3a8cedec6",
     "Plan.lean":
       "cb79f905302ff5eac75d32329da7b09e7905d6f77113312f7a605aba51a3e0c4",
     "Program.lean":
@@ -459,17 +459,19 @@
     "RegisterDesk.lean":
       "edd0a645bf8585d8b2e831e280406f17ddfba9939f51969828139418a456f61a",
     "Regression.lean":
-      "1a89e7269fcc94c9b6ee39db54872685e8009e3b8ca13b8d70434380e8a6ddd0",
+      "7a1448060e867f9147e955a2844d7b62fdf4fab424ba74d7a2bbeba7afcd4b9e",
     "Replay.lean":
       "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
     "Research.lean":
       "bcbe1bece58342cf376157712481fedbd17ea5c33f107caf6e63b7db60bfb089",
     "ResearchReview.lean":
-      "769ac6033de7f421538e602a2cc1867d40553b7c2fa5a0c042096cdcc5e6e525",
+      "dd0a971ac9e763cda0bbea10c2bc9da756fb67d63e722422ef15641c370ba4f0",
     "Returns.lean":
       "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
     "Reviewers.lean":
       "a48692f988cea7518b3e3edccf1a72d7cab93a6393541d19774e47c0220f759a",
+    "RunLaws.lean":
+      "b0c522bc8852bbb561a02633059df3562ed2c872737d0903ea541753d080a410",
     "Socratic.lean":
       "7b0281f82b81a6a6330b3f1df003a7f0a9b614e71180d5b90e652ce119b4c370",
     "SocraticChecks.lean":
@@ -521,7 +523,7 @@
     "check.sh":
       "98e13eb91f26d78a7df43987f37de926ad1ceab86c5c97bcf496ff3321f84245",
     "lakefile.toml":
-      "a4a9fc3e8179c96d90a2d93b4b5de1d980f97dbcc645d544550d474a90a660f8",
+      "d6c901c59a6da60aa6dc19f1ec27ff26e09743be39eee3a9d159d9727c35313c",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

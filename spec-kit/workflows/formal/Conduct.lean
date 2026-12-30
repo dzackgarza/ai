@@ -154,6 +154,26 @@ structure Review where
   recorded : Bool := false
   deriving Repr
 
+/-- A verdict that a later step prints. -/
+structure PrintedVerdict where
+  step : String
+  name : String
+  accepts : List String
+  /-- The other values that the step can print. Left empty, it can print anything. -/
+  rejects : List String := []
+  deriving Repr
+
+def PrintedVerdict.key (r : PrintedVerdict) : String := s!"steps.{r.step}.output.data.{r.name}"
+
+/-- Which work a gate judges, and where its verdict stands. `RunLaws.lean` asks of every completed run
+whether that work was judged, and whether it changed after the verdict. -/
+structure Judgement where
+  /-- The gates that make or change the work. -/
+  of : List String
+  /-- Without it, the verdict is the answer at the gate, and its approvals accept. -/
+  read : Option PrintedVerdict := none
+  deriving Repr
+
 /-- What a gate does with its results. -/
 structure Conduct where
   outcomes : List Outcome
@@ -165,6 +185,7 @@ structure Conduct where
   message. -/
   uses : List String := []
   review : Option Review := none
+  judges : Option Judgement := none
   /-- What the clerk will ask here in place of the files, once a program takes it. -/
   form : Option Form := none
   deriving Repr

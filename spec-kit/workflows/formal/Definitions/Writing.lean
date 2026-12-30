@@ -107,6 +107,7 @@ def workflow : Workflow := {
           alternatives := ["tasks_appended"],
           guarded := true,
           conduct := {
+            judges := some { of := ["write"] },
             outcomes := [.judged "aligned" .approval Forms.contribution, .setback "tasks_appended"],
             review := some {
               briefs := .clerk,

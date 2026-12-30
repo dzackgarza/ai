@@ -27,6 +27,10 @@ def allowed (phase domain : String) : List String :=
     ++ (if phase == "result" then ["plan_defect"] else [])
     ++ (if phase == "delivery" && !Proof.domains.contains domain then ["repair_result", "plan_defect"] else [])
 
+/-- The verdict that `review consume` prints for a phase. Without a domain it covers every domain. -/
+def reading (step phase : String) (domain : String := "") : Laws.PrintedVerdict :=
+  { step, name := "verdict", accepts := ["accepted"], rejects := (allowed phase domain).filter (· != "accepted") }
+
 theorem mathematical_delivery {domain : String} (mathematical : Proof.domains.contains domain = true) :
     allowed "delivery" domain = ["accepted", "repair"] := by
   have member : domain ∈ Proof.domains := by simpa using mathematical
