@@ -14,7 +14,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update -q
-        sudo apt-get install -y -q bubblewrap elan fuse3 gnupg graphviz jq lsof pandoc psmisc ripgrep rootlesskit rsync socat squashfs-tools squashfuse strace trash-cli uidmap
+        sudo apt-get install -y -q bubblewrap elan fuse3 gnupg graphviz jq lsof pandoc psmisc ripgrep rootlesskit rsync socat sqlite3 squashfs-tools squashfuse strace trash-cli uidmap
         curl -fsSLo rclone.deb https://downloads.rclone.org/v1.75.2/rclone-v1.75.2-linux-amd64.deb
         echo "efbfe852181f7191eb3c9043ed1ab49c9b2d0ba045c61c926a5da111c939ec5c  rclone.deb" | sha256sum -c -
         sudo apt-get install -y -q ./rclone.deb
@@ -30,7 +30,7 @@ runs:
         release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
         uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
         elan toolchain install "$(cat spec-kit/workflows/formal/lean-toolchain)"
-        (cd spec-kit/workflows/formal && lake build Workflows flow flow-fixture)
+        (cd spec-kit/workflows/formal && lake build Workflows flow flow-fixture stop)
         uv tool install trash-cli==0.23.11.10
         uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2
         python3 -m pip install pyyaml graphql-core==3.2.6 tomlkit trash-cli==0.23.11.10 "git+https://github.com/dzackgarza/spec-kit.git@${release}"

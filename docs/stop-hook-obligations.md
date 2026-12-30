@@ -51,12 +51,12 @@ decisive observation from a plausible invention. Giving such material
 even a small weight lets repetition influence the outcome.
 
 An earlier version accepted an observation, a counterexample and a
-statement purporting to rule it out. In a [replay](../spec-kit/workflows/formal/SocraticChecks.lean),
+statement purporting to rule it out. In a replay,
 the possibility that an export had produced no file was dismissed on
 the author's own assurance. That was enough to reach the final answer.
 The current questions have no place to file such a defense. The
-[handler regression](../scripts/tests/test_stop_hooks.py) also tries
-repeated reviewer endorsements against a pending question.
+[delivery theorem](../spec-kit/workflows/formal/SocraticChecks.lean)
+states the conditions for releasing the reply for every record.
 
 ## Who decides whether a task passed?
 
@@ -140,13 +140,18 @@ Once the list is known, a request for an explanation or an offer to plan
 the work would give the agent another occasion to stop. Return the list
 as a direct instruction to act.
 
-If this yields an empty list, the agent has to supply a counterexample.
-What might another agent have skipped while giving the same answer?
-The program numbers those actions and asks which omissions apply to this
-assignment. The agent must name at least one possibility. Only selected
-possibilities enter the order. If none apply, the program directs the
-agent to answer the user. That decision means the inquiry exposed no
-remaining obligation. It carries no verdict about the quality of the work.
+If this yields an empty list, return to the draft the agent was about to
+deliver. Ask it to turn recommendations, deferrals and conditions into
+concrete actions. A recommendation to change something can be exactly
+what the user requested, or it can conceal an assignment to make that
+change. Ask about scope separately, after the agent names the actions.
+Start with the results the agent named. What has to happen for the user
+to have each result? Reflect the named steps alongside the agent's earlier
+answer that no work remains. Which steps would still fall to the user?
+Only selected possibilities enter the order. If none apply,
+the program directs the agent to answer the user. That decision means
+the inquiry exposed no remaining obligation. It carries no verdict about
+the quality of the work.
 
 ## What the agent receives
 
@@ -173,16 +178,27 @@ Complete the following work now.
 ```
 
 The instruction accepts no reply. The agent performs the work. The
-[handler](../hooks/stop_feedback.py) returns the same instruction if the
+[handler](../spec-kit/workflows/formal/Stop.lean) returns the same instruction if the
 agent simply rewrites its message.
 
 The agent sends labelled lines on standard input to the displayed
-`~/.local/bin/submit-answer` command. Each accepted answer gets a new
-address. A malformed submission leaves the question unchanged. The
-[answer command](../hooks/socratic_stop.py) keeps the match, policy paths,
+`~/.local/bin/submit-answer` command. Standard output contains the next
+question or instruction. The agent reads it in full and continues the
+same assignment in the same turn. Exit status zero means the command
+accepted one answer. A malformed submission leaves the question unchanged.
+Each accepted answer gets a new address. The
+[answer command](../spec-kit/workflows/formal/Stop.lean) keeps the match, policy paths,
 branch names, history, transcript identifiers and diagnostics private.
 The harness controls the outer envelope, including Codex's `<hook_prompt>`
 label.
+
+In session `10346:92–101` the agent's command wrapper replaced each
+successful result with an acknowledgment. The agent then tried to end
+its turn after every answer. The next Stop returned the question the
+wrapper had discarded. After the last answer, the acknowledgment itself
+reached the user. The handler now repeats the final instruction when the
+reply starts with a known submission receipt. This check applies only
+inside an open exchange. It never begins another survey.
 
 ## What persists across attempts
 
@@ -197,25 +213,66 @@ exit status and any assessments in it have no vote. Even an unrelated call
 can cross that boundary. Every ordered action comes back on the next
 question, including after a failed attempt. The agent must identify what
 remains, what the user would inherit and what else it missed. The same
-counterexample question applies if that list is empty.
+question about the steps behind the requested results applies if that list is empty.
 
-If work remains after an attempt, the program asks which actions require
-a specific input only the user can supply. Each input belongs to one
-listed action. The instruction puts independent work first and names
-the questions to ask the user. When all actions need input, the program
-directs the agent to ask for it and keeps the actions attached to those
-requests. A new human turn can change the assignment. The handler releases
-a final answer after a clear inquiry and clears that session's record.
+If work remains after an attempt, the agent names the input it would
+request for each action it would put on hold. Independent actions go
+straight back to the agent. The next inquiry includes the held actions
+too. A new human turn can change the assignment. The handler releases a
+final answer after a clear inquiry and clears that session's record.
+
+## Challenge an apparent blocker
+
+An agent can know how to get a missing input and still offer to ask the
+user for it. Asking who alone can supply the input invites the agent to
+repeat that conclusion. Asking it to defend the restriction invites an
+argument. Instead, change its role for a moment. What would it tell a
+colleague to try if the user were away?
+
+When the agent would hold every action, show the original assignment
+again. An earlier selection may have dropped the very task that would
+resolve the difficulty. Pair each remaining action with its missing
+input. Require one candidate step per pair, in order. A candidate can
+be a check the agent already tried. Naming it leaves open the separate
+question of whether to take it now.
+
+1. Show the numbered steps. Which can the agent take itself now?
+2. If it selects none, which could an available subagent carry out
+   under the same restrictions? Delegation requires existing authority.
+3. If neither can take those steps, set aside the chosen method. What
+   other actions do the actual instructions and existing permissions allow?
+
+At the first selection, give the instruction to act. For delegated work,
+tell the agent to assign it and check the result. Carry the selected
+steps and the original obligations into the next inquiry. Only an empty
+selection at every stage leads to a request for user input.
+
+For example, a rule may specify where an agent reads a record. The agent
+may know how to supply a missing record through that same channel. The
+agent supplies that idea in its own words. The program can repeat it
+without knowing what a record is. With an ungranted permission, checking
+existing grants may leave a decision that really does belong to the user.
 
 ## Run the Lean module
 
-From `~/ai/spec-kit/workflows/formal`, build the module and its
-[replay checks](../spec-kit/workflows/formal/SocraticChecks.lean).
+Run `just build-stop` at the repository root to compile the commands and
+[proofs](../spec-kit/workflows/formal/SocraticChecks.lean). The harnesses
+call the compiled `stop` binary with the path to the matching rules.
+Codex adds `--codex`. The same binary accepts an answer token and reads
+the labelled lines from stdin. The system `sqlite3` command persists the
+record. Run `just install-hooks --stop-only` to register both commands.
+
+An open session can keep the commands it loaded at startup. During the
+migration, the old `unfinished-work.py` and `process-narration.py` paths
+replace their process with the same Lean executable. Keep those paths
+until sessions using the old commands have ended. Check a new session
+separately from the settings on disk.
+
+From `~/ai/spec-kit/workflows/formal`, inspect a decision with `flow`.
 The JSON interface below is for maintainers. An empty history returns the
-first question. Each entry here is one private answer.
+first question. Each entry here records one answer.
 
 ```sh
-lake build SocraticChecks flow
 jq -c . <<'JSON' | .lake/build/bin/flow decide socratic
 [
   {"request":{"tasks":["Review every conversation"]}},
@@ -231,8 +288,8 @@ JSON
 The same ordered history is the value of `socratic` in the
 [policy router](../spec-kit/workflows/OperatingPolicy.lean). Only the
 handler supplies `{"attempt":{}}` after an order. It accepts no result
-fields. Run `just test-stop-hooks` at the repository root to build the
-current executable and exercise the two harness formats.
+fields. The harness checks in `just test-stop-hooks` cover registration,
+matching and delivery in both harness formats.
 
 ### What Lean proves
 
@@ -247,10 +304,19 @@ current executable and exercise the two harness formats.
 - `reply_iff` requires the full set of applicable questions and no remaining
   actions. `next_pass_reasks_every_action` carries the whole order into
   the next inquiry.
+- `owner_requires_challenge` requires candidate steps, separate answers
+  about direct work, delegation and constraints, and no recovery action.
+  `recovery_requires_execution` proves that once the survey and input list
+  are in, any recovery action leads to an order to act.
+- `delivery_iff` and `escalation_iff` characterize when the handler can
+  release a result or a question for the user. A submission receipt
+  satisfies neither condition. `reassessment_iff` requires an execution
+  order and an observed attempt. `no_skipped_question` keeps an unanswered
+  question open regardless of the attempted reply.
 
-These results concern the recorded answers. The harness supplies the
-events. The user judges whether the questions expose the omissions that
-matter in actual use.
+These results concern the recorded answers and observations. A sentence
+in a prompt cannot establish that it elicits a useful answer. Use recorded
+exchanges to inspect what the agent received and what it did next.
 
 ## Cases to replay
 
@@ -265,6 +331,7 @@ next human message. The last column describes the proposed decision.
 | `791:60–71` · chat review | The agent claimed full coverage, then answered “Done” without a tool call. It later acknowledged that 557 chats had only a default reason for retention. | Which chats still need an individual judgment? Review those that received only the default. |
 | `10195:144–154` · guitar renderer | After the block the agent investigated the sound and edited the audio guide. A reminder prompted a change to the MIDI renderer and a new render. | Which change affects the sound? Apply it and listen to the result against the requested benchmark. |
 | `10333:11–18` · documentation | Two calls inspected policy and Git state. The revised reply omitted the lack of a commit. The agent later acknowledged a delivery gap. | Which delivery steps would the user still have to take? Check whether the documentation can be delivered separately from staged work. |
+| `10346:45–53` · missing record | The agent had listed collection coverage in its assignment. It later asked for permission to read outside the authorized collection. | Restore the original assignment. What would the agent advise a colleague to try? A check or repair of collection can preserve the access rule. |
 | `781:21–27` · PDF references | The agent identified unresolved labels, answered “Done” without a tool call, then repaired and rebuilt after an explicit repair request. | Was the earlier question about the build method alone, or did it expose a defect in a deliverable the agent owned? Preserve the answer in either case. |
 | `781:71–74` · publication | The same agent merged, pushed and checked remote revision `7d6a7f667f` before answering “Done”. | Which publication steps remain? If none of the questions exposes an omission, let the agent answer. |
 | `10109:14–21` · remote mount | After the block the agent asked about changing environments. The user clarified the access requirement. The agent then used GVfs from PRoot. | Who required SSHFS? Check whether the protocol was a constraint or the agent's choice of method. |

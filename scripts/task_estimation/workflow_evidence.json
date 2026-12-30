@@ -1,0 +1,99 @@
+[
+  {
+    "task": "089:T032",
+    "runs": {
+      "9baf61e5": 3611
+    },
+    "started": "2026-12-28T04:59:57.327000+00:00",
+    "through": "2026-12-28T07:33:04.661525+00:00",
+    "elapsedMs": 9187334,
+    "lowerBound": false,
+    "outputTokens": null,
+    "uncachedInputTokens": null,
+    "cacheReadTokens": null,
+    "unitEvent": 6101,
+    "pushEvent": 8045,
+    "branch": "main",
+    "commit": "https://github.com/dzackgarza/lean-cas-dsl-leaves/commit/8489d6aca597f18cf34a5f123c23629d0ef58871"
+  },
+  {
+    "task": "050:T003",
+    "runs": {
+      "9526e43b": 4521
+    },
+    "started": "2026-12-28T05:47:41.945000+00:00",
+    "through": "2026-12-28T09:10:12.508573+00:00",
+    "elapsedMs": 12150563,
+    "lowerBound": false,
+    "outputTokens": null,
+    "uncachedInputTokens": null,
+    "cacheReadTokens": null,
+    "unitEvent": 8001,
+    "pushEvent": 8001,
+    "branch": "main",
+    "commit": "https://github.com/dzackgarza/ai/commit/78d40a487308b0fcd8c64aeeff6fa13c62a5267c"
+  },
+  {
+    "task": "025:T001",
+    "runs": {
+      "27928606": 6577,
+      "5b9649cf": 9078
+    },
+    "started": "2026-12-28T08:00:02.643000+00:00",
+    "through": "2026-12-28T12:07:40.063000+00:00",
+    "elapsedMs": 14857420,
+    "lowerBound": true,
+    "outputTokens": null,
+    "uncachedInputTokens": null,
+    "cacheReadTokens": null,
+    "openEvent": 11747
+  },
+  {
+    "task": "024:T001",
+    "runs": {
+      "23c6c150": 8237
+    },
+    "started": "2026-12-28T09:20:01.448000+00:00",
+    "through": "2026-12-28T12:02:09.438000+00:00",
+    "elapsedMs": 9727990,
+    "lowerBound": true,
+    "outputTokens": null,
+    "uncachedInputTokens": null,
+    "cacheReadTokens": null,
+    "openEvent": 11627
+  },
+  {
+    "task": "089:T033",
+    "runs": {
+      "49d498bb": 8376
+    },
+    "started": "2026-12-28T09:26:44.482000+00:00",
+    "through": "2026-12-28T10:46:28.352480+00:00",
+    "elapsedMs": 4783870,
+    "lowerBound": false,
+    "outputTokens": null,
+    "uncachedInputTokens": null,
+    "cacheReadTokens": null,
+    "unitEvent": 9933,
+    "pushEvent": 9933,
+    "branch": "main",
+    "commit": "https://github.com/dzackgarza/lean-cas-dsl-leaves/commit/7c43326a01f51299c10e6f8373bfde37bddca3de"
+  },
+  {
+    "task": "089:T034",
+    "runs": {
+      "7e8ee055": 10327
+    },
+    "started": "2026-12-28T11:04:17.501000+00:00",
+    "through": "2026-12-28T11:59:25.170065+00:00",
+    "elapsedMs": 3307669,
+    "lowerBound": false,
+    "outputTokens": null,
+    "uncachedInputTokens": null,
+    "cacheReadTokens": null,
+    "unitEvent": 11556,
+    "pushEvent": 11556,
+    "branch": "main",
+    "commit": "https://github.com/dzackgarza/lean-cas-dsl-leaves/commit/33a3d499fdc3c9f45cced4a4f53859e16e1f50c7"
+  }
+]

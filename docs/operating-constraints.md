@@ -183,10 +183,15 @@ evidence at the point of use. Reassess if the assigned deliverable changes.
 ### Task estimates
 
 For a new task pass `predict` the initial `profile` and `factors`. It computes
-the complexity score and derives `estimate.outputTokens` and
-`estimate.elapsedSeconds` from that score alone. With a known score, pass
+the complexity score and derives `estimate.elapsedSeconds`,
+`estimate.inputTokens`, `estimate.outputTokens` and `estimate.totalTokens`
+for supported Spec Kit bands. Specify `model` to use its measured rates.
+Omitting it pools the timed observations across models. Compare
+`estimate.modelEstimates` for individual rates. With a known score, pass
 `{"score":47}` directly. See [score to cost](task-complexity.md#score-to-cost)
-for a runnable example and calibration limits.
+for a runnable example and calibration limits. For scores 92–100,
+`estimate.observedBudget` gives the [recorded time and token allowances](task-complexity.md#critical-assignment-budgets)
+from unfinished long assignments. Their completion costs remain unknown.
 
 From `spec-kit/workflows/formal`, pass the calculations to the policy.
 The numbers below illustrate the arithmetic.
@@ -483,6 +488,8 @@ When [tuning a prompt](https://developers.openai.com/api/docs/guides/latest-mode
 For coded animation, specify motion and interactions. Inspect rendered frames between key poses when available. A planted foot can slide even when both endpoint poses look right.
 
 ## Listening to audio
+
+- **Listen to audio.** Use your native audio input to hear the actual recordings before judging sound quality. For local files in Codex, pass decoded audio through `audio(...)` in `functions.exec`. Try a short clip before declaring listening unavailable. If you cannot hear it, say so and withhold the listening verdict. Never infer quality or realism from measurements. Use measurements to answer a specific technical question, such as where a note cuts off.
 
 Use `recording` before evaluating sound. Supply `nativeListeningSucceeded` for the relevant recording. If playback failed, supply `shortClipTried` for a test of a short excerpt.
 
@@ -826,7 +833,7 @@ After integration and any hooks that can change the result, check review and acc
 ## Environments and disk use
 
 - Use `uv`-managed venvs; reuse one shared venv where dependencies allow, keeping definitions reproducible.
-- Monitor disk use; clean temp files, verified-disposable `/tmp` files, stale builds (`cargo clean`, etc.), and unused caches without touching live processes, tmux sockets, active jobs, my work, or warm caches about to be reused. Put repeatable cleanup in an explicit maintenance recipe and run it when needed, outside commit/push hooks.
+- Monitor disk use. The global post-commit hook may run `clean-agent-temps delete` for the calling agent's private scratch. Keep other maintenance outside commit and push hooks. Protect live processes, tmux sockets, active jobs, my work and warm caches about to be reused.
 - Reuse one checkout per repo. Workers remove their own clones/worktrees once committed and verified pushed (`trash` + `git worktree prune`), and prune merged branches locally and remotely. Check clone/worktree leaks:
 
 ```bash
@@ -837,6 +844,30 @@ git -C <repo> worktree list
   More than a few copies of one repo is a leak — fix the leaking tool/recipe at its owner, then trash clean pushed copies.
 - Run and verify all math/research computation in my reproducible Sage Docker container; declare required tools/packages in container definitions. Work that needs only a part of it (a LaTeX and pandoc setup, say) uses a small image with that part: pulling all of Sage for it wastes time and disk on every run. If the container repository has no such image, add one there.
 - **No repository work needs my laptop.** Run it in a cloud container, in CI or on rack, and never report it as waiting for my personal machine. A step that seems to need the laptop shows a setup that isn't declared in the repository: declare it.
+
+### Limiting agent scratch space on Linux
+
+The interactive Zsh wrappers launch Codex and Claude Code in separate
+[systemd scopes](https://man.archlinux.org/man/systemd-run.1.en).
+Bubblewrap mounts private [tmpfs](https://docs.kernel.org/filesystems/tmpfs.html)
+filesystems at `/tmp` (256 MiB) and `/var/tmp` (64 MiB). Each launch has a
+4 GiB memory limit, no swap, two CPUs of bandwidth and a limit of 512 tasks.
+Check the mounts with `df -h /tmp /var/tmp` inside the session.
+
+Use the [sanctioned cleanup recipe](../AGENTS.md#agent-scratch-space) for
+disposable files under the launcher's private `$TMPDIR`. Files can be
+deleted as soon as they close. The global post-commit hook calls the recipe
+only for marked sessions. A missing or mismatched identity leaves files intact.
+The mounts disappear when their last user exits.
+
+Writes in repositories, home directories and caches remain on their original
+filesystems. For persistent limits, launch through system services with a fixed
+`User=` per tool and enable [hard block and inode quotas](https://man.archlinux.org/man/setquota.8.en)
+on each writable filesystem. User quotas charge the file owner. An agent can
+still grow files owned by another user. For a strict workspace cap, give it a
+separate bounded writable filesystem or a project quota. Restrict direct access
+to the underlying installations and route terminal, IDE and background launches
+through the services. A shell alias alone leaves direct launches unrestricted.
 
 ## Engineering and code style
 

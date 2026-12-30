@@ -27,3 +27,15 @@ Keep the whole assignment. Resubmit it when evidence or scope changes and before
 - Route prior conversations with the `transcript` activity. Read session history only through `memory` against the shared database.
 - Use `skill-cli` for skills. The system `skill` command signals processes.
 - Preserve others’ work and history. Include all tasks and changes when routing `commit`.
+
+## Agent scratch space
+
+Use `just -g clean-agent-temps` to preview your disposable files and
+`just -g clean-agent-temps delete` to clear your own space permanently.
+This is the sanctioned cleanup command. Put disposable output in `$TMPDIR`
+inside a wrapped Codex or Claude session. The global post-commit hook runs
+the same cleanup after a successful commit. Files qualify as soon as they
+close. Keep anything you will need again outside that scratch directory.
+
+If the recipe cannot verify your private scratch directory, leave the files
+alone. Never sweep shared temp directories, agent homes or other sessions.

@@ -119,6 +119,11 @@ name = "flow"
 root = "Flow"
 
 [[lean_exe]]
+name = "stop"
+root = "Stop"
+leanOptions = { warningAsError = true }
+
+[[lean_exe]]
 name = "clerk"
 root = "ClerkMain"
 

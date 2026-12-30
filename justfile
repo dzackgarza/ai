@@ -1572,9 +1572,16 @@ test-skill-cli case="":
 install-safety-net:
     @python3 {{quote(justfile_directory() / "hooks/safety_net.py")}}
 
-[doc("Run the Stop hook test file or one exact case in it.")]
-test-stop-hooks case="":
-    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet SocraticChecks flow)
+[doc("Build the native Stop and answer command with its Lean proofs.")]
+build-stop:
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet stop flow)
+
+[doc("Register the harness hooks. Use --stop-only to update only the two Stop commands.")]
+install-hooks scope="": build-stop
+    @python3 {{quote(justfile_directory() / "hooks/install-just-privacy.py")}} {{if scope == "" { "" } else { quote(scope) }}}
+
+[doc("Check the harness integration or one exact case in it.")]
+test-stop-hooks case="": build-stop
     @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
 
 [doc("Run the command time limit test file or one exact case in it.")]

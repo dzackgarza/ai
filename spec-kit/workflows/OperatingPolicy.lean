@@ -2173,6 +2173,8 @@ def evaluate (request : Lean.Json) : IO Unit := do
     | [("catalogue", .str "tasks")] => IO.println taskCatalogue.compress
     | [("socratic", history)] =>
       IO.println (← IO.ofExcept (Socratic.route history)).compress
+    | [("usage", value)] =>
+      IO.println (← IO.ofExcept (Estimation.usageAtDuration value)).compress
     | [("score", value)] =>
       IO.println (← IO.ofExcept (Estimation.score value)).compress
     | [("rubric", value)] =>
@@ -2180,7 +2182,7 @@ def evaluate (request : Lean.Json) : IO Unit := do
       IO.println r.result.compress
     | [("predict", value)] =>
       let x ← IO.ofExcept ((closedRecord Estimation.instFromJsonFeatures).fromJson? value)
-      IO.println (Estimation.predict x.profile.band x.factors).compress
+      IO.println (Estimation.predict x.profile.band x.factors [] x.model).compress
     | [("history", value)] =>
       let h : Estimation.History ← IO.ofExcept (Lean.fromJson? value)
       IO.println (Lean.toJson (← IO.ofExcept h.predict)).compress

@@ -7,13 +7,33 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 
 ## Working in this repo
 
+The [router](docs/operating-constraints.md#guided-routing) selects workflows,
+operation guidance and skills from the assignment and evidence. Use the table
+below to read the design for the behavior you are investigating. Before you
+diagnose a failure or propose a change, trace one example. Who supplies each
+fact? Who decides what to do? What does the recipient actually see?
+
+| Area | Design and examples | Where the behavior comes from |
+| --- | --- | --- |
+| Operating policy and task selection | [Policy inputs and proof scope](docs/operating-constraints.md#policy-inputs-and-proof-scope), [decision trees](spec-kit/workflows/decision-trees.md) | [OperatingPolicy.lean](spec-kit/workflows/OperatingPolicy.lean), [task routing](spec-kit/workflows/formal/TaskRouting.lean) |
+| Estimates | [Initial rubric](docs/operating-constraints.md#task-estimates), [how evidence changes a score](docs/task-complexity.md) | [TaskEstimation.lean](spec-kit/workflows/formal/TaskEstimation.lean) |
+| Stop hooks | [What triggers feedback](#how-to-evolve-hooks), [how the agent supplies the subject knowledge](docs/stop-hook-obligations.md#why-separate-the-questions), [cases to replay](docs/stop-hook-obligations.md#cases-to-replay) | [Native command](spec-kit/workflows/formal/Stop.lean), [questions and decisions](spec-kit/workflows/formal/Socratic.lean), [proofs](spec-kit/workflows/formal/SocraticChecks.lean) |
+| Agent instructions and skills | [Which context each role receives](CONTRIBUTING.md#ctx001-deliver-the-context-permitted-for-the-receiving-role), [context files and system prompts](#context-files-vs-system-prompts) | [Prompts](#prompts), [skill CLI](#skill-cli), [skill sources](#skills-directory-structure) |
+| Harnesses and tools | [Harness configuration](#harnesses), [project overrides](#project-local-configuration), [MCP servers](#mcp-servers) | [Installation](#installation), [OpenCode configuration](#opencode-config-architecture), [plugins](#opencode-plugins), [schemas](#json-schemas-and-validation) |
+| Shared workflows and coordination | [Workflow laws](docs/workflow-laws.md), [coordinator responsibilities](docs/coordinating-agents.md) | [Runbook](spec-kit/workflows/README.md), [authoring workflows](spec-kit/workflows/README.md#authoring-workflows) |
+| Reviews and assignments | [Independence and the review register](docs/review-register.md), [contribution alignment](spec-kit/workflows/README.md#contribution-alignment) | [Review procedure](spec-kit/workflows/README.md#review-procedure), [Review CI](#review-ci) |
+| Development checks and command limits | [Feedback loops](docs/feedback-loops.md), [development requirements](specs/000-feedback-loop/spec.md#requirements) | [Recipes](justfile), [command timer](hooks/command-limit.sh) |
+
 Judge changes here by how agents behave in the owner's day-to-day work.
 The owner decides which behavior helps, which gets in the way and when
 that judgment changes. Use concrete exchanges to refine the rules as
 new cases arise. Keep the distinction between what a check establishes
 and what still depends on experience.
 
-For example, Lean can prove which question follows a set of answers.
+For example, in a [Socratic exchange](docs/stop-hook-obligations.md#how-one-answer-supplies-the-next-question),
+the agent names the actions. Lean combines selections by number and repeats
+the actions back. Change the subject of the example while keeping the same
+selections. The [decision must stay the same](docs/stop-hook-obligations.md#what-lean-proves).
 Replay the exchange that prompted a Stop hook change to check how the
 hook responds. The revision can be complete before that situation
 recurs. Use later encounters to guide the next revision. Did the agent
@@ -27,7 +47,7 @@ a CI verdict on agent behavior.
 
 `~/ai/AGENTS.global.md` is the shared entry point. Edit it at the source of the harness symlinks. Check for project-specific files in the working repository.
 
-- [OperatingPolicy.lean](spec-kit/workflows/OperatingPolicy.lean) selects workflows, operation guidance and skills from [the current assignment and evidence](docs/operating-constraints.md#guided-routing). `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
+- `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
 - `opencode/agents/` owns the hand-written OpenCode agent definitions.
 - `opencode/configs/` owns the fragments compiled into `~/.config/opencode/opencode.json`.
 - OpenCode maintenance targets the current stable upstream release.
@@ -91,7 +111,7 @@ just install
 
 # Register the private Just recipe check and both Stop hooks for Claude Code and Codex,
 # and the command time limit for Claude Code
-python3 hooks/install-just-privacy.py
+just install-hooks
 
 # Build the OpenCode config and validate the agents (required)
 just build
@@ -108,8 +128,8 @@ opencode
 kilo
 ```
 
-In Codex, use `/hooks` to review and trust the user `Stop` handlers for
-`unfinished-work.py` and `process-narration.py`, and the `PreToolUse` handler
+In Codex, use `/hooks` to review and trust the user `Stop` commands for
+`unfinished-work.json` and `process-narration.json`, and the `PreToolUse` handler
 for `just-privacy.py`. The latter checks direct shell calls against the selected
 justfile. Git hooks and public recipes can invoke their private helpers.
 
@@ -229,7 +249,10 @@ retries, errors and narration feedback. See
 Edit match clauses and fallback wording in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
 read these files each time the hooks run. Change the questions and decisions in
-[Socratic.lean](spec-kit/workflows/formal/Socratic.lean) and rebuild `flow`.
+[Socratic.lean](spec-kit/workflows/formal/Socratic.lean). Use `just build-stop`
+to compile the decisions and proofs. Both harnesses run the Lean `stop`
+executable directly. The same executable receives answers through the
+`submit-answer` symlink. It uses the system `sqlite3` command for storage.
 
 A clause matches one or more whole words. “Remain unresolved” and
 “remains unresolved” need separate entries. Words like “failed” and “changed”

@@ -1,4 +1,6 @@
 import TaskRouting
+import Std.Data.TreeMap.Raw.Lemmas
+import Std.Data.TreeMap.Raw.WF
 
 namespace Policy.Estimation
 
@@ -20,6 +22,8 @@ def exampleRoute (s : Fin 101) : String × String :=
   else if s.val ≤ 90 then ("gpt-5.5", "high")
   else ("gpt-5.5", "xhigh")
 
+namespace Legacy
+-- Historical work proxies. These observations have no verified task endpoint.
 def projected (s : Fin 101) (low middle high : Nat) : Nat :=
   if s.val ≤ 50 then low + ((middle - low) * (s.val - 20) + 15) / 30
   else middle + ((high - middle) * (s.val - 50) + 10) / 20
@@ -34,30 +38,304 @@ theorem costs_mono {a b : Fin 101} (h : a ≤ b) :
   unfold outputTokens elapsedSeconds projected
   split <;> split <;> omega
 
-def scored (s : Fin 101) (fields : List (String × Json) := []) : Json :=
+theorem proxy_ceiling (s : Fin 101) : elapsedSeconds s ≤ 643 := by
+  have h : s ≤ (100 : Fin 101) := by omega
+  exact (costs_mono h).2
+
+/-- Even the largest score cannot cover the recorded duration once it
+exceeds the proxy ceiling. The actual endpoint may still be unknown. -/
+def minimumMissMs (spent : Nat) : Nat := spent - elapsedSeconds 100 * 1000
+
+theorem minimum_miss (s : Fin 101) {spent actual : Nat} (h : spent ≤ actual) :
+    minimumMissMs spent ≤ actual - elapsedSeconds s * 1000 := by
+  have hm := (costs_mono (a := s) (b := 100) (by omega)).2
+  exact Nat.le_trans (Nat.sub_le_sub_right h _) (Nat.sub_le_sub_left (Nat.mul_le_mul_right _ hm) _)
+
+theorem minimum_miss_attained (spent : Nat) :
+    ∃ s : Fin 101, minimumMissMs spent = spent - elapsedSeconds s * 1000 :=
+  ⟨100, rfl⟩
+
+end Legacy
+
+-- Offline sample medians by reconstructed band, rounded to whole units.
+-- The Lean calibration command checks these against the receipt ledger.
+-- A bound on the sample median is not a bound on the next task.
+private def reviewedSample (b : Band) : Json :=
+  let stats (tasks : Nat) (seconds tokens lower : Option Nat) :=
+    Json.mkObj [("tasks", toJson tasks), ("scoreSource", toJson "retrospective"),
+      ("medianElapsedSeconds", toJson seconds), ("medianOutputTokens", toJson tokens),
+      ("censoredMedianLowerSeconds", toJson lower)]
+  match b with
+  | .trivial => stats 2 (some 15) none none
+  | .small => stats 3 (some 168) (some 3214) none
+  | .moderate => stats 2 (some 60) (some 1480) none
+  | .high => stats 1 none none (some 2986)
+  | .critical => stats 0 none none none
+
+-- Parameters are learned offline. No evidence files are read during prediction.
+structure WorkflowModel where
+  elapsedMs : Option Nat
+  visibleOutput : Option Nat
+  generated : Option Nat
+  tasks : Nat
+  landed : Nat
+  lower : Option Nat
+  upper : Option Nat
+
+-- BEGIN fitted workflow parameters
+def workflowModel : Band → WorkflowModel
+  | .moderate => ⟨some 4045770, some 34299, none, 2, 2, some 4045, some 4046⟩
+  | .high => ⟨some 12150563, some 82288, none, 4, 2, some 10939, none⟩
+  | _ => ⟨none, none, none, 0, 0, none, none⟩
+-- END fitted workflow parameters
+
+/-- Compare only identified predictions. Missing estimates have no numeric rank. -/
+def knownLE : Option Nat → Option Nat → Prop
+  | some x, some y => x ≤ y
+  | _, _ => True
+
+theorem fitted_costs_mono {a b : Fin 101} (h : a ≤ b) :
+    let x := workflowModel (band a)
+    let y := workflowModel (band b)
+    knownLE x.elapsedMs y.elapsedMs ∧ knownLE x.visibleOutput y.visibleOutput := by
+  change a.val ≤ b.val at h
+  simp only [band]
+  repeat' split
+  all_goals first | omega | simp [workflowModel, knownLE]
+
+def WorkflowModel.summary (m : WorkflowModel) : Json :=
+  Json.mkObj [("tasks", toJson m.tasks), ("landedTasks", toJson m.landed),
+    ("medianLowerSeconds", toJson m.lower), ("medianUpperSeconds", toJson m.upper),
+    ("scoreSource", toJson "retrospective"), ("metric", toJson "specKitStartToPush")]
+
+/-- Cumulative model usage and the corresponding observed wall time.
+The ratio includes tool waits. It does not measure decoder throughput. -/
+structure OutputRate where
+  model : String
+  tokens : Nat
+  ms : Nat
+  sessions : Nat
+  turns : Nat
+  longestMs : Nat
+  uncached : Nat
+  cached : Nat
+
+-- BEGIN fitted model rates
+def modelRates : List OutputRate := [
+  ⟨"gpt-5.3-codex-spark", 14080, 648351, 1, 4, 358504, 127075, 2416640⟩,
+  ⟨"gpt-5.5", 15387, 1558417, 1, 2, 1459314, 250674, 8319872⟩,
+  ⟨"gpt-5.6-sol", 9719, 287231, 1, 2, 233901, 125847, 2204032⟩,
+  ⟨"gpt-6-astra", 60015, 3764074, 2, 8, 1969807, 589187, 20573952⟩,
+  ⟨"gpt-6-sol", 18750, 571694, 4, 8, 158126, 241169, 4432811⟩,
+  ⟨"gpt-6.1-sol", 3214, 168101, 1, 2, 107706, 80742, 1556480⟩,
+  ⟨"gpt-6.3-astra", 2465086, 108032256, 53, 218, 6038626, 11932370, 1265916895⟩]
+-- END fitted model rates
+
+def OutputRate.project (r : OutputRate) (elapsedMs : Nat) : Nat :=
+  (r.tokens * elapsedMs + r.ms / 2) / r.ms
+
+theorem OutputRate.project_mono (r : OutputRate) {a b : Nat} (h : a ≤ b) :
+    r.project a ≤ r.project b :=
+  Nat.div_le_div_right (Nat.add_le_add_right (Nat.mul_le_mul_left _ h) _)
+
+theorem OutputRate.project_self (r : OutputRate) (h : 0 < r.ms) :
+    r.project r.ms = r.tokens := by
+  unfold project
+  rw [Nat.add_comm, Nat.add_mul_div_right _ _ h, Nat.div_eq_of_lt (by omega), Nat.zero_add]
+
+structure UsageProjection where
+  output : Nat
+  input : Nat
+  cached : Nat
+
+def UsageProjection.total (u : UsageProjection) : Nat := u.input + u.output
+
+def UsageProjection.uncached (u : UsageProjection) : Nat := u.input - u.cached
+
+theorem UsageProjection.accounting (u : UsageProjection) :
+    u.total = u.input + u.output := rfl
+
+def OutputRate.input (r : OutputRate) := r.uncached + r.cached
+
+def OutputRate.total (r : OutputRate) := r.input + r.tokens
+
+def OutputRate.usage (r : OutputRate) (ms : Nat) : UsageProjection :=
+  ⟨r.project ms, {r with tokens := r.input}.project ms,
+    {r with tokens := r.cached}.project ms⟩
+
+theorem OutputRate.usage_self (r : OutputRate) (h : 0 < r.ms) :
+    (r.usage r.ms).total = r.total := by
+  have hi : {r with tokens := r.input}.project r.ms = r.input :=
+    project_self {r with tokens := r.input} h
+  simp only [usage, UsageProjection.total, hi, project_self r h, total]
+
+/-- A change in cache hit rate alone cannot change the raw token forecast. -/
+theorem OutputRate.cache_invariant (r : OutputRate) (ms hits misses : Nat)
+    (h : misses + hits = r.input) :
+    ({r with cached := hits, uncached := misses}.usage ms).total = (r.usage ms).total := by
+  simp only [usage, UsageProjection.total, project, input] at *
+  rw [h]
+
+def OutputRate.perSecond (r : OutputRate) (n : Nat) : Json :=
+  .num ⟨(n * 1000000 + r.ms / 2) / r.ms, 3⟩
+
+def OutputRate.estimate (r : OutputRate) (ms : Option Nat) : Json :=
+  let u := ms.map r.usage
+  Json.mkObj [
+    ("model", toJson r.model),
+    ("tokensPerSecond", r.perSecond r.total),
+    ("inputTokensPerSecond", r.perSecond r.input),
+    ("totalTokensPerSecond", r.perSecond r.total),
+    ("outputTokensPerSecond", r.perSecond r.tokens),
+    ("projectedTotalTokens", toJson (u.map UsageProjection.total)),
+    ("projectedInputTokens", toJson (u.map UsageProjection.input)),
+    ("projectedOutputTokens", toJson (u.map UsageProjection.output)),
+    ("projectedUncachedInputTokens", toJson (u.map UsageProjection.uncached)),
+    ("projectedCacheReadTokens", toJson (u.map UsageProjection.cached)),
+    ("sessions", toJson r.sessions), ("turns", toJson r.turns),
+    ("longestTurnMs", toJson r.longestMs),
+    ("extrapolated", toJson (ms.map fun n => decide (r.longestMs < n)))]
+
+/-- Pool by measured duration when only the score is known. -/
+def rateForForecast : Option String → Option OutputRate
+  | some name => modelRates.find? (·.model == name)
+  | none => modelRates.foldl (fun a b => some (match a with
+      | none => b
+      | some r => ⟨"pooled", r.tokens + b.tokens, r.ms + b.ms, r.sessions + b.sessions,
+          r.turns + b.turns, max r.longestMs b.longestMs, r.uncached + b.uncached,
+          r.cached + b.cached⟩)) none
+
+structure UsageRequest where
+  model : String
+  seconds : Nat
+  deriving FromJson, ToJson
+
+def usageAtDuration (j : Json) : Except String Json := do
+  let req ← (closedRecord instFromJsonUsageRequest).fromJson? j
+  let some r := modelRates.find? (·.model == req.model)
+    | throw "No measured rate for this model"
+  return (r.estimate (some (req.seconds * 1000))).setObjVal! "seconds" (toJson req.seconds)
+
+private def provisionalEstimate (fields : List (String × Json)) : Json :=
+  (Json.mkObj fields).setObjVal! "usableAsBudget" (.bool false)
+
+private theorem provisional_not_budget (fields : List (String × Json)) :
+    (provisionalEstimate fields).getObjVal? "usableAsBudget" = .ok (.bool false) := by
+  simp only [provisionalEstimate, Json.mkObj, Json.setObjVal!, Json.getObjVal?,
+    Std.TreeMap.Raw.get?_eq_getElem?, Std.TreeMap.Raw.getElem?_insert_self Std.TreeMap.Raw.WF.ofList]
+  rfl
+
+/-- Minimum allowances for simultaneous limits on duration and both token
+directions. Different runs can set the two maxima. -/
+structure Allowance where
+  score : Nat
+  tasks : Nat
+  ms : Nat
+  input : Nat
+  output : Nat
+  largestTotal : Nat
+
+def Allowance.total (a : Allowance) : Nat := a.input + a.output
+
+/-- Least nondecreasing majorant of the recorded expenditure, per resource. -/
+def cover (cost : Allowance → Nat) (s : Nat) : List Allowance → Nat
+  | [] => 0
+  | a :: rest => max (if a.score ≤ s then cost a else 0) (cover cost s rest)
+
+theorem cover_le_iff (cost : Allowance → Nat) (s limit : Nat) (xs : List Allowance) :
+    cover cost s xs ≤ limit ↔ ∀ a ∈ xs, a.score ≤ s → cost a ≤ limit := by
+  induction xs with
+  | nil => simp [cover]
+  | cons a rest ih =>
+    by_cases h : a.score ≤ s <;> simp [cover, h, Nat.max_le, ih]
+
+theorem cover_mono (cost : Allowance → Nat) (xs : List Allowance) {s t : Nat} (h : s ≤ t) :
+    cover cost s xs ≤ cover cost t xs := by
+  apply (cover_le_iff ..).mpr
+  intro a ha hs
+  exact (cover_le_iff ..).mp (Nat.le_refl (cover cost t xs)) a ha (Nat.le_trans hs h)
+
+def allowanceAt (xs : List Allowance) (s : Nat) : Allowance :=
+  ⟨s, cover Allowance.tasks s xs, cover Allowance.ms s xs, cover Allowance.input s xs,
+    cover Allowance.output s xs, cover Allowance.largestTotal s xs⟩
+
+theorem allowance_total_mono (xs : List Allowance) {s t : Nat} (h : s ≤ t) :
+    (allowanceAt xs s).total ≤ (allowanceAt xs t).total :=
+  Nat.add_le_add (cover_mono _ _ h) (cover_mono _ _ h)
+
+-- BEGIN fitted critical allowances
+def criticalAllowances : List Allowance := [
+  ⟨92, 1, 21167340, 424113610, 914007, 425027617⟩,
+  ⟨94, 2, 21167340, 424113610, 914007, 425027617⟩,
+  ⟨96, 4, 114397234, 1103239512, 4013341, 1107252853⟩,
+  ⟨98, 5, 114397234, 1103239512, 4013341, 1107252853⟩,
+  ⟨100, 7, 165508657, 1103239512, 5040582, 1107252853⟩,
+]
+-- END fitted critical allowances
+
+def Allowance.summary (a : Allowance) : Json :=
+  Json.mkObj [("tasks", toJson a.tasks), ("elapsedMs", toJson a.ms),
+    ("elapsedSeconds", toJson ((a.ms + 999) / 1000)), ("inputTokens", toJson a.input),
+    ("outputTokens", toJson a.output), ("totalTokens", toJson a.total),
+    ("largestObservedTotalTokens", toJson a.largestTotal),
+    ("scoreSource", toJson "reconstructedScope"), ("completionCostsKnown", toJson false),
+    ("metric", toJson "leadTurnDurationAndLinkedRawUsage"),
+    ("method", toJson "minimumMonotoneObservedCoverage")]
+
+def workflowEstimate (s : Fin 101) (model : Option String := none) : Json :=
+  let m := workflowModel (band s)
+  let rates := modelRates.filter fun r => model.isNone || model == some r.model
+  let projection := do
+    let r ← rateForForecast model
+    return r.usage (← m.elapsedMs)
+  let generated := m.generated.orElse (fun _ => projection.map UsageProjection.output)
+  let input := projection.map UsageProjection.input
+  let total := do return (← input) + (← generated)
+  let basis := if m.generated.isSome then "workflowCounters"
+    else if projection.isSome then "modelRateTimesWallTime" else "unidentified"
+  let seconds := m.elapsedMs.map fun ms => (ms + 500) / 1000
+  let status := if seconds.isSome then "provisional" else "unidentified"
+  let allowance := allowanceAt criticalAllowances s.val
+  provisionalEstimate [
+    ("observedBudget", if allowance.tasks == 0 then Json.null else allowance.summary),
+    ("totalTokens", toJson total), ("inputTokens", toJson input),
+    ("elapsedSeconds", toJson seconds), ("outputTokens", toJson generated),
+    ("outputTokensBasis", toJson basis), ("model", toJson model),
+    ("rateBasis", toJson (if model.isSome then "modelRawTokensPerWallSecond"
+      else "pooledRawTokensPerWallSecond")),
+    ("modelEstimates", toJson (rates.map (·.estimate m.elapsedMs))),
+    ("visibleOutputTokens", toJson m.visibleOutput),
+    ("visibleOutputBasis", toJson "filteredRunTaggedText"),
+    ("status", toJson status), ("target", toJson "specKitStartToPush"),
+    ("reviewedWorkflows", m.summary), ("reviewedSample", reviewedSample (band s)),
+    ("completion", Json.mkObj [("status", toJson status),
+      ("totalTokens", toJson total), ("inputTokens", toJson input),
+      ("outputTokens", toJson generated), ("elapsedSeconds", toJson seconds)]),
+    ("basis", toJson "docs/task-complexity.md#score-to-cost"),
+    ("method", toJson "censoredAbsoluteLossByBand")]
+
+def scored (s : Fin 101) (fields : List (String × Json) := [])
+    (selected : Option String := none) : Json :=
   let (model, effort) := exampleRoute s
   Json.mkObj <| fields ++ [("points", toJson s.val), ("band", toJson (band s)),
     ("exampleRoute", Json.mkObj [("model", toJson model), ("effort", toJson effort)]),
-    ("estimate", Json.mkObj [
-      ("outputTokens", toJson (outputTokens s)), ("elapsedSeconds", toJson (elapsedSeconds s)),
-      ("basis", toJson "docs/task-complexity.md#score-to-cost"),
-      ("method", toJson (if s.val < 20 then "pooled" else if s.val > 70 then "extrapolated"
-        else "interpolated"))])]
+    ("estimate", workflowEstimate s selected)]
 
 structure ScoreInput where
   points : Nat
-  rationale : String
+  rationale : Option String := none
+  model : Option String := none
   deriving FromJson, ToJson
 
 def score (j : Json) : Except String Json := do
-  let n ← match j with
-    | .num _ => j.getNat?
+  let (n, model) ← match j with
+    | .num _ => do pure (← j.getNat?, none)
     | _ => do
       let x ← (closedRecord instFromJsonScoreInput).fromJson? j
-      if x.rationale.trimAscii.isEmpty then throw "Explain the score"
-      pure x.points
+      if (x.rationale.getD "").trimAscii.isEmpty && x.model.isNone then throw "Explain the score"
+      pure (x.points, x.model)
   if h : n < 101 then
-    return scored ⟨n, h⟩ [("score", j)]
+    return scored ⟨n, h⟩ [("score", j)] model
   else throw "Score must be in 0 through 100"
 
 inductive Scope where
@@ -182,16 +460,19 @@ theorem points_mono (b : Band) (x y : Factors) (h : x.total ≤ y.total) :
 structure Features where
   profile : Profile
   factors : Factors
+  model : Option String := none
   deriving FromJson, ToJson
 
-def predict (b : Band) (f : Factors) (fields : List (String × Json) := []) : Json :=
-  scored (points b f) (("factorTotal", toJson f.total) :: fields)
+def predict (b : Band) (f : Factors) (fields : List (String × Json) := [])
+    (model : Option String := none) : Json :=
+  scored (points b f) (("factorTotal", toJson f.total) :: fields) model
 
 inductive Discovery where
   | none | extraStep | interaction | expensiveFailure
   deriving DecidableEq, FromJson, ToJson
 
 inductive Measure where
+  | inputTokens | outputTokens | totalTokens
   | generatedTokens | uncachedTokens | elapsedSeconds | feedbackSeconds
   deriving DecidableEq, FromJson, ToJson
 
@@ -383,6 +664,7 @@ structure Rubric where
   childDrift : List Rating
   factors : Option Factors := none
   observed : Option Observed := none
+  model : Option String := none
   deriving FromJson, ToJson
 
 attribute [-instance] instFromJsonRubric
@@ -409,7 +691,7 @@ def Rubric.result (x : Rubric) : Json :=
   let base := match x.ratings with
     | none => Json.mkObj <| fields ++ [("band", toJson b),
         ("exampleRoutes", toJson (scores.map exampleRoute).eraseDups)]
-    | some f => predict b f fields
+    | some f => predict b f fields x.model
   match x.observed with
     | none => base
     | some o => base.setObjVal! "revision" (Json.mkObj [
@@ -417,6 +699,58 @@ def Rubric.result (x : Rubric) : Json :=
         ("intakePoints", toJson (x.factors.map fun f => (points x.profile.band f).val)),
         ("observedFloor", toJson o.floor), ("observedFactors", toJson o.factors),
         ("ratings", toJson x.ratings), ("measurements", toJson (o.comparisons.map Comparison.result))])
+
+set_option maxRecDepth 4000 in
+theorem fit_not_budget (s : Fin 101) (model : Option String) :
+    ((scored s [] model).getObjVal? "estimate" >>= (·.getObjVal? "usableAsBudget")) =
+      Except.ok (.bool false) := by
+  have key : (scored s [] model).getObjVal? "estimate" = .ok (workflowEstimate s model) := by
+    unfold scored
+    generalize exampleRoute _ = route
+    cases route
+    rfl
+  have bind (j : Json) :
+      ((Except.ok j : Except String Json) >>= (·.getObjVal? "usableAsBudget")) =
+        j.getObjVal? "usableAsBudget" := rfl
+  rw [key, bind]
+  unfold workflowEstimate
+  exact provisional_not_budget _
+
+theorem factors_preserve_band (b : Band) (f g : Factors) :
+    band (points b f) = band (points b g) := by rw [points_band, points_band]
+
+theorem feature_fit (b : Band) (f : Factors) :
+    workflowModel (band (points b f)) = workflowModel b := by rw [points_band]
+
+theorem direct_score (s : Fin 101) :
+    score (toJson s.val) = .ok (scored s [("score", toJson s.val)]) := by
+  obtain ⟨n, hn⟩ := s
+  change (if h : n < 101 then Except.ok (scored ⟨n,h⟩ [("score", toJson n)])
+    else Except.error "Score must be in 0 through 100") = _
+  simp [hn]
+
+set_option maxRecDepth 4000 in
+theorem prediction_estimate (b : Band) (f : Factors) (model : Option String) :
+    (predict b f [] model).getObjVal? "estimate" =
+      (scored (points b f) [("score", toJson (points b f).val)] model).getObjVal? "estimate" := by
+  unfold predict scored
+  generalize exampleRoute _ = route
+  cases route
+  rfl
+
+set_option maxRecDepth 4000 in
+theorem intake_estimate (x : Rubric) (f : Factors) (hf : x.factors = some f)
+    (ho : x.observed = none) :
+    x.result.getObjVal? "estimate" = (predict x.profile.band f [] x.model).getObjVal? "estimate" := by
+  have hb : x.band = x.profile.band := by
+    simp [Rubric.band, ho, Band.raise, Band.lower]
+  have hr : x.ratings = some f := by simp [Rubric.ratings, hf, ho]
+  unfold Rubric.result
+  simp only [hb, hr, ho]
+  unfold predict scored
+  generalize exampleRoute _ = route
+  cases route
+  rfl
 
 structure Reference where
   source : String
@@ -626,7 +960,7 @@ private def calibrationCheck : Bool :=
   let c : Cohort := ⟨"model", "harness", "family"⟩
   let f : Factors := ⟨.moderate, .moderate, .moderate, .moderate, .moderate⟩
   let r : Rubric := ⟨.multiStepCoordination, "fixture", .severalFilesInSubsystem,
-    .checkableReuseFailsFast, [], some f, none⟩
+    .checkableReuseFailsFast, [], some f, none, none⟩
   let a : Attempt := ⟨"1", "first", c, 100, some true, some r, none⟩
   let rows := [a, { a with id := "2", task := "second", tokens := 300, accepted := false },
     { a with id := "3", task := "target", tokens := 999 },
@@ -663,7 +997,7 @@ def History.backtest (h : History) : Except String Json := do
   let timeErrors := p.medianSeconds.map fun m =>
     (test.filterMap (·.seconds)).map fun s => (s - m) + (m - s)
   let covered := test.countP fun a => p.reference.lower ≤ a.tokens && a.tokens ≤ p.reference.upper
-  return Json.mkObj [("target", toJson h.target), ("prediction", toJson p),
+  return Json.mkObj [("unit", toJson "attempt"), ("target", toJson h.target), ("prediction", toJson p),
     ("tested", toJson test.length), ("covered", toJson covered),
     ("absoluteTokenErrors", toJson errors), ("absoluteTimeErrors", toJson timeErrors),
     ("brierNumerator", num), ("brierDenominator", den),
@@ -673,7 +1007,7 @@ def History.backtest (h : History) : Except String Json := do
 private def outcomesCheck : Bool :=
   let c : Cohort := ⟨"model", "harness", "family"⟩
   let r : Rubric := ⟨.localCheapMistakes, "one check", .singleCheck,
-    .checkableReuseFailsFast, [], none, none⟩
+    .checkableReuseFailsFast, [], none, none, none⟩
   let reviewed := { r with observed := some { source := "test", finding := "first try" } }
   let loop := { r with observed := some { source := "test", finding := "stalled", loop := true } }
   let first : Attempt := ⟨"1", "a", c, 100, some true, some reviewed, some 10⟩

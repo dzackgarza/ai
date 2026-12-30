@@ -1,0 +1,229 @@
+{
+  "basis": "Selected shared-memory Codex traces. Observed expenditure through a checkpoint. No verified whole-task completion cost. Exclude from exact-error evaluation.",
+  "sourceColumns": [
+    "memorySession",
+    "blobIfMultiSource",
+    "thread",
+    "input",
+    "output",
+    "total"
+  ],
+  "tokenOrder": [
+    "input",
+    "output",
+    "total"
+  ],
+  "timing": "Lead task_complete and turn_aborted duration_ms summed over actual starts only. Excludes between-turn gaps. Includes tool waits. Timestamps bound lead turns, not activity of every worker.",
+  "usage": "Lead source first, then linked workers. Sum usage once per response_id including cached input. Reconciled with final per-turn and thread counters before restricting to the selected turns. M3 uses legacy token_count changes, skipping unchanged totals and counting last_token_usage once per change across six counter resets.",
+  "branchSnapshots": {
+    "lean-cas-dsl": "db211fb8",
+    "research": "e843d219d7",
+    "sage-categories": "ceedcd8"
+  },
+  "cases": [
+    {
+      "repo": "lean-cas-dsl",
+      "scope": "Kernel V1 integration",
+      "evidence": "ac5284a4 reached main. T004 and T029 still unchecked in db211fb8, specs/001-categorical-research-language/tasks.md. Before cas-dsl root 0bc965c.",
+      "lowerBound": true,
+      "case": "kernel-v1",
+      "fromUtc": "2026-11-06T19:12:28.037Z",
+      "throughUtc": "2026-11-08T19:16:05.020Z",
+      "leadDurationMs": 165508657,
+      "leadCompactions": 23,
+      "usageEvents": 5026,
+      "rawTokens": [
+        1048899578,
+        5040582,
+        1053940160
+      ],
+      "sources": [
+        [97, null, "01a1b246-bbbb-73c1-a5ff-89ae214d6f6e", 995895735, 4884242, 1000779977],
+        [101, null, "01a1b410-57a4-7b83-b2bb-28fef44bdfc2", 1756972, 9920, 1766892],
+        [103, null, "01a1b5fa-43d0-7223-ac91-37ff977c18b1", 20196418, 63841, 20260259],
+        [104, null, "01a1b5fa-62b4-7ab0-8aca-aa288d95631c", 27240973, 72168, 27313141],
+        [99, null, "01a1b25a-b5d4-76b3-8594-7571024f2f36", 3809480, 10411, 3819891]
+      ]
+    },
+    {
+      "repo": "research",
+      "scope": "P1–P6 integral-affine and polyhedral category stubs, issues 518–523",
+      "evidence": "0282bf9224 reached main. Session 601 messages 951–955 leave full coverage unsettled. The final turn was interrupted.",
+      "lowerBound": true,
+      "case": "affine-stubs",
+      "fromUtc": "2026-10-23T10:29:38.131Z",
+      "throughUtc": "2026-10-23T18:23:00.992Z",
+      "leadDurationMs": 21167340,
+      "leadCompactions": 13,
+      "usageEvents": 2848,
+      "rawTokens": [
+        424113610,
+        914007,
+        425027617
+      ],
+      "sources": [
+        [601, null, "01a1684f-0f88-7a20-9e4f-64b65bfa3d5f", 424113610, 914007, 425027617]
+      ]
+    },
+    {
+      "repo": "research",
+      "scope": "Implement the preamble dependency graph",
+      "evidence": "487 messages 31–53. From execution request through checkpoint and handoff. a09fcac85c references/preamble-handoff-2026-09-07.md leaves the graph open. Includes work in upstream projects.",
+      "lowerBound": true,
+      "case": "preamble",
+      "fromUtc": "2026-09-07T02:01:30.350Z",
+      "throughUtc": "2026-09-07T03:34:38.870Z",
+      "leadDurationMs": 5588514,
+      "leadCompactions": 2,
+      "usageEvents": 731,
+      "rawTokens": [
+        104694999,
+        435420,
+        105130419
+      ],
+      "sources": [
+        [487, null, "01a07935-8cd4-7a12-bbbb-199de509054f", 23696011, 100114, 23796125],
+        [491, null, "01a0799b-8033-7c80-ab5f-5a6194dc25cc", 18784705, 85812, 18870517],
+        [492, null, "01a0799b-e83f-7bd3-bb34-bb47f78a3d37", 7593959, 21625, 7615584],
+        [493, null, "01a0799c-3d46-78e2-8d2f-9a0af4bee25c", 32666215, 160998, 32827213],
+        [494, null, "01a079aa-0517-77e2-b9ca-2999fc22c262", 21954109, 66871, 22020980]
+      ]
+    },
+    {
+      "repo": "research",
+      "scope": "F framework development, including the relative tensor for bimodules",
+      "evidence": "ca8ecad8ba TODO.md rated F before execution. 493 messages 1–20 cover the first two turns. sage-categories e59ab4f reached main. The a09fcac85c handoff leaves general realization open. The third turn switches to P.",
+      "lowerBound": true,
+      "includedIn": "preamble",
+      "historicWorkstreamScore": 100,
+      "scoreGuide": "research ca8ecad8ba COMPLEXITY.md",
+      "case": "framework-F",
+      "fromUtc": "2026-09-07T02:04:37.750Z",
+      "throughUtc": "2026-09-07T02:59:10.520Z",
+      "leadDurationMs": 3246109,
+      "leadCompactions": 4,
+      "usageEvents": 159,
+      "rawTokens": [
+        23520003,
+        123804,
+        23643807
+      ],
+      "sources": [
+        [493, null, "01a0799c-3d46-78e2-8d2f-9a0af4bee25c", 23520003, 123804, 23643807]
+      ]
+    },
+    {
+      "repo": "sage-categories",
+      "scope": "Execute the framework remediation graph",
+      "evidence": "488 messages 36–61. 856a3dc, 1dd8a90 and d25dc74 record a red checkpoint. Excludes planning and the subsequent retrospective.",
+      "lowerBound": true,
+      "case": "remediation",
+      "fromUtc": "2026-09-07T01:41:54.342Z",
+      "throughUtc": "2026-09-07T03:34:50.808Z",
+      "leadDurationMs": 6776475,
+      "leadCompactions": 3,
+      "usageEvents": 836,
+      "rawTokens": [
+        108990165,
+        389077,
+        109379242
+      ],
+      "sources": [
+        [488, 9765, "01a07936-6d42-7ac1-a62c-6115b98924eb", 35411095, 111101, 35522196],
+        [488, 9768, "01a07988-efd5-7fe3-a604-1d226f1c5a84", 25996698, 90143, 26086841],
+        [488, 9769, "01a07989-31ff-7563-b022-e14fba5bf822", 4885546, 23652, 4909198],
+        [488, 9770, "01a0798d-b0b9-7d03-a33c-b71c45af85ac", 23589456, 88265, 23677721],
+        [488, 9774, "01a0799e-0b66-7540-8e6d-673bc1aec60a", 19107370, 75916, 19183286]
+      ]
+    },
+    {
+      "repo": "sage-categories",
+      "scope": "M3 predicates, pullback containment and semantic query dispatch",
+      "evidence": "476 messages 12–70. ecf4ff4 reached main. Validation still failed at that revision. Lead interrupted. Worker records extend beyond the lead through 23:08 UTC.",
+      "lowerBound": true,
+      "case": "M3",
+      "fromUtc": "2026-09-04T10:22:03.965Z",
+      "throughUtc": "2026-09-04T23:05:36.257Z",
+      "leadDurationMs": 17917734,
+      "leadCompactions": 1,
+      "usageEvents": 1284,
+      "rawTokens": [
+        147781338,
+        718594,
+        148499932
+      ],
+      "sources": [
+        [476, 9723, "01a06bee-b2b9-70f1-b625-8c2d45ce578d", 25616199, 55903, 25672102],
+        [476, 9724, "01a06bf0-da30-74e3-9dc6-c8c098542ff4", 3880466, 16650, 3897116],
+        [476, 9725, "01a06bf5-46f3-7742-ba84-e2c35934953f", 7209514, 30205, 7239719],
+        [476, 9726, "01a06bfe-cbe8-7e42-824b-acf14f38775b", 1034965, 12344, 1047309],
+        [476, 9727, "01a06c07-f2a3-7180-bd83-efa4a6295655", 1431079, 16825, 1447904],
+        [476, 9728, "01a06c11-ad77-72f1-968d-69b52286c3e3", 3733297, 15842, 3749139],
+        [476, 9729, "01a06c1d-4c27-7af0-8de1-19de77e565c5", 31013007, 133495, 31146502],
+        [476, 9731, "01a06c2a-0590-7273-982e-f218b862d8bf", 2632480, 29787, 2662267],
+        [476, 9732, "01a06de8-bec7-7b21-9377-8bc957210d30", 3766658, 17116, 3783774],
+        [476, 9733, "01a06de8-e9f4-74d3-9156-e8ffe345f851", 1681402, 19178, 1700580],
+        [476, 9734, "01a06e0b-e7ca-7323-8e5a-dfc6312616f1", 7987996, 33980, 8021976],
+        [476, 9735, "01a06e18-5d80-7f30-b96b-13305204786f", 4560715, 25800, 4586515],
+        [476, 9736, "01a06e28-84a8-78f1-bc25-383b9cfbfb09", 8851118, 42956, 8894074],
+        [476, 9737, "01a06e49-0d84-7602-9902-6f7a52aa1e0c", 1248798, 17357, 1266155],
+        [476, 9738, "01a06e53-8121-7282-a322-a9117e9ec909", 3644570, 16219, 3660789],
+        [476, 9739, "01a06e53-fc1b-7170-b52d-417cd4489a46", 1093016, 12121, 1105137],
+        [476, 9741, "01a06e5a-5998-7ce1-9d13-2d23e0fd4249", 2567532, 9593, 2577125],
+        [476, 9743, "01a06e5e-770f-70d2-9422-7c8b8619ef00", 757152, 8961, 766113],
+        [476, 9744, "01a06e5e-ee11-76c3-bb87-cdfc034d1614", 1460783, 14854, 1475637],
+        [476, 9745, "01a06e63-5e2a-7fc2-8e04-2f492de8529d", 883781, 6476, 890257],
+        [476, 9748, "01a06e6c-7116-73a3-ae07-21eb3afddf70", 14529932, 42298, 14572230],
+        [476, 9749, "01a06e73-e556-7430-8f99-d0cdf23cf2f0", 4876992, 22579, 4899571],
+        [476, 9750, "01a06e74-044a-7a82-8db2-def5c82ec2ae", 1230212, 15630, 1245842],
+        [476, 9751, "01a06e8b-1093-7233-b1a6-7493e7353aa5", 2972672, 13336, 2986008],
+        [476, 9752, "01a06e96-59a8-7623-9788-e5e575ba1a1d", 2978827, 27514, 3006341],
+        [476, 9753, "01a06ea0-d715-7171-9b90-0d9750ba8b14", 3169312, 24630, 3193942],
+        [476, 9755, "01a06ea3-4ee3-74a2-87f1-cf33d6a2d864", 272815, 2787, 275602],
+        [476, 9756, "01a06eaa-6067-7401-b4a6-72606438d3f2", 764804, 5903, 770707],
+        [477, null, "01a06c29-c473-7743-be67-12138893dbac", 1631049, 23811, 1654860],
+        [478, null, "01a06e6a-3f0c-7d51-be4c-96a012a57937", 300195, 4444, 304639]
+      ]
+    },
+    {
+      "repo": "sage-categories",
+      "scope": "Sets and supplied monoidal constructions",
+      "evidence": "103fda4 and 843e7a2 are checkpoints. 483 messages 31–37 document further compiler and composition defects.",
+      "lowerBound": true,
+      "case": "sets-monoidal",
+      "fromUtc": "2026-09-05T06:12:58.898Z",
+      "throughUtc": "2026-09-05T08:55:25.496Z",
+      "leadDurationMs": 6982153,
+      "leadCompactions": 3,
+      "usageEvents": 261,
+      "rawTokens": [
+        37538087,
+        121817,
+        37659904
+      ],
+      "sources": [
+        [483, null, "01a07032-d162-7a03-8f26-d12d34779edf", 37538087, 121817, 37659904]
+      ]
+    },
+    {
+      "repo": "sage-indefinite-port",
+      "scope": "Pinned source port and remaining extensions",
+      "evidence": "102 messages 5 and 723–724. Work still in progress at last recorded update. Independent of simultaneous Lean CAS work.",
+      "lowerBound": true,
+      "case": "source-port",
+      "fromUtc": "2026-11-07T09:20:18.752Z",
+      "throughUtc": "2026-11-08T19:13:42.883Z",
+      "leadDurationMs": 114397234,
+      "leadCompactions": 20,
+      "usageEvents": 4925,
+      "rawTokens": [
+        1103239512,
+        4013341,
+        1107252853
+      ],
+      "sources": [
+        [102, null, "01a1b54e-eead-7953-bfc7-79eee082db71", 1103239512, 4013341, 1107252853]
+      ]
+    }
+  ]
+}
