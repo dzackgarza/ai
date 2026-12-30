@@ -37,18 +37,37 @@ partial def runsOf (run : String) (seen : List String := []) : IO (List String) 
   if earlier.isEmpty then return seen ++ [run]
   runsOf earlier (seen ++ [run])
 
-/-- The commits in a range that name one of the runs. In a repository without native delivery a commit
-has no such line, so there every commit since the first run started belongs to the work. -/
-def commitsOf (runs range : List String) : IO (List String) := do
-  if (← Stage.destination).isNone then
-    let some first := runs.getLast? | return []
-    let started := text (get (← Stage.stateOf first) "created_at")
-    return Stage.outputLines (← Stage.git (["rev-list", "--reverse", s!"--since={started}"] ++ range))
-  let log ← Stage.git (["log", "--reverse",
-    "--format=%H %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)"] ++ range)
-  return (Stage.outputLines log).filterMap fun line => match line.splitOn " " with
-    | [commit, run] => if runs.contains run then some commit else none
+/-- Keep the complete native history. A merge without a trailer that integrates the tip of a run
+also contributes its conflict resolutions. Its first parent is the independent receiving branch. -/
+private def history (runs log : List String) : List String × Bool := Id.run do
+  let rows := log.map (·.splitOn "|")
+  let named := rows.filterMap fun row => match row with
+    | [commit, run, _] => if runs.contains run then some commit else none
     | _ => none
+  let covered := rows.filterMap fun row => match row with
+    | [commit, run, parents] =>
+      let integrates := run.isEmpty && ((parents.splitOn " ").drop 1).any named.contains
+      if runs.contains run || integrates then some commit else none
+    | _ => none
+  return (covered, covered != named)
+
+private def trial := ["start|prior|base", "other|elsewhere|base", "tip|run|start",
+  "merge||other tip", "follow||merge", "unrelated||tip other", "assigned|elsewhere|other tip"]
+
+#guard history ["run", "prior"] trial == (["start", "tip", "merge"], true)
+#guard history ["prior"] trial == (["start"], false)
+#guard history ["absent"] trial == ([], false)
+
+/-- Send the full list when Git trailers alone miss an integration or the repository does not use
+native delivery. The clerk checks every listed commit against the published history. -/
+private def commitsOf (runs range : List String) : IO (List String × Bool) := do
+  if (← Stage.destination).isNone then
+    let some first := runs.getLast? | return ([], false)
+    let started := text (get (← Stage.stateOf first) "created_at")
+    return (Stage.outputLines (← Stage.git (["rev-list", "--reverse", s!"--since={started}"] ++ range)), true)
+  let log ← Stage.git (["log", "--reverse",
+    "--format=%H|%(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)|%P"] ++ range)
+  return history runs (Stage.outputLines log)
 
 def locator (value : String) : String :=
   match Speckit.issueOf value with
@@ -136,7 +155,7 @@ def subject (run : String) : IO Json := do
   let named ← Stage.destination
   let remote := named.getD "origin"
   let repository := Stage.remoteSlug (← Stage.git ["remote", "get-url", "--push", remote])
-  let commits ← commitsOf runs ["HEAD"]
+  let (commits, listCommits) ← commitsOf runs ["HEAD"]
   let request := Stage.runs / run / "request.md"
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
   let tasks := if claim.tasks.isEmpty then "" else ":" ++ ",".intercalate claim.tasks
@@ -145,7 +164,7 @@ def subject (run : String) : IO Json := do
   let revision ← if commits.isEmpty then pure Json.null else pure (.str (← Stage.git ["rev-parse", "HEAD"]))
   return Json.mkObj [("phase", "contribution"), ("repository", .str repository), ("runs", toJson runs),
     ("unit", .str claim.identity), ("revision", revision),
-    ("commits", if named.isSome || commits.isEmpty then .null else toJson commits),
+    ("commits", if listCommits && !commits.isEmpty then toJson commits else .null),
     ("authority", stated), ("policies", .arr #[]), ("request", digest),
     ("files", Json.mkObj []), ("withheld", toJson (if digest == .null then [] else ["request.md"]))]
 
@@ -178,7 +197,8 @@ def standing (asked : Json) : IO (Option (Json × Json)) := do
     | .null, .null => return some (entry, answer)
     | .str reviewed, .str current =>
       if !(← Stage.ancestor reviewed current) then continue
-      if !(← commitsOf runs [s!"{reviewed}..{current}"]).isEmpty then return none
+      if get asked "commits" != .null && get asked "commits" != get (get entry "facts") "commits" then return none
+      if !(← commitsOf runs [s!"{reviewed}..{current}"]).1.isEmpty then return none
       if reviewed != current then
         let changed ← Stage.git ["diff", "--name-only", "--no-renames", "-z", reviewed, current, "--"]
         if evidenceChanged answer (Stage.parts changed) then return none
