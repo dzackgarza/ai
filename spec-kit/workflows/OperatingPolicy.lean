@@ -257,11 +257,12 @@ def actions (w : Workflow) : List String :=
 
 def obligations (w : Workflow) : List Paths.Promise :=
   w.guarantees ++ (actions w).map fun k =>
-    ⟨s!"A successful run completed {k}", [], .since k ""⟩
+    ⟨s!"A successful run completed {k}", [], .since k "", []⟩
 
+/-- A promise with a range speaks only of the runs that stay in it, and this policy speaks of every run. -/
 def accepts (w : Workflow) (decoded : Code) : Bool :=
   decide (decoded = w.code) && w.mandates && !(obligations w).isEmpty &&
-    (obligations w).all (·.held decoded)
+    (obligations w).all fun p => p.range.isEmpty && p.held decoded
 
 theorem visible_steps (rs : List Receipt) :
     Paths.steps (rs.filter visible) = Paths.steps rs := by
@@ -288,7 +289,9 @@ theorem successful_run {w : Workflow} {decoded : Code} (checked : accepts w deco
     simp [empty] at nonempty
   intro p hp
   rw [← projection, visible_steps]
-  exact Paths.conclusion (List.all_eq_true.mp checked.2 p hp) fresh replayed good
+  have both := List.all_eq_true.mp checked.2 p hp
+  simp only [Bool.and_eq_true, List.isEmpty_iff] at both
+  exact Paths.conclusion both.2 fresh (by simp [both.1, Paths.Range.admitsAll, Paths.Range.admits]) replayed good
 
 def covers (decoded : List (String × Code)) (w : Workflow) : Bool :=
   (decoded.lookup w.id).any (accepts w)
