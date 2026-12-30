@@ -777,18 +777,7 @@ install:
             systemctl --user enable --now repository-issue-cycle.timer
         fi
     fi
-    mkdir -p "{{ home }}/.cc-safety-net/rules"
-    for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do
-        [ -d "$rb_dir" ] || continue
-        rb_name=$(basename "$rb_dir")
-        mkdir -p "{{ home }}/.cc-safety-net/rules/$rb_name"
-        cp -f "$rb_dir/rulebook.json" "{{ home }}/.cc-safety-net/rules/$rb_name/rulebook.json"
-    done
-    if [ -f "{{ home }}/.cc-safety-net/rules/rule.json" ]; then
-        tmp_rule=$(mktemp)
-        jq '.rules |= ((. // []) + ["manual-builds", "manual-build-tools"] | unique)' "{{ home }}/.cc-safety-net/rules/rule.json" > "$tmp_rule"
-        mv "$tmp_rule" "{{ home }}/.cc-safety-net/rules/rule.json"
-    fi
+    just --justfile {{ quote(repo / "justfile") }} install-safety-net
 
     if [ -d "{{ qoder_home }}/skills" ] && [ ! -L "{{ qoder_home }}/skills" ]; then
         echo "Found existing Qoder skills at {{ qoder_home }}/skills"
@@ -1579,8 +1568,20 @@ check-markdown *args:
 test-skill-cli case="":
     @uv run --project {{quote(skill_cli_dir)}} --with pytest sh -c 'exec ai-test-focus --runner pytest --python "$(command -v python)" "$@"' sh --file {{quote(skill_cli_dir / "tests/test_cli.py")}} {{if case == "" { "" } else { "--case " + quote(case) }}}
 
-[doc("Run the Stop hook test file or one exact case in it.")]
-test-stop-hooks case="":
+[doc("Refresh CC Safety Net rulebooks and feedback from the current skills.")]
+install-safety-net:
+    @python3 {{quote(justfile_directory() / "hooks/safety_net.py")}}
+
+[doc("Build the native Stop and answer command with its Lean proofs.")]
+build-stop:
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet stop flow)
+
+[doc("Register the harness hooks. Use --stop-only to update only the two Stop commands.")]
+install-hooks scope="": build-stop
+    @python3 {{quote(justfile_directory() / "hooks/install-just-privacy.py")}} {{if scope == "" { "" } else { quote(scope) }}}
+
+[doc("Check the harness integration or one exact case in it.")]
+test-stop-hooks case="": build-stop
     @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
 
 [doc("Run the command time limit test file or one exact case in it.")]

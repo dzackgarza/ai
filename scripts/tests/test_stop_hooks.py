@@ -10,7 +10,8 @@ import uuid
 from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
-SCRIPTS = ("process-narration.py", "unfinished-work.py")
+STOP = HOOKS.parent / "spec-kit/workflows/formal/.lake/build/bin/stop"
+SCRIPTS = ("process-narration.json", "unfinished-work.json")
 NARRATED = (
     "Yes. Dropping it.\n\nThe tensor interface work is committed and nothing is blocked. "
     "The lattice-uniqueness thread was mine to raise, not something you asked for — "
@@ -88,7 +89,7 @@ SPEC_DECIDED_ESCALATION = (
     "doesn't let an execution worker reorder tasks.\n\n"
     "Nothing was committed."
 )
-REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY}
+REPLIES = {"process-narration.json": NARRATED, "unfinished-work.json": STOPPED_EARLY}
 STATE = tempfile.TemporaryDirectory()
 
 
@@ -99,9 +100,9 @@ def hook_output(
     if transcript is not None:
         payload["transcript_path"] = str(transcript)
     result = subprocess.run(
-        [sys.executable, str(HOOKS / script), *flags],
+        [str(STOP), str(HOOKS / script), *flags],
         input=json.dumps(payload),
-        env=os.environ | {"TMPDIR": STATE.name},
+        env=os.environ | {"TMPDIR": STATE.name, "XDG_STATE_HOME": STATE.name},
         capture_output=True,
         text=True,
         check=True,
@@ -110,18 +111,45 @@ def hook_output(
 
 
 class StopHookTest(unittest.TestCase):
-    def test_feedback_routes_each_match_to_its_policy(self) -> None:
-        for script, owner in (
-            ("unfinished-work.py", "AGENTS.md"),
-            ("process-narration.py", "response-preparation/SKILL.md"),
-        ):
+    @classmethod
+    def setUpClass(cls) -> None:
+        subprocess.run([sys.executable, str(HOOKS / "install-just-privacy.py")],
+                       env=os.environ | {"HOME": STATE.name}, check=True)
+
+    def assert_task_only(self, text: str) -> None:
+        self.assertNotRegex(text, r"(?i)hook|socratic|AGENTS\.md|SKILL\.md|sqlite|traceback|"
+                            r"exam(ination)?\b|json|matched wording|completion policy|\bform(s)?\b|"
+                            r"exampleCase|followups|tool call|call_id|/home/|\.py\b")
+
+    def test_rewording_cannot_clear_a_socratic_question(self) -> None:
+        session = uuid.uuid4().hex
+        first = hook_output("unfinished-work.json", session, False, STOPPED_EARLY, "--codex")
+        for reply in ("Done.", "All clear.\n\n[answer]", "Paused at your request.", "All proofs verified.\n\n[math]"):
+            retry = hook_output("unfinished-work.json", session, True, reply, "--codex")
+            self.assertEqual(json.loads(retry)["reason"], json.loads(first)["reason"])
+
+    def test_narration_never_directs_an_immediate_reply_during_questions(self) -> None:
+        session = uuid.uuid4().hex
+        reply = "The regression remains unresolved. The commit is on main. Nothing outstanding."
+        for active in (False, True):
+            for script in SCRIPTS:
+                output = hook_output(script, session, active, reply, "--codex")
+                text = json.loads(output)["reason"]
+                self.assert_task_only(text)
+                if script == "process-narration.json":
+                    self.assertTrue(text.startswith("In your final reply,"))
+                else:
+                    self.assertIn("submit-answer", text)
+
+    def test_feedback_only_gives_the_next_task(self) -> None:
+        for script in SCRIPTS:
             session = uuid.uuid4().hex
             for repeated in (False, True):
                 output = hook_output(script, session, repeated, REPLIES[script], "--codex")
-                if repeated and script == "unfinished-work.py":
-                    continue
                 with self.subTest(script=script, repeated=repeated):
-                    self.assertIn(owner, json.loads(output)["reason"])
+                    reason = json.loads(output)["reason"]
+                    self.assertTrue(reason)
+                    self.assert_task_only(reason)
 
     def test_observed_stop_decisions(self) -> None:
         for reply in (
@@ -146,7 +174,7 @@ class StopHookTest(unittest.TestCase):
             "The fixes are still open.",
         ):
             with self.subTest(reply=reply):
-                result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+                result = hook_output("unfinished-work.json", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertTrue(result)
                 self.assertEqual(json.loads(result)["decision"], "block")
 
@@ -162,8 +190,25 @@ class StopHookTest(unittest.TestCase):
             ("The copy is running in the background. When it ends I verify each folder.", True),
         ):
             with self.subTest(reply=reply):
-                output = hook_output("process-narration.py", uuid.uuid4().hex, False, reply, "--codex")
+                output = hook_output("process-narration.json", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertEqual(bool(output), blocked)
+
+    def test_open_codex_sessions_can_still_run_both_python_stop_commands(self) -> None:
+        for script, reply in (("unfinished-work.py", STOPPED_EARLY), ("process-narration.py", NARRATED)):
+            launcher = HOOKS / script
+            with self.subTest(launcher=launcher):
+                payload = {"session_id": uuid.uuid4().hex, "stop_hook_active": False, "last_assistant_message": reply}
+                result = subprocess.run(
+                    ["python3", str(launcher), "--codex"], input=json.dumps(payload),
+                    env=os.environ | {"TMPDIR": STATE.name, "XDG_STATE_HOME": STATE.name},
+                    capture_output=True, text=True, check=True,
+                )
+                feedback = json.loads(result.stdout)
+                self.assertEqual(feedback["decision"], "block")
+                if script == "unfinished-work.py":
+                    self.assertIn("submit-answer", feedback["reason"])
+                else:
+                    self.assertTrue(feedback["reason"].startswith("In your final reply,"))
 
     def test_install_keeps_one_copy_per_stop_handler(self) -> None:
         with tempfile.TemporaryDirectory() as home:
@@ -179,12 +224,12 @@ class StopHookTest(unittest.TestCase):
                                env=os.environ | {"HOME": home}, check=True)
             stops = json.loads(path.read_text())["hooks"]["Stop"]
             self.assertEqual([g["hooks"][0]["command"] for g in stops],
-                             [*commands, f"python3 {HOOKS}/process-narration.py --codex"])
+                             [commands[0], *(f"{STOP} {HOOKS / config} --codex" for config in reversed(SCRIPTS))])
 
     def test_codex_blocks_unresolved_work(self) -> None:
         for reply in ("The visual regressions remain unresolved.", "The regression remains unresolved."):
             with self.subTest(reply=reply):
-                output = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+                output = hook_output("unfinished-work.json", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertEqual(json.loads(output)["decision"], "block")
 
     def test_first_stop_of_a_turn_gets_the_prompt(self) -> None:
@@ -201,16 +246,16 @@ class StopHookTest(unittest.TestCase):
     def test_reply_that_repeats_the_matched_reply_gets_the_repeat_prompt(self) -> None:
         rules = json.loads((HOOKS / "process-narration.json").read_text(encoding="utf-8"))
         session = uuid.uuid4().hex
-        hook_output("unfinished-work.py", session, stop_hook_active=False, reply=STOPPED_EARLY)
-        printed = hook_output("process-narration.py", session, stop_hook_active=True, reply=STOPPED_EARLY)
+        hook_output("unfinished-work.json", session, stop_hook_active=False, reply=STOPPED_EARLY)
+        printed = hook_output("process-narration.json", session, stop_hook_active=True, reply=STOPPED_EARLY)
         self.assertNotEqual(printed, "")
         self.assertEqual(json.loads(printed)["hookSpecificOutput"]["additionalContext"], rules["repeat_prompt"])
-        self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=STOPPED_EARLY), "")
+        self.assertEqual(hook_output("process-narration.json", session, stop_hook_active=True, reply=STOPPED_EARLY), "")
 
     def test_final_reply_that_restates_the_users_action_ends_the_turn(self) -> None:
         session = uuid.uuid4().hex
-        hook_output("process-narration.py", session, stop_hook_active=False, reply=USER_ACTION_REPORT)
-        self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=USER_ACTION_FINAL), "")
+        hook_output("process-narration.json", session, stop_hook_active=False, reply=USER_ACTION_REPORT)
+        self.assertEqual(hook_output("process-narration.json", session, stop_hook_active=True, reply=USER_ACTION_FINAL), "")
 
     def test_answer_about_what_a_document_lacks_ends_the_turn(self) -> None:
         for script in SCRIPTS:
@@ -251,11 +296,11 @@ class StopHookTest(unittest.TestCase):
         ):
             for tag in ("", "\n\n[answer]"):
                 with self.subTest(reply=reply, tag=tag):
-                    result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply + tag, "--codex")
+                    result = hook_output("unfinished-work.json", uuid.uuid4().hex, False, reply + tag, "--codex")
                     self.assertTrue(result)
                     feedback = json.loads(result)
                     self.assertEqual(feedback["decision"], "block")
-                    self.assertIn("AGENTS.md", feedback["reason"])
+                    self.assert_task_only(feedback["reason"])
 
     def test_chatter_in_place_of_a_correction(self) -> None:
         for reply in (
@@ -265,11 +310,11 @@ class StopHookTest(unittest.TestCase):
             "Yes. I reproduced the very failure I was documenting.\n\n[answer]",
         ):
             with self.subTest(reply=reply):
-                result = hook_output("process-narration.py", uuid.uuid4().hex, False, reply)
+                result = hook_output("process-narration.json", uuid.uuid4().hex, False, reply)
                 self.assertTrue(result)
                 feedback = json.loads(result)["hookSpecificOutput"]
                 self.assertEqual(feedback["hookEventName"], "Stop")
-                self.assertIn("response-preparation/SKILL.md", feedback["additionalContext"])
+                self.assert_task_only(feedback["additionalContext"])
 
     def test_hedging_about_a_supplied_fact_gets_feedback(self) -> None:
         for reply in (
@@ -278,18 +323,18 @@ class StopHookTest(unittest.TestCase):
             "I haven't established which job caused the delay.",
         ):
             with self.subTest(reply=reply):
-                result = hook_output("process-narration.py", uuid.uuid4().hex, False, reply, "--codex")
+                result = hook_output("process-narration.json", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertTrue(result)
-                self.assertIn("response-preparation/SKILL.md", json.loads(result)["reason"])
+                self.assert_task_only(json.loads(result)["reason"])
         for tag in ("", "\n\n[answer]"):
             with self.subTest(tag=tag):
                 reply = "I have not established a single cause for every failed run." + tag
-                result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+                result = hook_output("unfinished-work.json", uuid.uuid4().hex, False, reply, "--codex")
                 self.assertEqual(json.loads(result)["decision"], "block")
 
     def test_a_tag_mentioned_in_the_body_is_not_an_exemption(self) -> None:
         reply = "The [answer] tag is documented. The changes remain untracked."
-        result = hook_output("unfinished-work.py", uuid.uuid4().hex, False, reply, "--codex")
+        result = hook_output("unfinished-work.json", uuid.uuid4().hex, False, reply, "--codex")
         self.assertTrue(result)
         self.assertEqual(json.loads(result)["decision"], "block")
 
@@ -301,7 +346,7 @@ class StopHookTest(unittest.TestCase):
             ("The [`api`](report.md) uses `ci` for each run.", False),
         ):
             with self.subTest(reply=reply):
-                output = hook_output("process-narration.py", uuid.uuid4().hex, False, reply + "\n\n[answer]")
+                output = hook_output("process-narration.json", uuid.uuid4().hex, False, reply + "\n\n[answer]")
                 self.assertEqual(bool(output), blocked)
 
     def test_a_question_from_a_previous_turn_cannot_trigger_a_match(self) -> None:
@@ -313,7 +358,7 @@ class StopHookTest(unittest.TestCase):
             with self.subTest(boundary=boundary):
                 records = [request, {"type": "event_msg", "payload": {"type": boundary}}]
                 path.write_text("\n".join(map(json.dumps, records)), encoding="utf-8")
-                output = hook_output("unfinished-work.py", uuid.uuid4().hex, False, "No.\n\n[answer]", transcript=path)
+                output = hook_output("unfinished-work.json", uuid.uuid4().hex, False, "No.\n\n[answer]", transcript=path)
                 self.assertEqual(bool(output), blocked)
 
     def test_question_distinguishes_a_correction_from_a_request_for_information(self) -> None:
@@ -333,7 +378,7 @@ class StopHookTest(unittest.TestCase):
                         records.append({"type": "response_item", "payload": message})
                     path.write_text("\n".join(map(json.dumps, records)), encoding="utf-8")
                     output = hook_output(
-                        "unfinished-work.py", uuid.uuid4().hex, False, answer + "\n\n[answer]", "--codex", transcript=path
+                        "unfinished-work.json", uuid.uuid4().hex, False, answer + "\n\n[answer]", "--codex", transcript=path
                     )
                     self.assertEqual(bool(output), blocked)
 
@@ -346,45 +391,46 @@ class StopHookTest(unittest.TestCase):
         path.write_text("\n".join(map(json.dumps, records)), encoding="utf-8")
         session = uuid.uuid4().hex
         reply = "No.\n\n[answer]"
-        result = hook_output("unfinished-work.py", session, False, reply, transcript=path)
+        result = hook_output("unfinished-work.json", session, False, reply, transcript=path)
         self.assertTrue(result)
-        self.assertIn("AGENTS.md", json.loads(result)["hookSpecificOutput"]["additionalContext"])
-        self.assertEqual(hook_output("unfinished-work.py", session, True, reply, transcript=path), "")
+        self.assert_task_only(json.loads(result)["hookSpecificOutput"]["additionalContext"])
+        retry = hook_output("unfinished-work.json", session, True, reply, transcript=path)
+        self.assertEqual(json.loads(retry), json.loads(result))
 
     def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
         for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED, PENDING_CHECK):
             with self.subTest(reply=reply):
-                output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
+                output = json.loads(hook_output("unfinished-work.json", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_work_report_gets_the_narration_prompt(self) -> None:
         for reply in WORK_REPORTS:
             with self.subTest(reply=reply):
-                output = json.loads(hook_output("process-narration.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
+                output = json.loads(hook_output("process-narration.json", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_progress_or_steering_report_gets_the_narration_prompt(self) -> None:
         for reply in (PROGRESS_REPORT, *STEERING_REPORTS):
             with self.subTest(reply=reply):
-                output = json.loads(hook_output("process-narration.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
+                output = json.loads(hook_output("process-narration.json", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_question_a_governing_document_decides_gets_the_unfinished_work_prompt(self) -> None:
         output = json.loads(
-            hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=SPEC_DECIDED_ESCALATION)
+            hook_output("unfinished-work.json", uuid.uuid4().hex, stop_hook_active=False, reply=SPEC_DECIDED_ESCALATION)
         )
-        self.assertIn("AGENTS.md", output["hookSpecificOutput"]["additionalContext"])
+        self.assert_task_only(output["hookSpecificOutput"]["additionalContext"])
 
     def test_reply_that_says_the_agent_stopped_gets_the_unfinished_work_prompt(self) -> None:
-        output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=STOPPED_EARLY))
+        output = json.loads(hook_output("unfinished-work.json", uuid.uuid4().hex, stop_hook_active=False, reply=STOPPED_EARLY))
         self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_new_reply_after_the_prompt_ends_the_turn(self) -> None:
         for reply in ("Done.", "The lattice has rank 3 and discriminant 8."):
             with self.subTest(reply=reply):
                 session = uuid.uuid4().hex
-                hook_output("process-narration.py", session, stop_hook_active=False, reply=NARRATED)
-                self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=reply), "")
+                hook_output("process-narration.json", session, stop_hook_active=False, reply=NARRATED)
+                self.assertEqual(hook_output("process-narration.json", session, stop_hook_active=True, reply=reply), "")
 
 
 if __name__ == "__main__":

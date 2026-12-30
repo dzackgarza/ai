@@ -11,7 +11,7 @@ open OpenMath OpenMath.Execution
 
 inductive QuestionResult where
   | answerOnly | answerAndRepair | explainCauseAndRepair
-  deriving Repr, DecidableEq
+  deriving Repr, DecidableEq, Lean.ToJson
 
 inductive QuestionFact where
   | why | complaint | unfinished
@@ -56,7 +56,7 @@ theorem skip_iff (r : Route) (docs : Bool) :
 
 inductive Evidence where
   | absent | stale | incomplete | invalid | current
-  deriving Repr, DecidableEq, Lean.FromJson
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive ReviewAction where
   | obtainEvidence | correctAndReview | handleDebtAndContinue | assignOwnerAndContinue | proceed
@@ -64,7 +64,7 @@ inductive ReviewAction where
 
 inductive Review where
   | design | specification | plan | contribution | research | analysis | decomposition
-  deriving Repr, DecidableEq, Lean.FromJson
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive ReviewFact where
   | current | holding | capped | limitReached | other
@@ -154,12 +154,12 @@ theorem unsolicited_iff (goal needsOwner : Bool) :
 
 inductive FailureEvidence where
   | oneEnvironment | code | environmentOwnerControlled | externalConstraint | controlUnverified
-  deriving Repr, DecidableEq, Lean.FromJson
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive FailureAction where
   | compareMainOnDeclaredHost | diagnoseOnly | regressionFirst | repairOrFileAtOwner
   | recordConstraint | reportUnknownControl
-  deriving Repr, DecidableEq
+  deriving Repr, DecidableEq, Lean.ToJson
 
 inductive FailureFact where
   | isolated | code | ownerControlled | external | diagnosisOnly
@@ -459,7 +459,7 @@ def Assignment.result (a : Assignment) : Lean.Json :=
 
 inductive Answer where
   | literal | missing | incorrect | incomplete
-  deriving DecidableEq, Lean.FromJson
+  deriving DecidableEq, Lean.FromJson, Lean.ToJson
 
 structure Exchange where
   asksWhyAgentActed : Bool
@@ -467,7 +467,7 @@ structure Exchange where
   assignedByOwner : Bool
   presentedAsComplete : Bool
   answer : Answer
-  deriving Lean.FromJson
+  deriving Lean.FromJson, Lean.ToJson
 
 def Exchange.result (x : Exchange) : QuestionResult :=
   question x.asksWhyAgentActed x.complaintAfterFailure
@@ -486,7 +486,7 @@ theorem unrelated_gap_stops (x : Exchange) (why : x.asksWhyAgentActed = false)
 inductive FindingKind where
   | substantive | wording | ambiguousTerm | locator | citation | example
   | alternative | unstatedCase | equivalentReadings
-  deriving DecidableEq, Lean.FromJson
+  deriving DecidableEq, Lean.FromJson, Lean.ToJson
 
 structure Finding where
   id : String
@@ -496,7 +496,7 @@ structure Finding where
   consequence : Bool
   shortEdit : Bool
   assignedOwner : Option String
-  deriving Lean.FromJson
+  deriving Lean.FromJson, Lean.ToJson
 
 def Finding.holds (f : Finding) : Bool :=
   f.kind == .substantive && f.outcome && f.consequence
@@ -510,7 +510,7 @@ structure ReviewRecord where
   evidence : Evidence
   rounds : Nat
   findings : List Finding
-  deriving Lean.FromJson
+  deriving Lean.FromJson, Lean.ToJson
 
 def ReviewRecord.action (r : ReviewRecord) : ReviewAction :=
   review r.kind r.evidence r.rounds (r.findings.any Finding.holds)
@@ -568,7 +568,7 @@ structure Report where
   agentCanResolve : Bool
   asked : Bool
   ownerResearchGoalReached : Bool
-  deriving Lean.FromJson
+  deriving Lean.FromJson, Lean.ToJson
 
 def Report.needed (r : Report) :=
   askOwner r.decidedByAuthority r.inScope r.changesAction r.reversible r.urgent r.important
@@ -600,7 +600,7 @@ inductive Activity where
   | memory | plan | specKit | transcript | chatOnSteroids | report
   | goal | coordination | workflow | copy | cli | correction
   | confusion | priorArt | toolRequest | parity | narration | instead
-  deriving Repr, DecidableEq, Lean.FromJson
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive Skill where
   | «git-guidelines» | «test-guidelines» | «justfile»
@@ -710,7 +710,7 @@ theorem vault_iff (a : Activities) :
 inductive WorkFact where
   | verified | allLanded | untrackedResolved | overBudget | ownerPaused | authorizedStep
   | eventDue | requiresOwner
-  deriving Repr, DecidableEq, Lean.FromJson
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive NextAction where
   | conclude | preservePause | decompose | continueWork | causeAndVerify | askOwner | diagnoseBlocker
@@ -743,7 +743,7 @@ theorem work_precedes_escalation (read : WorkFact → Bool)
 
 inductive PublicationFact where
   | upstream | settingsBlockMain | pushUnavailable | heavyCI
-  deriving Repr, DecidableEq, Lean.FromJson
+  deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive Publication where
   | useOwnedSource | resolveSettings | ownedPullRequest | pushMain
@@ -853,7 +853,7 @@ inductive Action where
   | checkContributionRules
   | retainRegression | diagnoseFailure | inspectLayout | readGoverningFiles
   | scanMarkdown | readWiki | readIssuesAndDiscussions | readDesignSources | beginWork
-  | installSkills | loadSelectedSkill | reuseContext | useGuidanceOwner
+  | loadProjectSkill | loadSelectedSkill | reuseContext | useGuidanceOwner
   | causeEvent | diagnoseDelay | monitorEvent | useVerifiedResult | reviseAndRepeat
   | setSharedBudget | specifyCaseAndBound | assignLogsAndBuild | delegateWithinBudget
   deriving Lean.ToJson
@@ -1003,7 +1003,7 @@ def tree : Rule → DecisionTree Fact Action
         (.leaf .readGoverningFiles))
       (.leaf .inspectLayout)
   | .skills => .ask .alreadyLoaded (.leaf .reuseContext)
-      (.ask .cliAvailable (.leaf .loadSelectedSkill) (.leaf .installSkills))
+      (.ask .cliAvailable (.leaf .loadSelectedSkill) (.leaf .loadProjectSkill))
   | .memory => .ask .memoryRequested (.leaf .memoryVault)
       (.ask .durableExpectation (.leaf .memoryVault) (.leaf .useGuidanceOwner))
   | .event => .ask .eventStarted
@@ -1046,7 +1046,7 @@ inductive Occasion where
   | design | build | formalize | brokenTool | preference | inquiry | report
   | researchTransfer | handoff | recording | inbox | reply | review | bugAudit
   | codeDefect | externalEvent | delegate
-  deriving Lean.FromJson
+  deriving DecidableEq, Lean.FromJson, Lean.ToJson
 
 def obligations : Occasion → List Rule
   | .request => [.interpret, .authority, .scope]
@@ -1231,7 +1231,9 @@ def output {α : Type} [Lean.ToJson α] (key : String) (pairs : List (Rule × α
     return (← (Lean.toJson r).getStr?, Lean.toJson value)
   return Lean.Json.mkObj [(key, Lean.Json.mkObj entries)]
 
-def Context.route (c : Context) : Except String Lean.Json := do
+abbrev Assessment := DecisionTree.Outcome Rule Fact Action
+
+def Context.assess (c : Context) : Except String (Assessment × Option Lean.Json) := do
   let seen ← observations c.rules c.yes c.no
   if let some a := c.assignment then
     if let some docs := seen .allPathsDocumentation then
@@ -1240,7 +1242,11 @@ def Context.route (c : Context) : Except String Lean.Json := do
       { c with review := c.review.map fun r => { r with evidence := .stale } }
     else c
   let details ← effective.review.mapM ReviewRecord.result
-  let decision ← match DecisionTree.assess effective.rules effective.decision seen restricts with
+  return (DecisionTree.assess effective.rules effective.decision seen restricts, details)
+
+def Context.route (c : Context) : Except String Lean.Json := do
+  let (assessment, details) ← c.assess
+  let decision ← match assessment with
     | .restricted reasons => output "restricted" reasons
     | .pending missing => output "observe" missing
     | .ready actions => output "ready" actions
@@ -1250,10 +1256,905 @@ def Context.route (c : Context) : Except String Lean.Json := do
 
 end Procedure
 
+namespace Guide
+
+open Lean Procedure
+
+abbrev Actions := List (Procedure.Rule × Action)
+abbrev Questions := List (Procedure.Rule × Fact)
+
+def factQuestion : Fact → String
+  | .namedByRequest => "Did the owner ask for this action?"
+  | .strictlyRequired => "Is this action necessary to deliver what the owner asked for?"
+  | .requiredByRepo => "Does a governing repository rule require it?"
+  | .exampleMarker => "Does the request use e.g. to give an example of a broader principle?"
+  | .continuationMarker => "Does the request use etc. to extend a pattern?"
+  | .planConflictsWithHigherRule => "Does the plan conflict with an instruction that takes precedence?"
+  | .ownerDecided => "Has the owner settled this choice?"
+  | .policyDecided => "Does the governing policy settle this choice?"
+  | .specDecided => "Does the current specification settle this choice?"
+  | .planDecided => "Does the approved plan settle this choice?"
+  | .includedScriptedRoute => "Is there a scripted way to do this within the included allowance?"
+  | .separatelyBilled => "Would this incur a charge beyond the included allowance?"
+  | .repoDependency => "Is this a dependency of the repository?"
+  | .temporaryRunnerAvailable => "Can uvx or bunx run this tool once?"
+  | .systemPackageAvailable => "Does the system package manager provide it?"
+  | .privilegeRequired => "Does the command require elevated privileges?"
+  | .passwordless => "Can sudo -n run this exact command?"
+  | .jsonOrYaml => "Is the file JSON or YAML?"
+  | .symbolicRefactor => "Does the edit change code by symbol or syntax?"
+  | .urlScreenshot => "Does the task require a screenshot of a URL?"
+  | .authorized => "Is this deletion within the authorized scope?"
+  | .trashInstalled => "Is trash available on the target machine?"
+  | .destructiveGit => "Could the Git operation discard work or rewrite history?"
+  | .explicitlyRequested => "Did the owner literally request this destructive operation?"
+  | .editBlocksUpdate => "Does a local edit prevent updating the checkout?"
+  | .hookRewrote => "Did the hook rewrite a file?"
+  | .concurrent => "Are other tasks editing this checkout?"
+  | .interactingFiles => "Do the concurrent tasks edit files that interact?"
+  | .cheaperThanSerial => "Will parallel work save time after merging and rechecking?"
+  | .allPathsDocumentation => "Is every changed path documentation?"
+  | .timedOut => "Did this check time out?"
+  | .failed => "Did this check fail?"
+  | .boundaryCheck => "Does the task or milestone workflow own this acceptance check?"
+  | .evidenceCurrent => "Do existing results cover the same code, tests, data, configuration and environment?"
+  | .broadCampaign => "Is this a broad suite or campaign?"
+  | .selectorAvailable => "Can you select the specific case?"
+  | .pressureMeasured => "Have you checked host I/O and memory pressure and competing jobs?"
+  | .persistentFullStalls => "Do the full readings show sustained stalls across the machine?"
+  | .canOffload => "Can the job run on rack or an authorized CI runner?"
+  | .initialIndex => "Is this the first index?"
+  | .explicitVerification => "Was a full verification requested?"
+  | .trackingReliable => "Does change tracking cover every input since the last scan?"
+  | .combinedLoadMeasured => "Have you measured the combined load of recurring jobs?"
+  | .quietComparisonMade => "Have you compared that load with a quiet interval?"
+  | .turnUnfinished => "Is the original turn unfinished?"
+  | .visibleOriginalPrompt => "Can you see the original assignment?"
+  | .liveOrUserOwned => "Is this live data or work that belongs to the owner?"
+  | .warmCacheNeeded => "Does active work rely on this cache?"
+  | .disposableVerified => "Have you established that this data is disposable?"
+  | .ownTemporaryCheckout => "Did this task create the temporary checkout?"
+  | .committed => "Is its work committed?"
+  | .pushVerified => "Have you verified the published commit at its destination?"
+  | .undeclaredHostRequirement => "Does this depend on undeclared software or data on the host?"
+  | .researchComputation => "Is this a research computation?"
+  | .needsFullSage => "Does the computation require full Sage?"
+  | .smallImageExists => "Is there a suitable smaller image?"
+  | .canShareVenv => "Can the project reuse a managed virtual environment?"
+  | .significantDesign => "Is there a significant architecture choice?"
+  | .alreadyPlanned => "Does the governing plan already settle it?"
+  | .ownerChose => "Has the owner chosen a design?"
+  | .surveyComplete => "Have you checked existing implementations, inventories and references?"
+  | .existingSolution => "Does an existing solution meet the need?"
+  | .fitsDirectly => "Can it be used directly?"
+  | .referenceExists => "Is there a reference implementation for this operation?"
+  | .ownerApproved => "Has the owner approved this custom design?"
+  | .engineOwnsMachine => "Does the execution engine already own this state machine?"
+  | .stateful => "Does the procedure maintain state across transitions?"
+  | .decision => "Is this a choice from fixed observations?"
+  | .thirdScriptUse => "Is this the third use of the same ad hoc script?"
+  | .reachableByAgent => "Can an agent repair the tool at its owner?"
+  | .agentWork => "Is the guidance about agent behavior?"
+  | .researchInquiry => "Is this an inquiry, including a lookup or an inconclusive result?"
+  | .ownerPreference => "Did the owner state a preference, requirement or correction?"
+  | .pastChange => "Does this explain a past change?"
+  | .externalTrap => "Is this a trap in an external dependency?"
+  | .durableInvariant => "Is it a durable project invariant?"
+  | .openObligation => "Is this unfinished work?"
+  | .changingInventory => "Is this a changing inventory or status?"
+  | .durableLesson => "Is this a durable lesson for later work?"
+  | .actingNow => "Are you applying the finding to the current work?"
+  | .deferred => "Is the finding deferred to later work?"
+  | .documentRequested => "Did the owner ask for a document?"
+  | .durableUse => "Will these findings have a durable use?"
+  | .privateMaterial => "Does the inquiry contain private material?"
+  | .mathematical => "Is the result mathematical?"
+  | .sourcesPreserved => "Have you preserved sources and findings at their owner?"
+  | .publishedAtOwner => "Is the result available at its authorized destination?"
+  | .transferring => "Are you transferring work to another agent?"
+  | .inputsDelivered => "Does the recipient have the actual inputs?"
+  | .ambientTaskRecorded => "Does the handoff record the assignment and settled decisions?"
+  | .completionCriteriaRecorded => "Are the acceptance criteria and permitted stubs recorded?"
+  | .verifiedStatusRecorded => "Does the handoff give current verified status?"
+  | .rankedWorkRecorded => "Is remaining work ordered by prerequisites?"
+  | .privateMessage => "Would this disclose the owner's words or a close paraphrase outside the machine?"
+  | .permissionToQuote => "Did the owner authorize that quotation for this destination?"
+  | .nativeListeningSucceeded => "Did you hear the actual recording through native audio input?"
+  | .shortClipTried => "Have you tried a short decoded clip through that input?"
+  | .substantiveMath => "Does this reply address substantive mathematics?"
+  | .completeLiteralAnswer => "Is the literal answer the entire reply?"
+  | .editingBody => "Are you editing the issue body?"
+  | .activelyMisleading => "Would keeping the incorrect passage actively mislead readers?"
+  | .editingDirective => "Are you changing a hook directive?"
+  | .agentCanAct => "Can another agent act on this input?"
+  | .curatedInput => "Did the owner select this input?"
+  | .inputsChanged => "Have any reviewed inputs changed?"
+  | .evidenceComplete => "Is the required acceptance evidence complete?"
+  | .evidenceValid => "Does the evidence meet the assigned acceptance criteria?"
+  | .coversFinalContribution => "Does it cover the final contribution?"
+  | .localReview => "Is this the local review?"
+  | .toolReported => "Did a tool report this defect?"
+  | .thirdPartySource => "Does a third party own the source?"
+  | .forkFits => "Would an owner-controlled fork fit this change?"
+  | .factObserved => "Did you directly observe the fact you will report?"
+  | .supportedInference => "Does the evidence support that inference?"
+  | .reportedBehaviorReproduced => "Have you reproduced the reported behavior on existing code?"
+  | .realPathTestWritten => "Does a regression test assert the intended result through the affected path?"
+  | .failureDemonstrated => "Did that test fail for the reported reason on the unfixed code?"
+  | .redLanded => "Has the failing test landed separately?"
+  | .fixApplied => "Did you correct the defect at its owner?"
+  | .regressionRun => "Did you rerun the unchanged test against the current fix?"
+  | .regressionPassed => "Did the regression test pass?"
+  | .policyIdsMissing => "Are any contribution policy IDs missing?"
+  | .nonobviousRule => "Does a non-obvious contribution rule govern the change?"
+  | .layoutInspected => "Have you inspected the repository layout?"
+  | .governingFilesRead => "Have you read the governing files and local instructions present here?"
+  | .markdownScanned => "Have you scanned Markdown paths, including hidden directories, and read relevant guidance?"
+  | .wikiCovered => "Have you consulted the wiki index and relevant pages or confirmed there is no wiki?"
+  | .planningWork => "Does the assignment include planning?"
+  | .discussionsRead => "Have you checked relevant issues and discussions?"
+  | .codeWork => "Does the assignment include code changes?"
+  | .designSourcesRead => "Have you read the relevant specification, plan, tasks, contracts and design sources?"
+  | .cliAvailable => "Is skill-cli installed?"
+  | .alreadyLoaded => "Have you already read this skill for the task?"
+  | .memoryRequested => "Did the owner ask to store this in memory?"
+  | .durableExpectation => "Did the owner state a durable expectation?"
+  | .eventStarted => "Have you caused the required event?"
+  | .durationExceeded => "Has the event exceeded its known duration?"
+  | .resultAvailable => "Can you inspect the result now?"
+  | .eventSucceeded => "Did the result meet the actual requirement?"
+  | .sharedBudgetSet => "Is the shared resource budget set?"
+  | .selectorAndBoundSet => "Are the exact case and its bound set?"
+  | .logsAndBuildOwnerSet => "Are the log location and the agent responsible for the build known?"
+
+def instruction : Action → String
+  | .perform => "Stay within the authorized scope."
+  | .exclude => "Leave this operation out. Proceed with the independent work that remains authorized and covered."
+  | .applyPrinciple => "Apply the principle behind the example to the full assignment."
+  | .enumeratePattern => "Identify and cover the rest of the indicated pattern."
+  | .readLiterally => "Use the literal request."
+  | .returnToPlanning => "Resolve the conflict with the higher instruction in planning before acting."
+  | .followOwner => "Follow the owner's decision."
+  | .followPolicy => "Apply the governing policy."
+  | .followSpec => "Use the governing specification."
+  | .implementPlan => "Follow the settled plan."
+  | .applyReportDecision => "Use report to check whether the choice requires the owner."
+  | .useScript => "Use the scripted route within the included allowance."
+  | .useIncludedRoute => "Stay within the included allowance."
+  | .addManagedAndCommitLocks => "Add the dependency with uv or bun and commit the manifest and lockfile."
+  | .runTemporary => "Run the one-off tool with uvx or bunx."
+  | .installSystem => "Use the system package manager."
+  | .buildFromSource => "Build the required tool from source."
+  | .useNoninteractiveSudo => "Run the authorized command with sudo -n."
+  | .giveExactCommand => "Give the owner the exact command to run in a separate terminal."
+  | .runUnprivileged => "Run without elevation."
+  | .editWithStructuredTool => "Edit JSON or YAML with jq, yq or a script."
+  | .useSyntaxTreeOrLsp => "Use ast-grep or the language server for this symbolic change."
+  | .useShotScraper => "Capture the URL with shot-scraper."
+  | .editNativeSource => "Edit the authored source and preserve unrelated changes."
+  | .useTrash => "Use trash on the authorized paths."
+  | .reportMissingTrash => "Stop this deletion and tell the owner that trash is unavailable."
+  | .preserve => "Preserve the files and history. Check ownership and authority before changing the proposal."
+  | .commitAsIsThenMergeMain => "Commit the blocking edit as it stands, then merge remote main."
+  | .restageAndCommit => "Stage the formatter's output and commit it forward."
+  | .useCheckpoint => "Respect the checkpoint for the complete assignment."
+  | .branchPermitted => "Use an isolated branch for the interacting edits if needed."
+  | .advanceWorkflow => "Advance the owning workflow at its checkpoint. Use speckit-flow next with the run ID to recover the gate."
+  | .correctAndReview => "Correct the holding findings and obtain independent review of the change."
+  | .assignReviewOwners => "Record owners for the outstanding findings before continuing."
+  | .serializeOnMain => "Work serially on main."
+  | .skipHooksAndCi => "Use SPECKIT_TRIVIAL=1 and git commit --no-verify -- PATHS with [skip ci] in the subject. Use --no-verify on an authorized push."
+  | .useHooksAndCi => "Use SPECKIT_TRIVIAL=1 for the direct commit and any authorized push. Keep the hooks enabled."
+  | .inspectLoadLogsAndRepair => "Inspect host load and the full log. Repair the cause of the timeout."
+  | .readCompleteEvidence => "Read the full failure evidence and diagnose the first error."
+  | .workflowRunsAcceptance => "Advance the workflow to run its assigned acceptance checks."
+  | .reuseEvidence => "Reuse the current evidence."
+  | .scheduleAtMilestone => "Keep the broad checks at their assigned milestone."
+  | .runFocusedCase => "Run the smallest nontrivial case through the public recipe."
+  | .addSelector => "Add a selector for the affected case."
+  | .pauseOwnBatchAndOffload => "Pause your restartable batch and use an available remote runner."
+  | .pauseOwnBatchAndDefer => "Pause your restartable batch until the host recovers."
+  | .runWithinSharedBudget => "Keep agents and checks within one shared budget per checkout."
+  | .measureHostPressure => "Check /proc/pressure/io and /proc/pressure/memory and account for competing jobs."
+  | .fullScan => "Run the required full scan."
+  | .measureRepeatAndReuse => "Measure a repeat run on unchanged inputs and reuse tracked results."
+  | .recoveryScan => "Rebuild the index from source after the gap in tracking."
+  | .enableSchedule => "Apply the measured schedule within the authorized scope."
+  | .compareQuietAndScheduled => "Compare scheduled load with a quiet interval."
+  | .measureCombinedLoad => "Measure combined host load before scheduling."
+  | .resumeOriginalThread => "Resume the original assignment with its full scope."
+  | .recoverTerminalInput => "Recover the original input before resuming."
+  | .leaveFinishedThread => "Leave the completed thread alone."
+  | .cleanOutsideHooks => "Clean only verified disposable data outside hooks."
+  | .trashAndPrune => "Trash the temporary checkout and prune its worktree record."
+  | .verifyPush => "Verify the commit at the authorized destination before retiring the checkout."
+  | .declareEnvironment => "Declare the required environment in its owning project first."
+  | .useSageContainer => "Use the project's Sage container."
+  | .useSmallImage => "Use the smaller research image."
+  | .addSmallImage => "Add a small image for the computation."
+  | .reuseManagedVenv => "Reuse the managed environment."
+  | .createManagedVenv => "Create a managed environment with uv."
+  | .implementChoice => "Implement the chosen design."
+  | .presentAlternatives => "Present the viable designs with a recommendation for the owner's decision."
+  | .useSimplestDesign => "Use the simplest design that satisfies the requirements."
+  | .reuse => "Use the existing solution directly."
+  | .adaptThinly => "Adapt only the interface that differs."
+  | .followReference => "Follow the reference implementation."
+  | .obtainDesignDecision => "Get the owner's decision on the proposed custom design first."
+  | .searchSources => "Search the owner's repositories, libraries and references before designing a replacement."
+  | .useNativeSource => "Use the engine's executable definition."
+  | .modelCheckTla => "Check the state machine and its invariants and liveness in TLA+ with TLC."
+  | .proveLeanTree => "Use spec-kit/workflows/decision-trees.md and prove the choice and reachability in Lean."
+  | .checkStaticGraph => "Check the static graph with Graphviz."
+  | .encodeAndDocument => "Put the repeated script in the repository or a just recipe and document it."
+  | .delegateRepair => "Delegate the repair to an agent that can reach the tool."
+  | .fileAtOwner => "File the defect with the tool's owner."
+  | .amendAgentGuidance => "Integrate the requirement now in the governing agent policy, skill or workflow."
+  | .amendOwningRepoGuidance => "Integrate the requirement now in the owning repository's constitution, specification or skill."
+  | .preserveAtResearchSource => "Preserve the sources and findings, including inconclusive results, at the research owner."
+  | .applyGuidance => "Route the requirement at preference and update the source that governs the work."
+  | .commitBody => "Explain the change in the commit body."
+  | .projectTraps => "Record the external trap with the project's known traps."
+  | .maintainedDocs => "Put the invariant in the maintained project documentation."
+  | .owningArtifact => "Record the open obligation in its owning artifact."
+  | .queryAuthority => "Query the current authority for the changing inventory."
+  | .memoryVault => "Use the agent-memory CLI for the central vault. Keep public decisions at their owning issue or wiki."
+  | .integrateInWork => "Apply the finding to the current work."
+  | .trackAtOwner => "Track the deferred finding with its owner."
+  | .writeAndSynthesizeIssues => "Write the requested synthesis and connect it to the owning issues."
+  | .answerInChat => "Give the requested findings in chat."
+  | .preserveAtPrivateOwner => "Keep the material at its private owner."
+  | .integrateAtMathematicalOwner => "Integrate the result and its sources at the mathematical owner."
+  | .extendMaintainedNotes => "Extend the maintained notes with the result and its sources."
+  | .allowHandoffCheck => "Check the handoff against the delivered inputs."
+  | .deliverActualInputs => "Deliver the actual inputs to the recipient."
+  | .allowClosureCheck => "Check completion against the whole assignment."
+  | .publishAtOwner => "Deliver the result to the authorized research destination within its access rules."
+  | .replaceAuthoritativeHandoff => "Update the authoritative handoff in place."
+  | .rankRemainingWork => "Rank remaining work by prerequisites."
+  | .recordVerifiedStatus => "Record the current verified state and its evidence."
+  | .recordAcceptanceAndStubs => "Record the completion criteria and any allowed stubs."
+  | .recordTaskScopeAndDecisions => "Record the assignment, scope and decisions."
+  | .useAuthorizedText => "Use only the text and destination covered by permission."
+  | .paraphrasePrivately => "Replace private wording with a neutral one-line summary and check the revised text."
+  | .usePublicMaterial => "Keep private wording on this machine."
+  | .assessRecording => "Judge sound from what you heard. Use measurements only for specific technical questions."
+  | .withholdListeningVerdict => "Say you could not hear the recording and withhold the listening verdict."
+  | .listenToShortClip => "Listen to a short decoded clip. In Codex pass it to audio(...) in functions.exec, then check recording again."
+  | .mathAndAnswer => "End the reply with [math] [answer]."
+  | .math => "End the reply with [math]."
+  | .answer => "End the reply with [answer]."
+  | .noTag => "Leave the final line untagged."
+  | .commentAndPruneMisleadingText => "Explain the correction in a comment and prune only the actively misleading passage."
+  | .commentAndStrikeThrough => "Comment on the error and strike through the original text beside the correction."
+  | .commentCorrection => "Comment with the error and correction."
+  | .editHookMarkdown => "Edit the directive in ~/ai/hooks/pre-commit.md or pre-push.md."
+  | .useInstalledHook => "Use the installed hook."
+  | .routeToAgent => "Give the input to the agent who can act on it."
+  | .keepOwnerSelection => "Preserve the owner's selection."
+  | .repeatAffectedAcceptance => "Repeat the affected acceptance checks on current inputs."
+  | .acceptEvidence => "Use the evidence for the final contribution."
+  | .renewCoverage => "Obtain fresh coverage of the final contribution."
+  | .obtainEvidence => "Supply the complete review record and current acceptance evidence."
+  | .useDiagnostic => "Use the reported diagnostic."
+  | .reserveForRemoteReview => "Leave this bug search to the remote review."
+  | .fileAndTriageIssue => "File and triage the review finding at its owner."
+  | .useOwnedFork => "Make the change in an owner-controlled fork."
+  | .absorbIntoOwnedRepository => "Absorb the required source into the owner's repository."
+  | .useOwnedRepository => "Use the owner's repository."
+  | .stateObservation => "Report what you observed and the scope of the check."
+  | .labelInference => "Label the inference and give its evidence."
+  | .stateUnknown => "State what remains unknown."
+  | .rerunUnchangedTest => "Run the unchanged regression test against the fix."
+  | .fixRootCause => "Fix the cause at its owner."
+  | .landRedTest => "Land the failing test separately at its assigned checkpoint before the fix."
+  | .establishFailure => "Run the test on the unfixed code and confirm the reported reason for failure."
+  | .writeIntendedBehaviorTest => "Test the intended behavior through the real affected path."
+  | .reproduceOnExistingCode => "Reproduce the reported behavior on existing code."
+  | .addPolicyIds => "Add the missing policy IDs to CONTRIBUTING.md."
+  | .citePolicyId => "Check CONTRIBUTING.md and cite the relevant policy ID in the commit."
+  | .checkContributionRules => "Check the commit against CONTRIBUTING.md."
+  | .retainRegression => "Keep the passing regression test."
+  | .diagnoseFailure => "Diagnose the remaining failure and repair the cause."
+  | .inspectLayout => "Inspect the repository layout with tree -a -L 3 -I .git. Then check repository again."
+  | .readGoverningFiles => "Read AGENTS.md, README.md, CONTRIBUTING.md, justfile, .specify/memory/constitution.md and applicable local rules where present. Recheck repository."
+  | .scanMarkdown => "Scan Markdown paths including hidden directories, read relevant rules and recheck repository."
+  | .readWiki => "Check the wiki index and relevant pages where present, then recheck repository."
+  | .readIssuesAndDiscussions => "Read the relevant issues and discussions before planning, then recheck repository."
+  | .readDesignSources => "Read the governing specification, plan, tasks, contracts and design sources, then recheck repository."
+  | .beginWork => "Repository intake is complete."
+  | .loadProjectSkill => "Run uv run --directory ~/ai/opencode/scripts/skill --locked skill-cli get NAME --config config.toml and read the returned file once."
+  | .loadSelectedSkill => "Run skill-cli get NAME and read the returned file once. The system skill command sends signals."
+  | .reuseContext => "Use the skill you already read."
+  | .useGuidanceOwner => "Update the owning guidance."
+  | .causeEvent => "Start the authorized event and check its result."
+  | .diagnoseDelay => "Diagnose the delay past the known duration."
+  | .monitorEvent => "Wait for and inspect the result."
+  | .useVerifiedResult => "Use the verified result."
+  | .reviseAndRepeat => "Revise the fix and repeat the event."
+  | .setSharedBudget => "Set one resource budget for all workers in the checkout."
+  | .specifyCaseAndBound => "Give the worker the exact case and its bound."
+  | .assignLogsAndBuild => "Name the log location and who owns the build."
+  | .delegateWithinBudget => "Delegate within the shared budget and reuse valid evidence."
+
+structure Failure where
+  evidence : FailureEvidence
+  diagnosisOnly : Bool
+  deriving FromJson, ToJson
+
+structure Input where
+  assignment : Assignment
+  part : Option Nat
+  scope : Option Estimation.Scope
+  observed : Option Estimation.Observed
+  «at» : Option (List Occasion)
+  activities : Option (List Activity)
+  vaultFailed : Option Bool
+  yes : Option (List Fact)
+  no : Option (List Fact)
+  review : Option ReviewRecord
+  question : Option Exchange
+  continuation : Option (List WorkFact)
+  report : Option Report
+  failure : Option Failure
+  publication : Option (List PublicationFact)
+  deriving FromJson, ToJson
+
+attribute [-instance] instFromJsonInput
+instance : FromJson Input := closedRecord instFromJsonInput
+
+def raiseRating (initial : Option Rating) (observed : Rating) : Option Rating :=
+  match initial with
+  | some r => some (Estimation.worst r observed)
+  | none => if observed == .high then some .high else none
+
+theorem high_iff (initial : Option Rating) (observed : Rating) :
+    raiseRating initial observed = some .high ↔ initial = some .high ∨ observed = .high := by
+  cases initial with
+  | none => cases observed <;> decide
+  | some r => cases r <;> cases observed <;> decide
+
+def Input.withEvidence (g : Input) : Except String Input := do
+  let mut a := g.assignment
+  if let some scope := g.scope then
+    if a.size.isSome then throw "Choose a single size source, guide.scope or assignment.size"
+    a := { a with size := some scope.size }
+  if let some o := g.observed then
+    a := { a with complexity := raiseRating a.complexity o.complexity
+                  drift := raiseRating a.drift o.factors.drift }
+  return { g with assignment := a }
+
+def Input.context (g : Input) : Context :=
+  let events := g.at.getD []
+  { first := events.headD .request, rest := events.tail
+    assignment := some g.assignment, review := g.review
+    yes := g.yes.getD [], no := g.no.getD [] }
+
+def Input.events (g : Input) : List Occasion :=
+  g.context.first :: g.context.rest.getD []
+
+def Input.collectOnly (g : Input) : Bool :=
+  g.review.isNone && g.events.all (fun e => e == .repository || e == .skill)
+
+inductive Result where
+  | restricted (reasons : Actions)
+  | observe (fields : List String) (facts : Questions)
+  | collect (actions : Actions)
+  | ready (destinations : List Destination) (runs : List RunId) (checkpoint : Delivery)
+      (actions : Actions)
+
+def combine (g : Input) : Dispatch → Assessment → Result
+  | _, .restricted reasons => .restricted reasons
+  | .observe fields _, .pending facts => .observe fields facts
+  | .observe fields _, .ready actions =>
+    if g.collectOnly then .collect actions else .observe fields []
+  | .ready .., .pending facts => .observe [] facts
+  | .ready ds runs checkpoint, .ready actions => .ready ds runs checkpoint actions
+
+theorem ready_iff (g : Input) (d : Dispatch) (p : Assessment) (ds : List Destination) (runs : List RunId)
+    (c : Delivery) (actions : Actions) :
+    combine g d p = .ready ds runs c actions ↔ d = .ready ds runs c ∧ p = .ready actions := by
+  cases d <;> cases p <;> cases h : g.collectOnly <;> simp [combine, h, and_assoc]
+
+theorem restriction_first (g : Input) (d : Dispatch) (rs : Actions) :
+    combine g d (.restricted rs) = .restricted rs := by cases d <;> rfl
+
+theorem collection_scope (g : Input) (d : Dispatch) (p : Assessment) (actions : Actions)
+    (ok : combine g d p = .collect actions) :
+    p = .ready actions ∧ ∀ e ∈ g.events, e = .repository ∨ e = .skill := by
+  cases d <;> cases p <;> cases h : g.collectOnly <;> simp [combine, h] at ok
+  exact ⟨by rw [ok], by simpa [Input.collectOnly, List.all_eq_true] using (Bool.and_eq_true_iff.mp h).2⟩
+
+def fieldQuestion : String → String
+  | "estimate" => "Estimate the whole job through verification against one usable context, supply size or describe the scope below. Include discovered work."
+  | "mode" => "Is this preparation, a feasibility spike, a minimum product, maintenance, development or a series of milestones?"
+  | "continuing" => "Does the assignment span successive deliveries?"
+  | "complexity" => "How much interaction is there among components, dependencies, owners and checks?"
+  | "drift" => "How likely are handoffs, competing goals or weak checks to lose part of the scope?"
+  | "ambiguity" => "How many material choices remain unresolved by the request and its sources?"
+  | "specification" => "Does a governing specification cover the whole task and its acceptance criteria? Use absent if missing, partial if incomplete or changed, detailed if settled."
+  | "plan" => "Is there a current plan for that specification? Use stale for a missing or outdated plan."
+  | "checklist" => "Is the checklist current for this plan? Use stale if missing or outdated."
+  | "tasks" => "Are the task list and checks current for this plan? Use stale if missing or outdated."
+  | "approvedStatement" => "Does a completed statement run approve these exact task IDs and revision?"
+  | "rest" => "What were the original tasks? Supply them in rest or attach the existing run ID to the task."
+  | field => s!"What does the assignment record establish for {field}?"
+
+def scopes : List Estimation.Scope :=
+  [.focusedEdit, .fileOrSmallModuleWithTests, .severalFilesInSubsystem, .selfContainedModule,
+   .multipleSubsystems, .interfaceFamily, .exceedsOneUnit, .singleCheck, .boundedProcedure,
+   .coordinatedProcedure, .multipleOwners]
+
+theorem scope_listed (s : Estimation.Scope) : s ∈ scopes := by
+  cases s <;> simp [scopes]
+
+def ask (fields : List String) (facts : Questions) (extra : List (String × Json)) : Json :=
+  let assignment := Json.mkObj (fields.map fun f =>
+    (f, json% {"question": $(fieldQuestion f), "inputs": $(fieldInputs f)}))
+  let pending := Json.mkObj (facts.map fun (_, f) => (Wire.text (toJson f), toJson (factQuestion f)))
+  let questions := if fields.isEmpty then [] else [("assignment", assignment)]
+  let questions := if facts.isEmpty then questions else ("facts", pending) :: questions
+  let questions := if fields.contains "estimate" then
+      ("scope", json% {"question": "Alternatively, which guide.scope describes the work?", "inputs": $scopes}) ::
+      ("source", toJson "docs/operating-constraints.md#task-estimates") :: questions else questions
+  let prompt := if extra.isEmpty then "Check the evidence yourself." else
+    "Fill the named guide fields from the work record. Answer yes/no questions in those records with booleans."
+  let prompt := if fields.isEmpty then prompt else if fields.contains "estimate" then
+      prompt ++ " Supply assignment.estimate, assignment.size or guide.scope. Fill any other assignment fields."
+    else prompt ++ " Update assignment."
+  let prompt := if facts.isEmpty then prompt else prompt ++ " Put observed fact names in yes or no."
+  Json.mkObj (("next", toJson (prompt ++ " Resubmit this step.")) :: extra ++ questions)
+
+def occasions : List Occasion := (List.range (Occasion.delegate.ctorIdx + 1)).map Occasion.ofNat
+def activities : List Activity := (List.range (Activity.instead.ctorIdx + 1)).map Activity.ofNat
+
+theorem occasion_listed (e : Occasion) : e ∈ occasions := by
+  cases e <;> decide +kernel
+
+theorem activity_listed (a : Activity) : a ∈ activities := by
+  cases a <;> decide +kernel
+
+def catalogue (family : Option String) : Except String Json := do
+  let families := (Bucket.all.map (·.profile.1)).eraseDups
+  let choices ← match family with
+    | none => pure ("families", toJson families)
+    | some f => do
+      let buckets := Bucket.all.filter fun b => Wire.text (toJson b.profile.1) == f
+      if buckets.isEmpty then throw "Unknown family. Use an empty guide to list families."
+      pure ("buckets", toJson buckets)
+  let prompt := if family.isNone then
+      "Choose a family to list its buckets with guide.family, or give assignment.first and any other tasks in assignment.rest."
+    else "Give assignment.first and any other tasks in assignment.rest. Each task needs a bucket and operation. Include target for a specific artifact owner and run for a recorded run ID."
+  return Json.mkObj [("observe", Json.mkObj [choices, ("operations", toJson Operation.all),
+    ("targets", toJson Target.all), ("next", toJson prompt)])]
+
+def taskActivities (t : Task) : List Activity :=
+  let subject := match t.bucket.profile.1 with
+    | .mathematicalReasoning | .computationAndFormalization => [Activity.math]
+    | _ => []
+  let action := match t.operation with
+    | .explain | .locate | .compare | .recommend => []
+    | _ =>
+      match t.bucket with
+      | .writeTaskPrompt | .turnFindingsIntoRules => [Activity.agentText]
+      | .extractKnowledgeFromConversations => [.transcript]
+      | .prepareHandoff => [.goal, .report]
+      | .reviewPullRequest | .commitPublishAndSync | .fileActionableIssue => [.git]
+      | .resolveReviewFeedback => [.git, .feedback]
+      | .installOrUpgradeSoftware => [.install]
+      | .reproduceDefectInTest => [.testFile]
+      | .prototypeInterface | .buildWidget => [.design]
+      | .developGameMechanicsAndEnvironments => [.game]
+      | .writeCommandsAndScripts => [.cli]
+      | _ => []
+  let target := match t.work with
+    | .workflow => [Activity.workflow]
+    | .monograph => [.math, .mathProse]
+    | .research | .researchPlanning | .fixedResearchTask => [.math]
+    | _ => []
+  subject ++ action ++ target
+
+def operationActivities : Occasion → List Activity
+  | .install => [.install]
+  | .gitUpdate | .delete | .concurrentWork | .commit | .issueEdit => [.git]
+  | .hookChange => [.git, .agentText]
+  | .report | .handoff | .researchTransfer => [.report]
+  | _ => []
+
+def actionActivities : Action → List Activity
+  | .editWithStructuredTool => [.jsonYaml]
+  | .amendAgentGuidance => [.agentText]
+  | .memoryVault => [.memory]
+  | .proveLeanTree => [.lean]
+  | .writeIntendedBehaviorTest => [.testFile]
+  | _ => []
+
+def Input.current (g : Input) : Except String (List Task) := do
+  match g.part with
+  | none => return g.assignment.parts
+  | some (n + 1) =>
+    let some task := g.assignment.parts[n]? | throw "part exceeds the number of assigned tasks"
+    match g.assignment.resolve task with
+    | .ok .originalTasks => return g.assignment.parts
+    | _ => return [task]
+  | some 0 => throw "part counts from 1 for assignment.first"
+
+def workflowWork : Occasion → Bool
+  | .edit | .delete | .hookChange | .design | .build | .formalize | .codeDefect
+  | .review | .check | .delegate => true
+  | _ => false
+
+def entryTree (t : Task) : DecisionTree ScopeFact (Option Route) :=
+  t.tree.bind fun
+    | .route .direct | .existing _ | .originalTasks => .leaf none
+    | .route r => .leaf (some r)
+
+theorem entry_reachable (t : Task) : (entryTree t).unreachable = [] := by
+  unfold entryTree Task.tree
+  cases t.run with
+  | some => rfl
+  | none => cases t.work <;> decide +kernel
+
+theorem entry_matches_route (t : Task) (read : ScopeFact → Bool) (r : Route) :
+    (entryTree t).eval read = some r ↔ t.tree.eval read = .route r ∧ r ≠ .direct := by
+  simp only [entryTree, DecisionTree.eval_bind]
+  cases t.tree.eval read with
+  | route route => cases route <;> cases r <;> simp
+  | _ => simp
+
+def Input.requiredEntry (g : Input) (current : List Task) : Option Destination := do
+  guard (g.events.any workflowWork)
+  let route ← current.findSome? fun t => ((entryTree t).resolve g.assignment.read).toOption.join
+  return g.assignment.destination route
+
+def isQuestion (t : Task) : Bool :=
+  t.operation == .explain || t.bucket.profile.1 == .questions
+
+def Input.pending (g : Input) (current : List Task) : List (String × Json) := Id.run do
+  let mut pending := []
+  if g.events.contains .reply then
+    if g.question.isNone && current.any isQuestion then
+      pending := ("question", json% {
+        "asksWhyAgentActed": "Did the owner ask why the agent acted?",
+        "complaintAfterFailure": "Is this a heated question after a failure?",
+        "assignedByOwner": "Was the work in the answer assigned by the owner?",
+        "presentedAsComplete": "Did you present that work as complete?",
+        "answer": ["literal", "missing", "incorrect", "incomplete"]}) :: pending
+    else if g.continuation.isNone && (g.question.isNone || g.assignment.parts.length > 1) then
+      pending := ("continuation", json% {
+        "question": "Which facts hold for the entire assignment? List true names only. Omitted names mean false.",
+        "inputs": $([WorkFact.verified, .allLanded, .untrackedResolved, .overBudget, .ownerPaused,
+          .authorizedStep, .eventDue, .requiresOwner])}) :: pending
+  if g.events.contains .report && g.report.isNone then
+    pending := ("report", json% {
+      "question": "Which facts apply to sending this report? Give each field a boolean.",
+      "fields": ["asked", "ownerResearchGoalReached", "decidedByAuthority", "inScope", "changesAction",
+        "reversible", "urgent", "important", "agentCanResolve"]}) :: pending
+  if g.events.contains .codeDefect && g.failure.isNone then
+    pending := ("failure", json% {
+      "evidence": $([FailureEvidence.oneEnvironment, .code, .environmentOwnerControlled, .externalConstraint, .controlUnverified]),
+      "diagnosisOnly": "Did the assignment authorize only diagnosis?"}) :: pending
+  if g.publication.isNone && current.any (·.operation == .publish) &&
+      (g.events.contains .gitUpdate || g.events.contains .commit) then
+    pending := ("publication", json% {
+      "question": "Which facts hold for the authorized destination? List true names only.",
+      "inputs": $([PublicationFact.upstream, .settingsBlockMain, .pushUnavailable, .heavyCI])}) :: pending
+  return pending
+
+def answerTree (q : Exchange) : DecisionTree WorkFact Bool :=
+  match q.result with
+  | .answerOnly => .leaf true
+  | _ => Policy.continuation.bind fun action => .leaf (q.answer == .literal && action == .conclude)
+
+theorem answer_after_repair (q : Exchange) (read : WorkFact → Bool) :
+    (answerTree q).eval read = true ↔
+      q.result = .answerOnly ∨ (q.answer = .literal ∧ Policy.continuation.eval read = .conclude) := by
+  unfold answerTree
+  cases q.result <;> simp
+
+theorem answer_reachable (q : Exchange) : (answerTree q).unreachable = [] := by
+  unfold answerTree
+  cases q.result <;> cases q.answer <;> decide +kernel
+
+def questionInstruction : QuestionResult → Bool → String
+  | .answerOnly, _ => "Give the literal answer in the first sentence. Read a short follow-up against the preceding statement."
+  | .answerAndRepair, false => "Answer in one sentence. Repair the named defect in this turn. Recheck reply with the current answer and guide.continuation."
+  | .explainCauseAndRepair, false => "Name the cause at its owner in one sentence and correct it there. Recheck reply with the current answer and guide.continuation."
+  | .answerAndRepair, true => "Give the answer and the verified correction."
+  | .explainCauseAndRepair, true => "Give the cause at its owner and the verified correction."
+
+def workInstruction : NextAction → String
+  | .conclude => "Give the verified outcome."
+  | .preservePause => "Preserve the owner's pause."
+  | .decompose => "Return task_too_large to the owning workflow. Use spec-kit/workflows/README.md#task-decomposition."
+  | .continueWork => "Take the next authorized step and verify it before concluding."
+  | .causeAndVerify => "Cause the pending event and check the actual result."
+  | .askOwner => "Ask for the specific decision only the owner can make and name the governing sources."
+  | .diagnoseBlocker => "Identify the concrete blocker and finish independent work."
+  | .landFinishedTasks => "Land the finished tasks at their assigned checkpoints."
+  | .accountForUntracked => "Account for untracked files in every touched repo. Preserve unrelated work."
+
+def failureInstruction : FailureAction → String
+  | .compareMainOnDeclaredHost => "Compare current main on a host with the declared environment before attributing the failure."
+  | .diagnoseOnly => "Report the diagnosis and its evidence. End at the assigned diagnostic boundary."
+  | .regressionFirst => "Use the current regression step before changing the implementation."
+  | .repairOrFileAtOwner => "Repair the environment at its owner or file the defect there."
+  | .recordConstraint => "Record the verified external constraint with the owning project."
+  | .reportUnknownControl => "Verify who controls the environment or report that control remains unknown."
+
+def publicationInstruction : Publication → String
+  | .useOwnedSource => "Use an owner-controlled source. Route vendorChange."
+  | .resolveSettings => "Resolve the repository setting that blocks main."
+  | .ownedPullRequest => "Use an owner-controlled pull request for authorized delivery."
+  | .pushMain => "The destination for authorized publication is main. The checkpoint determines who delivers."
+
+structure Advice where
+  key : String
+  result : Json
+  holds : Bool
+
+def Input.advice (g : Input) : Except String (List Advice) := do
+  let mut results := []
+  if let some q := g.question then
+    unless g.events.contains .reply do throw "Use question at reply"
+    let ready := (answerTree q).eval (g.continuation.getD []).contains
+    let result := json% {"action": $(q.result), "instruction": $(questionInstruction q.result ready)}
+    results := ⟨"question", result, !ready⟩ :: results
+  if let some facts := g.continuation then
+    unless g.events.contains .reply do throw "Use continuation at reply"
+    let next := Policy.continuation.eval facts.contains
+    let result := json% {"action": $next, "instruction": $(workInstruction next)}
+    results := ⟨"continuation", result, next != .conclude && next != .preservePause && next != .askOwner⟩ :: results
+  if let some f := g.failure then
+    unless g.events.contains .codeDefect do throw "Use failure at codeDefect"
+    let action := Policy.failure f.evidence f.diagnosisOnly
+    let result := json% {"action": $action, "instruction": $(failureInstruction action)}
+    results := ⟨"failure", result, action != .regressionFirst⟩ :: results
+  if let some r := g.report then
+    unless g.events.contains .report do throw "Use report at report"
+    let prompt := if r.needed then "Name the governing sources and ask for the specific owner decision."
+      else if r.send then "Give the requested findings or reached research goal in chat."
+      else "Keep working. No owner action or requested update is due."
+    let result := json% {"ask": $(r.needed), "send": $(r.send), "instruction": $prompt}
+    results := ⟨"report", result, !r.send⟩ :: results
+  if let some facts := g.publication then
+    unless g.events.contains .commit || g.events.contains .gitUpdate do throw "Use publication at commit or gitUpdate"
+    let target := Policy.publication.eval facts.contains
+    let result := json% {"action": $target, "instruction": $(publicationInstruction target)}
+    results := ⟨"publication", result, false⟩ :: results
+  return results
+
+def Input.selected (g : Input) (actions : Actions) : Activities :=
+  let fromTask := if g.events.contains .request then g.assignment.parts.flatMap taskActivities else []
+  { operations := (fromTask ++ g.events.flatMap operationActivities ++
+      actions.flatMap (actionActivities ·.2) ++ g.activities.getD []).eraseDups
+    vaultFailed := g.vaultFailed }
+
+theorem explicit_duty (g : Input) (actions : Actions) (d : Duty)
+    (required : d ∈ (Activities.mk (g.activities.getD []) g.vaultFailed).duties) :
+    d ∈ (g.selected actions).duties := by
+  obtain ⟨op, member, duty⟩ := (duty_iff _ _).mp required
+  exact (duty_iff _ _).mpr ⟨op, by simp [Input.selected, show op ∈ g.activities.getD [] from member], duty⟩
+
+def skillName : Duty → Option Skill
+  | .load skill => some skill
+  | _ => none
+
+def dutyInstruction : Duty → Option String
+  | .load .«reading-transcripts» => some "Read session history only through memory against the shared database. Leave live files and synced copies alone."
+  | .load .«agent-memory» => some "Use only the agent-memory CLI for the vault. Check authority for a write at preference."
+  | .load .«handling-corrections» => some "Keep the whole assignment. Recheck the disputed premise, correct any error at its source and finish the affected work. Route new requirements at preference."
+  | .load .«ssh-workstation-and-tmux» => some "Use docs/operating-constraints.md#ssh-mesh-setup for remote access."
+  | .load _ => none
+  | .agent024 => some "State the reason in the policy. When a program decides, ask for the facts and give the next instruction."
+  | .houseStyle => some "Read the repository's mathematical writing conventions after the writing policy."
+  | .beforeLayout => some "Use both design skills before choosing layout or style."
+  | .colourEncoding => some "Apply Colour that carries information before choosing or judging colours."
+  | .wideAndNarrow => some "Inspect real content at wide and narrow widths."
+  | .renderAndNavigate => some "Check the rendered states, selection and navigation."
+  | .matchingSpecKit => some "Use the skill for the current Spec Kit stage and spec-kit/workflows/README.md#constitution-defaults."
+  | .coordinationRules => some "Read docs/coordinating-agents.md."
+  | .confusionReference => some "Read handling-corrections/references/confusion-reports.md."
+  | .citeSurvey => some "Check external sources and cite the surveyed choice."
+  | .existingToolsFirst => some "Start with tools that already meet the request."
+  | .surveyOwner => some "Survey the owner of the requested behavior before custom design."
+  | .resumeWork => some "Finish the open work. Use response-preparation/references/process-narration.md."
+  | .requestedAlternative => some "Carry out the alternative the owner named."
+
+def sourceSection : Occasion → String
+  | .request => "scope-and-evidence"
+  | .repository => "repository-intake"
+  | .skill => "skill-loader"
+  | .install => "packages-and-privileges"
+  | .command => "command-privileges"
+  | .edit | .delete | .vendorChange => "file-and-history-constraints"
+  | .gitUpdate | .concurrentWork | .commit | .hookChange | .issueEdit => "git-delivery"
+  | .check | .delegate | .batch | .recurringScan | .timer | .interruptedTurn => "a-shared-constrained-machine"
+  | .compute | .disk | .checkout => "environments-and-disk-use"
+  | .design | .build | .formalize => "engineering-and-code-style"
+  | .brokenTool | .externalEvent => "work-obligations"
+  | .preference => "guidance-ownership"
+  | .inquiry => "durable-knowledge-vs-current-state"
+  | .researchTransfer | .handoff => "handoffs"
+  | .recording => "listening-to-audio"
+  | .report => "reporting-up-the-chain"
+  | .inbox => "communication"
+  | .reply => "writing-and-rendering"
+  | .review | .bugAudit => "workflow-obligations"
+  | .codeDefect => "bugs"
+
+def stageInstruction : Intake.Route → String
+  | .diagnose => "Diagnose and report the evidence within the assigned scope."
+  | .bug => "Reproduce the defect before repairing it. Use failure to classify the evidence."
+  | .research => "Follow the research gate for this assignment."
+  | .designSource => "Update only the assigned design source."
+  | .source => "Update only the assigned source artifact."
+  | .feature => "Establish the governing specification before planning implementation."
+  | .revise => "Bring the specification and acceptance criteria up to date first."
+  | .plan => "Prepare a plan against the current specification before implementation."
+  | .checklist => "Complete the checklist against the current plan."
+  | .tasks => "Prepare the tasks and their acceptance checks."
+  | .analyze => "Analyze consistency across current artifacts and follow the returned gate."
+
+def destinationInstruction (a : Assignment) (d : Destination) : String :=
+  match d.route with
+  | .direct =>
+    if a.parts.all isQuestion then "Answer the question in the first sentence. Check a short follow-up against the preceding statement."
+    else "Verify the requested result where it is used and inspect any diff. Work directly without a new run or reviewer."
+  | .«owner-sdd» =>
+    let stage := (a.stage.toOption.join.map stageInstruction).getD ""
+    let boundary := if a.software == some .plan then " Stop at planning authorization." else ""
+    s!"Run speckit-flow start WORK_UNIT in the owning project. Follow native intake. {stage}{boundary}"
+  | .«research-plan» => "Use the statement assignment and allocation in spec-kit/workflows/README.md#research-programme-workflows to start speckit-flow for research-plan."
+  | .«research-task» => "Use the assigned task IDs, approved revision and allocation in spec-kit/workflows/README.md#research-programme-workflows to start speckit-flow for research-task."
+  | .«source-transfer» | .«mathematical-monograph» | .writingDraft | .writingReview =>
+    s!"Run speckit-flow start --workflow {d.workflow.getD ""} WORK_UNIT in the owning project. Follow its current gate."
+
+def destination (a : Assignment) (d : Destination) : Json :=
+  let base := (toJson d).setObjVal! "instruction" (toJson (destinationInstruction a d))
+  if a.parts.length == 1 then base else
+    let parts := (a.parts.zipIdx 1).filterMap fun (t, n) =>
+      if (a.resolve t).toOption == some (.route d.route) then some n else none
+    base.setObjVal! "parts" (toJson parts)
+
+def taskHints (t : Task) : List String :=
+  if t.run.isSome then [] else
+  let inquiry := "Route inquiry for findings, then reply with the facts about the answer in guide.question."
+  let failure := "Reproduce the behavior. At codeDefect, supply guide.failure with evidence and diagnosisOnly."
+  let prose := "Apply WRITE001 in spec-kit/workflows/README.md#writing-workflow and docs/operating-constraints.md#writing-and-rendering."
+  match t.work, t.operation, t.bucket with
+  | .workflow, _, _ => ["Check meaning and diff at the workflow source. Use formalize for decisions and docs/workflow-authoring-tool.md for workflow changes."]
+  | .check, _, _ => ["Run the focused case for the affected check. Route check before running it."]
+  | _, _, .verifyDisputedClaim => ["Test the disputed premise against the evidence. Explain a conclusion that holds or correct the affected work. Route inquiry before reply."]
+  | _, .explain, _ => [inquiry]
+  | _, .locate, _ | _, .compare, _ | _, .recommend, _ => ["Check the requested sources and criteria. Route inquiry before reply."]
+  | _, _, .evaluateSoundQuality => ["Listen through native audio input and route recording before judging sound quality."]
+  | _, _, .produceAnimation => ["Specify the motion and interactions. Inspect rendered frames between poses for slipping contacts. See docs/operating-constraints.md#checking-motion."]
+  | _, _, .cleanUpFilesAndReclaimSpace => ["Check ownership and live use with disk before cleanup. Route delete for each set of authorized paths. Include any requested tool development as a separate task in rest."]
+  | _, _, .mountAndSyncStorage => ["Verify access to the same data from each requested environment."]
+  | _, _, .launchApplicationOrPreview | _, _, .verifyLiveIntegration => ["Use the requested entry point and check the result in the running application."]
+  | _, _, .prepareHandoff => ["Route handoff or researchTransfer with the current work record."]
+  | _, _, .preserveConventions => ["Route preference before recording the requirement at its owner."]
+  | _, _, .writeTaskPrompt => ["Start with the prompt in use. Keep required formats and project conventions. See docs/operating-constraints.md#tuning-a-prompt."]
+  | _, _, .turnFindingsIntoRules => ["Route preference and change the owning guidance."]
+  | _, _, .reviewPullRequest => ["Check the contribution against its governing requirements. Use review with the current findings and evidence."]
+  | _, _, .delegateToAgents => ["Route delegate before sharing the work and its resource budget."]
+  | _, _, .installOrUpgradeSoftware => ["Route install with the package and privilege facts before installation."]
+  | _, _, .diagnoseMalfunction | _, _, .reproduceDefectInTest | _, _, .repairMigrationRegression => [failure]
+  | .writing, _, _ | .transfer, _, _ | .writingReview, _, _ | .monograph, _, _ => [prose]
+  | _, .investigate, _ => ["Use inquiry for the findings, including inconclusive results."]
+  | _, .repair, _ => ["For a reported defect, route codeDefect with the evidence before repairing it."]
+  | _, .publish, _ => ["Route gitUpdate with the destination facts in guide.publication before delivery."]
+  | _, _, _ => []
+
+def eventHints : Occasion → List String
+  | .commit => ["Use dzackgarza@gmail.com and forward commits. Check the complete diff and preserve other work. Use publication to select a destination only when delivery is authorized."]
+  | .delete => ["For a removal, delete the material. Git history owns why."]
+  | .reply => ["Follow docs/operating-constraints.md#communication."]
+  | .report => ["Use the requested schedule, otherwise report actionable changes."]
+  | .preference => ["Apply the new requirement at its source immediately and preserve the original assignment."]
+  | .review => ["Use the review dispositions and the independent acceptance rules for the current contribution."]
+  | .inquiry => ["Include inconclusive findings. Keep conclusions within the searched material."]
+  | .edit => ["Check the source of the change. Route build or formalize for implementation and modeling choices."]
+  | _ => []
+
+def actionOutput (items : Actions) : Json :=
+  Json.mkObj (items.map fun (rule, action) =>
+    let prompt := match rule, action with
+      | .checks, .obtainEvidence => "Complete the whole assignment at request before proposing a commit."
+      | .cost, .exclude => "This operation would incur a separate charge. Use only an included route."
+      | .scope, .exclude => "Leave out the operation outside the assignment and governing requirements."
+      | _, _ => instruction action
+    (Wire.text (toJson rule), json% {"action": $action, "instruction": $prompt}))
+
+def usefulAction : Action → Bool
+  | .perform | .useIncludedRoute | .usePublicMaterial | .readLiterally | .followOwner => false
+  | _ => true
+
+def Input.ready (g : Input) (current : List Task) (actions : Actions) (dispatch : Dispatch)
+    (advice : List Advice) : Json := Id.run do
+  let request := g.events.contains .request
+  let selected := g.selected actions
+  let duties := selected.duties
+  let skills := duties.filterMap skillName
+  let mut hints := g.events.flatMap eventHints ++ duties.filterMap dutyInstruction
+  let mut sources := (g.events.filter (· != .request)).map fun e =>
+    "docs/operating-constraints.md#" ++ sourceSection e
+  if selected.operations.any ([Activity.report, .agentText, .goal, .mathProse, .copy].contains ·) then
+    sources := sources ++ ["docs/operating-constraints.md#writing-and-rendering"]
+  if selected.operations.contains .correction then
+    sources := sources ++ ["docs/operating-constraints.md#scope-and-evidence"]
+  if !skills.isEmpty && !g.events.contains .skill then
+    hints := hints ++ ["Route skill for each selection at the point of use."]
+  let mut result := json% {"actions": $(actionOutput (actions.filter (usefulAction ·.2))), "skills": $skills}
+  for item in advice do result := result.setObjVal! item.key item.result
+  let active := if request then g.assignment.runs else (current.filterMap (·.run)).eraseDups
+  if !active.isEmpty then
+    result := result.setObjVal! "runs" (toJson (active.map fun id => s!"speckit-flow next {id.value}"))
+    hints := hints ++ ["Continue only the work assigned by the recorded gate."]
+  if let .ready ds _ checkpoint := dispatch then
+    if request then
+      result := result.setObjVal! "destinations" (toJson (ds.map (destination g.assignment)))
+      if checkpoint == .workflowCheckpoint || !g.assignment.parts.all isQuestion then
+        result := result.setObjVal! "checkpoint" (toJson checkpoint)
+      hints := hints ++ g.assignment.parts.flatMap taskHints
+      if checkpoint == .workflowCheckpoint then
+        sources := sources ++ ["docs/operating-constraints.md#workflow-obligations", "docs/workflow-laws.md",
+          "spec-kit/workflows/README.md#mandatory-scope-and-initialization"]
+        hints := hints ++ ["Use the current gate and its skills for each run. The workflow owns the shared checkpoint."]
+  else
+    hints := hints ++ ["Collect the evidence for this step only. Return to request before starting the assignment."]
+  if !hints.isEmpty then result := result.setObjVal! "next" (toJson hints.eraseDups)
+  if !sources.isEmpty then result := result.setObjVal! "read" (toJson sources.eraseDups)
+  return result
+
+def Input.feedback (g : Input) (current : List Task) (assessment : Assessment)
+    (advice : List Advice) : Json := Id.run do
+  let dispatch := g.assignment.dispatch
+  let holds := (advice.filter (·.holds)).map fun item => (item.key, item.result)
+  let result := combine g dispatch assessment
+  let reasons := match result with
+    | .restricted actions => Wire.entries (actionOutput actions)
+    | _ => []
+  if !holds.isEmpty then return json% {"restricted": $(Json.mkObj (holds ++ reasons))}
+  let missing := g.pending current
+  match result with
+  | .restricted reasons => return json% {"restricted": $(actionOutput reasons)}
+  | .observe fields facts => return json% {"observe": $(ask fields facts missing)}
+  | .collect actions => return json% {"ready": $(g.ready current actions dispatch advice)}
+  | .ready _ _ _ actions =>
+    if !missing.isEmpty then return json% {"observe": $(ask [] [] missing)}
+    match g.requiredEntry current with
+    | some d => return json% {"restricted": {"workflow": $(destination g.assignment d),
+        "next": "Attach the native run ID to its task and follow the current gate. For independent work, identify its one-based part."}}
+    | none => return json% {"ready": $(g.ready current actions dispatch advice)}
+
+def route (value : Json) : Except String Json := do
+  match (← value.getObj?).toList with
+  | [] => catalogue none
+  | [("family", .str family)] => catalogue (some family)
+  | [("help", .str "at")] => return json% {"at": $occasions}
+  | [("help", .str "activities")] => return json% {"activities": $activities}
+  | [("help", _)] => throw "Use guide.help with at or activities. Use an empty guide for task families."
+  | _ =>
+    let input : Input ← (fromJson? value).mapError fun err =>
+      err ++ ". Use an empty guide for task families or guide.help for at and activities."
+    let g ← input.withEvidence
+    let current ← g.current
+    let (assessment, review) ← g.context.assess
+    let reply := g.feedback current assessment (← g.advice)
+    return match review with
+    | some details => reply.setObjVal! "review" details
+    | none => reply
+
+end Guide
+
 def evaluate (request : Lean.Json) : IO Unit := do
   match request with
   | .obj fields =>
     match fields.toList with
+    | [("guide", value)] =>
+      IO.println (← IO.ofExcept (Guide.route value)).compress
     | [("context", value)] =>
       let c : Procedure.Context ← IO.ofExcept (Lean.fromJson? value)
       IO.println (← IO.ofExcept c.route).compress
@@ -1272,12 +2173,17 @@ def evaluate (request : Lean.Json) : IO Unit := do
     | [("catalogue", .str "tasks")] => IO.println taskCatalogue.compress
     | [("socratic", history)] =>
       IO.println (← IO.ofExcept (Socratic.route history)).compress
+    | [("usage", value)] =>
+      IO.println (← IO.ofExcept (Estimation.usageAtDuration value)).compress
     | [("score", value)] =>
       IO.println (← IO.ofExcept (Estimation.score value)).compress
     | [("rubric", value)] =>
       let r : Estimation.Rubric ← IO.ofExcept (Lean.fromJson? value)
       IO.println r.result.compress
     | [("predict", value)] =>
+      let x ← IO.ofExcept ((closedRecord Estimation.instFromJsonFeatures).fromJson? value)
+      IO.println (Estimation.predict x.profile.band x.factors [] x.model).compress
+    | [("history", value)] =>
       let h : Estimation.History ← IO.ofExcept (Lean.fromJson? value)
       IO.println (Lean.toJson (← IO.ofExcept h.predict)).compress
     | [("backtest", value)] =>

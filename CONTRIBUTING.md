@@ -35,6 +35,13 @@ Inspect what the recipient will actually receive: prompts, inherited
 conversations, automatic context, required and linked reads, retrieved material,
 packaged resources, supplied artifacts, and handoff or recovery summaries.
 
+For a maintainer, start at [Working in this repo](README.md#working-in-this-repo)
+with a description of the observed behavior. Follow the links without searching
+for a filename or guessing a term from the implementation. Can the reader reach
+the design constraint and a case that illustrates it before choosing a fix?
+If the path breaks, add the missing link where the reader had to guess.
+Keep the rationale with the component.
+
 - Bad: give a mathematical worker the history or attribution caveats of how its
   workflow was inferred; give a blind reviewer the claimant's assurance or
   another reviewer's verdict; give a statement-only reconstructor an earlier

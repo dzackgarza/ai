@@ -1,0 +1,185 @@
+{
+  "rulebook_version": 1,
+  "name": "manual-build-tools",
+  "version": "1.0.0",
+  "description": "Block direct test, lint, and build tool binaries.",
+  "author": "user",
+  "allowed_commands": [
+    "node",
+    "pytest",
+    "vitest",
+    "jest",
+    "mocha",
+    "playwright",
+    "tsc",
+    "eslint",
+    "biome",
+    "prettier",
+    "mypy",
+    "basedpyright",
+    "pyright",
+    "ruff",
+    "make",
+    "cmake",
+    "ninja",
+    "maturin",
+    "rustc"
+  ],
+  "rules": [
+    {
+      "name": "block-node-test",
+      "command": "node",
+      "block_args": [
+        "--test"
+      ]
+    },
+    {
+      "name": "block-pytest",
+      "command": "pytest",
+      "block_args": [
+        "pytest"
+      ]
+    },
+    {
+      "name": "block-vitest",
+      "command": "vitest",
+      "block_args": [
+        "vitest"
+      ]
+    },
+    {
+      "name": "block-jest",
+      "command": "jest",
+      "block_args": [
+        "jest"
+      ]
+    },
+    {
+      "name": "block-mocha",
+      "command": "mocha",
+      "block_args": [
+        "mocha"
+      ]
+    },
+    {
+      "name": "block-playwright",
+      "command": "playwright",
+      "block_args": [
+        "playwright"
+      ]
+    },
+    {
+      "name": "block-tsc",
+      "command": "tsc",
+      "block_args": [
+        "tsc"
+      ]
+    },
+    {
+      "name": "block-eslint",
+      "command": "eslint",
+      "block_args": [
+        "eslint"
+      ]
+    },
+    {
+      "name": "block-biome",
+      "command": "biome",
+      "block_args": [
+        "biome"
+      ]
+    },
+    {
+      "name": "block-prettier",
+      "command": "prettier",
+      "block_args": [
+        "prettier"
+      ]
+    },
+    {
+      "name": "block-mypy",
+      "command": "mypy",
+      "block_args": [
+        "mypy"
+      ]
+    },
+    {
+      "name": "block-basedpyright",
+      "command": "basedpyright",
+      "block_args": [
+        "basedpyright"
+      ]
+    },
+    {
+      "name": "block-pyright",
+      "command": "pyright",
+      "block_args": [
+        "pyright"
+      ]
+    },
+    {
+      "name": "block-ruff",
+      "command": "ruff",
+      "block_args": [
+        "ruff"
+      ]
+    },
+    {
+      "name": "block-make",
+      "command": "make",
+      "block_args": [
+        "make"
+      ]
+    },
+    {
+      "name": "block-cmake",
+      "command": "cmake",
+      "block_args": [
+        "cmake"
+      ]
+    },
+    {
+      "name": "block-ninja",
+      "command": "ninja",
+      "block_args": [
+        "ninja"
+      ]
+    },
+    {
+      "name": "block-maturin",
+      "command": "maturin",
+      "block_args": [
+        "maturin"
+      ]
+    },
+    {
+      "name": "block-rustc",
+      "command": "rustc",
+      "block_args": [
+        "rustc"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "command": "node --import tsx --test scripts/test-a.ts",
+      "expect": "blocked",
+      "rule": "block-node-test"
+    },
+    {
+      "command": "pytest tests/test_a.py",
+      "expect": "blocked",
+      "rule": "block-pytest"
+    },
+    {
+      "command": "ruff check .",
+      "expect": "blocked",
+      "rule": "block-ruff"
+    },
+    {
+      "command": "make all",
+      "expect": "blocked",
+      "rule": "block-make"
+    }
+  ]
+}

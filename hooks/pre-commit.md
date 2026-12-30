@@ -1,1 +1,1 @@
-Before the next Git operation, read the repository’s AGENTS.md section “Git delivery”. Apply it to the current assignment and the actual commit result.
+Check the commit result. Route the next Git operation with the full assignment and current facts. See ~/ai/docs/operating-constraints.md#git-delivery.

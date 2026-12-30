@@ -16,6 +16,10 @@ default:
 clean:
     @python3 "{{ repo }}/scripts/home-clean"
 
+[doc("Preview your session's scratch or permanently delete eligible files with 'delete'.")]
+clean-agent-temps mode="preview":
+    @just -f ~/ai-review-ci/justfiles/shared.just -d . clean-agent-temps {{quote(mode)}}
+
 [private]
 usage-limits *ARGS="":
     @uvx --from git+https://github.com/dzackgarza/usage-limits.git usage-limits --notify --anchor {{ ARGS }}
