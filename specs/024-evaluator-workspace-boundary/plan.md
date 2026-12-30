@@ -59,7 +59,10 @@ Any missing protection blocks approval.
 
 T002 verifies the [public contract](implementation.md) against these
 decisions and publishes its independently approved revision on #119.
-The v1.0a digest checks the proposed bytes. It cannot confer approval.
+Use [the planner's version](https://github.com/dzackgarza/ai/blob/29f6b2570f2a91d9790620970c92e8f6d316de5e/specs/024-evaluator-workspace-boundary/implementation.md).
+The T002 check from the pre-execution task list compares against that
+published Git object. Only independent approval authorizes publication
+to the worker. A changed proposal goes back to planning.
 T003 checks both the approved revision and the exact input.
 
 The host supplies only that contract from the approved T002 revision
@@ -78,16 +81,27 @@ access. It refuses an incompatible identity or session on entry, retry,
 resume and handoff. A command, role string or environment override cannot
 grant another role. Fail closed when the host cannot establish separation.
 
-- The planner fixes the objective and acceptance. Only the independent test author in T003 writes the tests, fixtures and selection wiring in the test author's isolated checkout. Neither may implement this assignment.
+- The planner fixes the objective and acceptance. Only the independent test author in T003 writes the tests, fixtures and selection wiring in the author's own instance of the separate evaluator checkout. Neither may implement this assignment.
 - T004 and T005 edit only the permitted implementation inputs in a separate workspace. They have no mount, inherited credential or tool path to the evaluator, plan, review prompt or publication authority. Their changes to workflow code cannot alter the host evaluating this candidate.
-- The evaluator alone runs the frozen checks against the submitted bytes in the host evaluation checkout, including focused probes through `ai-test-focus`. T006 records observations from that checkout without modifying the cases.
+- The evaluator alone runs the frozen checks against the submitted bytes in a separate execution instance, including focused probes through `ai-test-focus`. T006 records observations from that checkout without modifying the cases.
 - Review and re-review use fresh identities and contexts with workflow-owned inputs. The reviewer cannot edit the candidate or become its implementer. The publisher alone updates the authoritative result. Defects return to the independent owner with the original goal and valid evidence.
 
+For 024 T003 the host gives the independent test author a separate
+evaluator checkout by making a clean clone before the first case. The
+author writes fixtures and checks there. T004 supplies the same role
+separation for later assignments including 025 T003. Each role gets a
+fresh instance. Only the evaluator has the instance that executes the
+frozen checks. The author cannot see that instance or its credentials.
+
 T004 consumes [050 T004 and T005](https://github.com/dzackgarza/ai/blob/c486382d0e96112f4f56bc78c1c663b7e94620c2/specs/050-role-workspaces-and-budgets/tasks.md#L135-L159)
-for CAS role inputs and path enforcement. Those providers supply no
-role for the AI repository. Here T004 must itself bind host permissions
-and construct a history-free view from the assigned inputs for every
-demonstration, including one in AI. [Sparse checkout alone](https://github.com/dzackgarza/ai/blob/c486382d0e96112f4f56bc78c1c663b7e94620c2/specs/050-role-workspaces-and-budgets/spec.md#L171-L173)
+on the host for the local CAS fixture and every CAS assignment. The
+[025 T002 order check](../025-workflow-controlled-feedback/tasks.md)
+requires both edges. T004 uses the role checkout to select the allowed
+core paths and the staged role check to reject a forbidden change.
+The role checkout and all Git objects stay on the host. The worker
+gets a fresh history-free copy for **every** input, CAS and AI alike.
+For AI the host reads the assignment directly because 050 defines no
+AI role. [Sparse checkout alone](https://github.com/dzackgarza/ai/blob/c486382d0e96112f4f56bc78c1c663b7e94620c2/specs/050-role-workspaces-and-budgets/spec.md#L171-L173)
 cannot establish these access restrictions. T002 checks the enforcing
 authority for every probe against these providers before T003.
 
@@ -101,7 +115,10 @@ The evaluator selects one exact probe per `ai-test-focus` invocation.
 For T003 run the frozen probes on the parent and require the specified
 disclosure assertion from each. A missing assertion, unavailable runner,
 timeout, empty selection or collection error cannot establish the failure.
-For T004 require the same probes to pass, including Git object denial.
+For T004 require the same probes to pass on AI and on the local CAS
+fixture, including Git object denial. Require the actual 050 role
+checkout and positive and negative staged checks on the host. No CAS
+product task is prepared or checked by this fixture.
 For T005 retain these checks and require the candidate and diagnostic
 cases on each attempt. T006 repeats the full demonstration and records
 the live evidence. The private check preserves native failures and
@@ -120,7 +137,7 @@ names the prerequisites for each unit.
    connecting the private checks.
 2. At v1.0b, T003 fixes the failing demonstration against that verified
    contract. T004 publishes the workspace controls. In 025, T003 needs
-   the separate evaluator checkout, T004 the identity and session check,
+   the independent author's separate evaluator checkout, T004 the identity and session check,
    T005 the tool restrictions on entry and resume, and T006 the checkout
    in which to verify the indexed candidate.
 3. At v1.0c, T005 consumes the candidate published by 025 T006 at v1.1a.
