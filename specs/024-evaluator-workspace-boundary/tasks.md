@@ -14,7 +14,7 @@ Acceptance: just test
 Paths: specs/024-evaluator-workspace-boundary/research.md
 Budget: 1h
 Agent: standard
-- [ ] T001 id = "T001"
+- [x] T001 id = "T001"
     order = 0
     prerequisites = []
     requirements = ["FR-011", "SC-005"]
