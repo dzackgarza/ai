@@ -84,6 +84,19 @@ The [return rule](https://github.com/dzackgarza/ai/blob/88eb2f5bd7404bb512c8779c
 | T013 | 244 | [386bdd04](https://github.com/dzackgarza/ai/commit/386bdd04db95f98b56451fc06402b00b84a132ed) | 267 | 275, 276 |
 | T014 | 267 | [c486382d](https://github.com/dzackgarza/ai/commit/c486382d0e96112f4f56bc78c1c663b7e94620c2) | 280 | 289, 292 |
 | T015 | 280 | [64e9fbd0](https://github.com/dzackgarza/ai/commit/64e9fbd0cc815df7b41b62d66e5e7f41788fea40) | 299, 616, 640 | 313, 314, 638, 639, 645, 646 |
+| T016 | 640 | [e1858024](https://github.com/dzackgarza/ai/commit/e1858024ffe2964bfaf4160ac38f341ae0d2583f) | 677, 685, 742 | 683, 684, 754, 755 |
+
+Request 685 has no signed decision. Decisions 754 and 755 returned
+the work on 742. [Run 9526e43b still needs independent acceptance](https://github.com/dzackgarza/ai/issues/201#issuecomment-8220987726).
+Keep T009 behind both T003 and T016. Summing hours depends on recovering
+the budget in its recorded position.
+
+Two diffs fall outside that execution. The [lease recovery repair](https://github.com/dzackgarza/ai/commit/49b62f0d3de359282a170f540c2134ed1ab15d60)
+changed the failing workflow and its tests under the [direct repair rule](https://github.com/dzackgarza/ai/blob/7c5e04b33c2ef0a8a30bf770fb1632a936596c4d/docs/operating-constraints.md#L796-L800).
+The [replan](https://github.com/dzackgarza/ai/commit/81c9097bf69d342eeddfa34e2c3b3293caaa17cf)
+changed the shared plan separately. Neither commit carries the
+`Spec-Kit-Run` trailer for 9526e43b. The [attribution rule](https://github.com/dzackgarza/ai/blob/7c5e04b33c2ef0a8a30bf770fb1632a936596c4d/spec-kit/workflows/formal/Contribution.lean#L39-L65)
+therefore excludes both from its contribution. These links imply no acceptance.
 
 Decision 646 compares T003 with the draft at intake. The
 [parent of the task commit](https://github.com/dzackgarza/ai/blob/88eb2f5bd7404bb512c8779ce0f0d9f2d6b1a9d7/specs/050-role-workspaces-and-budgets/records/v1.1.md#L87-L109)

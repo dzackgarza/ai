@@ -496,7 +496,8 @@
       "id": "T009",
       "description": "Stop a milestone that used more than its sum and admit its replanning. Role: integration. Agent: frontier. Proves: a milestone cannot run past its sum without being planned again. Full text: [records/v1.1.md](records/v1.1.md), section T009.",
       "prerequisites": [
-        "T003"
+        "T003",
+        "T016"
       ],
       "requirements": [
         "FR-003",
