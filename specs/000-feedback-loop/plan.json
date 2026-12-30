@@ -16,11 +16,19 @@
     },
     {
       "id": "v1.2",
+      "title": "Publish the first-core timing release and its receiving tasks",
+      "deliverable": "The core timing release is on ai-review-ci main, and each receiving owner lists its routing task as a prerequisite.",
+      "inspect": "plan.md#acceptance-by-unit, sections 3 and 5",
+      "acceptance_cmd": "Check the recorded revisions of T006 and T007 on the main branch of each named owner against the acceptance of the two tasks.",
+      "budget_hours": 2
+    },
+    {
+      "id": "v1.3",
       "title": "Trace actual feedback work from invocation to its recorded inputs",
       "deliverable": "The shared reader shows source and input context for real feedback runs across profiles, including interrupted and nested work.",
       "inspect": "plan.md#acceptance-by-unit, timing history and recorded revisions",
       "acceptance_cmd": "Replay T002 and T003 from a fresh checkout against the two QC releases and verify the recorded revision and coverage of each consumer.",
-      "budget_hours": 11
+      "budget_hours": 9
     }
   ],
   "units": [
@@ -151,7 +159,7 @@
     },
     {
       "id": "U06",
-      "milestone_id": "v1.2",
+      "milestone_id": "v1.3",
       "paths": [
         "(none in this repository)"
       ],
@@ -163,7 +171,7 @@
     },
     {
       "id": "U07",
-      "milestone_id": "v1.2",
+      "milestone_id": "v1.3",
       "paths": [
         "justfile",
         ":(glob)scripts/**",
@@ -180,7 +188,7 @@
     },
     {
       "id": "U08",
-      "milestone_id": "v1.2",
+      "milestone_id": "v1.3",
       "paths": [
         ":(glob)records/timing/**",
         "specs/000-feedback-loop/spec.md"

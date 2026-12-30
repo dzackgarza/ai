@@ -101,10 +101,10 @@ Agent: standard
     description = "[US4] Apply the two holding findings of contribution audit 2 of run 492d2e1b (contribution-review-2.md in that run). F1: the `test_task_bound_commits` cases that fail on main for causes outside T004 (Tests run 51263727136, and the Tests run on main after the returned-unit and finishing-order repairs) get one bug issue on dzackgarza/ai under git-guidelines *Filing Issues*, naming each case, its observed failure, the commit whose rule it conflicts with, and the Tests run that shows it on main; the issue number is recorded in that run's converge.md. F2: dzackgarza/ai#181 states its required behaviour and acceptance as a tasklist, each item checked only with its evidence (red test 9beabae0, fix 5cb46f12, the Tests run on main that passes `test_magic_unit_paths_declare_their_files`), and is closed as completed so that the Issue completion workflow does not reopen it. debt.md corrects the justification of row T004-C1-D1 and records audit 2's debt findings N-D1 and N-D2. **Fixed checks**: the Issue completion run for ai#181 after its closure ends without reopening it; the bug issue is open with label `bug`. No private commit gate: the unit changes only debt.md and its task box."
     acceptance = "The complete requirement in the description and the stated acceptance of its unit."
 
-## Milestone v1.2: Trace actual feedback work from invocation to its recorded inputs
-Deliverable: The shared reader shows source and input context for real feedback runs across profiles, including interrupted and nested work.
-Inspect: plan.md#acceptance-by-unit, timing history and recorded revisions
-Acceptance: Replay T002 and T003 from a fresh checkout against the two QC releases and verify the recorded revision and coverage of each consumer.
+## Milestone v1.2: Publish the first-core timing release and its receiving tasks
+Deliverable: The core timing release is on ai-review-ci main, and each receiving owner lists its routing task as a prerequisite.
+Inspect: plan.md#acceptance-by-unit, sections 3 and 5
+Acceptance: Check the recorded revisions of T006 and T007 on the main branch of each named owner against the acceptance of the two tasks.
 
 ### Unit U03: T006
 Paths: (none in this repository)
@@ -131,6 +131,11 @@ Agent: standard
     goals = []
     description = "[US4] Route [ai-review-ci feature000 T008–T009][qc-tasks] ([ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573)), the focused and hook records and the core publication release, to its separate implementer. Accepted on the delivered result: the published T008/T009 release on ai-review-ci main, whose revision is this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance."
     acceptance = "The published ai-review-ci feature000 T008/T009 release is on ai-review-ci main, and its revision is this task's evidence."
+
+## Milestone v1.3: Trace actual feedback work from invocation to its recorded inputs
+Deliverable: The shared reader shows source and input context for real feedback runs across profiles, including interrupted and nested work.
+Inspect: plan.md#acceptance-by-unit, timing history and recorded revisions
+Acceptance: Replay T002 and T003 from a fresh checkout against the two QC releases and verify the recorded revision and coverage of each consumer.
 
 ### Unit U06: T008
 Paths: (none in this repository)

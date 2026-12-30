@@ -93,7 +93,12 @@ data.
 | Outcome | Tasks | What the user can verify |
 | --- | --- | --- |
 | v1.1 Recover finalized timing records from a native Git checkpoint | T001, T005, T009, T010, T004, T011, T012 | A fresh checkout contains the complete timing history through its evidence cut, including ignored files. |
-| v1.2 Trace actual feedback work from invocation to its recorded inputs | T006, T007, T008, T002, T003 | The shared reader shows source and input context for real feedback runs across profiles, including interrupted and nested work. |
+| v1.2 Publish the first-core timing release and its receiving tasks | T006, T007 | The core timing release is on ai-review-ci main, and each receiving owner lists its routing task as a prerequisite. |
+| v1.3 Trace actual feedback work from invocation to its recorded inputs | T008, T002, T003 | The shared reader shows source and input context for real feedback runs across profiles, including interrupted and nested work. |
+
+Accepted work reaches main when its milestone is complete. T008 waits for QC T010, which waits through QC T012 and
+T015 for cas-dsl T172. T172 follows cas-dsl T197, and T197 waits through feature 024 T004 for T007. T008 and the
+two tasks that follow it therefore have their own milestone, so that T004 and T007 can publish first.
 
 ## Work and dependencies
 
