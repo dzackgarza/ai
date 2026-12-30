@@ -132,6 +132,20 @@ class ReviewerTests(unittest.TestCase):
         self.assertEqual([(d["model"], d["reason"]) for d in details], [(KIMI, "quota exhausted")])
         self.assertIn("private diagnostic", details[0]["detail"])
 
+    def test_a_failed_copy_keeps_its_cause_with_the_login_account(self):
+        details = []
+        copy = subprocess.CalledProcessError(23, ["rsync"], stderr=b"rsync: write failed: No space left on device")
+
+        def read(client, folder, argv, body, timeout, **options):
+            raise reviewers.Unavailable("Could not copy the review source.") from copy
+
+        with patch.object(reviewers, "usage", return_value=[pool("claude", window(10))]), \
+                patch.object(reviewers, "ready", return_value=True), patch.object(reviewers, "sandbox", side_effect=read), \
+                self.assertRaises(reviewers.Unavailable):
+            reviewers.review(FLOW, CLERK, "Review the source.", [], [], [], kept=details)
+        self.assertEqual([d["reason"] for d in details], ["Could not copy the review source."])
+        self.assertIn("No space left on device", details[0]["detail"])
+
     def test_clerk_checks_coverage_before_reusing_an_answer(self):
         row = {"policy": "P1", "result": "fail", "evidence": ["files/a:1"], "finding": "wrong value"}
         data = {"policies": [row]}

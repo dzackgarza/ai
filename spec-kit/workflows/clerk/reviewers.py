@@ -279,6 +279,12 @@ def review(flow, folder, prompt, writers, used, failures, policies=None, *, run=
             reply = answer(flow, final_text(client, model, result.stdout), policies)
             return {"client": client, "model": model, "started": started, "ended": now(), "answer": reply,
                     "prompt": digest(prompt), "transcript": digest(result.stdout)}
+        except Unavailable as error:
+            if kept is not None:
+                detail = getattr(error.__cause__, "stderr", None)
+                detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail or error.__cause__)
+                kept.append({"model": model, "reason": str(error), "ended": now(), "detail": detail[-4000:]})
+            raise
         except subprocess.TimeoutExpired:
             reason = "timeout"
         except OSError:
