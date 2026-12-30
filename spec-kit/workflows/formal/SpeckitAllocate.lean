@@ -25,11 +25,32 @@ def returnsToPlan (command step result : String) : Bool :=
   command == "receive" || command == "advance" && (result == "plan_defect"
     || ["await-result-review", "deliver-task", "await-delivery-review"].contains (stepName step))
 
-def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") : IO Unit := do
+def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "")
+    (heldAt : Option String := none) : IO Unit := do
   let (feature, scope) ← unitScope inputs
   if feature.isEmpty || scope.isEmpty || !(refusable ++ ["owner-sdd", "decompose"]).contains workflow then return
   if !featureNamed feature then refused s!"Invalid owning feature {feature}"
   let cwd ← here
+  if workflow == "owner-sdd" then
+    if let some raw ← shownAt cwd s!"{feature}/plan.json" then
+      let plan ← IO.ofExcept (OpenMath.Plan.parseText raw)
+      let assigned := scope.splitOn ","
+      let some unit := OpenMath.Plan.unitIdForTasks plan assigned
+        | refused s!"{feature}:{scope} is not an exact committed unit"
+      let binding := get inputs "structured_binding"
+      if binding != .null then
+        if get binding "unit" != .str unit || !(← Stage.leaseCurrent (text (get inputs "native_run")) binding) then
+          refused s!"{feature}:{scope} has no matching active lease"
+        return
+      let slug := (← Stage.originSlug).getD ""
+      let some states ← OpenMath.Plan.queryTaskStates slug plan.feature
+        | refused s!"Cannot read task states for {feature}"
+      if assigned.all (fun tid => states.lookup tid == some true) &&
+          (finishingSteps.contains (stepName step) || assigned.all (Reap.names (get inputs "landed")).contains) then return
+      let some ready ← OpenMath.Plan.queryReadyUnits slug plan.feature
+        | refused s!"Cannot read ready units for {feature}"
+      unless ready.contains assigned do refused s!"{feature}:{scope} is not ready"
+      return
   let some committed ← shownAt cwd s!"{feature}/tasks.md"
     | refused s!"{feature} has no committed task list. Reconcile the assigned plan."
   let mut listing := committed
@@ -63,7 +84,17 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") 
   let assigned := tasks
   let proposal := candidate
   let work : IO Unit := do
-    let reason ← assignmentError feature assigned current (shownAt cwd) finishing
+    let reason ← match heldAt, finishing with
+      | some revision, true => do
+        discard <| laneHead (← executionOrder feature current (shownAt cwd))
+        unless ← Stage.ancestor revision "HEAD" do refused s!"The held commit {revision} is missing from HEAD."
+        let read := fun path => Stage.git ["show", revision ++ ":" ++ path]
+        let atLanding ← read s!"{feature}/tasks.md"
+        let states ← taskStates atLanding
+        unless assigned.all (fun task => states.lookup task == some true) do
+          refused s!"The held commit {revision} did not finish {feature}:{scope}."
+        assignmentError feature assigned atLanding (fun path => some <$> read path) true
+      | _, _ => assignmentError feature assigned current (shownAt cwd) finishing
     if !reason.isEmpty then refused reason
     if finishing then return
     if grouped current then
@@ -144,26 +175,29 @@ def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := d
       inputs := inputs.mergeObj (Json.mkObj [("replanning", .bool true)])
     let step := text (get state "current_step_id")
     let parts := step.splitOn ":"
+    let mut heldAt : Option String := none
     if workflow == "owner-sdd" then
       if parts.contains "await-decomposition" then return
-      let path := (← runDirectory run) / "binding.json"
-      if ← Stage.isFile path then
-        let bound ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+      if let some bound ← Stage.boundRecord run then
+        if Reap.has bound "workflow_run_id" then
+          inputs := inputs.mergeObj (Json.mkObj [("structured_binding", bound), ("native_run", .str run)])
         let delivered := parts.any Stage.deliveringSteps.contains
         inputs := inputs.mergeObj (Json.mkObj [("feature_directory", ← needed bound "feature"),
           ("task_ids", .str (",".intercalate (Reap.names (← needed bound "tasks")))),
           ("returned", .str (text (get bound "returned"))), ("delivered", .bool delivered)])
       else if truthy (get inputs "decompositions") then return
-      let ledger := (← runDirectory run) / "units.jsonl"
-      if ← Stage.isFile ledger then
+      let units ← Stage.landedUnits run
+      if let some last := units.getLast? then
         let mut landed : List String := []
-        for line in Stage.lines (← IO.FS.readFile ledger) do
-          if (Orchestrator.strip line).isEmpty then continue
-          landed := landed ++ Reap.names (← needed (← IO.ofExcept (Json.parse line)) "tasks")
+        for unit in units do
+          landed := landed ++ Reap.names (← needed unit "tasks")
         inputs := inputs.mergeObj (Json.mkObj [("landed", toJson landed)])
+        let push := get (get (← Stage.stateOf run) "step_results") "git-push-execute"
+        if truthy (get (get (get push "output") "data") "held") then
+          heldAt := some (text (← needed last "sha"))
     if workflow == "decompose" && parts.contains "git-push-write-tasks" then return
     if workflow == "owner-sdd" && parts.contains "git-push-execute" then return
-    requireLocalOrder workflow inputs step
+    requireLocalOrder workflow inputs step heldAt
     let parent := parentRun (inputs.mergeObj (Json.mkObj [("workflow", .str workflow),
       ("parent_run_id", get inputs "parent_run")]))
     if parent.isEmpty then return

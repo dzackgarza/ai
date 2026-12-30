@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "retry_on_errors": [
+    402,
+    429,
+    500,
+    502,
+    503,
+    504
+  ],
+  "max_fallback_attempts": 20,
+  "cooldown_seconds": 60,
+  "timeout_seconds": 0,
+  "fallback_models": [
+    "opencode/muse-ember-1.1-free",
+    "opencode/deepseek-v4.1-flash-free",
+    "tokenharbor/deepseek-v4.1-flash:free"
+  ]
+}

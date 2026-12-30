@@ -75,8 +75,11 @@ for proc in Path("/proc").glob("[0-9]*"):
             raise
 
 
+protected_paths = {parent for ref in active | mounts for parent in (ref, *ref.parents)}
+
+
 def protected(path):
-    return any(ref == path or path in ref.parents for ref in active | mounts)
+    return path in protected_paths
 
 
 def children_of(directory):
@@ -257,10 +260,12 @@ def recently_used_cache(path: Path) -> bool:
     return False
 
 
-def expired_tree(path):
+def expired_tree(path, before=cutoff, check_access=False):
     def expired(entry):
         info = entry.lstat()
-        return info.st_uid == uid and info.st_dev == device and info.st_mtime < cutoff
+        if check_access and stat.S_ISREG(info.st_mode) and info.st_atime >= before:
+            return False
+        return info.st_uid == uid and info.st_dev == device and info.st_mtime < before
 
     def fail(error):
         raise error
@@ -282,17 +287,28 @@ def expired_tree(path):
     return True
 
 
-def disposable_entry(path):
+def disposable_entry(path, before=cutoff, check_access=False):
     info = path.lstat()
     if stat.S_ISREG(info.st_mode):
         return True
-    if not stat.S_ISDIR(info.st_mode) or not expired_tree(path):
+    if not stat.S_ISDIR(info.st_mode) or not expired_tree(path, before, check_access):
         return False
     for base, directories, files in os.walk(path):
         for name in directories + files:
             mode = (Path(base) / name).lstat().st_mode
             if name == ".git" or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
                 return False
+    return True
+
+
+def repository(path):
+    marker = path / ".git"
+    if path.is_symlink() or marker.is_symlink() or not marker.is_dir():
+        return False
+    if subprocess.run(["git", "rev-parse", "--resolve-git-dir", marker],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        print(f"Kept {path} (incomplete Git metadata)", flush=True)
+        return False
     return True
 
 
@@ -383,6 +399,54 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
             path = home / relative
             if not sage and path.is_dir():
                 discard(path)
+
+    cache = home / ".bun/install/cache"
+    if not sage and cache.resolve() == cache and cache.is_dir():
+        idle = time.time() - 12 * 3600
+        for package in cache.glob("@*/*@@@1"):
+            with operation(package):
+                if package.resolve() != package or not (package / "package.json").is_file():
+                    continue
+                name, _, version = package.name.partition("@")
+                selector = package.parent / name / version
+                if (not selector.is_symlink() or selector.parent.is_symlink()
+                        or selector.resolve() != package or protected(selector) or protected(package)):
+                    continue
+                files = [item.stat() for item in package.rglob("*") if not item.is_symlink() and item.is_file()]
+                if (not any(item.st_size >= 32 * 2**20 for item in files)
+                        or any(item.st_nlink != 1 for item in files)
+                        or not disposable_entry(package, idle, check_access=True)):
+                    continue
+                discard(package)
+                if not package.exists() and selector.is_symlink() and selector.resolve() == package:
+                    subprocess.run(["trash", "--trash-dir", disposable, "--", selector], check=True)
+
+    gradle = home / ".gradle"
+    if not sage and gradle.resolve() == gradle and not protected(gradle):
+        for tools in [*gradle.glob("jdks/*"), *gradle.glob("wrapper/dists/gradle-*-bin")]:
+            with operation(tools):
+                if not tools.is_dir() or tools.resolve() != tools:
+                    continue
+                if tools.parent == gradle / "jdks":
+                    if not (tools / ".ready").is_file() or not (tools / "bin/java").is_file():
+                        continue
+                elif not any(tools.glob("*/*.zip.ok")) or not any(tools.glob("*/gradle-*/bin/gradle")):
+                    continue
+                if expired_tree(tools, time.time() - 14 * 86400) and disposable_entry(
+                        tools, time.time() - 3 * 86400, check_access=True):
+                    discard(tools)
+
+    build = home / ".local/share/omalauncher-build"
+    with operation(build):
+        log = build / "build.log"
+        cold = time.time() - 7 * 86400
+        if (not sage and build.resolve() == build and not protected(build)
+                and log.is_file() and not log.is_symlink() and log.stat().st_mtime < cold
+                and "BUILD SUCCESSFUL" in log.read_text(errors="replace")[-4096:]):
+            for tools, executable in ((build / "sdk", "platform-tools/adb"), (build / "jdk17", "bin/java")):
+                if (tools.is_dir() and not tools.is_symlink() and (tools / executable).is_file()
+                        and disposable_entry(tools, cold, check_access=True)):
+                    discard(tools)
 
     versions = home / ".local/share/claude/versions"
     with operation(versions):
@@ -481,6 +545,11 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 children.clear()
                 continue
             if path == scratch:
+                for name in children.copy():
+                    if re.fullmatch(r"(?:tmp|qc-)[a-z0-9_]{8}", name):
+                        root = path / name
+                        if root.lstat().st_mtime >= cutoff or protected(root):
+                            children.remove(name)
                 continue
             marker = path / ".git"
             bare = ".git" not in children and "HEAD" in files and "objects" in children and "refs" in children
@@ -503,12 +572,13 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 children.remove(".git")
 
     checkouts = home / "gitclones"
+    shared = home / "Dropbox/repos"
     volumes = home / ".local/share/docker/volumes"
     sage_sources = [volumes / volume / "_data" for volume in ("sage-repos", "sage-tree")]
-    repos = {home / "ai", home / "ai-review-ci"}
+    repos = {(home / "ai").resolve(), (home / "ai-review-ci").resolve()}
     for path in children_of(checkouts):
         with operation(path):
-            if stat.S_ISDIR(path.stat().st_mode):
+            if path.is_dir():
                 repos.add(path.resolve(strict=True))
             if re.fullmatch(r"hourly-issue-.+-[0-9]+-[0-9]{8}", path.name):
                 discard_scratch(path)
@@ -518,14 +588,46 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 if (path / ".scratch").is_dir():
                     repos.add(path)
     if not sage:
+        for repo in children_of(shared):
+            for name in (".scratch", ".tmp"):
+                folder = repo / name
+                with operation(folder):
+                    if not folder.is_dir() or folder.resolve() != folder or not repository(repo):
+                        continue
+                    candidates = []
+                    for entry in folder.iterdir():
+                        info = entry.lstat()
+                        if (info.st_uid != uid or info.st_dev != home.stat().st_dev or info.st_mtime >= cutoff
+                                or entry.is_symlink() or not disposable_entry(entry) or protected(entry)):
+                            continue
+                        relative = entry.relative_to(repo)
+                        git = ["git", "--literal-pathspecs", "-C", repo]
+                        if subprocess.check_output([*git, "ls-files", "--", relative]):
+                            continue
+                        if subprocess.run(["git", "-C", repo, "check-ignore", "-q", "--", relative]).returncode == 0:
+                            candidates.append((entry, info))
+                    if not candidates:
+                        continue
+                    used = subprocess.run(["lsof", "-t", "+D", folder], capture_output=True)
+                    if used.returncode != 1 or used.stdout or used.stderr:
+                        for entry, _ in candidates:
+                            discard(entry)
+                        continue
+                    for offset in range(0, len(candidates), 100):
+                        unchanged = [entry for entry, info in candidates[offset:offset + 100]
+                                     if entry.lstat().st_ctime_ns == info.st_ctime_ns and disposable_entry(entry)]
+                        if unchanged:
+                            subprocess.run(["trash", "--trash-dir", disposable, "--", *unchanged], check=True)
         with operation("home Trash"):
             reclaim_home_trash(repos)
     for repo in sorted(repos):
         with operation(repo):
             if not repo.is_dir() or repo.stat().st_dev != home.stat().st_dev or not (repo / ".git").exists():
                 continue
+            if (repo / ".git").is_dir() and not repository(repo):
+                continue
             folder = repo / ".scratch"
-            if folder.is_dir() and folder.resolve() == folder:
+            if repo.resolve().parent != shared and folder.is_dir() and folder.resolve() == folder:
                 for entry in folder.iterdir():
                     with operation(entry):
                         if entry.is_dir():
@@ -547,7 +649,7 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                             continue
                         names = set(dirs) & {".mypy_cache", ".ruff_cache", ".pytest_cache"}
                         dirs[:] = [d for d in dirs if d not in names and d not in
-                                   (".git", ".lake", ".venv", "node_modules", "target", "__pycache__")]
+                                   (".git", ".lake", ".venv", ".specify", "node_modules", "target", "__pycache__")]
                         for name in names:
                             with operation(Path(base) / name):
                                 path = Path(base) / name
@@ -576,15 +678,16 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
     with operation(disposable):
         empty = ["trash-empty", "--trash-dir", disposable, "-f"]
         rootless_pid = Path(f"/run/user/{uid}/dockerd-rootless/child_pid")
-        if not sage and account_home and rootless_pid.is_file():
+        if not sage and rootless_pid.is_file():
             pid = rootless_pid.read_text().strip()
             empty = ["nsenter", "--target", pid, "--user", "--", *empty]
         subprocess.run(empty, check=True)
 
-if sage:
+host_repos = os.environ.get("HOME_CLEAN_SHARED_REPOS")
+if sage and not (host_repos and Path(host_repos).samefile("/repos")):
     for repo in sorted(Path("/repos").iterdir()):
         with operation(repo):
-            if repo.is_symlink() or (repo / ".git").is_symlink() or not (repo / ".git").is_dir():
+            if not repository(repo):
                 continue
             git = ["git", "-C", repo, "-c", "pack.threads=1"]
             counts = subprocess.check_output([*git, "count-objects", "-v"], text=True)
@@ -627,6 +730,7 @@ with operation(docker):
                         entry.write_bytes(b"#!/sage/.venv/bin/python\n" + body)
                         entry.chmod(0o700)
                     subprocess.run([*client, "exec", "-e", f"PYTHONPATH={tools}",
+                                    "-e", f"HOME_CLEAN_SHARED_REPOS={shared}",
                                     "-e", f"PATH={tools}:/sage/.venv/bin:/usr/local/bin:/usr/bin:/bin",
                                     running, "/sage/.venv/bin/python", Path(__file__).resolve(), "--sage"], check=True)
 after = shutil.disk_usage(home).free

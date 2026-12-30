@@ -10,7 +10,7 @@ if [[ $action == replay ]]; then
     exec "$flow" workflows replay "$repo"
 fi
 parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
-scratch=$(mktemp -d)
+scratch=$(mktemp -d "$root/.lake/workflow-check.XXXXXXXX")
 trap 'trash "$scratch"' EXIT
 export WORKFLOW_TLA_DIR=${WORKFLOW_TLA_DIR:-$scratch/tla}
 if [[ $action == generate ]]; then

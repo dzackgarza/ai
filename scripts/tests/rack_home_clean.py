@@ -73,6 +73,10 @@ class RackHomeCleanTest(unittest.TestCase):
                 os.utime(path, (old, old))
 
             repo = root / "repos/project"
+            partial = root / "repos/incomplete/.git/objects"
+            partial.mkdir(parents=True)
+            marker = partial / "unpublished"
+            marker.write_bytes(b"keep")
             subprocess.run(["git", "init", "-q", repo], check=True)
             git = ["git", "-C", repo]
             subprocess.run([*git, "config", "maintenance.loose-objects.auto", "1"], check=True)
@@ -97,7 +101,15 @@ class RackHomeCleanTest(unittest.TestCase):
                 "--entrypoint", "/bin/sh", image, "-c",
                 'exec /sage/.venv/bin/python /clean --sage 3<"$ELAN_HOME/tmp/$1"', "sh", opened.name,
             ]
+            shared = command.copy()
+            shared[shared.index("--entrypoint"):shared.index("--entrypoint")] = [
+                "-e", "HOME_CLEAN_SHARED_REPOS=/fixture/repos",
+            ]
+            subprocess.run(shared, check=True)
+            self.assertTrue(loose.is_file(), "the host owns maintenance of the shared checkout")
+            self.assertFalse(stale.exists())
             subprocess.run(command, check=True)
+            self.assertEqual(marker.read_bytes(), b"keep")
             for path in (stale, metadata, loose):
                 with self.subTest(removed=path.relative_to(root)):
                     self.assertFalse(path.exists())

@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dzackgarza/ai/spec-kit/schemas/plan.v1.schema.json",
+  "title": "Spec Kit Plan v1",
+  "description": "Canonical declarative feature plan (static specification; mutable execution state lives in workflow SQL tables).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "feature",
+    "title",
+    "workflow",
+    "requirements",
+    "milestones",
+    "units",
+    "tasks"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "speckit.plan.v1"
+    },
+    "feature": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "issue": {
+      "type": ["string", "null"],
+      "pattern": "^[^/\\s#]+/[^/\\s#]+#[1-9][0-9]*$"
+    },
+    "workflow": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "statement", "acceptance"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "statement": { "type": "string", "minLength": 1 },
+          "acceptance": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "milestones": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "deliverable", "inspect", "acceptance_cmd", "budget_hours"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "deliverable": { "type": "string", "minLength": 1 },
+          "inspect": { "type": "string", "minLength": 1 },
+          "acceptance_cmd": { "type": "string", "minLength": 1 },
+          "budget_hours": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "milestone_id", "paths", "budget_hours", "task_ids"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "milestone_id": { "type": "string", "minLength": 1 },
+          "paths": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "budget_hours": { "type": "number", "exclusiveMinimum": 0 },
+          "focused_preparation": { "type": "string", "pattern": "^just [^\\s=-][^\\r\\n]*$" },
+          "agent_class": {
+            "enum": ["standard", "open-standard", "open-high", "weaker", "frontier"],
+            "default": "standard"
+          },
+          "task_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^T[0-9]+[a-z]?$" }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "description",
+          "prerequisites",
+          "requirements",
+          "acceptance",
+          "expected_evidence"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^T[0-9]+[a-z]?$" },
+          "description": { "type": "string", "minLength": 1 },
+          "token_budget": { "type": "integer", "minimum": 1 },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "type": "string", "pattern": "^T[0-9]+[a-z]?$" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["issue", "task"],
+                  "properties": {
+                    "issue": {
+                      "type": "string",
+                      "pattern": "^[^/\\s#]+/[^/\\s#]+#[1-9][0-9]*$"
+                    },
+                    "task": { "type": "string", "pattern": "^T[0-9]+[a-z]?$" }
+                  }
+                }
+              ]
+            }
+          },
+          "requirements": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "acceptance": { "type": "string", "minLength": 1 },
+          "expected_evidence": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

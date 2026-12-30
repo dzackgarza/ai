@@ -1,0 +1,94 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "011-config-drift-permission-retirement",
+  "title": "Tasks: configuration drift and permission retirement",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: configuration drift and permission retirement",
+      "deliverable": "Tasks: configuration drift and permission retirement",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 4
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "The inventory of FR-001 is the table of `spec.md`, \"Action for each item\". Read `opencode debug agents` for the three agents of OD-2 and post the question on #31. Acceptance: the comment exists.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(after T001) Replace the class (a) paths (FR-002) and state the class (b) bindings at their owner (FR-003). Acceptance: the first check of `spec.md`, \"Acceptance\", holds; the portability checks of FR-006 pass in a temporary clone.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T003",
+      "description": "(after T001) Delete the class (c) machinery with its docs and tests (FR-004, FR-005). Acceptance: the build and test recipes pass.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T004",
+      "description": "(after T002, T003) Run the host proof on `rack` and `bahamut` and record it on #31 (FR-007).",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

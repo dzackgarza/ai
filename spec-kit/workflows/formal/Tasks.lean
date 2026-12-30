@@ -644,13 +644,13 @@ def published (repository : String) (documents : List Document) : IO (List (Stri
       table := table ++ [(s!"{issue}:{task}", publication lists issue task)]
   return table
 
-def read (directory : System.FilePath) (sources : List (String × String)) (tree : Option Json) :
+def read (directory : System.FilePath) (sources : List (String × Json)) (tree : Option Json) :
     IO Json := do
   let workflows := ((← IO.appPath).parent >>= (·.parent) >>= (·.parent) >>= (·.parent)
     >>= (·.parent)).getD "."
   let request := directory / "request.json"
   IO.FS.writeFile request (Json.mkObj (
-    [("sources", Json.mkObj (sources.map fun (name, source) => (name, Json.str source)))]
+    [("sources", Json.mkObj sources)]
     ++ (tree.toList.map fun value => ("tree", value)))).compress
   IO.ofExcept (Json.parse (← run "uv" #["run", "--locked", "--project", workflows.toString,
     "python", (workflows / "itree_records.py").toString, request.toString]))
@@ -666,14 +666,14 @@ def gather (readings documents : Json) : List Document :=
 
 def answer (directory : System.FilePath) (data : Json) : IO Json := do
   let sources (documents : Json) := (entries documents).map fun (path, document) =>
-    (path, text (get document "source"))
+    (path, if get document "plan" == .null then get document "source" else document)
   if let .ok tree := data.getObjVal? "tree" then
     let readings ← read directory [] (some tree)
     return ← IO.ofExcept (issueHead (text (get data "repository")) (get readings "tree"))
   if let .ok request := data.getObjVal? "replacement" then
     let target := text (get request "target")
     let baseText := text (get (get request "base") target)
-    let readings ← read directory (("", baseText) :: sources (get request "documents")) none
+    let readings ← read directory (("", .str baseText) :: sources (get request "documents")) none
     return ← IO.ofExcept (replacement target (gather readings (get request "documents")) baseText
       (content target (get (get readings "documents") "")) ((rows (get request "replaced")).map text)
       ((rows (get request "reviewed")).map text))

@@ -1,0 +1,112 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "006-disposition-prefilter-evaluation",
+  "title": "Tasks: pre-filter evaluation",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: pre-filter evaluation",
+      "deliverable": "Tasks: pre-filter evaluation",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 5
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    },
+    {
+      "id": "U05",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T005"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Write the three development cases from the recovered owner statement, search the remaining slices for independent cases (FR-002, FR-003), and write the case files, the excluded list, the search record and the coverage table (FR-004). Acceptance: each case has an owner-statement locator; each coverage line names its cases or \"no grounded case\".",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(after T001) Post the comment on #14 with the candidates for the uncovered lines. Acceptance: the comment exists; answered findings become cases.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T003",
+      "description": "(after #39 T003 lands) Take the pin and build both arms (FR-001). Acceptance: the recorded difference is the section only.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T004",
+      "description": "(after T001, T003) Write the run script and the scorer, run each case three times in each arm, and check each transcript for validity (FR-005, FR-006). Acceptance: each case has three valid records in each arm; the scorer gives the same scores on a second run.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T005",
+      "description": "(after T004) Write the report and post the summary on #14 (FR-007, FR-009). A justified card change follows FR-008 as a further arm. Acceptance: the report states the conclusion and each uncovered line.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

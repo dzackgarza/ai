@@ -1616,6 +1616,79 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
         self.assertEqual(self.git(*bare, "rev-parse", "main"), before)
 
+    def test_finished_assignment_preserves_the_unfinished_milestone(self):
+        feature = "specs/014-milestone"
+        path = self.plan_unscoped_feature(feature, [
+            ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
+            ("T002", " ", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
+        ], budget="2h")
+        run = self.native_run(feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001")
+        bare = ("--git-dir", str(self.hosted), "rev-parse")
+        before = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git(*bare, "main"), before)
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.workspace / "first.txt").write_text("first\n")
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", "first.txt", str(path))
+        (run / "commit-paths.txt").write_text("first.txt\n")
+        (run / "commit-message.txt").write_text("Land T001\n")
+        _, state = self.flow("next", run.name)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, state)
+        head = self.git("rev-parse", "HEAD")
+        self.assertNotEqual(head, before)
+        self.assertEqual(self.git("rev-parse", "HEAD^"), before)
+        self.assertEqual(self.git(*bare, "main"), before)
+        self.assertEqual(self.git(*bare, "refs/heads/held-units/" + run.name), head)
+        self.assertFalse(state["unpublished_unit"]["on_main"])
+        self.assertIn(head, state["unpublished_unit"]["kept_at"])
+
+    def test_assignment_continues_a_held_milestone(self):
+        self.github_fixture("assignment-waiting-feature")
+        feature = "specs/003-preparation"
+        path = self.workspace / feature / "tasks.md"
+        path.write_text(with_milestone(path.read_text()))
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan one milestone across two assignments")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        bare = ("--git-dir", str(self.hosted), "rev-parse", "main")
+
+        def bind(task):
+            run = self.native_run(feature, work_unit=f"{feature}:{task}", feature_directory=feature, task_ids=task)
+            result, unit = self.flow("bind", run.name)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(unit["tasks"], [task])
+            return run
+
+        first = bind("T001")
+        before = self.git(*bare)
+        self.land(first, feature, "T001", "executed")
+        held = self.git("rev-parse", "HEAD")
+        result, assignment = self.flow("assign", "dzackgarza/fixture")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(assignment["tasks"], ["T002"], assignment)
+        self.assertIsNone(assignment["run_id"])
+        second = bind("T002")
+        self.assertEqual(self.git(*bare), before)
+        self.land(second, feature, "T002", "executed")
+        self.assertEqual(self.git(*bare), self.git("rev-parse", "HEAD"))
+        self.assertEqual(self.git("rev-parse", "HEAD^"), held)
+        self.commission_for_feature(feature, tasks=("T001",))
+        result, resumed = self.flow("next", first.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("converge", resumed["gate"]["step_id"].split(":"))
+        self.assertNotIn("unpublished_unit", resumed)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "for-each-ref", "--format=%(objectname)", "refs/heads/held-units/" + first.name),
+            "",
+        )
+        result, reviewed = self.flow("advance", first.name, resumed["occurrence_id"], "converged")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("audit-contribution", reviewed["gate"]["step_id"].split(":"))
+
     def test_milestone_push_publishes_its_units_together(self):
         feature = "specs/014-milestone"
         path = self.workspace / feature / "tasks.md"

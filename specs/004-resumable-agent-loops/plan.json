@@ -1,0 +1,58 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "004-resumable-agent-loops",
+  "title": "Tasks: resumable agent loops",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: resumable agent loops",
+      "deliverable": "Tasks: resumable agent loops",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 2
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Recover the two incidents (FR-003) and write the card with both diagrams and the links (FR-001, FR-002). Acceptance: the first and third checks of `spec.md`, \"Acceptance\", hold; the skill-link check passes.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(after T001) Run the four demonstrations (FR-004) and record them on #15. Open a bug run for each gap (FR-005). Acceptance: the second check holds.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

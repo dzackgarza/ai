@@ -1,0 +1,58 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "007-native-state-ownership-guidance",
+  "title": "Tasks: planning and resume guidance",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: planning and resume guidance",
+      "deliverable": "Tasks: planning and resume guidance",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 2
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Find each place in `opencode/skills/plan/` (the skill and its `references/`), `project-initialization`, `agent-memory` and the runbook section \"Single entry point\" that tells the agent to write plans, tasks or progress to an issue or to agent-memory, or to wait for approval. Acceptance: the commit body lists each locator.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(after T001) Write the runbook section (FR-003 to FR-006), rewrite \"Plan ownership\" in `opencode/skills/plan/SKILL.md` (FR-001, FR-002), and correct each place from T001 (FR-007, FR-008). Acceptance: the three checks of `spec.md`, \"Acceptance\", hold; the skill-link check of the commit hook passes.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

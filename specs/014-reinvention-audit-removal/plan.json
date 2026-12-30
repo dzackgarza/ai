@@ -1,0 +1,94 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "014-reinvention-audit-removal",
+  "title": "Tasks: reinvention audit",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: reinvention audit",
+      "deliverable": "Tasks: reinvention audit",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 4
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Delete `scripts/openrouter_tool.py` and `opencode/skills/git-guidelines/scripts/extract_unresolved_issues_old.py` with what only they need (FR-004). First record the caller search (`rg` for each file name and import over the repository) in the commit body. Acceptance: the search finds no caller; the commit hook passes.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "Remove Amp support from `opencode/skills/reading-transcripts` (FR-003). Acceptance: `list_all_sessions.py --help` lists no `amp`; `rg -n \"amp\" opencode/skills/reading-transcripts` finds no Amp command.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T003",
+      "description": "Change `parse_transcript.py` to call the in-process parsers as functions (FR-001, FR-002). Before the change, save the output of the command for one real session of each in-process harness; after it, compare. Acceptance: each `diff` is empty; each harness script still runs alone on the same session.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T004",
+      "description": "At `automated-reviews`, remove unused prose detector/cleaner implementations or simplify redundant generic processing with maintained tooling (FR-006). Acceptance: actual unnecessary code is removed and supported consumer behavior is preserved.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

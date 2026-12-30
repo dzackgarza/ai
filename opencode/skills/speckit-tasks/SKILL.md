@@ -96,14 +96,14 @@ user-story phases below apply to software assignments.
    - If data-model.md exists: Extract entities and map to user stories
    - If contracts/ exists: Map interface contracts to user stories
    - If research.md exists: Extract decisions for setup tasks
-   - Generate tasks organized by user story (see Task Generation Rules below)
+   - Start with the outcomes and demonstrations in the plan. Apply [Milestones and budgets](../../../spec-kit/workflows/README.md#milestones-and-budgets) before listing tasks. Derive the tasks needed for each result.
    - Record prerequisites for each task, including work in other features, in its `prerequisites` field
    - Turn every need into a task: data, an install, a tool or connector, a review or implementation in another repository that no task meets yet becomes a task that addresses it, listed as a prerequisite. A missing specification or decision returns to planning and is written now, never made a task (see Task Generation Rules)
-   - Group the units into milestones, each with a deliverable that a person can inspect, and give each unit a budget
+   - Budget each unit and check the total for each outcome across owners. Review every boundary, especially those with three or fewer tasks. Verify that every task serves the demonstration and that all parts of it are covered. Replan fragments and mixed batches without padding.
    - Create parallel execution examples per user story
    - Validate task completeness (each user story has all needed tasks, independently testable)
 
-4. **Generate tasks.md**: Use TASKS_TEMPLATE_CONTENT (from the JSON output above) as the structure. For compatibility with older setup scripts that omit TASKS_TEMPLATE_CONTENT, read TASKS_TEMPLATE instead. Fill with:
+4. **Write the plan and render tasks.md** using the canonical structure below. For software outside owner-sdd with a phase template, fill in:
    - Correct feature name from plan.md
    - Phase 1: Setup tasks (project initialization)
    - Phase 2: Foundational tasks (blocking prerequisites for all user stories)
@@ -170,18 +170,20 @@ The tasks.md should be immediately executable - each task must be specific enoug
 
 ## Task Generation Rules
 
+**Canonical structured plan (`specs/<feature>/plan.json`).** For `owner-sdd` and all new
+or migrated features, write `specs/<feature>/plan.json` conforming to
+`spec-kit/schemas/plan.v1.schema.json` instead of hand-editing Markdown checklists or
+embedded `itree-task-document:v1` blocks. Validate with `speckit validate specs/<feature>/plan.json`,
+load into the shared `workflow.*` store with `speckit load`, and generate human-readable
+Markdown/DAG views strictly one-way via `speckit render tasks` / `speckit render graph`.
+Never store mutable completion checkboxes inside `plan.json`.
+
 **One unit is one commit.** A unit is one task, or tasks so tightly coupled that they land
-together. For `owner-sdd`, use the itree v1 format in the shared runbook,
-[Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints).
-Group the units below `## Milestone <version>.<n>: <result>` headings with their
-`Deliverable:`, `Inspect:` and `Acceptance:` lines
-([Milestones and budgets](../../../spec-kit/workflows/README.md#milestones-and-budgets)).
-Use `### Unit <n>: <task IDs>`, then `Paths: <path or glob>, ...`, then
-`Budget: <hours>h` (at most 4 for a unit and 48 for a milestone), then each
-complete task record with its checkbox. Keep labels and file
-paths in the description. Give each task explicit prerequisites. Use qualified
-references across features. The `prerequisites` field is the only statement of
-order; a description or acceptance states no order or wait of its own. A need
+together. Derive units from each milestone's `deliverable`, `inspect`, `acceptance_cmd`, and
+`budget_hours` (at most 4h per unit and 48h per milestone). Give each task explicit
+`prerequisites` (local task IDs or typed `{"issue": "owner/repo#N", "task": "T001"}` objects).
+The `prerequisites` field is the only statement of order; a description or acceptance states
+no order or wait of its own. A need
 that no task meets yet (data, an install, a tool or connector, a review, implementation
 in another repository) is a task that addresses it. A missing specification, interface or
 decision is never a task: write it now, in the repository that owns it. Implementation in

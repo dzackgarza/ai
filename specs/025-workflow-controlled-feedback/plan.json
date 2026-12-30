@@ -1,0 +1,363 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "025-workflow-controlled-feedback",
+  "title": "Tasks for workflow-controlled implementation feedback",
+  "issue": "dzackgarza/ai#102",
+  "workflow": "owner-sdd",
+  "requirements": [
+    {
+      "id": "FR-014",
+      "statement": "Requirement FR-014 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-014"
+    },
+    {
+      "id": "SC-008",
+      "statement": "Requirement SC-008 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-008"
+    },
+    {
+      "id": "FR-002",
+      "statement": "Requirement FR-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-002"
+    },
+    {
+      "id": "FR-005",
+      "statement": "Requirement FR-005 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-005"
+    },
+    {
+      "id": "FR-008",
+      "statement": "Requirement FR-008 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-008"
+    },
+    {
+      "id": "FR-011",
+      "statement": "Requirement FR-011 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-011"
+    },
+    {
+      "id": "FR-013",
+      "statement": "Requirement FR-013 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-013"
+    },
+    {
+      "id": "FR-001",
+      "statement": "Requirement FR-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-001"
+    },
+    {
+      "id": "FR-003",
+      "statement": "Requirement FR-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-003"
+    },
+    {
+      "id": "FR-012",
+      "statement": "Requirement FR-012 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-012"
+    },
+    {
+      "id": "SC-001",
+      "statement": "Requirement SC-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-001"
+    },
+    {
+      "id": "SC-002",
+      "statement": "Requirement SC-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-002"
+    },
+    {
+      "id": "SC-003",
+      "statement": "Requirement SC-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-003"
+    },
+    {
+      "id": "SC-004",
+      "statement": "Requirement SC-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-004"
+    },
+    {
+      "id": "SC-005",
+      "statement": "Requirement SC-005 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-005"
+    },
+    {
+      "id": "SC-006",
+      "statement": "Requirement SC-006 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-006"
+    },
+    {
+      "id": "SC-007",
+      "statement": "Requirement SC-007 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-007"
+    },
+    {
+      "id": "FR-004",
+      "statement": "Requirement FR-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-004"
+    },
+    {
+      "id": "FR-006",
+      "statement": "Requirement FR-006 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-006"
+    },
+    {
+      "id": "FR-007",
+      "statement": "Requirement FR-007 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-007"
+    },
+    {
+      "id": "FR-009",
+      "statement": "Requirement FR-009 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-009"
+    },
+    {
+      "id": "FR-010",
+      "statement": "Requirement FR-010 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-010"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks for workflow-controlled implementation feedback",
+      "deliverable": "Tasks for workflow-controlled implementation feedback",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 7
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [
+        "specs/025-workflow-controlled-feedback/research.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [
+        "specs/025-workflow-controlled-feedback/research.md",
+        "specs/025-workflow-controlled-feedback/plan.md",
+        "specs/025-workflow-controlled-feedback/spec.md",
+        "specs/025-workflow-controlled-feedback/tasks.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [
+        ":(glob)tests/workflow-feedback/**",
+        "justfile"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [
+        ":(glob)spec-kit/workflows/**"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    },
+    {
+      "id": "U05",
+      "milestone_id": "v1.0",
+      "paths": [
+        ":(glob)spec-kit/workflows/**",
+        ":(glob)scripts/**",
+        "AGENTS.global.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T005"
+      ]
+    },
+    {
+      "id": "U06",
+      "milestone_id": "v1.0",
+      "paths": [
+        ":(glob)spec-kit/workflows/**",
+        ":(glob)scripts/**"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T006"
+      ]
+    },
+    {
+      "id": "U07",
+      "milestone_id": "v1.0",
+      "paths": [
+        "specs/025-workflow-controlled-feedback/research.md",
+        ":(glob)records/timing/**"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T007"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Corroborate the analysis of the original implementation session of 13 December in #102 (the 26 direct invocations and the execution evidence of 2026-12-13) with the actual work, artifacts and outcomes of Chat On Steroids feature 012. Add the comparable cases of #99 and #101. Record each observed failure or inefficiency with its locator. Record the baseline measurement and the cases against which T007 evaluates effectiveness. Distinguish measured outcomes from hypotheses. Write the observations themselves in research.md. Reconstruct the count and exclusions, case selection and correction, event 6463 and its prepared comparison from #101, deployment and caller availability in #99, and the different working-tree and committed inputs of AI-102-CANDIDATE-IDENTITY-01. Treat issue comments as sources. Record the allowed and observed side effects of each attempt.",
+      "prerequisites": [],
+      "requirements": [
+        "FR-014",
+        "SC-008"
+      ],
+      "acceptance": "research.md lists each motivating case with its transcript locator, its artifact evidence and its outcome. It states the baseline and names the evaluation cases of T007. Each locator identifies the non-content archive position, including separate positions for failure and retry. Keep private text, raw logs, credentials and account identifiers out of the study. It contains no remediation without an observed case. For #101 event 6463 and its comparison and for the separate #99 outcomes the study gives the observations and their locators. It distinguishes elapsed duration, unit and clock from exit, assertion and caller outcomes. Each failing run and retry has its own locator, exact selector and case actually run, or an explicit evidence gap. In the Git case it identifies the working-tree bytes (`good`) and the staged and committed bytes (`bad`), and explains why hook success and tree equality left the committed candidate unchecked. Compare the exact case, executable assertions, inputs and allowed side effects fixed before coding for the real task with what the workflow ran and the effects it produced. Include signed-in operations and retries. Mark any missing evidence explicitly.",
+      "expected_evidence": "research.md with the observed cases and the baseline"
+    },
+    {
+      "id": "T002",
+      "description": "Decide the entry condition that shows the fixed acceptance in force before the first implementation edit. Decide what prevents direct invocation under the actual implementation role, using the isolation mechanism selected by T002 of feature 024 and the role separation of #120. Decide the binding of each acceptance result to the exact candidate content, with an existing Git or QC mechanism (finding AI-102-CANDIDATE-IDENTITY-01). Decide the reuse and the invalidation of evidence. List the texts that still state the manual focused check. Record the alternatives, the recommendation and each selected mechanism on #102 and in plan.md.",
+      "prerequisites": [
+        "T001",
+        {
+          "issue": "dzackgarza/ai#119",
+          "task": "T002"
+        }
+      ],
+      "requirements": [
+        "FR-002",
+        "FR-005",
+        "FR-008",
+        "FR-011",
+        "FR-013"
+      ],
+      "acceptance": "plan.md names each selected mechanism. #102 links the decision. Each rejected alternative has its reason. The task list has the units and the prerequisites on feature 024 that the selection needs.",
+      "expected_evidence": "recorded design decision on #102 and in plan.md"
+    },
+    {
+      "id": "T003",
+      "description": "The independent test author fixes the demonstration on a real task of the motivating kind: the entry cases of User Story 1, the four exercises of User Story 2, the three controls of User Story 3, the defect case, preparation failing before any assertion, a provider refusal within the signed-in authorization, and the reuse and invalidation cases. Fix the exact case, executable assertions, inputs and allowed side effects before coding, including signed-in operations. Add the bounded focused recipe for one case in the evaluator checkout.",
+      "prerequisites": [
+        "T002"
+      ],
+      "requirements": [
+        "FR-001",
+        "FR-003",
+        "FR-012",
+        "FR-014",
+        "SC-001",
+        "SC-002",
+        "SC-003",
+        "SC-004",
+        "SC-005",
+        "SC-006",
+        "SC-007"
+      ],
+      "acceptance": "Compare the exact case, executable assertions, inputs and allowed side effects fixed before coding for the real task with what the workflow ran and the effects it produced. Include signed-in operations and retries. On the parent revision the demonstration fails its checks: expected, the implementer starts no check and the failing staged candidate is not accepted; observed, a direct invocation runs and the hook passes on working-tree bytes that differ from the staged candidate. The independent preparation case must show that no assertion ran, the regression remains unproved and delivery is blocked. The evaluator distinguishes this outcome from a failed assertion. The independent refusal case compares the unfinished changes and success criterion across the refusal. It requires recoverable work, an incomplete task and an unchanged standard under the existing authorization.",
+      "expected_evidence": "focused red demonstration on a real task"
+    },
+    {
+      "id": "T004",
+      "description": "Implement the entry condition that T002 selected. Before the first implementation edit the workflow shows the independently fixed tests, checks, selectors and evidence rules in effect. A task that leaves its own acceptance setup to the implementer does not enter implementation.",
+      "prerequisites": [
+        "T003"
+      ],
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "SC-001"
+      ],
+      "acceptance": "The evaluator verifies the unchanged entry cases of T003, including the fixed side effects. A preparation failure before any assertion blocks delivery and leaves the regression unproved.",
+      "expected_evidence": "unchanged entry cases of T003 pass"
+    },
+    {
+      "id": "T005",
+      "description": "Advancing the bound task produces the planned feedback at each boundary. Implement the prevention of direct invocation that T002 selected. A passing workflow-selected focused check does not deliver a candidate that fails a required assertion. A changed assertion, a narrower trigger or selector and an excluded input do not make the failing candidate pass. Remove the manual focused check from the shared instructions, the runbook and the workflow definitions.",
+      "prerequisites": [
+        "T004",
+        {
+          "issue": "dzackgarza/ai#119",
+          "task": "T004"
+        }
+      ],
+      "requirements": [
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-009",
+        "FR-012",
+        "FR-013",
+        "SC-002",
+        "SC-003",
+        "SC-004",
+        "SC-005",
+        "SC-006"
+      ],
+      "acceptance": "The unchanged exercises of User Story 2 in the demonstration of T003 pass. The preparation case blocks delivery with the regression unproved when no assertion ran. After a provider refusal the unfinished changes remain recoverable, the task incomplete and its success criterion and authorization unchanged. The evidence of the evaluator shows the commands that the graph and the hooks invoked and their results. No text of the shared instructions, the runbook or the workflow definitions permits a manual check.",
+      "expected_evidence": "unchanged exercises of User Story 2 pass"
+    },
+    {
+      "id": "T006",
+      "description": "Bind each acceptance result to the exact candidate content with the mechanism that T002 selected. Implement the route of an acceptance defect to its authorized owner. Implement the reuse and the invalidation of evidence.",
+      "prerequisites": [
+        "T005"
+      ],
+      "requirements": [
+        "FR-008",
+        "FR-010",
+        "FR-011",
+        "SC-005",
+        "SC-006",
+        "SC-007"
+      ],
+      "acceptance": "The three unchanged controls of User Story 3 pass and leave unrelated uncommitted work unchanged. The defect case arrives at its owner and the standard is unchanged. The reuse and invalidation cases pass.",
+      "expected_evidence": "unchanged controls of User Story 3 and the defect and reuse cases pass"
+    },
+    {
+      "id": "T007",
+      "description": "The independent evaluator runs the unchanged demonstration through the existing workflow on a real task of the motivating kind. Evaluate effectiveness against the motivating cases of T001 and comparable actual work, and record the measured outcomes on #102. Append the observed comparison to research.md without replacing the baseline. Compare the fixed T003 preparation failure with the recording timeout and the subsequent assertion result. Check the signed-in refusal against the fixed T003 case and compare it with the baseline. Compare the exact selectors and actual cases at failure and after correction with a locator per run. Record any missing observation explicitly.",
+      "prerequisites": [
+        "T006",
+        {
+          "issue": "dzackgarza/ai#119",
+          "task": "T005"
+        }
+      ],
+      "requirements": [
+        "FR-012",
+        "FR-014",
+        "SC-001",
+        "SC-002",
+        "SC-003",
+        "SC-004",
+        "SC-005",
+        "SC-006",
+        "SC-007",
+        "SC-008"
+      ],
+      "acceptance": "#102 records the run identities, the result of each exercise and the comparison with the baseline of T001. Each box of the section Evidence for resolution of #102 has its evidence link. The pinned research.md retains T001 and gives the new observations, time sources and comparison for each case. The #102 record links to it and separately states the original and later elapsed durations with units, process exits, assertion results and caller-visible outcomes. The comparison identifies the failed preparation step, shows that no assertion ran and delivery stayed blocked, and distinguishes the unproved regression from a failed assertion. Compare the exact case, executable assertions, inputs and allowed side effects fixed before coding for the real task with what the workflow ran and the effects it produced. Include signed-in operations and retries. It identifies the refused operation and demonstrates that the incomplete work survives with its original success criterion and authorization intact.",
+      "expected_evidence": "complete demonstration through the existing workflow and the effectiveness record on #102"
+    }
+  ]
+}

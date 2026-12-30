@@ -96,7 +96,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
   if phase != "design" then
     if let some directory := feature then
       let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
-        directory ++ "/*.md"])
+        directory ++ "/*.md", directory ++ "/plan.json"])
       for name in names.eraseDups do
         let some path := Stage.after (directory ++ "/") name | continue
         if ← Stage.isFile name then found := found ++ [(path.replace "/" "__", ← IO.FS.readFile name)]
@@ -151,23 +151,43 @@ def subject (run : String) : IO Json := do
 
 def settled (asked : Json) : List Json := ["phase", "repository", "runs", "unit", "request"].map (get asked)
 
-/-- The newest filed review of this work, when no commit of the work came after the revision that it read. -/
+/-- A correction can come from another run. Both readers must see the new evidence. -/
+private def evidenceChanged (answer : Json) (paths : List String) : Bool :=
+  (rows (get answer "answer")).any fun review =>
+    ["requirements", "findings", "earlier"].any fun field =>
+      (rows (get review field)).any fun item => paths.contains (text (get item "path"))
+
+private def citations := json% {"answer": [
+  {"requirements": [{"path": "src/Check.lean"}]},
+  {"findings": [{"path": "specs/unit/tasks.md"}], "earlier": [{"path": "proof.txt"}]}]}
+
+#guard evidenceChanged citations ["specs/unit/tasks.md"]
+#guard evidenceChanged citations ["src/Check.lean"]
+#guard evidenceChanged citations ["proof.txt"]
+#guard !evidenceChanged citations ["other/tasks.md"]
+#guard !evidenceChanged citations []
+
+/-- Reuse a review across unrelated commits only while the work and its cited evidence stand. -/
 def standing (asked : Json) : IO (Option (Json × Json)) := do
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   let runs := (rows (get asked "runs")).map text
   for entry in register.reverse do
     if get entry "form" != .str "request" || settled (get entry "subject") != settled asked then continue
     let some answer := Clerk.reviewOf register entry | continue
     match get (get entry "subject") "revision", get asked "revision" with
     | .null, .null => return some (entry, answer)
-    | .str reviewed, .str _ =>
-      if (← Stage.ancestor reviewed "HEAD") && (← commitsOf runs [s!"{reviewed}..HEAD"]).isEmpty then
-        return some (entry, answer)
+    | .str reviewed, .str current =>
+      if !(← Stage.ancestor reviewed current) then continue
+      if !(← commitsOf runs [s!"{reviewed}..{current}"]).isEmpty then return none
+      if reviewed != current then
+        let changed ← Stage.git ["diff", "--name-only", "--no-renames", "-z", reviewed, current, "--"]
+        if evidenceChanged answer (Stage.parts changed) then return none
+      return some (entry, answer)
     | _, _ => continue
   return none
 
 def standingDocuments (asked : Json) : IO (Option (Json × Json)) := do
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   let some entry := Clerk.requestOf register asked | return none
   return (Clerk.reviewOf register entry).map ((entry, ·))
 
@@ -187,7 +207,7 @@ def reviewDocuments (run : String) (kind : Documents) : IO Json := do
 
 /-- The verdicts on documents of this phase in the present run. -/
 def verdictsOn (run phase : String) : IO Nat := do
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   return (register.filter fun entry => get entry "form" == .str "request"
     && get (get entry "subject") "phase" == .str phase && (rows (get (get entry "subject") "runs")).contains (.str run)
     && (Clerk.reviewOf register entry).isSome).length

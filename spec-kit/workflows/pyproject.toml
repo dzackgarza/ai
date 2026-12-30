@@ -5,5 +5,5 @@ requires-python = ">=3.14"
 dependencies = ["itree"]
 
 [tool.uv.sources]
-itree = { git = "https://github.com/dzackgarza/itree.git", rev = "e32c566a11fcde95fb2e04deb1a41f2b29c3c3b9" }
+itree = { git = "https://github.com/dzackgarza/itree.git", rev = "9b0d7677c97d548c2525260c02951b749b26af3e" }
 specify-cli = { git = "https://github.com/github/spec-kit", rev = "a4d571229e164e440f8950cac034607bae7b7518" }

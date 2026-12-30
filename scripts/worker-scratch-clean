@@ -8,6 +8,12 @@ import sys
 
 home = Path.home()
 state = home / ".local/state"
+jobs = home / "Dropbox/repos/.local/state/chat-on-steroids"
+worker_roots = {
+    state / "hourly-pr-review": jobs / "pr-review",
+    state / "github-issue-spec-audit": jobs / "issue-audit",
+    state / "hourly-implementation-worktrees": state / "worker-scratch/implementation",
+}
 trash = state / "worker-scratch-clean/trash"
 trash.mkdir(mode=0o700, parents=True, exist_ok=True)
 lock = (trash.parent / "cleanup.lock").open("a")
@@ -17,8 +23,10 @@ scopes = {
     home / "gitclones/.worktrees": ("*",),
     home / ".local/share/opencode/worktree": ("*/*",),
     Path(tempfile.gettempdir()): ("freebuff-scope-*", "hourly-*", "itree-audit-*", "cas-spec-*", "cas-leaves-*", "pr-review-*", "spec-audit-*"),
-    state / "hourly-pr-review": ("*",),
+    state / "hourly-pr-review": ("run.*", "pr-review-*", "tmp/pr-review-*", "tmp/review-*"),
     state / "hourly-implementation-worktrees": ("*",),
+    state / "hourly-implementation-local": ("*",),
+    state / "coordinator": ("*/checkout",),
     state / "github-issue-spec-audit": ("run.*",),
     state / "itree-auditor": ("run-*", "dangling-*"),
     home / "gitclones": ("hourly-*",),
@@ -36,6 +44,10 @@ for proc in Path("/proc").glob("[0-9]*"):
                 if raw.startswith(b"/"):
                     arg = Path(os.fsdecode(raw))
                     arguments.update((arg, *arg.parents))
+                    for alias, target in worker_roots.items():
+                        if arg.is_relative_to(alias):
+                            resolved = target / arg.relative_to(alias)
+                            arguments.update((resolved, *resolved.parents))
     except (FileNotFoundError, PermissionError, ProcessLookupError):
         continue
 
@@ -92,16 +104,30 @@ def clean(path, linked_only):
         return False
     if path.resolve() != path or not path.is_dir() or path in arguments:
         return False
-    if "preserved" in path.name or path.name == "playwright-browsers":
+    if "preserved" in path.name or path.name in {"playwright-browsers", "cache", "tmp"}:
+        return False
+    if path.is_relative_to(jobs) and (path.name.endswith(".lock") or any(path.glob("*.lock"))
+                                      or (path / "state.json").exists()):
         return False
     if any(m == str(path) or m.startswith(str(path) + "/") for m in mounted):
         return False
     original = path.stat()
     if original.st_uid != os.getuid() or original.st_dev != trash.stat().st_dev:
         return False
+    checkout = path.parent == state / "hourly-implementation-local" or path.parent.parent == state / "coordinator"
+    if checkout:
+        if marker.is_symlink() or not (marker / "HEAD").is_file() or (marker / "worktrees").exists():
+            return False
+        if (marker / "objects/info/alternates").exists() or (marker / "index.lock").exists():
+            return False
+        if subprocess.run(["git", "rev-parse", "--resolve-git-dir", marker],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+            return False
+        if unfinished(path, False):
+            return False
     recent = subprocess.run(["find", path, "-xdev", "(", "-mmin", "-60", "-o",
                              "!", "-uid", str(os.getuid()), "-o", "-path", "*/.git/worktrees/*",
-                             "-o", "-name", ".git", "-type", "f",
+                             "-o", "-name", ".git",
                              "!", "-path", str(path / ".git"), ")", "-print", "-quit"], capture_output=True)
     recent.check_returncode()
     if recent.stdout:
@@ -141,7 +167,9 @@ count = 0
 failed = False
 for root, patterns in scopes.items():
     try:
-        if root.is_symlink() or str(root) in mounted or not root.is_dir():
+        if root.is_symlink() and root in worker_roots and root.resolve() == worker_roots[root]:
+            root = worker_roots[root]
+        if root.resolve() != root or str(root) in mounted or not root.is_dir():
             continue
         for pattern in patterns:
             for path in root.glob(pattern):

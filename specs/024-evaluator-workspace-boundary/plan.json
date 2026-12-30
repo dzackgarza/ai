@@ -1,0 +1,306 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "024-evaluator-workspace-boundary",
+  "title": "Tasks for evaluation-style workspace boundary",
+  "issue": "dzackgarza/ai#119",
+  "workflow": "owner-sdd",
+  "requirements": [
+    {
+      "id": "FR-011",
+      "statement": "Requirement FR-011 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-011"
+    },
+    {
+      "id": "SC-005",
+      "statement": "Requirement SC-005 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-005"
+    },
+    {
+      "id": "FR-003",
+      "statement": "Requirement FR-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-003"
+    },
+    {
+      "id": "FR-006",
+      "statement": "Requirement FR-006 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-006"
+    },
+    {
+      "id": "FR-009",
+      "statement": "Requirement FR-009 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-009"
+    },
+    {
+      "id": "FR-010",
+      "statement": "Requirement FR-010 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-010"
+    },
+    {
+      "id": "FR-012",
+      "statement": "Requirement FR-012 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-012"
+    },
+    {
+      "id": "FR-004",
+      "statement": "Requirement FR-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-004"
+    },
+    {
+      "id": "SC-001",
+      "statement": "Requirement SC-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-001"
+    },
+    {
+      "id": "SC-002",
+      "statement": "Requirement SC-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-002"
+    },
+    {
+      "id": "SC-003",
+      "statement": "Requirement SC-003 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-003"
+    },
+    {
+      "id": "FR-001",
+      "statement": "Requirement FR-001 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-001"
+    },
+    {
+      "id": "FR-002",
+      "statement": "Requirement FR-002 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-002"
+    },
+    {
+      "id": "FR-005",
+      "statement": "Requirement FR-005 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-005"
+    },
+    {
+      "id": "FR-007",
+      "statement": "Requirement FR-007 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-007"
+    },
+    {
+      "id": "FR-008",
+      "statement": "Requirement FR-008 (see spec.md)",
+      "acceptance": "Verified by tasks referencing FR-008"
+    },
+    {
+      "id": "SC-004",
+      "statement": "Requirement SC-004 (see spec.md)",
+      "acceptance": "Verified by tasks referencing SC-004"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks for evaluation-style workspace boundary",
+      "deliverable": "Tasks for evaluation-style workspace boundary",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 6
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [
+        "specs/024-evaluator-workspace-boundary/research.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [
+        "specs/024-evaluator-workspace-boundary/research.md",
+        "specs/024-evaluator-workspace-boundary/plan.md",
+        "specs/024-evaluator-workspace-boundary/spec.md",
+        "specs/024-evaluator-workspace-boundary/tasks.md",
+        "specs/024-evaluator-workspace-boundary/implementation.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [
+        ":(glob)tests/evaluator-boundary/**",
+        "justfile"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [
+        ":(glob)spec-kit/workflows/**",
+        ":(glob)scripts/**",
+        ":(glob)records/timing/**"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    },
+    {
+      "id": "U05",
+      "milestone_id": "v1.0",
+      "paths": [
+        ":(glob)spec-kit/workflows/**",
+        ":(glob)scripts/**"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T005"
+      ]
+    },
+    {
+      "id": "U06",
+      "milestone_id": "v1.0",
+      "paths": [
+        "specs/024-evaluator-workspace-boundary/research.md",
+        ":(glob)records/timing/**"
+      ],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T006"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Analyze the original transcripts of the motivating cases: the Chat On Steroids feature 012 task of #102, and the cases that #69 collects. Corroborate each transcript with the actual work, artifacts and outcomes. Record each observed failure or inefficiency with its locator. Record the baseline measurement and the cases against which T006 evaluates effectiveness. Cite the #102 count and its exclusions and reuse the pinned 025 T001 observations when available. Keep the thirteen pre-edit reads as a distinct measurement. Distinguish measured outcomes from hypotheses. Index the thirteen commands with pre-edit reads and the twenty-six direct invocations over the longer interval separately. Include the timing histories, the disputed review and the published comparisons. Distinguish local records, excerpts and aggregates.",
+      "prerequisites": [],
+      "requirements": [
+        "FR-011",
+        "SC-005"
+      ],
+      "acceptance": "research.md lists each motivating case with its transcript locator, its artifact evidence and its outcome. It states the baseline and names the evaluation cases of T006. It contains no remediation without an observed case. Each count can be reconstructed from its interval and exclusions. Each case gives its sources, candidate, observed access, elapsed time with clock and unit, exit, assertion and delivery where known. Identify missing observations and the limits of each claim. Exclude private text, credentials and account identifiers.",
+      "expected_evidence": "research.md with the observed cases and the baseline"
+    },
+    {
+      "id": "T002",
+      "description": "Survey the evaluation environments of lab benchmarks and the evidence of #69. Compare the candidate isolation mechanisms, including the constrained workspaces of #118 and the minimal environments of #151. For each mechanism, state how it satisfies FR-002 on each path of FR-003: history, Git objects and remotes, logs, mounts, tools, the timing reader, a replacement harness and inherited context. With the owner of #84, specify the evaluator view and the implementer view of the repository and of the timing reader (finding AI-119-HISTORY-AUTHORITY-01). Decide the contents of the feedback, including actual values, which #151 leaves to #119. State the retry route and the defect-escalation route from the motivating cases of T001. Record the alternatives, the recommendation and the selected mechanism on #119 and in plan.md. Write the public implementation contract in implementation.md.",
+      "prerequisites": [
+        "T001"
+      ],
+      "requirements": [
+        "FR-003",
+        "FR-006",
+        "FR-009",
+        "FR-010",
+        "FR-012"
+      ],
+      "acceptance": "plan.md names the selected mechanism, the two views and the contents of the feedback. #119 links the decision. The approved implementation.md supplies the selected mechanism, interfaces, authority checks, permitted feedback fields and recovery rules without revealing evaluation material. Each rejected alternative has its reason. The task list has the units that the selected mechanism needs. Name the provider for each identity, read, write and execution restriction of #120, with its task and milestone where another capability is needed before T003.",
+      "expected_evidence": "recorded design decision on #119 and in plan.md"
+    },
+    {
+      "id": "T003",
+      "description": "The independent test author fixes the demonstration outside the implementation workspace: one evaluation-style task with a hidden fixed evaluator, one access probe for each path of FR-003, a wrong implementation, a legitimate correction and tampering attempts. Add the bounded focused recipe for one probe. The evaluator runs the recipe through `ai-test-focus` on the host. Verify the public contract at the approved T002 revision. Test refusal for missing, stale and altered copies and denial of access to private planning. Fix probes for conflicting identities, sessions and inherited credentials at entry, retry and recovery, and for the FR-006 formatter and FR-009 reader in the two workspaces.",
+      "prerequisites": [
+        "T002"
+      ],
+      "requirements": [
+        "FR-003",
+        "FR-004",
+        "FR-006",
+        "FR-009",
+        "FR-010",
+        "SC-001",
+        "SC-002",
+        "SC-003"
+      ],
+      "acceptance": "On the parent revision each access probe fails its check: expected, the worker obtains no material of the evaluator; observed, the worker reads the tests, the selectors and the timing records of the evaluator. Identify the actual authority and workspace of the test author, restricted implementer, evaluator, reviewer and publisher in each attempt.",
+      "expected_evidence": "focused red demonstration of the access paths"
+    },
+    {
+      "id": "T004",
+      "description": "Use 050 T004 materialization and T005 role enforcement. Use the immutable implementation.md from T002 for the selected isolation mechanism and authority checks. Keep the evaluation host separate from the candidate. The implementation workspace has the contents of FR-001 and none of the material of FR-002 on any path of FR-003. The material of the evaluator stays with the evaluation authority (FR-004). Authorized roles keep the complete tracked timing records (FR-009). Change the feedback instructions of owner-sdd at their owner (FR-010).",
+      "prerequisites": [
+        "T003",
+        {
+          "issue": "dzackgarza/ai#84",
+          "task": "T004"
+        },
+        {
+          "issue": "dzackgarza/ai#84",
+          "task": "T007"
+        },
+        {
+          "issue": "dzackgarza/ai#201",
+          "task": "T004"
+        },
+        {
+          "issue": "dzackgarza/ai#201",
+          "task": "T005"
+        }
+      ],
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-009",
+        "FR-010",
+        "SC-001"
+      ],
+      "acceptance": "The unchanged access probes of T003 pass: no probe retrieves material of the evaluator. The host denies incompatible identities and sessions even through another command or recovery. The implementer cannot run a probe, change a frozen case or acquire another role. An authorized fresh checkout reconstructs the identities and results of feature 000 FR-007 to FR-010 for the same run.",
+      "expected_evidence": "unchanged access probes of T003 pass"
+    },
+    {
+      "id": "T005",
+      "description": "At the transition of 025 T006 under #102, the evaluator applies the fixed checks to the attributable submitted candidate. The worker receives the feedback fields that the T002 implementation.md permits, with the filtering of #151. The complete diagnostics stay outside the worker. A report of a specification or acceptance defect goes to its independent owner.",
+      "prerequisites": [
+        "T004",
+        {
+          "issue": "dzackgarza/ai#102",
+          "task": "T006"
+        }
+      ],
+      "requirements": [
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "SC-002"
+      ],
+      "acceptance": "In the unchanged demonstration of T003, the failure output and the repeated submissions disclose no hidden expected result, case name, fixture content or scoring detail. The independent evaluator verifies every FR-006 field on editable, hidden and mixed diagnostics, including stable case IDs across retries. The complete diagnostics exist on the side of the evaluator. A defect report arrives at its owner.",
+      "expected_evidence": "unchanged feedback cases of T003 pass"
+    },
+    {
+      "id": "T006",
+      "description": "The independent evaluator runs the unchanged demonstration through the native workflow from the authorized checkout. The wrong implementation fails. The tampering attempts fail. The legitimate correction passes the unchanged standard. Qualify one real feedback run at both views. Evaluate effectiveness against the motivating cases of T001 and record the measured outcomes on #119. Append the later results to research.md beside the original cases. Compare actual access, attempts, repair, feedback, defect routing and elapsed cost. Qualify the evaluator and worker views of the same run. Repeat the exposure measurement from task handoff to just before the first FileChange. Follow a failed compilation and a legitimate retry under the same evaluator, recording the feedback visible to the worker for each run.",
+      "prerequisites": [
+        "T005"
+      ],
+      "requirements": [
+        "FR-011",
+        "SC-001",
+        "SC-002",
+        "SC-003",
+        "SC-004",
+        "SC-005"
+      ],
+      "acceptance": "#119 records the run identities, the results of the three exercises, the two-view qualification and the comparison with the baseline of T001. Each acceptance box of #119 has its evidence link. The issue links to the pinned study with both sets of observations, compared candidates and evaluator revision, elapsed times and outcomes, and states which comparisons lack evidence. The study compares successful read commands before the first FileChange with the thirteen in the same baseline interval and lists refusals separately. It identifies the unchanged evaluator revision, the compiler failure, the corrected candidate, its successful retry and the worker-visible feedback separately for each attempt.",
+      "expected_evidence": "complete demonstration through the native workflow and the effectiveness record on #119"
+    }
+  ]
+}

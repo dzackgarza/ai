@@ -1,0 +1,94 @@
+{
+  "schema_version": "speckit.plan.v1",
+  "feature": "003-source-first-proof-discovery",
+  "title": "Tasks: source-first proof discovery",
+  "issue": null,
+  "workflow": "owner-sdd",
+  "requirements": [],
+  "milestones": [
+    {
+      "id": "v1.0",
+      "title": "Tasks: source-first proof discovery",
+      "deliverable": "Tasks: source-first proof discovery",
+      "inspect": "see plan.md",
+      "acceptance_cmd": "just test",
+      "budget_hours": 4
+    }
+  ],
+  "units": [
+    {
+      "id": "U01",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T001"
+      ]
+    },
+    {
+      "id": "U02",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T002"
+      ]
+    },
+    {
+      "id": "U03",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T003"
+      ]
+    },
+    {
+      "id": "U04",
+      "milestone_id": "v1.0",
+      "paths": [],
+      "budget_hours": 1,
+      "agent_class": "standard",
+      "task_ids": [
+        "T004"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Write the section \"Proof discovery\" in `opencode/skills/mathematics/research/research.md` (FR-001). Acceptance: the six actions are present; the skill-link check passes.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T002",
+      "description": "(after T001) Point `formalize-statement` (`research-plan.yml`) and `scout` (`research-task.yml`) to the section (FR-002, FR-003); run `just pin-research-blobs`. Acceptance: the parser test passes.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T003",
+      "description": "(after T002) Add the return to scouting at `diagnose-attempt` (FR-004) with its test in `scripts/tests/test_research_task_workflow.py`; run `just pin-research-blobs`. Acceptance: the test fails before the edit and passes after it; the attempt count is unchanged by the return.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    },
+    {
+      "id": "T004",
+      "description": "(after T003, when real assignments have run) Inspect one statement run and one proof run and post the comment of FR-007.",
+      "prerequisites": [],
+      "requirements": [],
+      "acceptance": "see spec.md and plan.md",
+      "expected_evidence": "verification output"
+    }
+  ]
+}

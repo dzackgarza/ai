@@ -79,16 +79,12 @@ def material(folder, entry, source, register=REGISTER, library=LIBRARY, clerk="c
     prompt = "\n\n".join(written(library / name, installer).rstrip() for name in prompts)
     script = written(library / "material.sh", installer)
     env = {"HOME": str(folder.parent), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
-           "GH_CONFIG_DIR": str(reviewers.HOME / ".config/gh"), "GH_PROMPT_DISABLED": "1",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
     if len(filed) < REVIEWERS:
         done = subprocess.run(["/bin/bash", "-e"], input=script, cwd=folder, env=env, capture_output=True,
                               text=True, timeout=900)
         if done.returncode:
-            stop(f"Could not prepare {subject['repository']} for request {number}. "
-                 "Check the reader's GitHub access and the filed revision.")
-        revision = (folder / "evidence/revision").read_text().strip()
-        prompt = f"Published repository snapshot {revision}.\n\n{prompt}"
+            stop(f"Could not prepare the filed evidence for request {number}.")
     return f"Request {number}, SHA-256 {reviewers.digest(source)}.\n\n{prompt}", filed
 
 

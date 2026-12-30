@@ -1,4 +1,5 @@
 import SpeckitLanes
+import Plan
 
 open Lean
 open OpenMath.Wire
@@ -460,14 +461,20 @@ def taskDocumentsAt (repository feature : String) (candidate : Option String) : 
   IO.ofExcept (Json.parse done.stdout)
 
 def readyTasks (repository feature : String) (candidate : Option String := none) : Deciding (List String) := do
+  let origin ← IO.Process.output { cmd := "git", args := #["-C", repository, "remote", "get-url", "origin"] }
+  let slugStr := if origin.exitCode == 0 then Stage.remoteSlug origin.stdout else ""
+  let featureSlug := (feature.splitOn "/").getLastD feature
+  if candidate.isNone && (← shownAt repository s!"{feature}/plan.json").isSome then
+    let some units ← OpenMath.Plan.queryReadyUnits slugStr featureSlug
+      | stop s!"Cannot read workflow readiness for {feature}"
+    return units.map fun ids => ",".intercalate ids
   let documents ← match ← (taskDocumentsAt repository feature candidate).toBaseIO with
     | .ok found => pure found
     | .error problem => match invalidOf problem with
       | some reason => stop reason
       | none => (throw problem : IO Json)
   let directory ← IO.FS.createTempDir
-  let origin ← IO.Process.output { cmd := "git", args := #["-C", repository, "remote", "get-url", "origin"] }
-  let slug := if origin.exitCode == 0 then Json.str (Stage.remoteSlug origin.stdout) else .null
+  let slug := if origin.exitCode == 0 then Json.str slugStr else .null
   let request := Json.mkObj [("target", .str s!"{feature}/tasks.md"), ("documents", documents),
     ("output", .str s!"{directory}/dependencies.dot"), ("repository", slug)]
   let result ← (Tasks.answer directory request).toBaseIO
@@ -507,23 +514,18 @@ def runHolds (openRuns : List (String × Json)) : IO (List (String × Json) × L
 def sortedNames (values : List String) : List String :=
   (Stage.unique values).mergeSort fun a b => !decide (b < a)
 
-def afterMarker (chars : List Char) : Option (List Char) :=
-  (lit "**After:**" chars).orElse fun _ => lit "**After**:" chars
-
+/-- Prerequisites come solely from structured `plan.json` (never from `**After:**` prose). -/
 def unmetAfter (taskList : String) (boxes : List (String × Bool)) (task : String) : IO (List String) := do
-  let tail := (taskList.splitOn "\n").dropWhile fun line => (taskLine line).map (·.id) != some task
-  let first :: rest := tail | refused s!"{task} is a task of the list that task_states read"
-  let block := "\n".intercalate (first :: rest.takeWhile fun line => (taskLine line).isNone)
-  let some marked := firstAt afterMarker block.toList | return []
-  let stated := ((String.ofList (marked.dropWhile Char.isWhitespace)).splitOn "**").headD ""
-  let mut required : List String := []
-  for span in (spans stated).1 do
-    match spanIds span with
-    | .ok ids => required := required ++ ids
-    | .error problem => invalid problem
-  if required.isEmpty then
-    return sortedNames (((boxes.takeWhile (·.1 != task)).filter (!·.2)).map (·.1))
-  return sortedNames (required.filter fun candidate => boxes.lookup candidate != some true)
+  match OpenMath.Plan.parseText taskList with
+  | .ok plan =>
+    match plan.tasks.find? (·.id == task) with
+    | none => return []
+    | some t =>
+      let required := t.prerequisites.filterMap fun
+        | .localTask dep => some dep
+        | .crossRepo _ => none
+      return sortedNames (required.filter fun candidate => boxes.lookup candidate != some true)
+  | .error _ => return []
 
 def activeRoots (found : List (String × Json)) : List (String × Json) :=
   found.filter fun (_, row) => !ended.contains (text (get row "state")) && (parentRun row).isEmpty

@@ -86,25 +86,14 @@ kind of the same runs. For a design, a specification or a plan it gets the text 
 documents as they are in the checkout, and the commits that the run has published
 so far. The author of these documents is not named in them, so the clerk cannot
 tell when a reviewer is the model that wrote them. The reviewer
-gets no message from the author. Push the commits before requesting review.
-The clerk checks the published history when it files a revision. Its Git
-credential helper uses `direnv` to load `GITHUB_TOKEN` from the clerk's
-`~/.envrc`. The host installer copies just that token from the reader.
-Rerun the installer after rotating it. The reader uses its own login to
-fetch source and issues for a filed request, including private repositories.
+gets no message from the author. The clerk and the reviewer read GitHub without
+a credential, so the repository must be public and the commits pushed.
 
 `review-request` calls the root-owned `/usr/local/bin/review-chat NUMBER` as the reader.
 The number is the only input. The program verifies each filed file against its digest and
-prepares the request, evidence and earlier reviews. Each model starts in a fresh,
-writable copy inside [Anthropic Sandbox Runtime](https://github.com/anthropics/sandbox-runtime).
-It can search the source, change files and run checks there. The GitHub login, the
-register and the original evidence stay outside. The copy disappears when the
-client exits. The reviewer account receives the reports and their receipts.
-
-The runtime starts outside the source tree. Only the client enters the copy.
-The runtime masks subscription credentials inside the sandbox. Codex reads
-the identity claims locally, so its mask covers the signature and the full
-access and refresh tokens.
+prepares a private directory with the request, evidence and earlier reviews. The model
+receives the fixed prompt from `/usr/local/lib/clerk` and reads the evidence as files.
+The reader keeps the logins. The reviewer account receives the reports and their receipts.
 
 Before each launch, [reviewer selection](../spec-kit/workflows/README.md#reviewer-invocation)
 uses the reader's `usage-limits` report. It excludes the credited writers and models that have
@@ -121,6 +110,11 @@ assignment without the register.
 
 ## Other machines
 
-A machine without the register cannot pass a gate that needs a review. Its agent
-can still say that work remains or that it is blocked, which needs no review.
-Push the branch and continue the run on the review host.
+On `bahamut`, `speckit-flow` sends forms to `rack` over SSH. The clerk and the
+reviewer run there. The laptop fetches the public entries into a temporary
+directory and checks their chain and signature on each read.
+
+`just install` runs `speckit-flow check-review-host` on the laptop
+and rack. Run the same command to check the connection, command permissions
+and register without filing a request. The laptop needs noninteractive SSH
+access to `rack`. The coordinator's `scripts/review-host` provisions rack.
