@@ -40,9 +40,22 @@ class WorkerScratchCleanTest(unittest.TestCase):
         for tree in self.clones.glob("hourly-*"):
             for path in (*tree.rglob("*"), tree):
                 os.utime(path, (old, old), follow_symlinks=False)
+        self.run_script()
+
+    def run_script(self) -> None:
         env = {**os.environ, "HOME": str(self.home), "TMPDIR": str(self.temporary)}
         done = subprocess.run(["python3", SCRIPT], env=env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
+
+    def saved(self, main: Path, checkout: Path, name: str) -> str:
+        """The ref under which the main repository holds this part of a deleted checkout's work."""
+        refs = subprocess.check_output(["git", "-C", main, "for-each-ref", "--format=%(refname)", "refs/rescue"], text=True)
+        found = [ref for ref in refs.split() if f"-{checkout.name}/" in ref and ref.endswith("/" + name)]
+        self.assertEqual(len(found), 1, (checkout.name, name, refs))
+        return found[0]
+
+    def show(self, main: Path, spec: str) -> str:
+        return subprocess.check_output(["git", "-C", main, "show", spec], text=True)
 
     def test_worker_links_expire_only_run_directories(self) -> None:
         state = self.home / ".local/state"
@@ -125,6 +138,56 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertFalse(plain.exists())
         for kept in (ahead, branch, stashed, changed, running):
             self.assertTrue(kept.exists(), kept.name)
+
+    def test_an_abandoned_checkout_goes_once_the_main_repository_holds_its_work(self) -> None:
+        main = self.clones / "first"
+        (main / "tracked").write_text("published")
+        self.git(main, "add", "tracked")
+        self.commit(main, "Tracked file")
+        self.git(main, "push", "-q", "origin", "HEAD:main")
+        ahead = self.clone("hourly-ahead")
+        (ahead / "tracked").write_text("committed and never pushed")
+        self.git(ahead, "switch", "-qc", "fix/issue-1")
+        self.git(ahead, "commit", "-qam", "Not pushed")
+        changed = self.clone("hourly-changed")
+        (changed / "tracked").write_text("edited and never committed")
+        (changed / "draft").write_text("never added")
+        stashed = self.clone("hourly-stashed")
+        (stashed / "tracked").write_text("stashed")
+        self.git(stashed, "stash", "push", "-q")
+        paused = self.clone("hourly-paused")
+        (paused / ".git/info/exclude").write_text(".specify/\n")
+        run = paused / ".specify/workflows/runs/aaaa"
+        run.mkdir(parents=True)
+        (run / "state.json").write_text('{"status": "paused"}')
+        subprocess.run(["git", "init", "-q", run / "tmp/pytest-0/fixture"], check=True)
+        linked = self.clones / ".worktrees/review"
+        self.git(main, "worktree", "add", "-q", "--detach", str(linked))
+        (linked / "tracked").write_text("edited in a linked worktree")
+        elsewhere = self.home / "elsewhere.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", elsewhere], check=True)
+        orphan = self.clones / "hourly-orphan"
+        subprocess.run(["git", "clone", "-q", elsewhere, orphan], check=True, capture_output=True)
+        self.commit(orphan, "Work whose project has no repository on this machine")
+        recent = self.clone("hourly-recent")
+        (recent / "tracked").write_text("edited two hours ago")
+        abandoned = (ahead, changed, stashed, paused, linked)
+        for tree, age in [*((tree, 4 * 86400) for tree in (*abandoned, orphan)), (recent, 7200)]:
+            for path in (*tree.rglob("*"), tree):
+                os.utime(path, (time.time() - age, time.time() - age), follow_symlinks=False)
+        self.run_script()
+        for tree in abandoned:
+            self.assertFalse(tree.exists(), tree.name)
+        self.assertEqual(self.show(main, self.saved(main, ahead, "heads/fix/issue-1") + ":tracked"), "committed and never pushed")
+        self.assertEqual(self.show(main, self.saved(main, changed, "uncommitted") + ":tracked"), "edited and never committed")
+        self.assertEqual(self.show(main, self.saved(main, changed, "uncommitted") + ":draft"), "never added")
+        self.assertEqual(self.show(main, self.saved(main, stashed, "stash") + ":tracked"), "stashed")
+        self.assertEqual(self.show(main, self.saved(main, paused, "uncommitted") + ":.specify/workflows/runs/aaaa/state.json"),
+                         '{"status": "paused"}')
+        self.assertEqual(self.show(main, self.saved(main, linked, "uncommitted") + ":tracked"), "edited in a linked worktree")
+        self.assertEqual((main / "tracked").read_text(), "published")
+        self.assertTrue((orphan / ".git").is_dir())
+        self.assertEqual((recent / "tracked").read_text(), "edited two hours ago")
 
 
 if __name__ == "__main__":
