@@ -842,7 +842,7 @@ git -C <repo> worktree list
 ```
 
   More than a few copies of one repo is a leak — fix the leaking tool/recipe at its owner, then trash clean pushed copies.
-- Run and verify all math/research computation in my reproducible Sage Docker container; declare required tools/packages in container definitions. Work that needs only a part of it (a LaTeX and pandoc setup, say) uses a small image with that part: pulling all of Sage for it wastes time and disk on every run. If the container repository has no such image, add one there.
+- Run and verify all math/research computation in my reproducible Sage Docker container; declare required tools/packages in container definitions. The container is an environment that host commands use through its launchers. Nothing works inside it: agents, shells, Git, SSH and the workflow run on the host, and the container holds no keys or credentials. Work that needs only a part of it (a LaTeX and pandoc setup, say) uses a small image with that part: pulling all of Sage for it wastes time and disk on every run. If the container repository has no such image, add one there.
 - **No repository work needs my laptop.** Run it in a cloud container, in CI or on rack, and never report it as waiting for my personal machine. A step that seems to need the laptop shows a setup that isn't declared in the repository: declare it.
 
 ### Limiting agent scratch space on Linux
