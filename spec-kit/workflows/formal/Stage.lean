@@ -782,7 +782,7 @@ def taskGraph (run path revision : String) (candidate : Option String := none) :
     let featureSlug := (featureDir.splitOn "/").getLastD featureDir
     let slug := (← originSlug).getD ""
     if let some raw ← planJsonAt revision featureDir then
-      if let some graph ← OpenMath.Plan.planJsonToGraphJson slug featureSlug path raw then
+      if let some graph ← OpenMath.Plan.planJsonToGraphJson slug featureSlug path raw (some ("speckit-flow:" ++ run)) then
         return graph
   asked (Json.mkObj [("target", .str path), ("documents", ← taskDocuments revision (some path) candidate),
     ("output", .str (runs / run / "dependencies.dot").toString), ("repository", ← ownSlug)])

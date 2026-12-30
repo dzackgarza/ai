@@ -435,7 +435,7 @@
     "Paths.lean":
       "85e78f4033a3afc58128baba55c43e785c47b03164a2ba2004420ed3a8cedec6",
     "Plan.lean":
-      "cb79f905302ff5eac75d32329da7b09e7905d6f77113312f7a605aba51a3e0c4",
+      "cd2cc142d54c66b86e1f7342b7cfd08876c7e5564ad3b9434bf62723cee720e7",
     "Program.lean":
       "569730de8e46642147e5f2661f893f8480bd0fd236d85d84d746092e488c6017",
     "Progress.lean":
@@ -489,7 +489,7 @@
     "SpeckitStart.lean":
       "2810e2d0964b3734b330ca610fb79faf510171deee70237d2b85b7ef19f196c2",
     "Stage.lean":
-      "323b023c7b18b42d1e1a5c3be2ff874e7c27776b6ace3154177c557ab21195c4",
+      "5e7685c7da12095e66390e00d17c362ddfaeaa2329767f78768ed92929d6acb1",
     "Stop.lean":
       "7110cf7bb6e133471ac0c7c9c943a594312c9f5762f3fd38d335821ac0a93e06",
     "Successor.lean":

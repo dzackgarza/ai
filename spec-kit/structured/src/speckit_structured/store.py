@@ -19,6 +19,8 @@ from .plan import PlanDocument, PlanUnit, parse_plan_dict
 
 VALID_OUTCOMES = frozenset({"accepted", "rejected", "needs_changes"})
 REVIEWED_WORKFLOWS = frozenset({"owner-sdd"})
+LEASE_REVISION = 2
+"""The shared store refuses a lease from a client below its required revision. Revision 2 admits a unit only after review."""
 
 
 class WorkflowStoreError(RuntimeError):
@@ -53,8 +55,8 @@ def _parse_iso(raw: str | datetime) -> datetime:
 
 IssueIndex = dict[tuple[str, str], tuple[str, str] | None]
 TaskKey = tuple[str, str, str]
-# Delivered tasks without an accepted review: the state of the latest request and its number.
 AwaitingReview = dict[TaskKey, tuple[str, int | None]]
+"""Delivered tasks without an accepted review: the state of the latest request and its number."""
 
 
 def _index_tasks(plans: dict[tuple[str, str], tuple[str, PlanDocument]]) -> IssueIndex:
@@ -317,7 +319,10 @@ class WorkflowIndex:
             conn.commit()
 
     def _deliveries(self, conn) -> list[tuple[str, str, str, str, list[str]]]:
-        """Run, repository, feature, holder and tasks of each completed reviewed run, latest last."""
+        """Run, repository, feature, holder and tasks of each completed reviewed run, latest last.
+
+        A returned unit is absent from the snapshot of its lease, so its binding names the tasks.
+        """
         schema = "workflow." if isinstance(conn, psycopg.Connection) else ""
         rows = conn.execute(
             f"""
@@ -332,7 +337,6 @@ class WorkflowIndex:
             if workflow not in REVIEWED_WORKFLOWS:
                 continue
             state, plan = (json.loads(raw) if isinstance(raw, str) else raw for raw in (state, plan))
-            # A returned unit is absent from the snapshot of its lease; its binding names the tasks.
             tasks = state["binding"]["tasks"] if "binding" in state else next(
                 unit["task_ids"] for unit in plan["units"] if unit["id"] == unit_id
             )
@@ -878,9 +882,11 @@ class SqliteWorkflowStore(WorkflowIndex):
 
 
 class PostgresWorkflowStore(WorkflowIndex):
-    """PostgreSQL 18 workflow.* schema backend (rack shared cluster)."""
+    """PostgreSQL 18 workflow.* schema backend (rack shared cluster).
 
-    # A constant: a worker cannot point the gate at entries that it wrote.
+    The register directory is a constant, so a worker cannot point the gate at entries that it wrote.
+    """
+
     register_directory = Path("/var/lib/clerk/entries")
 
     def __init__(self, conninfo: str) -> None:
@@ -1060,6 +1066,7 @@ class PostgresWorkflowStore(WorkflowIndex):
             unit_info = matching[0]
             record = _binding_record(binding, unit_info, run_id)
             git_sha, plan = latest_plans[(repo, feature)]
+            conn.execute("SELECT set_config('speckit.lease_revision', %s, true)", (str(LEASE_REVISION),))
             conn.execute(
                 """
                 INSERT INTO workflow.runs (

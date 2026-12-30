@@ -254,10 +254,12 @@ def parseText (raw : String) : Except String PlanDocument := do
   validate plan
   return plan
 
-def queryReadyUnits (repo feature : String) : IO (Option (List (List String))) := do
+/-- The ready units of a feature. With a holder, the list includes the units that rest on that holder's own
+deliveries, which the store admits for it before their review is accepted. -/
+def queryReadyUnits (repo feature : String) (holder : Option String := none) : IO (Option (List (List String))) := do
   let out ← (IO.Process.output {
     cmd := "speckit",
-    args := #["ready", "--repo", repo, "--feature", feature]
+    args := #["ready", "--repo", repo, "--feature", feature] ++ (holder.map fun name => #["--holder", name]).getD #[]
   }).toBaseIO
   match out with
   | .error _ => return none
@@ -366,11 +368,11 @@ def queryActiveRuns (repo : String) : IO (List Json) := do
         | _ => []
     | _ => return []
 
-def planJsonToGraphJson (repo feature path planJson : String) : IO (Option Json) := do
+def planJsonToGraphJson (repo feature path planJson : String) (holder : Option String := none) : IO (Option Json) := do
   match parseText planJson with
   | .error _ => return none
   | .ok plan =>
-    let some offered ← queryReadyUnits repo feature
+    let some offered ← queryReadyUnits repo feature holder
       | throw (IO.userError s!"Cannot read ready units for {repo}/{feature}")
     let some unfinished ← openTaskIds repo feature planJson
       | throw (IO.userError s!"Cannot read tasks for {repo}/{feature}")
