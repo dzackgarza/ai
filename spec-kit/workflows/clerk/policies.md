@@ -14,9 +14,11 @@ The current directory holds everything that you need:
 - `facts.json`: what the clerk read from GitHub about the commits.
 - `files/`: the frozen files of the request. `files/request.json` is the
   binding of the work. `files/policies.json` holds the policies that you judge.
-  `files/work.md` is the author's own account. It is a statement, not evidence.
+  When present, `files/work.md` is the author's account. Verify it against the evidence.
 - `before/` and `after/`: the repository before the first commit and at the
-  reviewed revision. `contribution.patch` holds each commit with its diff.
+  reviewed revision. `evidence/base` and `evidence/revision` identify the two
+  trees. For work without commits both trees show the same published snapshot.
+  `contribution.patch` holds each commit with its diff.
 - `others.txt`: the other commits in that range.
 - `authority/`: the published text that authorized the work, with its author
   and dates, read from GitHub.
@@ -31,7 +33,7 @@ answer.
 Work in this order. Read the authority and the binding first, with each source
 and repository rule that they name, and write down what the assignment
 requires, with one locator for each requirement. Only then read
-`contribution.patch`, `after/` and `files/work.md`.
+`contribution.patch`, `after/` and any `files/work.md`.
 
 Then take the policies in the order of `files/policies.json`. For each one read
 its source, and answer its question from what you see, not from what the author
