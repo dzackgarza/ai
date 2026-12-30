@@ -2220,6 +2220,11 @@ with the reason, even when the candidate is unchanged. A defect in text that
 the correction did not change, and that the complete review did not report,
 is a debt finding only while that complete review remains valid for the obligation.
 
+**Audit findings.** Identify the substantive defect and its consequence.
+Never report incomplete paperwork or missing process records as an audit
+finding, even as debt. The author updates the related records while fixing
+and verifying the defect.
+
 **A source for each finding.** Each finding cites exactly one of these:
 
 - a sentence of the owner's recorded request, quoted;
