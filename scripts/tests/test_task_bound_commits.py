@@ -998,7 +998,7 @@ class TaskBoundCommitTest(TaskFixture):
             (planned.replace("Inspect: cat first/a.txt\n", ""), "v1.1 does not declare Inspect"),
             (planned.replace("Budget: 2h", "Budget: 9h", 1), "Unit 1 needs a line `Budget"),
             (planned.replace("Budget: 2h\n", "", 1), "Unit 1 needs a line `Budget"),
-            (split.replace("Milestone v1.2", "Milestone v1.1"), "Repeated milestone v1.1"),
+            (split.replace("Milestone v1.2", "Milestone v1.1"), "Duplicate milestone id: v1.1"),
             (
                 TASKS.replace("### Unit 2: T002", split.split("second.txt\n")[0].split("## ")[-1]),
                 "",

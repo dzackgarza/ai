@@ -516,9 +516,11 @@ steps:
                         f"--justfile {primary}/justfile {recipe}"
                         for recipe in (
                             "_link-opencode-home",
+                            "install-safety-net",
                             "_update-shell-rc",
                             "_install-skill-cli",
                             "_install-specify-cli",
+                            "_install-speckit-structured",
                             "install-speckit-flow",
                             "install-plugins",
                         )
