@@ -106,6 +106,11 @@ shows one changed checkbox. Each later return has its own row above.
 
 The [structured trailers](https://github.com/dzackgarza/ai/commit/575e1f4d74aa081d0db34b393ddb4a50c3c72a69)
 later displaced the budget line. The existing landed-hours case reproduced
-decision 645 on 13a22465 with the same trailer order. T016 restores the order for both readers. T016 follows T015 in v1.1a, before T009. Keep its one-hour allowance and the [original receipt](https://github.com/dzackgarza/ai/commit/e1858024ffe2964bfaf4160ac38f341ae0d2583f) for 1.1 hours under the original label `v1.1a.1`. Count the overrun once when comparing used and planned hours.
+decision 645 on 13a22465 with the same trailer order. T016 restores the order for both readers. T016 follows T015 in v1.1a, before T009. Keep its one-hour allowance and the [original receipt](https://github.com/dzackgarza/ai/commit/e1858024ffe2964bfaf4160ac38f341ae0d2583f) for 1.1 hours under the original label `v1.1a.1`. Use the receipt's feature, unit U14 and task T016 to look up its
+current milestone in the plan. Count its 1.1 hours against the one hour
+in v1.1a exactly once. The label at landing identifies the historical
+grouping only. Do not open another milestone or add another allowance.
+The two-feature case in [T009](records/v1.1.md)
+checks both readings of the same receipt.
 The original 28 hours and all the unit receipts remain identifiable.
 The original T003 assertions apply unchanged.
