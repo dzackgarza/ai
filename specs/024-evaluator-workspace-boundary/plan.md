@@ -9,24 +9,33 @@
 - The worker receives opaque feedback. The complete diagnostics stay with authorized roles.
 - One repository history and one timing history exist. The feature specifies two views of them.
 
-## Decisions that T002 makes
+## Workspace and feedback decisions
 
-T002 records the alternatives, the recommendation and the selected mechanism on #119 and in this file.
+Use a fresh directory containing only the assigned source and the
+[public contract](implementation.md). Bind the actual identity,
+session and allowed operations on the host. The following choices
+apply to [025](../025-workflow-controlled-feedback/plan.md#comparison-with-t001)
+as well. T002 verifies them against the T001 observations, the lab
+benchmark environments and the evidence in [#69](https://github.com/dzackgarza/ai/issues/69).
+It publishes the comparison and approved contract revision on #119.
 
-| Decision | Inputs |
-| --- | --- |
-| The isolation mechanism of the implementation workspace | Evaluation environments of lab benchmarks; #69; the constrained workspaces of #118; the minimal environments of #151 |
-| The evaluator view and the implementer view of the repository and of the timing reader | Finding AI-119-HISTORY-AUTHORITY-01; feature 000 FR-007 to FR-010; the owner of #84 |
-| The contents of the feedback, including actual values | #151 leaves this decision to #119 |
-| The retry route and the defect-escalation route | The motivating cases of T001; the research qualification in the analysis report of #119 |
+| Access | Enforcing owner and choice | Why the alternative fails |
+| --- | --- | --- |
+| Files, links and mounts | 050 T004 materializes the allowed files. 050 T005 checks submitted paths and changes. Here T004 admits only the assigned view, rejects link escapes and omits shared mounts. | A constrained checkout as in [#118](https://github.com/dzackgarza/ai/issues/118) still needs protection from other readable files. |
+| Git, remotes, logs and timing reader | T004 gives the evaluator the full checkout and the existing authorized reader of [#84](https://github.com/dzackgarza/ai/issues/84). It gives the implementer no Git objects, remotes, logs, timing files or access to that reader. | Filtering the latest tree leaves the same selectors in tracked history. Removing that history would lose evidence. |
+| Tools, harnesses and inherited context | T004 enforces a fresh identity and session with only the source editor and native assignment and submission operations. The host denies shell execution, tool overrides and inherited credentials. | A minimal environment as in [#151](https://github.com/dzackgarza/ai/issues/151) with an unrestricted shell still allows a replacement runner. |
+| Results and retries | T005 applies the fixed diagnostic rules of FR-006 at the host. Omit actual as well as expected comparison values. Keep full diagnostics with the evaluator. On each bound retry recheck authority, remove hidden frames and keep case IDs stable. Route defects to the independent owner. | An actual value can echo a hidden input. Repeated comparisons can disclose more of it. Suppressing all diagnostics would also hide errors in editable files. |
+
+The evaluator uses a separate checkout as in an external benchmark
+evaluation. The source editor has no route to that checkout. T003
+verifies the unchanged public input and the denials at every access path.
+T002 validates the two views with the timing owner and reports each
+observed gap. A failed verification blocks delivery.
 
 ## What the implementer receives
 
-T002 writes the public implementation contract in `implementation.md`.
-Give the intended behavior, interfaces, selected isolation mechanism,
-authority checks on each access path, permitted feedback fields and
-retry and escalation rules. Include the public decisions that T004 and
-T005 need even when the corresponding discussion stays private.
+T002 verifies the public contract above against the recorded evidence
+and publishes its approved revision. T003 checks this exact input.
 
 The host supplies only that contract from the approved T002 revision
 alongside the editable source. It checks the revision and content on
@@ -51,10 +60,8 @@ grant another role. Fail closed when the host cannot establish separation.
 
 T004 consumes [050 T004 and T005](https://github.com/dzackgarza/ai/blob/c486382d0e96112f4f56bc78c1c663b7e94620c2/specs/050-role-workspaces-and-budgets/tasks.md#L135-L159)
 for materialization and change enforcement. [Sparse checkout alone](https://github.com/dzackgarza/ai/blob/c486382d0e96112f4f56bc78c1c663b7e94620c2/specs/050-role-workspaces-and-budgets/spec.md#L171-L173)
-cannot establish these access restrictions. T002 must identify the enforcing
-authority for each probe before T003. If a separate capability is missing,
-the planner must name its owning task and publication prerequisite before
-implementation. An issue number alone supplies no executable capability.
+cannot establish these access restrictions. T002 checks the enforcing
+authority for every probe against these providers before T003.
 
 ## Test boundary
 
@@ -62,7 +69,25 @@ The independent test author fixes the demonstration of T003 outside the implemen
 
 ## Order
 
-T001 gives the observed cases and the baseline. T002 selects the isolation mechanism before [025 T002](../025-workflow-controlled-feedback/plan.md) selects its control path. T003 lands the failing demonstration. T004 delivers the workspace boundary before 025 T004, the first restricted edit in that feature. Both 025 T004 and T005 require it. After 025 T006 binds the candidate, T005 evaluates it at the transition and delivers opaque feedback for 025 T007. T006 runs the complete demonstration and evaluates effectiveness. If the selected mechanism needs more units than T004 and T005, the planner revises [tasks.md](tasks.md) before T003 starts.
+Each pair of units has two hours and a separate publication. The six
+units retain their original checks and budgets. The [task list](tasks.md)
+names the prerequisites for each unit.
+
+1. At v1.0a, T001 records the original observations and T002 verifies
+   and publishes the [public contract](implementation.md). The independent
+   author of [025 T002](../025-workflow-controlled-feedback/plan.md#milestone-and-order)
+   compares that revision with the completed 025 T001 baseline before
+   connecting the private checks.
+2. At v1.0b, T003 fixes the failing demonstration against that verified
+   contract. T004 publishes the workspace controls. In 025, T003 needs
+   the separate evaluator checkout, T004 the identity and session check,
+   T005 the tool restrictions on entry and resume, and T006 the checkout
+   in which to verify the indexed candidate.
+3. At v1.0c, T005 consumes the candidate published by 025 T006 at v1.1a.
+   T006 repeats the unchanged demonstration and compares the results
+   with the baseline. The publication supplies the permitted verdict
+   for 025 T007. Holding T004 for this verdict would prevent the
+   evaluator from receiving the candidate it must check.
 
 
 ### First use in cas-dsl

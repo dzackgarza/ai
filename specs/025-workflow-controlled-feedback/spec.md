@@ -78,10 +78,16 @@ already exists. Reading it does not qualify a host. Before 025 T002,
 caller can see and what happens after an interruption. At the later
 role boundary, [024 T004 requires 050 T004 and T005, and 024 T005
 requires 025 T006](https://github.com/dzackgarza/ai/blob/2c2f2eeb3d8c8f0f2d473a4953c032ade0a03671/specs/024-evaluator-workspace-boundary/plan.json#L236-L280).
-The [024](https://github.com/dzackgarza/ai/blob/0b1206338243aa74c47249b10b00c2871e8740c0/specs/024-evaluator-workspace-boundary/plan.json)
-and [025](https://github.com/dzackgarza/ai/blob/0b1206338243aa74c47249b10b00c2871e8740c0/specs/025-workflow-controlled-feedback/plan.json)
-plans at 0b120633 describe the earlier single releases. The
-[joint correction](plan.md#test-boundary) must land before T002.
+This revision pairs [024](../024-evaluator-workspace-boundary/plan.json)
+(Git blob `9ef84f96bda0ced16650dd1cd4979600e8e3f6b3`) with
+[025](plan.json) (Git blob `a3223cc9d783cc69e6b1e0d5bcad0772fe68bc40`).
+The [workspace ledger](../024-evaluator-workspace-boundary/tasks.md)
+separates the public contract, enforced workspace and independent result
+into v1.0a, v1.0b and v1.0c. The [feedback ledger](tasks.md) separates
+the submitted candidate at v1.1a from the final comparison at v1.1b.
+025 T003 through T006 each require the workspace from 024 T004.
+024 T005 checks the candidate from 025 T006 before 025 T007 compares
+the evaluator's result with the historical observations.
 Each check uses the published prerequisites for that step. A missing
 result blocks its consumer.
 
