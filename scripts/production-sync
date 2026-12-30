@@ -1,6 +1,41 @@
 #!/usr/bin/env bash
 set -u
 status=0
+cache="$HOME/.local/state/production-sync/workflow"
+
+identity() {
+    stat -c '%d:%i:%s:%z' "$1"
+}
+
+remember_build() {
+    local directory=$1 revision=$2 name
+    mkdir -p "$cache" || return 1
+    for name in flow flow-fixture; do
+        install -m755 "$directory/$name" "$cache/$name.next" &&
+            mv -fT "$cache/$name.next" "$cache/$name" &&
+            identity "$directory/$name" > "$cache/$name.identity" || return 1
+    done
+    (cd "$cache" && sha256sum flow flow-fixture > checksums.next && mv checksums.next checksums) &&
+        echo "$revision" > "$cache/sources"
+}
+
+repair_build() {
+    local directory=$1 revision=$2 name file
+    [[ -n $revision && $(cat "$cache/sources" 2>/dev/null) == "$revision" ]] || return 1
+    for name in flow flow-fixture; do
+        file="$directory/$name"
+        if [[ -x $file && $(identity "$file") == "$(cat "$cache/$name.identity" 2>/dev/null)" ]]; then
+            continue
+        fi
+        (cd "$cache" && sha256sum --check --quiet checksums) || return 1
+        if [[ ! -x $file ]] || ! cmp -s "$cache/$name" "$file"; then
+            install -m755 "$cache/$name" "$file.next" && mv -fT "$file.next" "$file" || return 1
+            echo "production-sync: restored $name from the verified local build" >&2
+        fi
+        identity "$file" > "$cache/$name.identity" || return 1
+    done
+}
+
 sync_engine() {
     local pin receipt
     pin=$(git -C "$1" show HEAD:justfile 2>/dev/null | sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p')
@@ -32,6 +67,14 @@ sync_structured() {
 }
 
 for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
+    formal="$repo/spec-kit/workflows/formal"
+    stamp="$formal/.lake/build/flow.sources"
+    if [[ -r $stamp && -r $cache/sources && -x $formal/.lake/build/bin/flow ]]; then
+        read -r installed _ < "$stamp" || installed=
+        if [[ -n $installed && $installed == "$(cat "$cache/sources")" ]]; then
+            repair_build "$formal/.lake/build/bin" "$installed" || status=1
+        fi
+    fi
     if [[ $(git -C "$repo" symbolic-ref -q HEAD) != refs/heads/main ]]; then
         echo "production-sync: expected main in $repo" >&2
         status=1; continue
@@ -52,7 +95,6 @@ for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
     if [ "$before" != "$after" ] && git -C "$repo" diff --name-only "$before" "$after" | grep -q "^dotfiles/systemd/"; then
         systemctl --user daemon-reload
     fi
-    formal="$repo/spec-kit/workflows/formal"
     if [ -f "$formal/lakefile.toml" ]; then
         sync_engine "$repo" || status=1
         sync_structured "$repo" || status=1
@@ -61,11 +103,11 @@ for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
             status=1; continue
         fi
         sources=$(git -C "$repo" rev-parse HEAD:spec-kit/workflows/formal)
-        stamp="$formal/.lake/build/flow.sources"
-        if [[ ! -x $formal/.lake/build/bin/flow || ! -x $formal/.lake/build/bin/flow-fixture ||
-              $(cat "$stamp" 2>/dev/null) != "$sources flow flow-fixture" ]]; then
+        if [[ $(cat "$stamp" 2>/dev/null) != "$sources flow flow-fixture" ]] ||
+            ! repair_build "$formal/.lake/build/bin" "$sources"; then
             if (cd "$formal" && lake build flow flow-fixture >&2) &&
-                { [[ ! -f "$formal/manifest.json" ]] || "$formal/.lake/build/bin/flow" workflows verify "$repo"; }; then
+                { [[ ! -f "$formal/manifest.json" ]] || "$formal/.lake/build/bin/flow" workflows verify "$repo"; } &&
+                remember_build "$formal/.lake/build/bin" "$sources"; then
                 echo "$sources flow flow-fixture" > "$stamp" || status=1
             else
                 echo "production-sync: lake build flow failed in $formal" >&2; status=1
