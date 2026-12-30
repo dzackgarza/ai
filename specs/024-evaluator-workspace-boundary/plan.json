@@ -93,18 +93,34 @@
   ],
   "milestones": [
     {
-      "id": "v1.0",
-      "title": "Tasks for evaluation-style workspace boundary",
-      "deliverable": "Tasks for evaluation-style workspace boundary",
-      "inspect": "see plan.md",
+      "id": "v1.0a",
+      "title": "Publish the verified workspace contract",
+      "deliverable": "The independent test author can read the public contract and compare it with the original cases before wiring a check.",
+      "inspect": "Follow #119 to T001 and T002. Compare the observed access paths with the approved implementation.md revision and the reasons for rejecting each alternative.",
       "acceptance_cmd": "just test",
-      "budget_hours": 6
+      "budget_hours": 2
+    },
+    {
+      "id": "v1.0b",
+      "title": "Separate the evaluator from the implementation workspace",
+      "deliverable": "The host admits a bound edit and keeps the evaluator checkout, controls and credentials out of reach.",
+      "inspect": "Follow #119 to the T003 parent failures and the T004 results on the same access probes. Verify the identity, session, editable paths, denied commands and separate checkout.",
+      "acceptance_cmd": "just test",
+      "budget_hours": 2
+    },
+    {
+      "id": "v1.0c",
+      "title": "Return feedback for the exact submission",
+      "deliverable": "The evaluator reads the submitted candidate from 025 T006. The implementer receives only the permitted result.",
+      "inspect": "Follow #119 from the candidate revision through T005 and T006. Compare the complete evaluator record with the visible diagnostics and the baseline for the unchanged demonstration.",
+      "acceptance_cmd": "just test",
+      "budget_hours": 2
     }
   ],
   "units": [
     {
       "id": "U01",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.0a",
       "paths": [
         "specs/024-evaluator-workspace-boundary/research.md"
       ],
@@ -116,7 +132,7 @@
     },
     {
       "id": "U02",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.0a",
       "paths": [
         "specs/024-evaluator-workspace-boundary/research.md",
         "specs/024-evaluator-workspace-boundary/plan.md",
@@ -132,7 +148,7 @@
     },
     {
       "id": "U03",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.0b",
       "paths": [
         ":(glob)tests/evaluator-boundary/**",
         "justfile"
@@ -145,7 +161,7 @@
     },
     {
       "id": "U04",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.0b",
       "paths": [
         ":(glob)spec-kit/workflows/**",
         ":(glob)scripts/**",
@@ -159,7 +175,7 @@
     },
     {
       "id": "U05",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.0c",
       "paths": [
         ":(glob)spec-kit/workflows/**",
         ":(glob)scripts/**"
@@ -172,7 +188,7 @@
     },
     {
       "id": "U06",
-      "milestone_id": "v1.0",
+      "milestone_id": "v1.0c",
       "paths": [
         "specs/024-evaluator-workspace-boundary/research.md",
         ":(glob)records/timing/**"
@@ -198,7 +214,7 @@
     },
     {
       "id": "T002",
-      "description": "Survey the evaluation environments of lab benchmarks and the evidence of #69. Compare the candidate isolation mechanisms, including the constrained workspaces of #118 and the minimal environments of #151. For each mechanism, state how it satisfies FR-002 on each path of FR-003: history, Git objects and remotes, logs, mounts, tools, the timing reader, a replacement harness and inherited context. With the owner of #84, specify the evaluator view and the implementer view of the repository and of the timing reader (finding AI-119-HISTORY-AUTHORITY-01). Decide the contents of the feedback, including actual values, which #151 leaves to #119. State the retry route and the defect-escalation route from the motivating cases of T001. Record the alternatives, the recommendation and the selected mechanism on #119 and in plan.md. Write the public implementation contract in implementation.md.",
+      "description": "Survey the evaluation environments of lab benchmarks and the evidence of #69. Compare the fixed host isolation mechanism with the constrained workspaces of #118 and the minimal environments of #151 under FR-002 on every path of FR-003. Verify the two views of the repository and timing reader with the owner of #84. Check the rejection of actual comparison values under FR-006, the retry route and independent escalation against T001. Verify each enforcing provider. Record the comparison, recommendation, fixed choice and rejection reasons in plan.md and on #119. Publish the verified implementation.md revision with the comparison.",
       "prerequisites": [
         "T001"
       ],
@@ -233,7 +249,7 @@
     },
     {
       "id": "T004",
-      "description": "Use 050 T004 materialization and T005 role enforcement. Use the immutable implementation.md from T002 for the selected isolation mechanism and authority checks. Keep the evaluation host separate from the candidate. The implementation workspace has the contents of FR-001 and none of the material of FR-002 on any path of FR-003. The material of the evaluator stays with the evaluation authority (FR-004). Authorized roles keep the complete tracked timing records (FR-009). Change the feedback instructions of owner-sdd at their owner (FR-010).",
+      "description": "Use 050 T004 materialization and T005 role enforcement. Use the immutable implementation.md from T002 for the selected isolation mechanism and authority checks. Keep the evaluation host separate from the candidate. Supply the full evaluator checkout to the evaluation authority alone. The implementation workspace has the contents of FR-001 and none of the material of FR-002 on any path of FR-003. The material of the evaluator stays with the evaluation authority (FR-004). Authorized roles keep the complete tracked timing records (FR-009). Change the feedback instructions of owner-sdd at their owner (FR-010).",
       "prerequisites": [
         "T003",
         {
@@ -267,7 +283,7 @@
     },
     {
       "id": "T005",
-      "description": "At the transition of 025 T006 under #102, the evaluator applies the fixed checks to the attributable submitted candidate. The worker receives the feedback fields that the T002 implementation.md permits, with the filtering of #151. The complete diagnostics stay outside the worker. A report of a specification or acceptance defect goes to its independent owner.",
+      "description": "Use the submission transition published by dzackgarza/ai#102:T006. The evaluator applies the fixed checks to its attributable candidate in the T004 checkout and binds the verdict to the submitted tree and parent. Retain that binding on the host for 025 T007. The worker receives the feedback fields that the T002 implementation.md permits, with the filtering of #151. The complete diagnostics stay outside the worker. A report of a specification or acceptance defect goes to its independent owner.",
       "prerequisites": [
         "T004",
         {
@@ -282,7 +298,7 @@
         "FR-008",
         "SC-002"
       ],
-      "acceptance": "In the unchanged demonstration of T003, the failure output and the repeated submissions disclose no hidden expected result, case name, fixture content or scoring detail. The independent evaluator verifies every FR-006 field on editable, hidden and mixed diagnostics, including stable case IDs across retries. The complete diagnostics exist on the side of the evaluator. A defect report arrives at its owner.",
+      "acceptance": "In the unchanged demonstration of T003, the failure output and the repeated submissions disclose no hidden expected result, case name, fixture content or scoring detail. Match the evaluator verdict to the parent and submitted tree from dzackgarza/ai#102:T006. Reject a verdict carried over from different bytes. The independent evaluator verifies every FR-006 field on editable, hidden and mixed diagnostics, including stable case IDs across retries. The complete diagnostics exist on the side of the evaluator. A defect report arrives at its owner.",
       "expected_evidence": "unchanged feedback cases of T003 pass"
     },
     {
