@@ -94,14 +94,25 @@ in the checkout, and the commits that the run has published so far. For a workfl
 the text before and after the change, the rows that the build computes for it and the questions that a
 step has to answer. The author of these documents is not named in them, so the clerk cannot
 tell when a reviewer is the model that wrote them. The reviewer
-gets no message from the author. The clerk and the reviewer read GitHub without
-a credential, so the repository must be public and the commits pushed.
+gets no message from the author. Push the commits before requesting review.
+The clerk checks the published history when it files a revision. Its Git
+credential helper uses `direnv` to load `GITHUB_TOKEN` from the clerk's
+`~/.envrc`. The host installer copies just that token from the reader.
+Rerun the installer after rotating it. The reader uses its own login to
+fetch source and issues for a filed request, including private repositories.
 
 `review-request` calls the root-owned `/usr/local/bin/review-chat NUMBER` as the reader.
 The number is the only input. The program verifies each filed file against its digest and
-prepares a private directory with the request, evidence and earlier reviews. The model
-receives the fixed prompt from `/usr/local/lib/clerk` and reads the evidence as files.
-The reader keeps the logins. The reviewer account receives the reports and their receipts.
+prepares the request, evidence and earlier reviews. Each model starts in a fresh,
+writable copy inside [Anthropic Sandbox Runtime](https://github.com/anthropics/sandbox-runtime).
+It can search the source, change files and run checks there. The GitHub login, the
+register and the original evidence stay outside. The copy disappears when the
+client exits. The reviewer account receives the reports and their receipts.
+
+The runtime starts outside the source tree. Only the client enters the copy.
+The runtime masks subscription credentials inside the sandbox. Codex reads
+the identity claims locally, so its mask covers the signature and the full
+access and refresh tokens.
 
 Before each launch, [reviewer selection](../spec-kit/workflows/README.md#reviewer-invocation)
 uses the reader's `usage-limits` report. It excludes the credited writers and models that have
