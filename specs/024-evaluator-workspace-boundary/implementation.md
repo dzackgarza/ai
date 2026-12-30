@@ -1,8 +1,7 @@
 # Working on an assigned change
 
-This draft describes one candidate for the public interface. Only a
-revision that T002 selects after the baseline and publishes with
-independent approval may accompany an assignment.
+Only the exact revision independently approved and published for this
+assignment may accompany it.
 
 ## Entry and submission
 
@@ -27,15 +26,17 @@ runs the work and publishes a successful result.
 ## Result and recovery
 
 The host returns the task state, exit status, pass and fail counts and
-resource stops. A case can have a stable opaque identifier and a public
-description of the intended behavior. Compiler and type errors, lint
+resource stops. A case has a stable opaque identifier and a description
+drawn only from the public behavior already assigned. Compiler and type errors, lint
 identifiers and traceback frames for editable files can identify the
 source location. A mixed diagnostic retains only the permitted parts.
 There are no private paths, frames, source lines, identities, comparison
 values or unrestricted logs in the response.
 
 If further work is needed, correct the submitted source and advance the
-same assignment again. Only the authorized transition permits a retry.
+same assignment again. The host must authorize each correction to changed source.
+Repeating a submission, changing clients or opening a new session
+cannot grant another attempt.
 A preparation failure leaves the result unproved. A refusal preserves
 the work and grants no additional permission. Report a suspected defect
 in the requirements or acceptance through the workflow. Its independent

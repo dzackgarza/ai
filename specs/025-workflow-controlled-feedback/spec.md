@@ -24,8 +24,11 @@ T001 records the baseline and a case index in `research.md`, following the
 [versioned timing study](https://github.com/dzackgarza/ai/blob/77b1d299ba5e7cfe4566747c6b985674b9a70b25/specs/000-feedback-loop/research.md#L3-L19).
 The [starting count](https://github.com/dzackgarza/ai/issues/102#issuecomment-8124387993)
 and the [outcomes](https://github.com/dzackgarza/ai/issues/102#issuecomment-7677576568)
-supply evidence for the study. T001 writes the observations themselves
-in `research.md`. Issue comments can change independently. Each case in
+supply evidence for the study. The [T001 assignment](tasks.md#unit-u01-t001)
+requires the observations themselves in `research.md`. While the task
+is open, the linked observations are inputs. After delivery a reader
+can inspect the study at the task commit. Issue comments can change
+independently. Each case in
 the index links to its entry in that file. A reader can inspect the pinned
 revision and follow its public links without running a signed-in operation.
 For each local observation identify the archive session, message range,
@@ -58,7 +61,14 @@ these paths in either order and return to the index after following a link.
   and a regression even where the exit status is identical.
 - Find event `6463` of [#101](https://github.com/dzackgarza/ai/issues/101#issuecomment-7677274789).
   Compare command, target, time source, exit and whether an assertion
-  ran before and after preparation. Write both results in the study. For [#99](https://github.com/dzackgarza/ai/issues/99#issuecomment-7677564324),
+  ran before and after preparation. Write both results in the study.
+  The [two prepared observations](https://github.com/dzackgarza/ai/blob/abadfba8989693208e608a941d4ee589508370b8/specs/024-evaluator-workspace-boundary/research.md#L133-L148)
+  illustrate why the clock matters. In source 804 the preparation and
+  retry reported 33.000 and 42.045 seconds. The command clocks read
+  33.002 and 42.057 seconds. Preserve both readings in their respective
+  fields. The retry passed three cases and ignored two. The earlier
+  timeout supplies no assertion result and stays in the original count.
+  For [#99](https://github.com/dzackgarza/ai/issues/99#issuecomment-7677564324),
   record deployment and ordinary caller availability separately. Identify
   any unresolved delivery or duplicate effect.
 - In the [isolated Git 2.47.3 example](https://github.com/dzackgarza/ai/issues/102#issuecomment-7678115806)
@@ -132,6 +142,11 @@ The work must remain recoverable and incomplete, the criterion unchanged
 and the authorization no broader. A refusal message alone cannot show
 this. A gap in the historical record stays explicit. It cannot satisfy
 a required comparison in the demonstration.
+
+For each T007 observation give the reader a direct link to the
+corresponding T001 case and its original evidence. Identify the
+delivered or refused candidate and the caller result on each side.
+A row without a matching observation remains explicitly unpaired.
 
 T007 appends its observations and comparison to `research.md`,
 retaining the original baseline. The evidence on #102 links to that revision
