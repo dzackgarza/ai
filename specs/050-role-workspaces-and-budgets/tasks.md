@@ -141,7 +141,7 @@ Token budget: 9592
 Agent: frontier
 - [ ] T009 id = "T009"
     order = 9
-    prerequisites = ["T003"]
+    prerequisites = ["T003", "T016"]
     requirements = ["FR-003", "FR-014"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
