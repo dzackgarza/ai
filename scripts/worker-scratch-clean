@@ -2,6 +2,7 @@ from pathlib import Path
 import fcntl
 import os
 import re
+import socket
 import tempfile
 import subprocess
 import sys
@@ -98,6 +99,71 @@ def unfinished(path, linked):
         ["git", "-C", path, "rev-list", "-1", "--exclude=refs/tags/*", "--all", "--not", "--remotes"]))
 
 
+def abandoned(path):
+    """Whether nothing in the checkout changed for three days. Object files do not count: clones of a local
+    repository share them, and Git renews their time whenever any of those clones writes the same content."""
+    return not subprocess.check_output(["find", path, "-xdev", "-path", path / ".git/objects", "-prune",
+                                        "-o", "-mtime", "-3", "-print", "-quit"])
+
+
+def project(url):
+    return re.sub(r"(?:\.git)?/*$", "", url).rsplit(":", 1)[-1].split("/")[-2:]
+
+
+def main_repository(path):
+    """The repository of the same project that the owner works in on this machine."""
+    origin = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"], capture_output=True, text=True)
+    if origin.returncode:
+        return None
+    for entry in sorted((home / "gitclones").iterdir()):
+        main = entry.resolve()
+        if entry.name.startswith(("hourly-", ".")) or main == path or not (main / ".git").is_dir():
+            continue
+        url = subprocess.run(["git", "-C", main, "remote", "get-url", "origin"], capture_output=True, text=True)
+        if url.returncode == 0 and project(url.stdout.strip()) == project(origin.stdout.strip()):
+            return main
+    return None
+
+
+def save(path, registration):
+    """Record an abandoned checkout's work in the main repository, under refs/rescue/<host>/<checkout>/: its
+    branches, its stash, HEAD, and one commit with its edits, its files that Git does not ignore and its run state.
+    True when the main repository holds all of it."""
+    main = registration.parent.parent if registration else main_repository(path)
+    if main is None:
+        return False
+
+    def git(tree, *arguments, env=None):
+        return subprocess.check_output(["git", "-c", "gc.auto=0", "-c", "user.name=worker-scratch-clean",
+                                        "-c", "user.email=worker-scratch-clean@localhost", "-C", tree, *arguments],
+                                       env=env, text=True).strip()
+
+    prefix = f"refs/rescue/{socket.gethostname()}/" + re.sub(r"[^A-Za-z0-9_-]+", "-", str(path)).strip("-")
+    head = git(path, "rev-parse", "HEAD")
+    with tempfile.TemporaryDirectory() as temporary:
+        env = {**os.environ, "GIT_INDEX_FILE": f"{temporary}/index"}
+        git(path, "read-tree", "HEAD", env=env)
+        git(path, "add", "-A", env=env)
+        for record in path.glob(".specify/workflows/runs/*/state.json"):
+            if not record.parent.is_symlink():
+                git(path, "add", "-f", "--", record.relative_to(path), env=env)
+        tree = git(path, "write-tree", env=env)
+    state_commit = head
+    if tree != git(path, "rev-parse", "HEAD^{tree}"):
+        state_commit = git(path, "commit-tree", tree, "-p", head, "-m", f"Uncommitted state of {path} on {socket.gethostname()}")
+    if registration:
+        git(main, "update-ref", f"{prefix}/head", head)
+        git(main, "update-ref", f"{prefix}/uncommitted", state_commit)
+        return True
+    git(path, "update-ref", "refs/rescue-out/head", head)
+    git(path, "update-ref", "refs/rescue-out/uncommitted", state_commit)
+    # A shallow clone is refused here and stays: accepting it would mark the main repository as shallow.
+    git(main, "fetch", "--no-tags", "--no-write-fetch-head", "--quiet", path, f"+refs/heads/*:{prefix}/heads/*",
+        f"+refs/rescue-out/*:{prefix}/*", f"+refs/stash*:{prefix}/stash*")
+    mine = git(path, "for-each-ref", "--format=%(objectname)", "refs/heads", "refs/stash", "refs/rescue-out").split()
+    return set(mine) <= set(git(main, "for-each-ref", "--format=%(objectname)", prefix).split())
+
+
 def clean(path, linked_only):
     marker = path / ".git"
     if linked_only and not marker.is_file():
@@ -123,11 +189,11 @@ def clean(path, linked_only):
         if subprocess.run(["git", "rev-parse", "--resolve-git-dir", marker],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
             return False
-        if unfinished(path, False):
+        if unfinished(path, False) and not abandoned(path):
             return False
-    recent = subprocess.run(["find", path, "-xdev", "(", "-mmin", "-60", "-o",
+    recent = subprocess.run(["find", path, "-xdev", "-path", path / ".git/objects", "-prune", "-o", "(", "-mmin", "-60", "-o",
                              "!", "-uid", str(os.getuid()), "-o", "-path", "*/.git/worktrees/*",
-                             "-o", "-name", ".git",
+                             "-o", "-name", ".git", "!", "-path", "*/.specify/workflows/runs/*",
                              "!", "-path", str(path / ".git"), ")", "-print", "-quit"], capture_output=True)
     recent.check_returncode()
     if recent.stdout:
@@ -153,7 +219,7 @@ def clean(path, linked_only):
         return False
     if not os.path.samestat(path.stat(), original) or path.stat().st_mtime_ns != original.st_mtime_ns:
         return False
-    if marker.exists() and unfinished(path, registration is not None):
+    if marker.exists() and unfinished(path, registration is not None) and not (abandoned(path) and save(path, registration)):
         outputs = list(compiler_output(path))
         for start in range(0, len(outputs), 100):
             subprocess.run(["trash", "--trash-dir", trash, "--", *outputs[start:start + 100]], check=True)
