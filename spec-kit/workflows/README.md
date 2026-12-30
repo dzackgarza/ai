@@ -331,7 +331,12 @@ review returned, before any unit lands after that review.
 
 For a structured list, after a contribution review returns work, insert
 the unit and its new tasks in `plan.json`. Preserve every old record and
-their order. Give the unit a new milestone if needed. Generate the unchecked
+their order. A correction belongs to the result whose check exposed it.
+Keep its estimate and receipt on the unit. Review the budget of the
+remaining work against the same outcome. Apply [the milestone
+test](#milestones-and-budgets) before introducing a separate delivery.
+The first unchecked task in the rendered list must match the next unit
+in the plan, even after inserting a correction. Generate the unchecked
 view with `speckit render tasks specs/FEATURE/plan.json > specs/FEATURE/tasks.md`.
 Bind before implementing. The store checks the insertion and prerequisites
 against Git and leases the exact proposal without publishing it in the index.

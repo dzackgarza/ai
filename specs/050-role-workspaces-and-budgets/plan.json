@@ -105,18 +105,10 @@
     {
       "id": "v1.1a",
       "title": "A coordinator can select ready cross-repository work and see its budget",
-      "deliverable": "speckit-flow identifies the work that can proceed across repositories, names any unpublished prerequisite, and reports planned and used hours for every unit and milestone so the coordinator can replan an overrun.",
-      "inspect": "in a clone of lean-categories at main, speckit-flow start specs/010-public-api-functorial-transport:T040 proceeds and the start of T024 names its outstanding ai-review-ci prerequisite. Then speckit-flow budget ~/ws/*/* shows every planned unit and milestone, including work not yet started; a landed unit's Spec-Kit-Budget trailer shows its used hours and the budget-watch timer shows its next run.",
-      "acceptance_cmd": "just _accept-050-v1-1a",
-      "budget_hours": 28
-    },
-    {
-      "id": "v1.1a.1",
-      "title": "Hours on commits that identify structured units",
-      "deliverable": "The reader of the next line after the assigned tasks sees the budget. The structured reader also finds the feature and unit identifiers.",
-      "inspect": "Read the four adjacent trailers in the T016 commit. Compare the hours with the last entry for that task in the native run.",
-      "acceptance_cmd": "just _accept-050 T016",
-      "budget_hours": 1
+      "deliverable": "speckit-flow identifies the work that can proceed across repositories, names any unpublished prerequisite, and reports planned and used hours for every unit and milestone so the coordinator can replan an overrun. A commit identifies both the unit and the hours charged to it.",
+      "inspect": "Run just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_waits_until_published. Check that the consumer names the missing provider and binds once its task lands. The companion case test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first binds the independent unit immediately. Then speckit-flow budget ~/ws/*/* shows every planned unit and milestone, including work not yet started. A landed unit's Spec-Kit-Budget trailer shows its used hours and the budget-watch timer shows its next run. Read the four adjacent trailers in the T016 commit. Compare the hours with the last entry for that task in the native run.",
+      "acceptance_cmd": "just _accept-050 T016 && just _accept-050-v1-1a",
+      "budget_hours": 29
     },
     {
       "id": "v1.1b",
@@ -269,7 +261,7 @@
     },
     {
       "id": "U14",
-      "milestone_id": "v1.1a.1",
+      "milestone_id": "v1.1a",
       "paths": [
         "spec-kit/workflows/formal/Stage.lean",
         "spec-kit/workflows/formal/manifest.json",

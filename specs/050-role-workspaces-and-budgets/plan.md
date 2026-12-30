@@ -65,7 +65,7 @@ T005 supplies `check_role_diff.py` and its first caller, the native commit step 
 ## Order
 
 1. T008 binds a unit that uses a published prerequisite. It begins v1.1a and contributes 4 hours to that milestone.
-2. T010 records the findings from that work. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T014 separates the private selections. T015 identifies the original tasks and the reviews that returned work. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the other nine units of v1.1a, 24 hours in all. The complete milestone is 28 hours. Each correction has its own budget. Count each landed unit once.
+2. T010 records the findings from that work. T003 measures active time. T011 and T012 correct the recovery path. T013 reconciles the plan. T014 separates the private selections. T015 identifies the original tasks and the reviews that returned work. T016 keeps the measured hours next to the task identifiers. T009 sums the trailers and active work. T007 prints each unit's hours and the milestone decision. These are the other ten units of v1.1a, 25 hours in all. The units total 29 hours. Each correction has its own budget. Count each landed unit once.
 3. T004 defines the roles and creates their workspaces. T005 checks changes against that table. T006 requires both the table and T005 so it can enforce that check (v1.1b, 11 hours).
 
 ### Which checks apply to a returned unit?
@@ -93,7 +93,6 @@ shows one changed checkbox. Each later return has its own row above.
 
 The [structured trailers](https://github.com/dzackgarza/ai/commit/575e1f4d74aa081d0db34b393ddb4a50c3c72a69)
 later displaced the budget line. The existing landed-hours case reproduced
-decision 645 on 13a22465 with the same trailer order. T016 restores the order for both readers. Its one hour is
-separate from the original 28 hours. The structured plan places this
-correction before T009 and the task list groups it under v1.1a.1.
+decision 645 on 13a22465 with the same trailer order. T016 restores the order for both readers. T016 follows T015 in v1.1a, before T009. Keep its one-hour allowance and the [original receipt](https://github.com/dzackgarza/ai/commit/e1858024ffe2964bfaf4160ac38f341ae0d2583f) for 1.1 hours under the original label `v1.1a.1`. Count the overrun once when comparing used and planned hours.
+The original 28 hours and all the unit receipts remain identifiable.
 The original T003 assertions apply unchanged.

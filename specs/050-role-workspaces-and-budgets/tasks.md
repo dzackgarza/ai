@@ -6,9 +6,9 @@
 
 <!-- itree-task-document:v1:start -->
 ## Milestone v1.1a: A coordinator can select ready cross-repository work and see its budget
-Deliverable: speckit-flow identifies the work that can proceed across repositories, names any unpublished prerequisite, and reports planned and used hours for every unit and milestone so the coordinator can replan an overrun.
-Inspect: in a clone of lean-categories at main, speckit-flow start specs/010-public-api-functorial-transport:T040 proceeds and the start of T024 names its outstanding ai-review-ci prerequisite. Then speckit-flow budget ~/ws/*/* shows every planned unit and milestone, including work not yet started; a landed unit's Spec-Kit-Budget trailer shows its used hours and the budget-watch timer shows its next run.
-Acceptance: just _accept-050-v1-1a
+Deliverable: speckit-flow identifies the work that can proceed across repositories, names any unpublished prerequisite, and reports planned and used hours for every unit and milestone so the coordinator can replan an overrun. A commit identifies both the unit and the hours charged to it.
+Inspect: Run just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_waits_until_published. Check that the consumer names the missing provider and binds once its task lands. The companion case test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first binds the independent unit immediately. Then speckit-flow budget ~/ws/*/* shows every planned unit and milestone, including work not yet started. A landed unit's Spec-Kit-Budget trailer shows its used hours and the budget-watch timer shows its next run. Read the four adjacent trailers in the T016 commit. Compare the hours with the last entry for that task in the native run.
+Acceptance: just _accept-050 T016 && just _accept-050-v1-1a
 
 ### Unit U01: T008
 Paths: spec-kit/workflows/formal/Tasks.lean, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitOrder.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
@@ -120,6 +120,20 @@ Agent: frontier
     description = "Identify the scope of the four shared rules and trace the returned units under review 280. Role: correction. Agent: frontier. Proves: each return is separate and no fixed case changes after binding. Full text: [records/v1.1.md](records/v1.1.md), section T015."
     acceptance = "```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_landed_unit_carries_its_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_recovers_hours_from_commit_time\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_existing_delivery_requires_budget_trailer\n...\nOK\n```"
 
+### Unit U14: T016
+Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, justfile, specs/050-role-workspaces-and-budgets/plan.md, specs/050-role-workspaces-and-budgets/plan.json, specs/050-role-workspaces-and-budgets/tasks.md
+Budget: 1h
+Token budget: 2057
+Agent: frontier
+- [x] T016 id = "T016"
+    order = 8
+    prerequisites = ["T015"]
+    requirements = ["FR-001", "FR-002", "SC-001"]
+    evidence = {"pending": "The existing test_landed_unit_carries_its_hours failed with the feature in the budget position. Require the original generation, install, definition and five case results and the correct trailer order in the actual commit."}
+    goals = []
+    description = "Correct decision 645 F1. In Stage.commitUnit append the existing budget trailer immediately after Spec-Kit-Tasks and before the feature and unit trailers. Keep every field and its original formatting. Use the unchanged five T003 cases at the native checkpoint. Resolve 646 from the two repair commits, the parent of T003 and the signed returns in [the plan](plan.md#which-checks-apply-to-a-returned-unit). Role: correction. Agent: frontier. Compare the [measured 003 T011](https://github.com/dzackgarza/cas-dsl/issues/2#issuecomment-8125408680) for a small change of argument order with a fixed regression."
+    acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe loop prints `OK` four times. The additional case below must also print `OK`. The private T003 acceptance runs these five cases and fails on the first error.\n\n```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n```"
+
 ### Unit U03: T009
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
@@ -146,25 +160,6 @@ Agent: weaker
     goals = []
     description = "Print and watch the budgets of several checkouts. Role: integration. Agent: weaker. Proves: a stalled or overrun piece of work is reported without anyone asking. Full text: [records/v1.1.md](records/v1.1.md), section T007."
     acceptance = "```console\n$ just generate-workflows && just install-speckit-flow; echo $?\n...\n0\n$ just test-file scripts/tests/test_budget_report.py\n...\nOK\n$ just _accept-050-v1-1a; echo $?\n...\n0\n```\nOn the owner's host, after `just install`, `systemctl --user is-enabled budget-watch.timer` prints `enabled`."
-
-## Milestone v1.1a.1: Hours on commits that identify structured units
-Deliverable: The reader of the next line after the assigned tasks sees the budget. The structured reader also finds the feature and unit identifiers.
-Inspect: Read the four adjacent trailers in the T016 commit. Compare the hours with the last entry for that task in the native run.
-Acceptance: just _accept-050 T016
-
-### Unit U14: T016
-Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, justfile, specs/050-role-workspaces-and-budgets/plan.md, specs/050-role-workspaces-and-budgets/plan.json, specs/050-role-workspaces-and-budgets/tasks.md
-Budget: 1h
-Token budget: 2057
-Agent: frontier
-- [x] T016 id = "T016"
-    order = 8
-    prerequisites = ["T015"]
-    requirements = ["FR-001", "FR-002", "SC-001"]
-    evidence = {"pending": "The existing test_landed_unit_carries_its_hours failed with the feature in the budget position. Require the original generation, install, definition and five case results and the correct trailer order in the actual commit."}
-    goals = []
-    description = "Correct decision 645 F1. In Stage.commitUnit append the existing budget trailer immediately after Spec-Kit-Tasks and before the feature and unit trailers. Keep every field and its original formatting. Use the unchanged five T003 cases at the native checkpoint. Resolve 646 from the two repair commits, the parent of T003 and the signed returns in [the plan](plan.md#which-checks-apply-to-a-returned-unit). Role: correction. Agent: frontier. Compare the [measured 003 T011](https://github.com/dzackgarza/cas-dsl/issues/2#issuecomment-8125408680) for a small change of argument order with a fixed regression."
-    acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe loop prints `OK` four times. The additional case below must also print `OK`. The private T003 acceptance runs these five cases and fails on the first error.\n\n```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n```"
 
 ## Milestone v1.1b: Each role has its own working area, push key and allowed paths
 Deliverable: One command that creates the working area of any of the six roles, a check that refuses a commit outside its role, and live rulesets that refuse a forced push or a moved suite tag.
