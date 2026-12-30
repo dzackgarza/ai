@@ -88,6 +88,65 @@ def children_of(directory):
             yield from directory.iterdir()
 
 
+def installed_references():
+    """Paths under home that an installed command, user unit or launcher names."""
+    found = set()
+    named = re.compile(r"(?:%h|~|\$HOME|\$\{HOME\}|" + re.escape(str(home)) + r")(/[^\s\"'=:;,()<>|&]+)")
+    for folder, pattern in ((home / ".config/systemd/user", "*.service"), (home / ".local/share/applications", "*.desktop"),
+                            (home / ".config/autostart", "*.desktop"), (home / ".local/bin", "*"), (home / "bin", "*")):
+        with operation(folder):
+            if not folder.is_dir():
+                continue
+            for entry in folder.glob(pattern):
+                if entry.is_symlink():
+                    found.add(Path(os.path.realpath(entry)))
+                if entry.is_file() and entry.stat().st_size <= 256 * 1024:
+                    for path in named.findall(entry.read_text(errors="replace")):
+                        found.add(Path(os.path.realpath(str(home) + path)))
+    return found
+
+
+week = time.time() - 7 * 86400
+in_service = set() if sage else protected_paths | {
+    parent for ref in installed_references() | {Path(os.path.realpath(ref)) for ref in active}
+    for parent in (ref, *ref.parents)}
+
+
+def build_output(folder, name, files):
+    """Whether folder/name is output that the manifest and lock beside it reproduce."""
+    path = folder / name
+    if name == "target":
+        tag = path / "CACHEDIR.TAG"
+        if "Cargo.toml" not in files or tag.is_symlink() or not tag.is_file():
+            return False
+        with tag.open("rb") as stream:
+            return stream.read(43) == b"Signature: 8a477f597d28d172789f06886806bc55"
+    if name == "node_modules":
+        return "package.json" in files and any(
+            lock in files for lock in ("bun.lock", "bun.lockb", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"))
+    if name == ".venv":
+        config = path / "pyvenv.cfg"
+        return "uv.lock" in files and config.is_file() and not config.is_symlink() and "uv = " in config.read_text()
+    if name == ".lake":
+        return "lake-manifest.json" in files and ("lakefile.lean" in files or "lakefile.toml" in files)
+    return False
+
+
+def read_since(path, moment):
+    """Whether a file of this output was read after the moment. The stamp and the files that identify it do not count."""
+    def fail(error):
+        raise error
+
+    for base, _, files in os.walk(path, onerror=fail):
+        for name in files:
+            if name in (".in-use", "CACHEDIR.TAG", "pyvenv.cfg"):
+                continue
+            info = (Path(base) / name).lstat()
+            if stat.S_ISREG(info.st_mode) and info.st_atime >= moment:
+                return True
+    return False
+
+
 def add_trashcli():
     """Make the modules of the installed `trash` command importable. It has an environment of its own."""
     if importlib.util.find_spec("trashcli"):
@@ -369,6 +428,24 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 except FileNotFoundError:
                     pass
 
+    def discard_build_output(tree, path):
+        """Discard ignored output that nothing changed, read or ran from this week. Use on this machine is stamped
+        into the output: the stamp travels with a synced checkout, so the other machine's cleanup sees it as changed."""
+        if path.is_symlink() or path.resolve() != path:
+            return
+        relative = path.relative_to(tree)
+        if subprocess.check_output(["git", "--literal-pathspecs", "-C", tree, "ls-files", "--", relative]):
+            return
+        if subprocess.run(["git", "-C", tree, "check-ignore", "-q", "--", relative]).returncode:
+            return
+        if path.parent in in_service or path in in_service or read_since(path, week):
+            (path / ".in-use").touch()
+            return
+        if disposable_entry(path, week):
+            discard(path)
+            if not path.exists():
+                print(f"Discarded build output unchanged for a week: {path}", flush=True)
+
     def discard_scratch(path):
         if path.resolve() != path or not path.is_dir():
             return
@@ -643,13 +720,27 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                     if not tree.is_dir() or tree.stat().st_dev != home.stat().st_dev:
                         continue
                     in_sage_volume = any(tree.resolve().is_relative_to(root) for root in sage_sources)
-                    for base, dirs, _ in os.walk(tree):
-                        if Path(base) != tree and (Path(base) / ".git").exists():
+                    reclaim_builds = not sage and not in_sage_volume
+                    for base, dirs, files in os.walk(tree):
+                        folder = Path(base)
+                        if folder != tree and (folder / ".git").exists():
                             dirs.clear()
+                            nested = subprocess.run(["git", "-C", folder, "rev-parse", "--show-toplevel"], capture_output=True)
+                            if nested.returncode == 0 and Path(os.fsdecode(nested.stdout.strip())) == folder and folder not in paths:
+                                paths.append(folder)
+                            continue
+                        if reclaim_builds and folder != tree and ("builder-effective-config.yaml" in files or "builder-debug.yml" in files):
+                            dirs.clear()
+                            with operation(folder):
+                                discard_build_output(tree, folder)
                             continue
                         names = set(dirs) & {".mypy_cache", ".ruff_cache", ".pytest_cache"}
+                        built = [name for name in dirs if reclaim_builds and build_output(folder, name, files)]
                         dirs[:] = [d for d in dirs if d not in names and d not in
-                                   (".git", ".lake", ".venv", ".specify", "node_modules", "target", "__pycache__")]
+                                   (".git", ".lake", ".venv", "node_modules", "target", "__pycache__")]
+                        for name in built:
+                            with operation(folder / name):
+                                discard_build_output(tree, folder / name)
                         for name in names:
                             with operation(Path(base) / name):
                                 path = Path(base) / name
