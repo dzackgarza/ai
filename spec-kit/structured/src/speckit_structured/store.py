@@ -164,6 +164,31 @@ def _completion_plan(snapshot, state, sha: str) -> PlanDocument:
     return _returned_text(raw, binding)
 
 
+def _require_expired_binding(conn, repo, feature, unit_id, holder, binding) -> None:
+    """A new lease can take over only the same holder's last expired assignment."""
+    if not binding or "workflow_run_id" not in binding:
+        return
+    sql = """
+        SELECT run_id, holder, stage, state_json FROM runs
+        WHERE repo = ? AND feature = ? AND unit_id = ?
+        ORDER BY created_at DESC, run_id DESC LIMIT 1
+    """
+    if isinstance(conn, psycopg.Connection):
+        sql = sql.replace("FROM runs", "FROM workflow.runs").replace("?", "%s") + " FOR UPDATE"
+    row = conn.execute(sql, (repo, feature, unit_id)).fetchone()
+    if not row or row[:3] != (binding["workflow_run_id"], holder, "expired"):
+        raise UnitNotReadyError("Only the latest expired lease of the same holder can be reacquired")
+    state = json.loads(row[3]) if isinstance(row[3], str) else row[3]
+
+    def terms(record):
+        if not isinstance(record.get("budget"), dict):
+            return record
+        return {**record, "budget": {k: v for k, v in record["budget"].items() if k not in ("paused", "stopped")}}
+
+    if terms(state.get("binding", {})) != terms(binding):
+        raise UnitNotReadyError("The expired binding and the proposed assignment differ")
+
+
 def _binding_record(binding: dict[str, Any] | None, unit: dict[str, Any], run_id: str) -> str:
     if binding is None:
         return "{}"
@@ -431,6 +456,7 @@ class SqliteWorkflowStore(WorkflowIndex):
                     f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
                 )
             latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            _require_expired_binding(conn, repo, feature, unit_id, holder, binding)
             if binding and "returned" in binding:
                 _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)
                 issue_index = _index_tasks(latest_plans)
@@ -871,6 +897,7 @@ class PostgresWorkflowStore(WorkflowIndex):
                     f"Unit {repo}/{feature}:{unit_id} is already held by {existing[1]} (run {existing[0]})"
                 )
             latest_plans, issue_index, task_statuses, active_leases = self._read_world(conn)
+            _require_expired_binding(conn, repo, feature, unit_id, holder, binding)
             if binding and "returned" in binding:
                 _proposal(repo, feature, unit_id, binding, latest_plans, task_statuses)
                 issue_index = _index_tasks(latest_plans)

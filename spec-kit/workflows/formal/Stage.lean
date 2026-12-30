@@ -1415,12 +1415,38 @@ def absolute (path : String) : IO String := do
   if path.startsWith "/" then return path
   return (← IO.currentDir).toString ++ "/" ++ path
 
+private def Clock.fixedTerms (budget : Json) : List (String × Json) :=
+  (entries budget).filter fun (key, _) => key != "stopped" && key != "paused"
+
+private def leaseIdentity (binding : Json) : Json :=
+  match get binding "budget" with
+  | .obj _ => binding.setObjVal! "budget" (Json.mkObj (Clock.fixedTerms (get binding "budget")))
+  | _ => binding
+
+private def sameReturnedLease (issued observed : Json) : Bool :=
+  leaseIdentity issued == leaseIdentity observed
+
+private def leaseTrial (clock : List (String × Json)) : Json :=
+  Json.mkObj [("returned", .str "plan"), ("unit", .str "U14"), ("budget", Json.mkObj
+    ([("hours", toJson 1), ("bound_at", toJson 100), ("earlier_hours", toJson 2)] ++ clock))]
+
+#guard sameReturnedLease (leaseTrial []) (leaseTrial [("paused", toJson 10)])
+#guard sameReturnedLease (leaseTrial []) (leaseTrial [("paused", toJson 0),
+  ("stopped", Json.mkObj [("by", .str "blocked"), ("since", toJson 120)])])
+#guard !sameReturnedLease (leaseTrial []) ((leaseTrial []).setObjVal! "returned" (.str "other"))
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("hours", toJson 3)])
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("bound_at", toJson 120)])
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("earlier_hours", toJson 4)])
+#guard !sameReturnedLease (leaseTrial []) ((leaseTrial []).setObjVal! "unit" (.str "U15"))
+#guard !sameReturnedLease (leaseTrial []) (leaseTrial [("trailer_required", .bool true)])
+
 def leaseCurrent (run : String) (binding : Json) : IO Bool := do
   let active ← OpenMath.Plan.queryActiveRuns ((← originSlug).getD "")
   return active.any fun row =>
     get row "run_id" == get binding "workflow_run_id" && get row "unit" == get binding "unit" &&
     get row "feature" == get binding "feature" && get row "holder" == .str ("speckit-flow:" ++ run) &&
-    (!Reap.has (get row "binding") "returned" && !Reap.has binding "returned" || get row "binding" == binding)
+    (!Reap.has (get row "binding") "returned" && !Reap.has binding "returned" ||
+      sameReturnedLease (get row "binding") binding)
 
 def checkUnit (run : String) (binding : Json) (listing : List String) (before : String) (change : List String)
     (afterTasks subject correction : String) : IO (Option String × List (String × List Json)) := do
@@ -1592,7 +1618,7 @@ def lastActivity (run : String) (bound : Int) : IO Int := do
   return last
 
 def Clock.save (path : System.FilePath) (binding : Json) (c : Clock) : IO Unit := do
-  let other := (entries (get binding "budget")).filter fun (key, _) => key != "stopped" && key != "paused"
+  let other := Clock.fixedTerms (get binding "budget")
   let pause := match c.stopped with
     | none => []
     | some (since, reason) => [("stopped", Json.mkObj [("since", .num ⟨since, 3⟩), ("by", .str reason)])]
@@ -2144,7 +2170,16 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let plan ← IO.ofExcept (units content)
   if previous.isSome && supplied.any (fun value => normal value != feature) then
     throw (IO.userError s!"Run {run} is bound to {feature}, not to {supplied.getD ""}.")
-  let seen ← match previous with
+  let expired ← match previous with
+    | some record => do
+      if status != "failed" || gateOf state != .commit || !Reap.has record "returned" ||
+          !Reap.has record "workflow_run_id" || supplied.isSome || suppliedTasks.isSome ||
+          get record "base_sha" != .str (← git ["rev-parse", "HEAD"]) ||
+          get record "returned" != .str (← sha256 content) || (← leaseCurrent run record) then
+        pure none
+      else pure (some record)
+    | none => pure none
+  let seen ← match (if expired.isSome then none else previous) with
     | some record => do
       let held ← observeHeld run state record (← destination).isNone (← observeFree run state).life
       pure { held with reason := s!"A binding is open in {file}. {held.reason}" }
@@ -2155,8 +2190,8 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let base ← git ["rev-parse", "HEAD"]
   let committed ← git ["show", base ++ ":" ++ path]
   let proposal := path.endsWith "/plan.json" && committed != content
-  if proposal && (recover || status != "paused" || !(step.splitOn ":").contains "execute" ||
-      !(← reviewReturned run state)) then
+  let atExecute := status == "paused" && (step.splitOn ":").contains "execute"
+  if proposal && (recover || (!atExecute && expired.isNone) || !(← reviewReturned run state)) then
     throw (IO.userError s!"Commit {path} before binding unless the latest contribution review returned work")
   let pending ← pendingIds path committed
   let returned ← returnedUnit committed content
@@ -2212,6 +2247,14 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let featureSlug := (feature.splitOn "/").getLastD feature
   let slug := (← originSlug).getD ""
   let native := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
+  let native ← match expired with
+    | some record => do
+      let candidate := (native.setObjVal! "budget" (get record "budget")).setObjVal!
+        "workflow_run_id" (get record "workflow_run_id")
+      unless proposal && candidate == record do
+        throw (IO.userError "The returned task no longer matches its expired assignment.")
+      pure record
+    | none => pure native
   let wfRunField ← do
     match ← planJsonAt base feature with
     | none => pure []

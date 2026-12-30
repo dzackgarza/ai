@@ -34,6 +34,47 @@ def test_binding_round_trip_and_expiry(tmp_path: Path, empty_history) -> None:
     assert store.ready_units() == [unit]
 
 
+def test_reacquire_expired_binding_keeps_the_original_terms(tmp_path: Path, empty_history) -> None:
+    from speckit_structured.store import RunNotFoundError, UnitAlreadyBoundError, UnitNotReadyError
+
+    plan = parse_plan_json(json.dumps(_two_feature_plans()[0]))
+    store = SqliteWorkflowStore(tmp_path / "reacquire.db")
+    store.load_plan("provider", "aaa1111", plan)
+    unit = store.ready_units()[0]
+    holder = "speckit-flow:writer"
+    terms = {"hours": 1, "bound_at": 17000, "earlier_hours": 0.25}
+    initial = {
+        "unit": unit["unit_id"], "tasks": unit["task_ids"], "paths": unit["paths"],
+        "feature": f"specs/{plan.feature}", "base_sha": "aaa1111", "budget": terms,
+    }
+
+    def bind(record, actor=holder, ttl=3600):
+        return store.bind_unit("provider", plan.feature, unit["unit_id"], actor, ttl, record)["run_id"]
+
+    old = bind(initial, ttl=-1)
+    resume = dict(initial, workflow_run_id=old, budget=dict(terms, paused=11, stopped={"by": "blocked", "since": 17100}))
+    with pytest.raises(RunNotFoundError):
+        store.complete_run(old, "aaa1111")
+    with pytest.raises(UnitNotReadyError):
+        bind(resume, actor="speckit-flow:other")
+    for change in ({"base_sha": "other"}, {"budget": dict(terms, hours=2)}, {"budget": dict(terms, bound_at=18000)},
+                   {"budget": dict(terms, earlier_hours=0)}, {"workflow_run_id": "absent"}):
+        with pytest.raises(UnitNotReadyError):
+            bind({**resume, **change})
+    new = bind(resume)
+    assert new != old
+    assert store.status()[0]["active_runs"][0]["binding"] == dict(resume, workflow_run_id=new)
+    with pytest.raises(UnitAlreadyBoundError):
+        bind(resume)
+    with pytest.raises(RunNotFoundError):
+        store.complete_run(old, "aaa1111")
+    store.release_run(new)
+    for stale in (old, new):
+        with pytest.raises(UnitNotReadyError):
+            bind(dict(resume, workflow_run_id=stale))
+    assert store.ready_units() == [unit]
+
+
 def test_shared_issue_resolves_by_task_and_blocks_ambiguous_ids(tmp_path: Path, empty_history) -> None:
     provider, consumer = _two_feature_plans()
     store = SqliteWorkflowStore(tmp_path / "shared.db")
