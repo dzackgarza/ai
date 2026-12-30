@@ -2285,16 +2285,35 @@ def pushedTogether (run : String) (state : Json) (unit : String) : IO (List Stri
     return (commits, patterns)
   | _, _ => return ([unit], [])
 
-def heldMilestone (run : String) (state : Json) (head remote : String) : IO (Option Json) := do
+def heldCommits (before revision : String) : IO (List (String × String)) := do
+  let log ← git ["log", "--format=%H%x09%(trailers:key=Spec-Kit-Run,valueonly)", before ++ ".." ++ revision]
+  let mut found := []
+  for line in outputLines log do
+    let [commit, owner] := line.splitOn "\t" | continue
+    if currentRun owner && (← isFile (unpublishedRecord owner)) then
+      found := (commit, owner) :: found
+  return found.reverse
+
+def pendingForRun (run : String) (state : Json) (revision : String) : IO (Option Json) := do
   let landed ← landedUnits run
   let claim ← runContext run state
   match landed.getLast?, claim.feature with
   | some last, some feature =>
     let path ← featurePlan feature
-    let revision := if head != remote && (← ancestor head remote) then remote else head
     let content ← git ["show", revision ++ ":" ++ path]
     IO.ofExcept (pendingMilestone content (← pendingIds path content) last)
   | _, _ => return none
+
+def heldMilestone (run : String) (state : Json) (head remote : String) : IO (Option Json) := do
+  let revision := if head != remote && (← ancestor head remote) then remote else head
+  if let some held ← pendingForRun run state revision then return some held
+  if revision == remote then return none
+  for (commit, owner) in ← heldCommits remote head do
+    if owner == run then continue
+    let some last := (← landedUnits owner).getLast? | continue
+    if get last "sha" != .str commit then continue
+    if let some held ← pendingForRun owner (← stateOf owner) head then return some held
+  return none
 
 structure Pushing where
   life : Publish.State
@@ -2432,7 +2451,7 @@ def performMove (run step : String) (seen : Pushing) (extra : Array (String × O
       | .ok _ => ("kept_at", Json.str s!"{Owners.waiting run} on the push remote, commit {seen.head}")
       | .error reason => ("only_in_this_checkout", Json.str (s!"Commit {seen.head} is on no remote, so removing this "
           ++ s!"checkout loses finished work: {reason}"))
-    let held := seen.held.mergeObj (Json.mkObj [("on_main", .bool false), place])
+    let held := seen.held.mergeObj (Json.mkObj [("on_main", .bool false), ("kept_commit", .str seen.head), place])
     IO.FS.writeFile (unpublishedRecord run) (dumps held ++ "\n")
     if (step.splitOn ":").contains "git-push-audit-contribution" then
       let pending := ", ".intercalate (Reap.names (get held "waits_for_units"))
@@ -2611,15 +2630,13 @@ def publishedPlanning (operation run : String) : IO (Option String) := do
     throw (IO.userError s!"The planning commit {revision} of this run is not on {remote} main. {route}")
   return some revision
 
-/-- A milestone can include units landed by earlier runs. Retire a hold only
-when its run and latest ledger entry both match a commit verified on main. -/
 def releasePublishedHolds (url run before revision : String) : IO Unit := do
-  let published ← git ["log", "--format=%H%x09%(trailers:key=Spec-Kit-Run,valueonly)", before ++ ".." ++ revision]
-  for line in outputLines published do
-    let [commit, owner] := line.splitOn "\t" | continue
-    if owner == run || !currentRun owner || !(← isFile (unpublishedRecord owner)) then continue
-    let some last := (← landedUnits owner).getLast? | continue
-    if get last "sha" != .str commit then continue
+  for (commit, owner) in ← heldCommits before revision do
+    if owner == run || !(← isFile (unpublishedRecord owner)) then continue
+    let record ← IO.ofExcept (Json.parse (← IO.FS.readFile (unpublishedRecord owner)))
+    let latest := (← landedUnits owner).getLast?.getD .null
+    let kept := (record.getObjVal? "kept_commit").toOption.getD (get latest "sha")
+    if kept != .str commit then continue
     removeIfPresent (unpublishedRecord owner)
     Owners.unstore url owner
 

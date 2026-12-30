@@ -433,7 +433,12 @@ step keeps the commits on the branch `held-units/RUN_ID` of the push remote.
 Until the milestone is published, the output of the run holds
 `unpublished_unit` with that place (`kept_at`), or `only_in_this_checkout` when
 the remote did not take the branch. The step that publishes the milestone
-removes the branch. The graph then returns to `execute` for the next unit. The
+removes the branch. A planning checkpoint whose history includes another
+run's held unit keeps its own commit on its own holding branch while that
+milestone has unfinished units. It cannot publish its parent early. The
+release retires each hold only when the published history contains the
+owner's recorded commit. Older holds identify it by the last unit receipt.
+The graph then returns to `execute` for the next unit. The
 agent receives
 the results of the checks assigned to that boundary. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
