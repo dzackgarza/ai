@@ -83,3 +83,17 @@ The [return rule](https://github.com/dzackgarza/ai/blob/88eb2f5bd7404bb512c8779c
 | T012 | 214 | [b5c055dc](https://github.com/dzackgarza/ai/commit/b5c055dc7d5282526b5de0d81741139c476eca8a) | 244 | 260, 261 |
 | T013 | 244 | [386bdd04](https://github.com/dzackgarza/ai/commit/386bdd04db95f98b56451fc06402b00b84a132ed) | 267 | 275, 276 |
 | T014 | 267 | [c486382d](https://github.com/dzackgarza/ai/commit/c486382d0e96112f4f56bc78c1c663b7e94620c2) | 280 | 289, 292 |
+| T015 | 280 | [64e9fbd0](https://github.com/dzackgarza/ai/commit/64e9fbd0cc815df7b41b62d66e5e7f41788fea40) | 299, 616, 640 | 313, 314, 638, 639, 645, 646 |
+
+Decision 646 compares T003 with the draft at intake. The
+[parent of the task commit](https://github.com/dzackgarza/ai/blob/88eb2f5bd7404bb512c8779ce0f0d9f2d6b1a9d7/specs/050-role-workspaces-and-budgets/records/v1.1.md#L87-L109)
+already requires recovery, the four clock checks and a separate fifth check.
+`git diff 78d40a48^ 78d40a48 -- specs/050-role-workspaces-and-budgets/{records/v1.1.md,tasks.md}`
+shows one changed checkbox. Each later return has its own row above.
+
+The [structured trailers](https://github.com/dzackgarza/ai/commit/575e1f4d74aa081d0db34b393ddb4a50c3c72a69)
+later displaced the budget line. The existing landed-hours case reproduced
+decision 645 on 13a22465 with the same trailer order. T016 restores the order for both readers. Its one hour is
+separate from the original 28 hours. The structured plan places this
+correction before T009 and the task list groups it under v1.1a.1.
+The original T003 assertions apply unchanged.

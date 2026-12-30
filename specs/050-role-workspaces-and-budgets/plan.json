@@ -111,6 +111,14 @@
       "budget_hours": 28
     },
     {
+      "id": "v1.1a.1",
+      "title": "Hours on commits that identify structured units",
+      "deliverable": "The reader of the next line after the assigned tasks sees the budget. The structured reader also finds the feature and unit identifiers.",
+      "inspect": "Read the four adjacent trailers in the T016 commit. Compare the hours with the last entry for that task in the native run.",
+      "acceptance_cmd": "just _accept-050 T016",
+      "budget_hours": 1
+    },
+    {
       "id": "v1.1b",
       "title": "Each role has its own working area, push key and allowed paths",
       "deliverable": "One command that creates the working area of any of the six roles, a check that refuses a commit outside its role, and live rulesets that refuse a forced push or a moved suite tag.",
@@ -257,6 +265,23 @@
       "agent_class": "frontier",
       "task_ids": [
         "T015"
+      ]
+    },
+    {
+      "id": "U14",
+      "milestone_id": "v1.1a.1",
+      "paths": [
+        "spec-kit/workflows/formal/Stage.lean",
+        "spec-kit/workflows/formal/manifest.json",
+        "justfile",
+        "specs/050-role-workspaces-and-budgets/plan.md",
+        "specs/050-role-workspaces-and-budgets/plan.json",
+        "specs/050-role-workspaces-and-budgets/tasks.md"
+      ],
+      "budget_hours": 1,
+      "agent_class": "frontier",
+      "task_ids": [
+        "T016"
       ]
     },
     {
@@ -458,6 +483,21 @@
       ],
       "acceptance": "```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_landed_unit_carries_its_hours\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_existing_delivery_recovers_hours_from_commit_time\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_bound_existing_delivery_requires_budget_trailer\n...\nOK\n```",
       "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "token_budget": 2057
+    },
+    {
+      "id": "T016",
+      "description": "Correct decision 645 F1. In Stage.commitUnit append the existing budget trailer immediately after Spec-Kit-Tasks and before the feature and unit trailers. Keep every field and its original formatting. Use the unchanged five T003 cases at the native checkpoint. Resolve 646 from the two repair commits, the parent of T003 and the signed returns in [the plan](plan.md#which-checks-apply-to-a-returned-unit). Role: correction. Agent: frontier. Compare the [measured 003 T011](https://github.com/dzackgarza/cas-dsl/issues/2#issuecomment-8125408680) for a small change of argument order with a fixed regression.",
+      "prerequisites": [
+        "T015"
+      ],
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "SC-001"
+      ],
+      "acceptance": "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe loop prints `OK` four times. The additional case below must also print `OK`. The private T003 acceptance runs these five cases and fails on the first error.\n\n```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n```",
+      "expected_evidence": "The existing test_landed_unit_carries_its_hours failed with the feature in the budget position. Require the original generation, install, definition and five case results and the correct trailer order in the actual commit.",
       "token_budget": 2057
     },
     {

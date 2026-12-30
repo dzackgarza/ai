@@ -126,7 +126,7 @@ Budget: 4h
 Token budget: 9592
 Agent: frontier
 - [ ] T009 id = "T009"
-    order = 8
+    order = 9
     prerequisites = ["T003"]
     requirements = ["FR-003", "FR-014"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -139,13 +139,32 @@ Paths: spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/Sp
 Budget: 4h
 Agent: weaker
 - [ ] T007 id = "T007"
-    order = 9
+    order = 10
     prerequisites = ["T009"]
     requirements = ["FR-004", "FR-005", "SC-001", "SC-002"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
     description = "Print and watch the budgets of several checkouts. Role: integration. Agent: weaker. Proves: a stalled or overrun piece of work is reported without anyone asking. Full text: [records/v1.1.md](records/v1.1.md), section T007."
     acceptance = "```console\n$ just generate-workflows && just install-speckit-flow; echo $?\n...\n0\n$ just test-file scripts/tests/test_budget_report.py\n...\nOK\n$ just _accept-050-v1-1a; echo $?\n...\n0\n```\nOn the owner's host, after `just install`, `systemctl --user is-enabled budget-watch.timer` prints `enabled`."
+
+## Milestone v1.1a.1: Hours on commits that identify structured units
+Deliverable: The reader of the next line after the assigned tasks sees the budget. The structured reader also finds the feature and unit identifiers.
+Inspect: Read the four adjacent trailers in the T016 commit. Compare the hours with the last entry for that task in the native run.
+Acceptance: just _accept-050 T016
+
+### Unit U14: T016
+Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, justfile, specs/050-role-workspaces-and-budgets/plan.md, specs/050-role-workspaces-and-budgets/plan.json, specs/050-role-workspaces-and-budgets/tasks.md
+Budget: 1h
+Token budget: 2057
+Agent: frontier
+- [x] T016 id = "T016"
+    order = 8
+    prerequisites = ["T015"]
+    requirements = ["FR-001", "FR-002", "SC-001"]
+    evidence = {"pending": "The existing test_landed_unit_carries_its_hours failed with the feature in the budget position. Require the original generation, install, definition and five case results and the correct trailer order in the actual commit."}
+    goals = []
+    description = "Correct decision 645 F1. In Stage.commitUnit append the existing budget trailer immediately after Spec-Kit-Tasks and before the feature and unit trailers. Keep every field and its original formatting. Use the unchanged five T003 cases at the native checkpoint. Resolve 646 from the two repair commits, the parent of T003 and the signed returns in [the plan](plan.md#which-checks-apply-to-a-returned-unit). Role: correction. Agent: frontier. Compare the [measured 003 T011](https://github.com/dzackgarza/cas-dsl/issues/2#issuecomment-8125408680) for a small change of argument order with a fixed regression."
+    acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_bound_unit_over_its_budget_is_visible test_blocked_time_is_not_used \\\n    test_idle_time_is_not_used test_landed_unit_carries_its_hours; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe loop prints `OK` four times. The additional case below must also print `OK`. The private T003 acceptance runs these five cases and fails on the first error.\n\n```console\n$ just test-task-bound-commits TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record\n...\nOK\n```"
 
 ## Milestone v1.1b: Each role has its own working area, push key and allowed paths
 Deliverable: One command that creates the working area of any of the six roles, a check that refuses a commit outside its role, and live rulesets that refuse a forced push or a moved suite tag.
@@ -157,7 +176,7 @@ Paths: spec-kit/workflows/roles.py, spec-kit/workflows/roles.toml, spec-kit/work
 Budget: 4h
 Agent: frontier
 - [ ] T004 id = "T004"
-    order = 10
+    order = 11
     prerequisites = []
     requirements = ["FR-006", "FR-007", "FR-008", "SC-003"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -170,7 +189,7 @@ Paths: spec-kit/workflows/check_role_diff.py, spec-kit/workflows/test_role_diff.
 Budget: 4h
 Agent: frontier
 - [ ] T005 id = "T005"
-    order = 11
+    order = 12
     prerequisites = ["T004"]
     requirements = ["FR-009", "FR-010", "SC-004"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -183,7 +202,7 @@ Paths: spec-kit/workflows/protect.py, spec-kit/workflows/protect.toml, spec-kit/
 Budget: 3h
 Agent: frontier
 - [ ] T006 id = "T006"
-    order = 12
+    order = 13
     prerequisites = ["T004", "T005"]
     requirements = ["FR-011", "SC-005"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}

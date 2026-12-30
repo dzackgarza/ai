@@ -153,7 +153,7 @@ test-native-unit-acceptance:
     fi
     if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
         case "$tasks" in
-            T008|T010|T003|T011|T012|T013|T014|T015|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
+            T008|T010|T003|T011|T012|T013|T014|T015|T016|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
             *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
         esac
         exit 0
@@ -221,7 +221,7 @@ _accept-050 task:
             bound invalid_prerequisite_stops_task_publication ;;
         T010)
             run_case debt-rows test "$(grep -c 'Contribution review 1 (run 5903f907)' specs/050-role-workspaces-and-budgets/debt.md)" = 3 ;;
-        T003) clock_cases ;;
+        T003|T016) clock_cases ;;
         T011) recovery_cases ;;
         T012)
             recovery_cases
