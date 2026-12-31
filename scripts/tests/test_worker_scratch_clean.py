@@ -1,6 +1,7 @@
 """The cleanup of worker checkouts keeps what no remote has."""
 
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -203,6 +204,51 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertFalse(old.exists())
         self.assertTrue((recent / ".git").is_dir())
         self.assertEqual(evidence.read_text(), "retained test output")
+
+    def test_a_checkout_that_git_cannot_read_goes_once_its_files_are_kept(self) -> None:
+        main = self.clones / "first"
+        (main / "tracked").write_text("published")
+        self.git(main, "add", "tracked")
+        self.commit(main, "Tracked file")
+        self.git(main, "push", "-q", "origin", "HEAD:main")
+        scratch = main / ".git/ai-review-ci"
+        copy, edited = scratch / "lost-copy", scratch / "lost-edited"
+        for tree in (copy, edited):
+            self.git(main, "worktree", "add", "-q", "--detach", str(tree))
+            registration_that_file_sync_leaves_behind = main / ".git/worktrees" / tree.name
+            shutil.rmtree(registration_that_file_sync_leaves_behind)
+        (edited / "tracked").write_text("edited where Git cannot read")
+        for tree in (copy, edited):
+            for path in (*tree.rglob("*"), tree):
+                os.utime(path, (time.time() - 4 * 86400, time.time() - 4 * 86400), follow_symlinks=False)
+        self.run_script()
+        self.assertFalse(copy.exists())
+        self.assertFalse(edited.exists())
+        self.assertEqual(self.show(main, self.saved(main, edited, "files") + ":tracked"), "edited where Git cannot read")
+        refs = subprocess.check_output(["git", "-C", main, "for-each-ref", "--format=%(refname)", "refs/rescue"], text=True)
+        self.assertNotIn("lost-copy", refs)
+
+    def test_a_repository_kept_only_in_dropbox_receives_its_abandoned_checkouts(self) -> None:
+        origin = self.home / "second.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", origin], check=True)
+        main = self.home / "Dropbox/repos/second"
+        subprocess.run(["git", "clone", "-q", origin, main], check=True, capture_output=True)
+        self.commit(main, "Initial")
+        self.git(main, "push", "-q", "origin", "HEAD:main")
+        ahead = self.clones / "hourly-second"
+        subprocess.run(["git", "clone", "-q", origin, ahead], check=True, capture_output=True)
+        (ahead / "work").write_text("committed and never pushed")
+        self.git(ahead, "add", "work")
+        self.git(ahead, "commit", "-qm", "Not pushed")
+        scratch = main / ".git/ai-review-ci/old-package"
+        subprocess.run(["git", "clone", "-q", origin, scratch], check=True, capture_output=True)
+        for tree in (ahead, scratch):
+            for path in (*tree.rglob("*"), tree):
+                os.utime(path, (time.time() - 4 * 86400, time.time() - 4 * 86400), follow_symlinks=False)
+        self.run_script()
+        self.assertFalse(ahead.exists())
+        self.assertFalse(scratch.exists())
+        self.assertEqual(self.show(main, self.saved(main, ahead, "head") + ":work"), "committed and never pushed")
 
 
 if __name__ == "__main__":
