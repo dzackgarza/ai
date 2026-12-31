@@ -14,7 +14,7 @@ Acceptance: just test-production-python
 Paths: production-python/members, production-python/pyproject.toml, production-python/uv.lock, scripts/production_python_definition.py, scripts/tests/test_production_python.py, justfile, specs/052-shared-python-environment/tasks.md
 Budget: 3h
 Agent: standard
-- [ ] T001 id = "T001"
+- [x] T001 id = "T001"
     order = 0
     prerequisites = []
     requirements = ["FR-001", "FR-002", "FR-003"]
@@ -27,7 +27,7 @@ Agent: standard
 Paths: production-python/uv-launcher, justfile, scripts/tests/test_production_python.py, .github/workflows/tests.yml, specs/052-shared-python-environment/tasks.md
 Budget: 4h
 Agent: standard
-- [ ] T002 id = "T002"
+- [x] T002 id = "T002"
     order = 1
     prerequisites = ["T001"]
     requirements = ["FR-007", "FR-008", "FR-009", "FR-010", "FR-011", "FR-012", "FR-027"]
@@ -40,7 +40,7 @@ Agent: standard
 Paths: scripts/production-python, home-justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
 Budget: 4h
 Agent: standard
-- [ ] T003 id = "T003"
+- [x] T003 id = "T003"
     order = 2
     prerequisites = ["T001"]
     requirements = ["FR-004", "FR-005"]
@@ -58,7 +58,7 @@ Acceptance: just test-production-python
 Paths: scripts/production-python-retire, home-justfile, scripts/tests/test_production_python.py, scripts/tests/test_production_python_service.py, justfile, specs/052-shared-python-environment/tasks.md
 Budget: 4h
 Agent: standard
-- [ ] T004 id = "T004"
+- [x] T004 id = "T004"
     order = 3
     prerequisites = ["T003"]
     requirements = ["FR-013", "FR-014"]
@@ -71,7 +71,7 @@ Agent: standard
 Paths: justfile, scripts/production-sync, scripts/tests/test_production_sync.py, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
 Budget: 3h
 Agent: standard
-- [ ] T005 id = "T005"
+- [x] T005 id = "T005"
     order = 4
     prerequisites = ["T003"]
     requirements = ["FR-015"]
@@ -84,7 +84,7 @@ Agent: standard
 Paths: justfile, FREE_VISION_MODELS.md, opencode/skills/code-patterns/python/references/python-patterns.md, docs/operating-constraints.md, specs/052-shared-python-environment/tasks.md
 Budget: 3h
 Agent: standard
-- [ ] T006 id = "T006"
+- [x] T006 id = "T006"
     order = 5
     prerequisites = []
     requirements = ["FR-016", "FR-022"]
@@ -102,7 +102,7 @@ Acceptance: just test-production-python
 Paths: scripts/production-python-lock, home-justfile, dotfiles/systemd/production-python-lock.service, dotfiles/systemd/production-python-lock.timer, scripts/production-sync, scripts/tests/test_production_sync.py, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
 Budget: 4h
 Agent: standard
-- [ ] T007 id = "T007"
+- [x] T007 id = "T007"
     order = 6
     prerequisites = ["T003", "T005"]
     requirements = ["FR-017", "FR-018"]
@@ -115,7 +115,7 @@ Agent: standard
 Paths: justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
 Budget: 2h
 Agent: standard
-- [ ] T008 id = "T008"
+- [x] T008 id = "T008"
     order = 7
     prerequisites = ["T007"]
     requirements = ["FR-006", "FR-007"]
@@ -133,7 +133,7 @@ Acceptance: just test-production-python
 Paths: scripts/pin_check.py, home-justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
 Budget: 3h
 Agent: standard
-- [ ] T009 id = "T009"
+- [x] T009 id = "T009"
     order = 8
     prerequisites = ["T001"]
     requirements = ["FR-020"]
@@ -146,7 +146,7 @@ Agent: standard
 Paths: scripts/pyproject.toml, scripts/uv.lock, spec-kit/extensions/mathematical-research/pyproject.toml, spec-kit/extensions/mathematical-research/uv.lock, .specify/extensions/mathematical-research/pyproject.toml, .specify/extensions/mathematical-research/uv.lock, spec-kit/workflows/pyproject.toml, spec-kit/workflows/uv.lock, justfile, specs/052-shared-python-environment/tasks.md
 Budget: 3h
 Agent: standard
-- [ ] T010 id = "T010"
+- [x] T010 id = "T010"
     order = 9
     prerequisites = ["T009"]
     requirements = ["FR-019"]
@@ -154,5 +154,31 @@ Agent: standard
     goals = []
     description = "For each pin that plan.md lists under \"Pins of this repository (FR-019), unit U10\" (`scripts/pyproject.toml` 15; `spec-kit/extensions/mathematical-research/pyproject.toml` 6 and its tracked copy under `.specify/extensions`; `spec-kit/workflows/pyproject.toml` 8 and 9; `graphql-core==3.2.6` in `justfile` 950, 952, 965, 973, 1001, 1125 and 1136): read the commit that introduced it, run the tests of the project that holds it without the pin, then remove the pin where they pass, or write at the pin the comment of contracts/pin-comment.md with the reason that the run showed and, where the contract requires one, the condition that removes it. A removed pin changes the project's own lock file with `uv lock`. Name each pin, the command that was run without it and its result in the commit message."
     acceptance = "```console\n$ python3 scripts/pin_check.py .\n$ just test-production-python TestPinCheck\n```"
+
+## Milestone v1.5: The lock job publishes under the Git guard of this repository
+Deliverable: In a clone of this repository with its hooks, just -g production-python-lock ends with its line "production-python-lock: published COMMIT" or "production-python-lock: no change".
+Inspect: On rack after the push and after just install there: just -g production-python-lock, then git log -1 on the main branch and systemctl --user list-timers production-python-lock.timer.
+Acceptance: just test-production-python
+
+### Unit U11: T011, T012
+Paths: scripts/production-python-lock, scripts/tests/test_production_python.py, specs/052-shared-python-environment/data-model.md
+Budget: 2h
+Agent: standard
+- [ ] T011 id = "T011"
+    order = 10
+    prerequisites = ["T007"]
+    requirements = ["FR-017", "FR-018"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Correct the lock job of T007 (research.md R20; convergence finding: the Git guard of this repository refuses the job's commit): `scripts/production-python-lock` makes its commit and its push with `SPECKIT_TRIVIAL=1`, the flag that `docs/operating-constraints.md` (Git delivery) names for a direct commit and push outside a workflow step. First give the class `TestLockJob` a hooks directory in the temporary home (`core.hooksPath`) whose `pre-commit` and `pre-push` end with status 1 unless `SPECKIT_TRIVIAL` is `1`, and see the case of a published lock fail; then correct the script. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`."
+    acceptance = "```console\n$ just test-production-python TestLockJob\n```"
+- [ ] T012 id = "T012"
+    order = 11
+    prerequisites = ["T001", "T009"]
+    requirements = ["FR-001", "FR-020"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "In `specs/052-shared-python-environment/data-model.md`, the row Definition names the table `[tool.production-python]` with the keys `generated-by` and `generated-from`, which the generator writes in place of a comment (research.md R19) and by which the pin check knows the generated file (convergence finding: the row does not name it)."
+    acceptance = "```console\n$ grep -c -F 'generated-by' specs/052-shared-python-environment/data-model.md\n<n>\n```"
 
 <!-- itree-task-document:v1:end -->
