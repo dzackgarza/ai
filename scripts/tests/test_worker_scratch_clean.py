@@ -274,7 +274,6 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.git(main, "add", "tracked")
         self.commit(main, "Tracked file")
         self.git(main, "push", "-q", "origin", "HEAD:main")
-        self.git(main, "remote", "set-head", "origin", "main")
         landed = self.clone("hourly-landed")
         (landed / "tracked").write_text("landed later")
         self.git(landed, "commit", "-qam", "Not pushed")

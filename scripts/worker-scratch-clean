@@ -193,6 +193,25 @@ def keep_files(path, repository):
     git("update-ref", f"{prefix}/files", commit, env=os.environ)
 
 
+def drop_landed(repository):
+    """Delete saved work that the repository's main branch already contains: a ref whose merge into that branch
+    changes nothing. The files of an unregistered worktree have no history to merge and stay."""
+    refs = [ref for ref in subprocess.check_output(["git", "-C", repository, "for-each-ref", "--format=%(refname)",
+                                                    "refs/rescue"], text=True).split() if not ref.endswith("/files")]
+    if not refs:
+        return
+    main = "refs/remotes/origin/HEAD"
+    if subprocess.run(["git", "-C", repository, "symbolic-ref", "-q", main], capture_output=True).returncode:
+        subprocess.run(["git", "-C", repository, "remote", "set-head", "origin", "--auto"], check=True, capture_output=True)
+    tree = subprocess.check_output(["git", "-C", repository, "rev-parse", main + "^{tree}"], text=True).strip()
+    for ref in refs:
+        merged = subprocess.run(["git", "-C", repository, "merge-tree", "--write-tree", main, ref], capture_output=True, text=True)
+        if merged.returncode not in (0, 1):
+            raise OSError(f"Cannot compare {ref} with the main branch of {repository}: {merged.stderr}")
+        if merged.returncode == 0 and merged.stdout.strip() == tree:
+            subprocess.run(["git", "-C", repository, "update-ref", "-d", ref], check=True)
+
+
 def clean(path, linked_only):
     marker = path / ".git"
     if linked_only and not marker.is_file():
@@ -286,15 +305,24 @@ for root, patterns in scopes.items():
     except OSError as error:
         print(f"{root}: {error}", file=sys.stderr)
         failed = True
-# Agents clone into <repository>/.git/ai-review-ci beside the retained test output, which is not a checkout and stays.
-for repository in repositories():
-    for marker in sorted((repository / ".git/ai-review-ci").glob("*/.git")):
+# Agents name their checkouts freely inside these places. Each is found by its Git metadata, so the other files
+# there, such as retained test output and the coordinator's records, are not checkouts and stay.
+places = [(repository / ".git/ai-review-ci", "*") for repository in repositories()]
+places += [(state / "coordinator", "*"), (state / "coordinator", "*/*"), (state / "cas-dsl", "review-*/*")]
+for place, pattern in places:
+    for marker in sorted(place.glob(pattern + "/.git")):
         path = marker.parent
         try:
             count += abandoned(path) and clean(path, False)
         except (OSError, subprocess.CalledProcessError) as error:
             print(f"{path}: {error}", file=sys.stderr)
             failed = True
+for repository in repositories():
+    try:
+        drop_landed(repository)
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"{repository}: {error}", file=sys.stderr)
+        failed = True
 if subprocess.run(["trash-empty", "--trash-dir", trash, "-f"]).returncode:
     failed = True
 print(f"Removed {count} expired worker directories.")
