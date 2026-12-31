@@ -593,7 +593,8 @@ existing GitHub authorization there; the project-home hosts file of
 For a repository-wide software assignment, run `speckit-flow assign OWNER/REPO`
 in the checkout. It reads live itree order, committed prerequisites and native
 runs. The order in the repository issue tree, its feature inventory and the
-committed task list determines a single first unfinished unit. Dependency
+committed task list determines a single first unfinished unit. An issue may
+close before an earlier one; a closed issue is passed over. Dependency
 edges must agree with that order. A block, pending review, unresolved
 delivery or absent holder stays attached to that unit. A later issue,
 feature, task, artifact or checkout cannot replace it. Use `--busy` to

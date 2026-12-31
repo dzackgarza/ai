@@ -569,8 +569,10 @@ partial def preorder (repository : String) (closed : Option String) (issue : Jso
     throw s!"Work unit {url} contains child issues"
   return [(url, !live)]
 
+/-- The first unfinished unit. An issue may close at any time (declined, absorbed, already done),
+so a closed unit after an open one is no defect of the tree, unlike a checked task in a task list. -/
 def issueHead (repository : String) (tree : Json) : Except String Json := do
-  match ← Ordered.orderedHead (← preorder repository none tree) with
+  match ← Ordered.orderedHead ((← preorder repository none tree).filter fun unit => !unit.2) with
   | some url => return Json.str url
   | none => return Json.null
 
