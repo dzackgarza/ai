@@ -497,5 +497,79 @@ class TestProvisioning(Provisioned):
         self.assertFalse((self.bin / "alpha-tool").exists())
 
 
+class TestRetirement(Provisioned):
+    def setUp(self):
+        super().setUp()
+        self.tools = self.home / ".local/share/uv/tools"
+        for checkout in (self.alpha, self.beta):
+            self.passed(self.run_in(self.home, UV, "tool", "install", "--editable", checkout))
+        self.tool_from_an_index("bare")
+        for checkout in (self.alpha, self.bare, self.beta):
+            self.passed(self.run_in(checkout, UV, "venv"))
+        self.passed(self.provision())
+
+    def tool_from_an_index(self, name):
+        """A tool that has the name of a member and came from an index: its receipt names no directory."""
+        (self.tools / name).mkdir()
+        (self.tools / name / "uv-receipt.toml").write_text(
+            f'[tool]\nrequirements = [{{ name = "{name}" }}]\nentrypoints = []\n')
+
+    def retire(self):
+        return self.run_in(self.home, SCRIPTS / "production-python-retire", "--definition", self.definition)
+
+    def trashed(self):
+        return sorted(path.name for path in (self.home / ".local/share/Trash/files").iterdir())
+
+    def test_the_tools_and_environments_of_selected_members_go_to_the_trash(self):
+        result = self.retire()
+        self.assertEqual(self.passed(result).splitlines(),
+                         [f"retired: {self.tools / 'alpha'}", f"retired: {self.alpha / '.venv'}",
+                          f"retired: {self.bare / '.venv'}"])
+        self.assertEqual(self.trashed(), [".venv", ".venv_1", "alpha"])
+        self.assertEqual(sorted(path.name for path in self.tools.iterdir() if path.is_dir()), ["bare", "beta"])
+        self.assertTrue((self.beta / ".venv").is_dir())
+        listed = self.passed(self.run_in(self.home, UV, "tool", "list"))
+        self.assertNotIn("alpha", listed)
+        self.assertIn("beta", listed)
+        self.assertEqual(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip(),
+                         str(self.alpha / "src/alpha/__init__.py"))
+        again = self.retire()
+        self.assertEqual((again.returncode, again.stdout, again.stderr), (0, "", ""))
+
+    def test_without_a_record_of_the_present_state_nothing_moves(self):
+        with (self.beta / "pyproject.toml").open("a") as file:
+            file.write("# a change after the validation\n")
+        result = self.retire()
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("Run production-python first", result.stderr)
+        (self.state / "validated").unlink()
+        self.assertEqual(self.retire().returncode, 1)
+        self.assertFalse((self.home / ".local/share/Trash").exists())
+        self.assertTrue((self.alpha / ".venv").is_dir())
+
+    def test_an_environment_that_a_process_uses_stays_and_the_others_go(self):
+        user = subprocess.Popen([self.alpha / ".venv/bin/python", "-c", "import time; time.sleep(60)"])
+        self.addCleanup(user.wait)
+        self.addCleanup(user.kill)
+        result = self.retire()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [f"retired: {self.tools / 'alpha'}", f"in use, retry later: {self.alpha / '.venv'} ({user.pid})",
+                          f"retired: {self.bare / '.venv'}"])
+        self.assertTrue((self.alpha / ".venv").is_dir())
+        user.kill()
+        user.wait()
+        self.assertEqual(self.passed(self.retire()), f"retired: {self.alpha / '.venv'}\n")
+
+    def test_a_command_of_the_tool_that_was_not_linked_anew_is_removed(self):
+        (self.bin / "alpha-old").symlink_to(self.tools / "alpha/bin/alpha-tool")
+        receipt = self.tools / "alpha/uv-receipt.toml"
+        receipt.write_text(receipt.read_text().replace(
+            "entrypoints = [", f'entrypoints = [\n    {{ name = "alpha-old", install-path = "{self.bin}/alpha-old", from = "alpha" }},'))
+        self.passed(self.retire())
+        self.assertFalse((self.bin / "alpha-old").is_symlink())
+        self.assertTrue((self.bin / "alpha-tool").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

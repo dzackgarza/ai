@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+usage: production-python-retire [--definition DIR]
+
+Moves to the trash the environments that the shared environment of the host
+projects replaces: the uv tool installation of each selected member's project
+and the .venv of each selected member's checkout. It acts only when the last
+provisioning passed for the present lock and members.
+
+A systemd user service that runs from such an environment is stopped for the
+move and started again. An environment that another process uses stays, with
+the line "in use, retry later: PATH (PID)" and a non-zero status at the end.
+EOF
+    exit 2
+}
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+state="$HOME/.local/share/production-python"
+definition="$repo/production-python"
+case ${1:-} in
+    "") ;;
+    --definition) definition=$(cd "$2" && pwd) ;;
+    *) usage ;;
+esac
+
+if [[ ! -r $state/validated || $(<"$state/validated") != "$("$repo/scripts/production-python" --definition "$definition" --hash)" ]]; then
+    echo "production-python-retire: the last provisioning did not pass for the present lock and members. Run production-python first." >&2
+    exit 1
+fi
+
+user_service_of() {
+    sed -n 's|.*/user@[0-9]*\.service/||p' "/proc/$1/cgroup" 2>/dev/null | command tr '/' '\n' | grep '\.service$' | tail -n 1 || true
+}
+
+processes_that_name_a_path_inside() {
+    local pid
+    { grep -lsF -- "$1/" /proc/[0-9]*/cmdline /proc/[0-9]*/maps || true; } | cut -d/ -f3 | sort -un |
+        while read -r pid; do echo "$pid $(user_service_of "$pid")"; done
+}
+
+service_of_this_script=$(user_service_of $$)
+in_use=0
+retire() {
+    local path=$1 pid service outside_a_service="" services=()
+    [[ -e $path ]] || return 0
+    while read -r pid service; do
+        if [[ -z $service || $service == "$service_of_this_script" ]]; then
+            outside_a_service=${outside_a_service:-$pid}
+        else
+            services+=("$service")
+        fi
+    done < <(processes_that_name_a_path_inside "$path")
+    if [[ -n $outside_a_service ]]; then
+        echo "in use, retry later: $path ($outside_a_service)"
+        in_use=1
+        return 0
+    fi
+    if ((${#services[@]})); then systemctl --user stop "${services[@]}"; fi
+    trash "$path"
+    echo "retired: $path"
+    if ((${#services[@]})); then systemctl --user start "${services[@]}"; fi
+}
+
+members=$(python3 "$repo/scripts/production_python_definition.py" --list "$definition/members")
+tools=$(uv tool dir)
+while read -r name; do
+    receipt="$tools/$name/uv-receipt.toml"
+    [[ -r $receipt ]] || continue
+    links=$(python3 - "$receipt" "$name" <<'PY'
+import sys
+import tomllib
+
+tool = tomllib.load(open(sys.argv[1], "rb"))["tool"]
+from_this_account = any(
+    requirement["name"] == sys.argv[2]
+    and ("directory" in requirement or "editable" in requirement or "github.com/dzackgarza/" in requirement.get("git", ""))
+    for requirement in tool["requirements"]
+)
+if not from_this_account:
+    sys.exit(1)
+print("\n".join(entry["install-path"] for entry in tool.get("entrypoints", [])))
+PY
+    ) || continue
+    retire "$tools/$name"
+    while read -r link; do
+        if [[ -n $link && -L $link && ! -e $link ]]; then trash "$link"; fi
+    done <<<"$links"
+done < <(jq -r '.[] | select(.selected) | .name' <<<"$members")
+while read -r checkout; do
+    retire "$checkout/.venv"
+done < "$state/members"
+exit "$in_use"

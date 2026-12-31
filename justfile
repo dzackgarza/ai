@@ -1170,7 +1170,7 @@ test-production-python case="":
 test-file file case="":
     @PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/tests:$PWD/spec-kit/structured/src" ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}} --timeout "${AI_REVIEW_CI_LOCAL_BUDGET:-60}"
 
-rack_test_modules := "rack_home_clean test_orchestrator_permissions test_searxng_measure test_systemic_operational"
+rack_test_modules := "rack_home_clean test_orchestrator_permissions test_production_python_service test_searxng_measure test_systemic_operational"
 
 [doc("Run on rack the tests that need its rootless Docker service, its OpenCode or its SearXNG settings, which the hosted runner lacks.")]
 test-rack:

@@ -24,6 +24,10 @@ clean-agent-temps mode="preview":
 production-python:
     @"{{ repo }}/scripts/production-python"
 
+[doc("Move to the trash the uv tools and .venv directories that the shared Python environment replaces. Run production-python first.")]
+production-python-retire:
+    @"{{ repo }}/scripts/production-python-retire"
+
 [private]
 usage-limits *ARGS="":
     @uvx --from git+https://github.com/dzackgarza/usage-limits.git usage-limits --notify --anchor {{ ARGS }}
