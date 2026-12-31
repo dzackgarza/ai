@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+usage: production-python-lock
+
+The lock job of the shared environment of the host projects, and the only
+writer of its lock. In its own clone of this repository at origin/main it
+regenerates the definition, locks at the newest versions, builds and validates a
+candidate environment, and commits and pushes production-python/pyproject.toml
+and production-python/uv.lock. Its last line is
+"production-python-lock: published COMMIT" or "production-python-lock: no change".
+On a failure the clone is at origin/main again and the status is not zero.
+EOF
+    exit 2
+}
+(($# == 0)) || usage
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+state="$HOME/.local/share/production-python"
+clone="$state/lock-clone"
+candidate="$state/venv.next"
+published=(production-python/pyproject.toml production-python/uv.lock)
+
+if [[ ! -d $clone/.git ]]; then
+    mkdir -p "$state"
+    git clone --quiet "$(git -C "$repo" remote get-url origin)" "$clone"
+fi
+cd "$clone"
+if [[ -n $(git status --porcelain) ]]; then
+    echo "production-python-lock: $clone has local changes. The job changes nothing there." >&2
+    exit 1
+fi
+git fetch --quiet origin main
+git checkout --quiet --detach origin/main
+
+leave_the_clone_at_the_published_commit() {
+    git checkout --quiet --detach origin/main
+    git checkout --quiet origin/main -- "${published[@]}"
+    if [[ -e $candidate ]]; then trash "$candidate"; fi
+}
+trap leave_the_clone_at_the_published_commit EXIT
+
+python3 scripts/production_python_definition.py > production-python/pyproject.toml
+(cd production-python && uv lock --upgrade)
+if git diff --quiet -- "${published[@]}"; then
+    echo "production-python-lock: no change"
+    exit 0
+fi
+scripts/production-python --environment "$candidate" --validate-only
+git add -- "${published[@]}"
+git commit --quiet --message "chore: Publish the lock of the shared Python environment"
+git push --quiet origin HEAD:main
+echo "production-python-lock: published $(git rev-parse --short HEAD)"

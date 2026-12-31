@@ -571,12 +571,70 @@ class TestRetirement(Provisioned):
         self.assertTrue((self.bin / "alpha-tool").exists())
 
 
+class Published(Provisioned):
+    """A machine whose production checkout of this repository is a clone that production-sync keeps."""
+
+    def published_checkout(self):
+        """A clone of a repository that holds the scripts, the definition and a structured CLI, as production-sync keeps it."""
+        (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
+        (self.home / "stubs").mkdir(exist_ok=True)
+        (self.home / "stubs/lake").write_text("#!/bin/sh\nmkdir -p .lake/build/bin\nfor name in flow flow-fixture; do "
+                                              "cp source.lean .lake/build/bin/$name; chmod +x .lake/build/bin/$name; done\n")
+        (self.home / "stubs/lake").chmod(0o755)
+        for name in ("ai", "openmath-status"):
+            origin = self.home / "origin" / name
+            origin.mkdir(parents=True)
+            (origin / ".gitignore").write_text(".lake/\n")
+            if name == "ai":
+                (origin / "scripts").mkdir()
+                for script in ("production_python_definition.py", "production-python", "production-python-lock"):
+                    shutil.copy(SCRIPTS / script, origin / "scripts" / script)
+                shutil.copytree(self.definition, origin / "production-python")
+                formal = origin / "spec-kit/workflows/formal"
+                formal.mkdir(parents=True)
+                (formal / "lakefile.toml").write_text("")
+                (formal / "source.lean").write_text("#!/bin/sh\n")
+                structured = origin / "spec-kit/structured"
+                (structured / "src/speckit_structured").mkdir(parents=True)
+                (structured / "src/speckit_structured/__init__.py").write_text(PROGRAM)
+                (structured / "pyproject.toml").write_text(
+                    '[project]\nname = "speckit-structured"\nversion = "0"\nrequires-python = ">=3.14"\n'
+                    '\n[project.scripts]\nspeckit = "speckit_structured:main"\n'
+                    '\n[build-system]\nrequires = ["uv_build"]\nbuild-backend = "uv_build"\n')
+            for arguments in (["init", "--quiet"], ["add", "--all"], ["commit", "--quiet", "--message", "first"]):
+                self.passed(self.run_in(origin, "git", *arguments))
+            self.passed(self.run_in(self.home, "git", "clone", "--quiet", origin, self.repos / name))
+        return self.repos / "ai"
+
+    def run_sync(self):
+        return self.run_in(self.home, SCRIPTS / "production-sync", PATH=f"{self.home}/stubs:{self.env['PATH']}")
+
+    def sync(self):
+        result = self.run_sync()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def stub(self, name, body):
+        """A program on PATH that a case must not really run. It records its arguments."""
+        (self.home / "stubs").mkdir(exist_ok=True)
+        (self.home / "stubs" / name).write_text(f'#!/bin/sh\necho "$*" >> "$HOME/{name}-calls"\n{body}\n')
+        (self.home / "stubs" / name).chmod(0o755)
+
+    def calls(self, name):
+        record = self.home / f"{name}-calls"
+        return record.read_text().splitlines() if record.exists() else []
+
+    def tools(self):
+        directory = self.home / ".local/share/uv/tools"
+        return sorted(path.name for path in directory.iterdir() if path.is_dir()) if directory.exists() else []
+
+
 RECORDING_UV = """#!/bin/sh
 echo "$*" >> "$HOME/uv-calls"
 """
 
 
-class TestInstallAndSync(Provisioned):
+class TestInstallAndSync(Published):
     """On a provisioned machine nothing installs the tools of selected members, and the sync provisions."""
 
     def recipe(self, name):
@@ -599,47 +657,6 @@ class TestInstallAndSync(Provisioned):
         self.assertEqual(self.recipe("_install-skill-cli"), [])
         self.assertEqual(self.recipe("_install-speckit-structured"), [])
         self.assertTrue((self.home / ".config/skill/config.toml").is_file())
-
-    def published_checkout(self):
-        """A clone of a repository that holds the scripts, the definition and a structured CLI, as production-sync keeps it."""
-        (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
-        (self.home / "stubs").mkdir(exist_ok=True)
-        (self.home / "stubs/lake").write_text("#!/bin/sh\nmkdir -p .lake/build/bin\nfor name in flow flow-fixture; do "
-                                              "cp source.lean .lake/build/bin/$name; chmod +x .lake/build/bin/$name; done\n")
-        (self.home / "stubs/lake").chmod(0o755)
-        for name in ("ai", "openmath-status"):
-            origin = self.home / "origin" / name
-            origin.mkdir(parents=True)
-            (origin / ".gitignore").write_text(".lake/\n")
-            if name == "ai":
-                (origin / "scripts").mkdir()
-                for script in ("production_python_definition.py", "production-python"):
-                    shutil.copy(SCRIPTS / script, origin / "scripts" / script)
-                shutil.copytree(self.definition, origin / "production-python")
-                formal = origin / "spec-kit/workflows/formal"
-                formal.mkdir(parents=True)
-                (formal / "lakefile.toml").write_text("")
-                (formal / "source.lean").write_text("#!/bin/sh\n")
-                structured = origin / "spec-kit/structured"
-                (structured / "src/speckit_structured").mkdir(parents=True)
-                (structured / "src/speckit_structured/__init__.py").write_text(PROGRAM)
-                (structured / "pyproject.toml").write_text(
-                    '[project]\nname = "speckit-structured"\nversion = "0"\nrequires-python = ">=3.14"\n'
-                    '\n[project.scripts]\nspeckit = "speckit_structured:main"\n'
-                    '\n[build-system]\nrequires = ["uv_build"]\nbuild-backend = "uv_build"\n')
-            for arguments in (["init", "--quiet"], ["add", "--all"], ["commit", "--quiet", "--message", "first"]):
-                self.passed(self.run_in(origin, "git", *arguments))
-            self.passed(self.run_in(self.home, "git", "clone", "--quiet", origin, self.repos / name))
-        return self.repos / "ai"
-
-    def sync(self):
-        result = self.run_in(self.home, SCRIPTS / "production-sync", PATH=f"{self.home}/stubs:{self.env['PATH']}")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return result.stdout
-
-    def tools(self):
-        directory = self.home / ".local/share/uv/tools"
-        return sorted(path.name for path in directory.iterdir() if path.is_dir()) if directory.exists() else []
 
     def test_the_sync_installs_the_structured_cli_and_provisions_nothing_without_a_member_list(self):
         checkout = self.published_checkout()
@@ -671,10 +688,154 @@ class TestInstallAndSync(Provisioned):
         (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
         with (self.beta / "pyproject.toml").open("a") as file:
             file.write("\n[tool.other]\nkey = 1\n")
-        result = self.run_in(self.home, SCRIPTS / "production-sync", PATH=f"{self.home}/stubs:{self.env['PATH']}")
+        result = self.run_sync()
         self.assertEqual(result.returncode, 1)
         self.assertIn("failed: alpha-tool --help", result.stdout)
         self.assertEqual((self.state / "validated").read_text(), record)
+
+
+class TestLockJob(Published):
+    """The job runs from a checkout of a repository that holds the scripts and the definition."""
+
+    def setUp(self):
+        super().setUp()
+        (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
+        self.work = self.home / "work"
+        self.origin = self.home / "origin.git"
+        (self.work / "scripts").mkdir(parents=True)
+        for name in ("production_python_definition.py", "production-python", "production-python-lock"):
+            shutil.copy(SCRIPTS / name, self.work / "scripts" / name)
+        shutil.copytree(self.definition, self.work / "production-python")
+        self.git(self.home, "init", "--quiet", "--bare", self.origin)
+        for arguments in (["init", "--quiet"], ["add", "."], ["commit", "--quiet", "--message", "first"],
+                          ["remote", "add", "origin", self.origin], ["push", "--quiet", "origin", "main"]):
+            self.git(self.work, *arguments)
+        self.clone = self.state / "lock-clone"
+        self.published = self.git(self.origin, "rev-parse", "main")
+
+    def git(self, where, *arguments):
+        return self.passed(self.run_in(where, "git", *arguments)).strip()
+
+    def job(self):
+        return self.run_in(self.home, self.work / "scripts/production-python-lock")
+
+    def require(self, checkout, *requirements, sources=None):
+        text = (checkout / "pyproject.toml").read_text().replace("dependencies = []", f"dependencies = {toml(list(requirements))}")
+        if sources:
+            text += "\n[tool.uv.sources]\n" + "".join(f"{key} = {toml(value)}\n" for key, value in sources.items())
+        (checkout / "pyproject.toml").write_text(text)
+
+    def assert_nothing_published(self):
+        self.assertEqual(self.git(self.origin, "rev-parse", "main"), self.published)
+        self.assertEqual(self.git(self.clone, "status", "--porcelain"), "")
+        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), self.published)
+        self.assertFalse((self.state / "venv.next").exists())
+
+    def test_no_change_publishes_nothing(self):
+        result = self.job()
+        self.assertEqual(self.passed(result).splitlines()[-1], "production-python-lock: no change")
+        self.assert_nothing_published()
+
+    def test_a_changed_requirement_of_a_member_is_published(self):
+        self.require(self.alpha, "beta")
+        result = self.job()
+        commit = self.git(self.origin, "rev-parse", "--short", "main")
+        self.assertEqual(self.passed(result).splitlines()[-1], f"production-python-lock: published {commit}")
+        self.assertNotEqual(self.git(self.origin, "rev-parse", "main"), self.published)
+        self.assertEqual(self.git(self.origin, "show", "--format=", "--name-only", "main"), "production-python/uv.lock")
+        lock = self.git(self.origin, "show", "main:production-python/uv.lock")
+        self.assertIn('name = "alpha"\nversion = "0"\nsource = { editable = "' + str(self.alpha) + '" }\ndependencies = [\n    { name = "beta" },', lock)
+        self.assertFalse((self.state / "venv.next").exists())
+        self.assertFalse(self.host.exists())
+        self.assertEqual(self.passed(self.job()).splitlines()[-1], "production-python-lock: no change")
+
+    def test_a_new_member_is_published_with_the_definition(self):
+        self.member("gamma")
+        with (self.work / "production-python/members").open("a") as file:
+            file.write("gamma\n")
+        self.git(self.work, "commit", "--quiet", "--all", "--message", "a member")
+        self.git(self.work, "push", "--quiet", "origin", "main")
+        self.passed(self.job())
+        self.assertEqual(self.git(self.origin, "show", "--format=", "--name-only", "main").split(),
+                         ["production-python/pyproject.toml", "production-python/uv.lock"])
+        self.assertIn(f'gamma = {{ path = "{self.repos}/gamma", editable = true }}',
+                      self.git(self.origin, "show", "main:production-python/pyproject.toml"))
+
+    def test_a_conflict_between_two_members_leaves_the_published_lock(self):
+        self.member("other")
+        shutil.copytree(self.repos / "other", self.repos / "other-fork")
+        self.require(self.alpha, "other", sources={"other": {"path": "../other"}})
+        self.require(self.beta, "other", sources={"other": {"path": "../other-fork"}})
+        result = self.job()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("other", result.stderr)
+        self.assertNotIn("production-python-lock: ", result.stdout)
+        self.assert_nothing_published()
+
+    def test_a_failed_validation_leaves_the_published_lock(self):
+        self.require(self.alpha, "beta")
+        (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
+        result = self.job()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[-1], "failed: alpha-tool --help")
+        self.assert_nothing_published()
+
+    def test_a_refused_push_leaves_the_clone_at_the_published_commit(self):
+        self.require(self.alpha, "beta")
+        hook = self.origin / "hooks/pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        result = self.job()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("published", result.stdout)
+        self.assert_nothing_published()
+
+    def test_a_clone_with_a_local_change_is_not_used(self):
+        self.passed(self.job())
+        (self.clone / "note").write_text("left by a person\n")
+        result = self.job()
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("has local changes", result.stderr)
+        self.assertEqual((self.clone / "note").read_text(), "left by a person\n")
+
+    START = "--user start --no-block production-python-lock.service"
+
+    def on_host(self, name):
+        self.published_checkout()
+        self.stub("hostname", f"echo {name}")
+        self.stub("systemctl", "")
+
+    def test_the_sync_on_rack_starts_no_job_while_the_lock_fits_the_members(self):
+        self.on_host("racknerd-dd7c4e1")
+        self.sync()
+        self.assertNotIn(self.START, self.calls("systemctl"))
+
+    def test_the_sync_on_rack_starts_the_job_when_a_member_has_a_new_requirement(self):
+        self.on_host("racknerd-dd7c4e1")
+        self.require(self.alpha, "beta")
+        self.sync()
+        self.assertIn(self.START, self.calls("systemctl"))
+
+    def test_the_sync_on_rack_starts_the_job_when_the_definition_is_behind_the_members(self):
+        self.on_host("racknerd-dd7c4e1")
+        text = (self.beta / "pyproject.toml").read_text()
+        (self.beta / "pyproject.toml").write_text(text + "\n[tool.uv]\npackage = false\n")
+        self.sync()
+        self.assertIn(self.START, self.calls("systemctl"))
+
+    def test_the_sync_on_rack_names_an_absent_checkout_and_starts_nothing(self):
+        self.on_host("racknerd-dd7c4e1")
+        shutil.rmtree(self.bare)
+        result = self.run_sync()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("bare: no pyproject.toml", result.stderr)
+        self.assertNotIn(self.START, self.calls("systemctl"))
+
+    def test_the_sync_on_another_host_starts_no_job(self):
+        self.on_host("bahamut")
+        self.require(self.alpha, "beta")
+        self.sync()
+        self.assertNotIn(self.START, self.calls("systemctl"))
 
 
 if __name__ == "__main__":

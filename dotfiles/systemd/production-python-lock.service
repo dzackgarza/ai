@@ -1,0 +1,7 @@
+[Unit]
+Description=Upgrade, validate and publish the lock of the shared Python environment
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/dzack/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/dzack/ai/scripts/production-python-lock

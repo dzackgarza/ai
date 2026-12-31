@@ -28,6 +28,10 @@ production-python:
 production-python-retire:
     @"{{ repo }}/scripts/production-python-retire"
 
+[doc("On rack: upgrade the lock of the shared Python environment, validate it and publish it. The timer production-python-lock runs it once a day.")]
+production-python-lock:
+    @"{{ repo }}/scripts/production-python-lock"
+
 [private]
 usage-limits *ARGS="":
     @uvx --from git+https://github.com/dzackgarza/usage-limits.git usage-limits --notify --anchor {{ ARGS }}

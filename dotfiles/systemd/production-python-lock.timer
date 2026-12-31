@@ -1,0 +1,9 @@
+[Unit]
+Description=Upgrade the lock of the shared Python environment once a day (a default: no interval was asked for)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
