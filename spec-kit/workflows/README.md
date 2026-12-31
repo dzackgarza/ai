@@ -447,14 +447,16 @@ binds `git -C` to a child of its `TemporaryDirectory`. An ambiguous checkout
 or a second read of `HEAD` in that command still stops planning.
 
 The commit holds
-the listed files and `tasks.md`, taken from the index, and the timing records
-that the checkpoint publishes; every other staged entry stays staged. Every
+the listed files and `tasks.md`, taken from the index; every other staged entry
+stays staged, and no timing record enters a commit. Every
 native commit step that makes a commit first runs the installed
 `ai-review-ci timing-publish`, which moves the finalized pending timing runs of
-the clone at that evidence cut into `records/timing/`, and then stages each
-record file under `records/timing/` that `HEAD` does not track with
-`git add -f`, whether or not ignore rules match it. It never stages a deletion
-or an edit of a published record. A step that makes no commit of its own, a
+the clone at that evidence cut into the archive on the Dropbox remote
+(`Cloud Archive/timing/OWNER/REPOSITORY`), off the disks of the host. An archive
+that is not reached does not fail the step: the runs stay pending for the next
+checkpoint. The step still stages a record file that appears under
+`records/timing/`, the location used until 31 December 2026, so that an
+`ai-review-ci` older than the archive keeps its records. A step that makes no commit of its own, a
 trivial commit and a push publish nothing. Records that the checkpoint's own
 hooks write open after the cut, stay pending and enter the next checkpoint. A
 missing `ai-review-ci` or a failed publication fails the step before it stages
@@ -3031,9 +3033,10 @@ A Spec Kit constitution should normally include:
   only after it has wasted the time that they exist to save. The shared contract, in full in
   [ai feature000](../../specs/000-feedback-loop/spec.md) (FR-005 to FR-010 and *Storage,
   retention, coverage and owners*):
-  - *Storage and retention.* Finalized records are tracked JSONL files under
-    `records/timing/` of the repository whose work they measure, kept as ordinary
-    repository history with no expiry or pruning. Until the next authorized workflow
+  - *Storage and retention.* Finalized records are JSONL files in the archive on the
+    Dropbox remote, under `Cloud Archive/timing/OWNER/REPOSITORY`, off the disks of the
+    hosts and out of Git, with no expiry or pruning (requirement of 31 December 2026;
+    records published before it stay tracked under `records/timing/`). Until the next authorized workflow
     publication they wait in the existing pending stores (the Git common directory,
     including the `ai-test-focus` logs and hook `hooks.jsonl`, or the run workspace: ignored
     worktree stores such as `.ai-review-ci/python/pytest-history/`, or a CI job's workspace); the
@@ -3059,8 +3062,9 @@ A Spec Kit constitution should normally include:
     threshold, and keeps capture of descendants that outlive the caller pending until
     their real terminals.
   - *Reader.* The existing positional reader, ai-review-ci
-    `tool-artifacts/scripts/pytest_history.py records/timing/ [SUBSTRING ...]`, must show
-    local pending runs together with published history, without a rerun, manual archive or
+    `tool-artifacts/scripts/pytest_history.py HISTORY_DIR [SUBSTRING ...]`, must show
+    local pending runs together with the history in `HISTORY_DIR` (a copy of the archive
+    made with `rclone copy`), without a rerun, manual archive or
     forced publication.
   - *Owners.* ai feature000 names the implementers of the shared recorder, reader and
     publication, the owner of each profile's recorder and the owner of the restricted

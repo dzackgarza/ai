@@ -20,6 +20,8 @@ def recorder_python() -> str:
     command = shutil.which("ai-review-ci")
     if command is None:
         raise RuntimeError("Install the released ai-review-ci; every native commit runs ai-review-ci timing-publish.")
+    if shutil.which("rclone") is None:
+        raise RuntimeError("Install rclone; ai-review-ci timing-publish sends the runs of a cut to the archive with it.")
     return Path(command).read_text().splitlines()[0].removeprefix("#!").strip()
 
 
@@ -51,6 +53,7 @@ class NativeTimingPublicationTest(unittest.TestCase):
                 "GIT_COMMITTER_NAME": "fixture",
                 "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
                 "GIT_CONFIG_COUNT": "0",
+                "AI_REVIEW_CI_TIMING_ARCHIVE": str(self.root / "archive"),
             }
         )
         self.git("config", "core.hooksPath", ".git/hooks")
@@ -80,9 +83,14 @@ class NativeTimingPublicationTest(unittest.TestCase):
         store = Path(self.git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "ai-review-ci/timing/pending"
         return {path.name.removesuffix(".jsonl") for path in store.glob("*.jsonl")}
 
-    def published(self, revision="HEAD"):
-        listed = self.git("ls-tree", "-r", "--name-only", revision, "--", "records/timing")
-        return [Path(path).name.removesuffix(".jsonl") for path in listed.splitlines()]
+    def archive(self):
+        return self.root / "archive/dzackgarza/fixture"
+
+    def published(self):
+        return sorted(path.name.removesuffix(".jsonl") for path in self.archive().glob("*.jsonl"))
+
+    def tracked_records(self, revision="HEAD"):
+        return self.git("ls-tree", "-r", "--name-only", revision, "--", "records/timing")
 
     def checkpoint(self, step="git-commit-plan", task_ids=None, listing=None, message="Checkpoint", change=True):
         state = {
@@ -124,7 +132,9 @@ class NativeTimingPublicationTest(unittest.TestCase):
         self.addCleanup(live.stdin.close)
         open_run = live.stdout.readline().strip()
         commit = self.committed(self.checkpoint())["commit"]
-        self.assertCountEqual(self.published(commit), [first, second])
+        self.assertCountEqual(self.published(), [first, second])
+        self.assertEqual(self.tracked_records(commit), "")
+        self.assertFalse((self.work / "records").exists())
         self.assertIn(open_run, self.pending())
         self.assertNotIn(first, self.pending())
         self.assertNotIn(second, self.pending())
@@ -144,24 +154,25 @@ class NativeTimingPublicationTest(unittest.TestCase):
         run = self.record("listed")
         commit = self.committed(self.checkpoint(step="git-commit-revise-spec", task_ids="T004", listing=["src.txt"]))["commit"]
         changed = self.git("show", "--name-only", "--format=", commit).splitlines()
-        self.assertCountEqual(changed, ["src.txt", f"records/timing/{run}.jsonl"])
+        self.assertCountEqual(changed, ["src.txt"])
+        self.assertIn(run, self.published())
         self.assertNotIn("Spec-Kit-Undeclared", self.git("show", "-s", "--format=%B", commit))
         self.assertFalse((self.runs / "commit-paths.txt").exists())
 
     def test_post_cut_hook_records_stay_pending(self):
         before = self.pending()
-        commit = self.committed(self.checkpoint())["commit"]
+        self.committed(self.checkpoint())
         hooks = self.pending() - before
         self.assertEqual(len(hooks), 1)
-        self.assertEqual(set(self.published(commit)) & hooks, set())
+        self.assertEqual(set(self.published()) & hooks, set())
 
     def test_next_checkpoint_publishes_prior_hook_records(self):
         before = self.pending()
         self.committed(self.checkpoint())
         hooks = self.pending() - before
-        later = self.committed(self.checkpoint())["commit"]
+        self.committed(self.checkpoint())
         self.assertTrue(hooks)
-        self.assertTrue(hooks <= set(self.published(later)))
+        self.assertTrue(hooks <= set(self.published()))
         self.assertEqual(hooks & self.pending(), set())
 
     def test_trivial_commit_publishes_none(self):
@@ -185,15 +196,17 @@ class NativeTimingPublicationTest(unittest.TestCase):
         self.assertEqual(self.published(), [])
         self.assertFalse((self.work / "records/timing").exists())
 
-    def test_ignored_records_are_published(self):
+    def test_checkpoint_writes_no_record_into_the_checkout(self):
         shutil.copyfile(REPOSITORY / ".gitignore", self.work / ".gitignore")
         self.git("add", ".gitignore")
-        run = self.record("ignored")
-        self.git("check-ignore", "-q", "--no-index", f"records/timing/{run}.jsonl")
+        run = self.record("archived")
         commit = self.committed(self.checkpoint())["commit"]
-        self.assertIn(run, self.published(commit))
+        self.assertIn(run, self.published())
+        self.assertEqual(self.tracked_records(commit), "")
+        self.assertFalse((self.work / "records").exists())
+        self.assertEqual(self.git("status", "--porcelain", "--ignored", "--", "records"), "")
 
-    def test_fresh_checkout_reads_published_records(self):
+    def test_fresh_checkout_reads_archived_records(self):
         shutil.copyfile(REPOSITORY / ".gitignore", self.work / ".gitignore")
         self.git("add", ".gitignore")
         first = self.record("fresh-first")
@@ -203,7 +216,7 @@ class NativeTimingPublicationTest(unittest.TestCase):
         fresh = self.root / "fresh"
         subprocess.run(["git", "clone", "-q", str(self.hosted), str(fresh)], env=self.env, check=True)
         read = subprocess.run(
-            ["uv", "run", "--quiet", str(READER), "records/timing/", "fresh-"],
+            ["uv", "run", "--quiet", str(READER), str(self.archive()), "fresh-"],
             cwd=fresh, env=self.env, capture_output=True, text=True,
         )
         self.assertEqual(read.returncode, 0, read.stderr)
@@ -232,7 +245,8 @@ class NativeTimingPublicationTest(unittest.TestCase):
         )
         commit = self.committed(resumed)["commit"]
         self.assertEqual(self.git("rev-parse", f"{commit}^"), head)
-        published = self.published(commit)
+        published = self.published()
+        self.assertEqual(self.tracked_records(commit), "")
         for run in runs:
             self.assertEqual(published.count(run), 1)
         self.assertEqual(self.pending() & set(runs), set())
