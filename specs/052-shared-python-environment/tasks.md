@@ -164,7 +164,7 @@ Acceptance: just test-production-python
 Paths: scripts/production-python-lock, scripts/tests/test_production_python.py, specs/052-shared-python-environment/data-model.md
 Budget: 2h
 Agent: standard
-- [ ] T011 id = "T011"
+- [x] T011 id = "T011"
     order = 10
     prerequisites = ["T007"]
     requirements = ["FR-017", "FR-018"]
@@ -172,7 +172,7 @@ Agent: standard
     goals = []
     description = "Correct the lock job of T007 (research.md R20; convergence finding: the Git guard of this repository refuses the job's commit): `scripts/production-python-lock` makes its commit and its push with `SPECKIT_TRIVIAL=1`, the flag that `docs/operating-constraints.md` (Git delivery) names for a direct commit and push outside a workflow step. First give the class `TestLockJob` a hooks directory in the temporary home (`core.hooksPath`) whose `pre-commit` and `pre-push` end with status 1 unless `SPECKIT_TRIVIAL` is `1`, and see the case of a published lock fail; then correct the script. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`."
     acceptance = "```console\n$ just test-production-python TestLockJob\n```"
-- [ ] T012 id = "T012"
+- [x] T012 id = "T012"
     order = 11
     prerequisites = ["T001", "T009"]
     requirements = ["FR-001", "FR-020"]
@@ -180,5 +180,23 @@ Agent: standard
     goals = []
     description = "In `specs/052-shared-python-environment/data-model.md`, the row Definition names the table `[tool.production-python]` with the keys `generated-by` and `generated-from`, which the generator writes in place of a comment (research.md R19) and by which the pin check knows the generated file (convergence finding: the row does not name it)."
     acceptance = "```console\n$ grep -c -F 'generated-by' specs/052-shared-python-environment/data-model.md\n<n>\n```"
+
+## Milestone v1.6: One published lock holds in every checkout and on every host
+Deliverable: After the lock job ran, just -g production-python passes on bahamut from ~/ai, and production-sync provisions from its release clone, both from the same published lock.
+Inspect: On bahamut after the push: just -g production-python-lock, then just -g production-python, then journalctl --user -u production-sync.service for the next run.
+Acceptance: just test-production-python
+
+### Unit U12: T013
+Paths: scripts/production-python, scripts/production-python-lock, scripts/production-sync, scripts/tests/test_production_python.py, specs/052-shared-python-environment/research.md, specs/052-shared-python-environment/data-model.md, specs/052-shared-python-environment/contracts/recipes.md
+Budget: 3h
+Agent: standard
+- [ ] T013 id = "T013"
+    order = 12
+    prerequisites = ["T003", "T007", "T011"]
+    requirements = ["FR-004", "FR-006", "FR-015", "FR-017", "FR-018"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Make the published lock independent of the directory that holds the definition (convergence finding, measured on 2026-12-31: `ai/opencode` names the member `ai/scripts` by the relative path `../scripts`, uv writes that path into the lock relative to the lock's directory, and the lock that the job published from its clone as 9eef49a2 passes `uv lock --check` in the release clone of `production-sync` and fails it in `~/Dropbox/repos/ai/production-python`). Every uv command that reads or writes the lock runs in a copy of `pyproject.toml` and `uv.lock` beside the environment: `ENVIRONMENT.definition`, which is `~/.local/share/production-python/venv.definition` for HOST_ENV and `venv.next.definition` for the candidate, so that the relative paths in the lock are the same on every host and for every checkout. `scripts/production-python` copies the two files there before `uv sync --locked` and gets the option `--lock-check`, which copies and runs `uv lock --check` there; `scripts/production-python-lock` locks in the copy of the candidate and copies the result into its clone; `scripts/production-sync` asks `--lock-check`. First give the throwaway members of the cases a relative path source between two members and see `TestLockJob.test_no_change_publishes_nothing` fail, because the job publishes a lock that differs only in that path; then correct the scripts. Add a case in which a lock that the job published from its clone provisions from a checkout in another directory. Record the measurement and the decision in research.md and name the copy in data-model.md and contracts/recipes.md. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`."
+    acceptance = "```console\n$ just test-production-python TestLockJob\n$ just test-production-python TestProvisioning\n$ just test-production-python TestInstallAndSync\n```"
 
 <!-- itree-task-document:v1:end -->
