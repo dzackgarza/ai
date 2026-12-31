@@ -1,0 +1,104 @@
+# Research: one shared Python environment for the host projects
+
+Every "measured" line was run on 2026-12-31 on bahamut with uv 0.12.5, or on rack with uv 0.11.17 where the line says so. The measurements of the design are in the design record of run 5046e4c2; this file holds the decisions that the plan adds.
+
+## R1. How the definition includes each member's dependency groups and extras
+
+- **Decision**: `production-python/pyproject.toml` is generated from `production-python/members`. The generator reads each member's `pyproject.toml` and writes the member with each of its extras as a dependency (`NAME[EXTRA,...]`), the requirements of each of its dependency groups (with `include-group` entries followed) into the definition's own `dev` group, one editable path source for the member, and the member's name in `override-dependencies`.
+- **Rationale**: uv includes the dependency groups of workspace members in a lock, and not those of a path dependency (uv source, `crates/uv-workspace/src/workspace.rs`, `group_requirements`; pip-interface docs `docs/pip/packages.md`: `--group` reads the current project). Members name their test requirements in different places: `spec-kit/structured` has a group `test`. The measurement that the 25 members lock together read the dependencies, each extra and each dependency group of each project (issue 232, E2). Measured for the generator: a generated definition with four members and their groups locks (87 packages).
+- **Alternatives considered**: `uv pip install --group PATH:dev` after the sync (documented, but its result is not in the lock); the group `dev` only (a member whose tests need another group could not run them in its checkout).
+
+## R2. Where the launcher and the real uv live
+
+- **Decision**: the launcher is `~/.local/bin/uv`. The real `uv` and `uvx` move to `~/.local/libexec/uv/`, and the install receipt `~/.config/uv/uv-receipt.json` gets that directory as `install_prefix`. `~/.local/bin/uvx` becomes a symbolic link to the real `uvx`.
+- **Rationale**: on bahamut `~/.local/bin` is the first directory with a `uv` in the PATH of an interactive shell (`~/.zshenv`), of an agent's shell and of the systemd user manager. On rack the units name `/home/dzack/.local/bin/uv` by its absolute path, and the user manager's PATH has no `uv`. A launcher at this one path serves each of these callers with no change to any PATH file or unit. `uv self update` keeps the prefix of the receipt (uv source, `self_update.rs`; docs `reference/installer.md`). Measured: `uvx` starts the `uv` beside its own real path, so a link to the real `uvx` works and does not pass through the launcher.
+- **Alternatives considered**: a new directory before `~/.local/bin` on PATH (needs edits in three shell files, the session wrapper and an environment file on each host, and does not serve the absolute paths in units).
+- **Rack**: the user manager's PATH gets `~/.local/bin` through `~/.config/environment.d/10-local-bin.conf`, so that FR-007 holds there for a unit that calls `uv` by name.
+
+## R3. Where the lock job works, and how it publishes
+
+- **Decision**: the lock job works in its own clone of this repository on rack, `~/.local/share/production-python/lock-clone`, which it brings to `origin/main` with a detached checkout before each run and refuses to use when `git status --porcelain` prints a line. The path sources of the definition are absolute (`/home/dzack/Dropbox/repos/PATH`), so the lock has the same content wherever the definition lies. The job regenerates the definition, locks with `uv lock --upgrade`, builds the candidate environment `~/.local/share/production-python/venv.next` with `uv sync --locked`, validates it, commits the two files with the hooks of the repository and pushes to the main branch. On any failure it restores the two files with `git checkout` and ends with a non-zero status.
+- **Rationale**: measured: with an absolute path source uv writes the absolute path into the lock (`source = { editable = "/home/dzack/Dropbox/repos/itree" }`). Both hosts have the home directory `/home/dzack`. The commit hook of this repository (`just test-commit`) checks the staged files and needs no task trailer outside a workflow step (`justfile`, `test-native-unit-acceptance`).
+- **Trigger**: `production-python-lock.timer` once a day (labelled default: the request asks for the newest versions and states no interval), and `scripts/production-sync` on rack, which starts `production-python-lock.service` when the generator's output differs from the published definition or `uv lock --check` fails. Measured: after a member gained a requirement, `uv lock --check` and `uv sync --locked` both fail with uv's hint to update the lock.
+- **Alternatives considered**: a lock on each host (two locks, rejected by the design review); a lock in CI (CI has no member checkouts); relative path sources (the lock would then depend on the place of the clone).
+
+## R4. How the retirement finds a user of an environment
+
+- **Decision**: a process uses an environment when its `/proc/PID/cmdline` or `/proc/PID/maps` names a path inside it. Its unit is the last `*.service` component of `/proc/PID/cgroup` below `user@UID.service`.
+- **Rationale**: the interpreter of a uv environment is a link to a shared CPython under `~/.local/share/uv/python`, so `/proc/PID/exe` does not name the environment (measured on the three services that run from `research/subrepos/jupyter-assistant-api/.venv`).
+
+## R5. Which uv tool installations belong to this account
+
+- **Decision**: a tool whose `uv-receipt.toml` names a directory under `~/Dropbox/repos` or a Git URL under `github.com/dzackgarza/`.
+
+## R6. The form of a reason at a pin
+
+- **Decision**: a comment on the pin's line or on the comment lines directly above it. For an exact version, an upper bound, a commit `rev` and a release cooldown the comment contains the words `Remove when` followed by the condition. Contract: [contracts/pin-comment.md](contracts/pin-comment.md).
+- **Rationale**: a program can check the place and the two words; a reviewer reads the reason.
+
+## R7. Interpreter of the scripts
+
+- **Decision**: the launcher is POSIX `sh` (about 5 ms a call, measured). Provisioning, retirement and the lock job are `bash` scripts beside `scripts/production-sync`, which they extend. The generator and the pin check are single Python files with inline metadata and no third-party import, started with `uv run --script`.
+- **Rationale**: none of them can run from HOST_ENV, which they build.
+
+## R8. specify-cli
+
+- **Decision**: the member `spec-kit` is the one source. Its checkout holds the fork release, of which the upstream revision that `spec-kit/workflows/pyproject.toml` names is an ancestor (measured: 26 commits later). The `rev` in `spec-kit/workflows/pyproject.toml` and the exact version in itree (dzackgarza/itree#89) are pins under FR-019.
+
+## R9. Work units of the other repositories
+
+Filed on 2026-12-31. They are version 2 of this feature; dzackgarza/ai#234 lists them and carries the asserts that range over the other repositories. No unit of version 1 needs one of them.
+
+- Pins that state no reason, one unit for each repository: dzackgarza/agent-memory#132, dzackgarza/zotero-local-write-api#76, dzackgarza/zotero-library#26, dzackgarza/new-qual-site#218, dzackgarza/itree#89, dzackgarza/math-pdf-reader#87, dzackgarza/automated-reviews#10, dzackgarza/ai-review-ci#606, dzackgarza/lean-jupyter-kernel#26, dzackgarza/sage-indefinite-port#98, dzackgarza/sagemath-mypy-plugin#19, dzackgarza/jupyter-mcp-server#14, dzackgarza/sage#60, dzackgarza/research#971, dzackgarza/sage-extensions#689, dzackgarza/sage-lsp-server#8, dzackgarza/textext-v2#5.
+- Call sites that need the project's own `.venv`, `uv sync` or `uv tool install` (R14): dzackgarza/agent-conversations#10, dzackgarza/coordinator#25, dzackgarza/lean-cas-dsl-leaf-contracts#27, dzackgarza/usage-limits#26, dzackgarza/openmath-status#51, and a comment with the lines and the added expected behavior on dzackgarza/ai-review-ci#606, dzackgarza/itree#89, dzackgarza/math-pdf-reader#87, dzackgarza/new-qual-site#218, dzackgarza/agent-memory#132.
+- dzackgarza/jupyter-mcp-server#15: the project that three user services start from its own environment (FR-024). Decided there: it states its cause and does not join, because the services start the copy in the repositories volume of the Sage container.
+- dzackgarza/sage-categories and dzackgarza/project-management are archived on GitHub and read-only. They take no change and have no unit.
+- dzackgarza/tree-sitter-sage and dzackgarza/pandoc-flowmark (the checkout `flowmark`) are forks whose matching lines are their upstream's. They have no unit.
+- `lattice-database` under `~/Dropbox/repos` is not a Git repository. It has no unit.
+- The ledgers of dzackgarza/research and dzackgarza/new-qual-site held 100 sub-issues, the limit of GitHub. One closed issue with no sub-issues was detached from each (research#931, closed as not planned with the title of the open #930; new-qual-site#189, closed as a duplicate), and the new unit was attached in its place. A comment on each ledger records the change and the two commands that undo it.
+- dzackgarza/textext-v2 had a work unit as its root. It now has the ledger textext-v2#4 with the former root #2 and the new unit below it.
+
+## R10. Editable members after a change
+
+- **Decision**: provisioning runs when the SHA-256 over the lock and over each member's `pyproject.toml` differs from the validation record.
+- **Rationale**: measured: after a member gained a console command with no change of its requirements, `uv lock --check` passed and `uv sync --locked` installed the member again and created the command. The lock alone does not show this change.
+
+## R11. Member checkouts on rack
+
+Measured on 2026-12-31: the Dropbox daemon runs on rack and keeps `~/Dropbox/repos` (`dropbox status`: "Syncing 865,404 files"). At that time rack had no `~/Dropbox/repos/coordinator` and no `zotero-library/lib/book_finder/pyproject.toml`. Of the other 23 members, 22 had a `pyproject.toml` with the same SHA-256 on both hosts, and new-qual-site differed in one line (`qualc.cli:command` on rack, `qualc.cli:main` on bahamut). Neither absent directory carries the attribute `user.com.dropbox.ignored` on bahamut, so both are in the daemon's queue. The provider of the checkouts on rack is that daemon, which runs today. Nothing is cloned into the tree: a clone there would be uploaded back. The provisioning recipe on rack ends with a non-zero status and names a checkout that is not there yet, and changes nothing (specification, Edge Cases). `scripts/production-sync` provisions only a machine that has a validation record, so rack is untouched until its first provisioning by hand in milestone v1.3. While a member's `pyproject.toml` on rack is older than on bahamut, the published lock is behind for bahamut: `uv sync --locked` there ends with uv's message that the lock needs an update, HOST_ENV stays as it was, and the next provisioning after the daemon delivered the file and the lock job ran passes. Rack has 6.3 GB free; uv links the files of an environment from its cache, so HOST_ENV and the candidate environment share one copy of each package.
+
+**How a member's change reaches its checkout.** `scripts/production-sync` updates this repository and openmath-status (its loop, line 69). Every other checkout changes when somebody pulls or merges in it on bahamut, and Dropbox carries the tree to rack. This plan keeps that: the lock job and the provisioning read each member's `pyproject.toml` as it is in its checkout. A fast-forward of nineteen other repositories by `scripts/production-sync` was considered and left out: measured on bahamut, 17 of the 19 checkouts hold uncommitted changes and `spec-kit` is on the branch `dzack`, and no requirement needs it.
+
+## R12. One uv version on both hosts
+
+Measured: bahamut runs uv 0.12.5 and rack 0.11.17. `just install` runs `uv self update` after it has installed the launcher, on each host.
+
+## R13. uv commands that can write an environment
+
+Measured on 2026-12-31 with uv 0.12.5, in a throwaway project with a path dependency, with `UV_PROJECT_ENVIRONMENT` set to a throwaway environment and `UV_NO_SYNC=1`. The package list is that of `uv pip list --python ENV`.
+
+| Command | Exit | Package list of the environment |
+| --- | --- | --- |
+| `uv add pyfiglet` | 0 | unchanged; `pyproject.toml` and `uv.lock` edited |
+| `uv remove pyfiglet` | 0 | unchanged |
+| `uv run --with pyfiglet python ...` | 0 | unchanged; `sys.prefix` is the environment |
+| `uv venv` | 2, "A virtual environment already exists" | unchanged |
+| `uv venv --clear` | 0 | empty: the environment was made again |
+| `uv pip install pyfiglet`, with no `.venv` in the directory | 2, "No virtual environment found" | unchanged |
+| `uv pip install`, `uv pip uninstall`, with a `.venv` in the directory | 0 | unchanged; the `.venv` changed |
+
+`uv sync` under the two variables was measured in the design record: it removes what the project does not require. The launcher therefore refuses `sync` and `venv`, and passes every other command ([contracts/launcher.md](contracts/launcher.md)).
+
+## R14. Callers that break when a checkout is served from HOST_ENV
+
+Measured on 2026-12-31 with `git grep` over the tracked files of each repository under `~/Dropbox/repos`.
+
+- `uv sync` in a recipe that a person runs in the checkout: agent-conversations `justfile` 20, coordinator `justfile` 68 and 76, itree `justfile` 22, lean-cas-dsl-leaf-contracts `justfile` 26, math-pdf-reader `justfile` 74, 90, 292 and `scripts/provision.sh` 15, usage-limits `justfile` 19, new-qual-site `justfile` 96, ai-review-ci `justfile` 91. The launcher refuses these in a selected checkout.
+- `.venv/bin` of the project: agent-conversations (`justfile`, 11 lines, and `systemd/agent-conversations-sync@.service` 9), ai-review-ci (`justfile` 107 and 112, `repo-hooks/pre-commit` 15 and 19), math-pdf-reader (`justfile` 253, `server/src/config.rs` 70, `src/contract/config.ts` 53, `scripts/test-runtime.py` 38), new-qual-site (`justfile` 91, 161, 166), openmath-status (`justfile` 65). These fail once the `.venv` is in the trash.
+- ai-review-ci `src/ai_review_ci/focused_test.py` 197 and `src/ai_review_ci/red_commit.py` 54 take `.venv/bin/python` of the repository under test as the default interpreter. The commit hook of every repository that ai-review-ci serves depends on it.
+- **Decision**: a member is installed into HOST_ENV from the start and is selected for the launcher, the linked commands and the retirement only after the work unit of its repository, and never before dzackgarza/ai-review-ci#606. `production-python/members` records this on the member's line. Five of the six members inside this repository have no such caller and are selected from the start: the tests of this repository run from the `.venv` of the repository root, which is no project and stays. `ai/opencode` is selected after dzackgarza/dotfiles#14 (R15). The selection of the other members is version 2, dzackgarza/ai#234: it needs a change in eleven other repositories, and version 1 proves the launcher, the provisioning, the retirement and the lock job on the five members first.
+- Callers that need no change: a service that starts `~/.local/bin/uv run` (dotfiles, ai-studio-apps, mathread, local-apps, jupyter-mcp-server) reaches the launcher, which is at that path. `mathread.service` uses `uv run --project`, which the launcher reads.
+
+## R15. A caller in an archived repository
+
+`~/.config/systemd/user/workstreams-dashboard-refresh.service` (dotfiles) starts `scripts/refresh_workstreams_dashboard.py` of the archived repository project-management, which names `~/ai/opencode/.venv/bin/llm-invoke` (line 38). Measured: the service is `static`, has no timer and is inactive. After the retirement of `opencode/.venv` that path would be absent. The script's repository is read-only, so the unit is in the repository of the service: dzackgarza/dotfiles#14. `ai/opencode` is selected after it.

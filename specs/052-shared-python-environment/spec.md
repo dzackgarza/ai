@@ -15,12 +15,20 @@
 - **Host project**: a Python project of this account that does not import Sage and runs on bahamut or on rack outside the Sage container.
 - **HOST_ENV**: the one shared environment of the host projects on a machine. Its path is `~/.local/share/production-python/venv` (labelled default: a fixed path under the user's data directory, outside the Dropbox tree, the same on both machines).
 - **Definition**: the directory `production-python/` of this repository, with one `pyproject.toml` and one `uv.lock`. Its dependencies are the member projects.
-- **Member**: a host project that the definition names. A member is installed into HOST_ENV from its checkout under `~/Dropbox/repos`, in editable form, with its development group.
+- **Member**: a host project that the definition names. A member is installed into HOST_ENV from its checkout under `~/Dropbox/repos`, in editable form, with each of its dependency groups and extras.
 - **Member checkout**: the directory of a member under `~/Dropbox/repos`, as HOST_ENV installed it. A second copy of the same project elsewhere is a clone and is not a member checkout.
+- **Selected member**: a member whose checkout the launcher serves from HOST_ENV. A member is installed into HOST_ENV from the start. It is selected once no recipe, hook or service of its repository needs the project's own `.venv` any more; `production-python/members` names the work unit that removes that need. Where this specification speaks of the launcher, the linked commands, the retirement and SC-001 to SC-005, "member checkout" means the checkout of a selected member. At the end of version 2 every member is selected.
 - **Launcher**: the `uv` command that PATH finds first on bahamut and on rack.
 - **Lock job**: the one operation that writes the definition's lock.
-- **Pin**: in a project's `pyproject.toml`, an exact version, an upper bound, a commit `rev`, a release cooldown, or a direct reference (a dependency that a Git, URL or path source names, with or without a branch or a `rev`).
+- **Pin**: in a project's `pyproject.toml`, an exact version, an upper bound, a commit `rev`, a release cooldown, or a direct reference (a dependency that a Git or URL source names, with or without a branch or a `rev`). A path source names code on the same machine and is no pin.
 - **Production use**: a start or an installation of a host project on bahamut or on rack for the owner's work. The setup of CI and of any other host is not production use.
+
+## Versions
+
+- **Version 1** (work unit dzackgarza/ai#232): User Stories 1 to 5, FR-001 to FR-020, FR-022 and FR-027. It proves the core in this repository and on both hosts: the definition with every member installed, the launcher, provisioning, the retirement, the lock job, the pin check, the pins and call sites of this repository, and the five selected members.
+- **Version 2** (work unit dzackgarza/ai#234): User Story 6, FR-021 and FR-023 to FR-025. It selects `ai/opencode` and each member of another repository, adds agent-memory and zotero-local-write-api as members, and brings the pins, causes and call sites of the other repositories to the rule. dzackgarza/ai#234 lists the work unit of each repository.
+
+A success criterion that speaks of each host project, or of each project of this account, holds in version 1 for the selected members and for this repository, and in version 2 as written.
 
 ## Design decisions and their reasons
 
@@ -36,17 +44,17 @@ The design record of run 5046e4c2 (`product-design.md`) holds the measurements. 
 
 ### User Story 1 - Provision the shared environment (Priority: P1)
 
-The owner, or an agent for him, runs one recipe on a machine. HOST_ENV then exists at its fixed path with every member installed from its checkout, and the members' commands on PATH start from it.
+The owner, or an agent for him, runs one recipe on a machine. HOST_ENV then exists at its fixed path with every member installed from its checkout, and the selected members' commands on PATH start from it.
 
 **Why this priority**: every other story needs HOST_ENV.
 
-**Independent Test**: on a machine without HOST_ENV, run the recipe, then start each linked command with `--help` and read where it resolves.
+**Independent Test**: on a machine without HOST_ENV, run the recipe, then start each command of a selected member with `--help` and read where it resolves.
 
 **Acceptance Scenarios**:
 
 1. **Given** no HOST_ENV, **When** the owner runs `just -g production-python`, **Then** the recipe installs the published lock without changing it, and prints uv's own summary and then one line: `production-python: HOST_ENV, N members, M commands linked`, with the path and the two counts.
-2. **Given** the recipe ended with status 0, **When** the owner runs `readlink -f ~/.local/bin/itree`, **Then** the result lies inside HOST_ENV, and the same holds for each command that a member declares.
-3. **Given** the recipe installed HOST_ENV, **When** it validates, **Then** it starts each linked command with `--help` and imports each member's package from HOST_ENV, and it prints one line for each failure and ends with a non-zero status when one fails. It has removed nothing.
+2. **Given** the recipe ended with status 0, **When** the owner runs `readlink -f ~/.local/bin/skill-cli`, **Then** the result lies inside HOST_ENV, and the same holds for each command that a selected member declares.
+3. **Given** the recipe installed HOST_ENV, **When** it validates, **Then** it starts each command that a selected member declares, from HOST_ENV, with `--help` and imports each member's package from HOST_ENV, and it prints one line for each failure and ends with a non-zero status when one fails. It has removed nothing, and it has written no link and no member list.
 4. **Given** the lock in the checkout is behind a member's requirements, **When** the owner runs the recipe, **Then** it ends with a non-zero status and uv's message that the lock is behind, and HOST_ENV is as before.
 5. **Given** HOST_ENV exists and matches the lock, **When** the owner runs the recipe again, **Then** it ends with status 0 and the package list of HOST_ENV is unchanged.
 
@@ -99,14 +107,14 @@ The owner gets the newest versions without acting. The lock job on rack upgrades
 
 **Why this priority**: a lock that nobody upgrades is a pin.
 
-**Independent Test**: change one member's requirement on main, let the lock job run, then read the lock and the state of the production checkout on both hosts.
+**Independent Test**: change one member's requirement in its checkout, let the lock job run, then read the lock and the state of the production checkout on both hosts.
 
 **Acceptance Scenarios**:
 
 1. **Given** the schedule fires, **When** the lock job runs, **Then** it locks with every package at the newest version that the members' requirements allow, in a clean clone of this repository, provisions a fresh environment from the new lock, validates it as in User Story 1, and publishes the lock to the main branch.
 2. **Given** two members cannot agree on a package, **When** the lock job runs, **Then** it ends with a non-zero status and uv's message that names both, and the published lock is unchanged.
 3. **Given** the validation of the new lock fails, **When** the lock job ends, **Then** the published lock is unchanged and the job's output names the failed command or import.
-4. **Given** a member's merged `pyproject.toml` has a new requirement, **When** `scripts/production-sync` on rack has brought the checkouts to the main branch, **Then** the lock job runs, and after it both hosts pass a locked install of the same published lock, and `git status` in the production checkout of this repository is clean on both.
+4. **Given** a member's merged `pyproject.toml` has a new requirement, **When** the member's checkout on rack holds that change, **Then** the lock job runs, and after it both hosts pass a locked install of the same published lock, and `git status` in the production checkout of this repository is clean on both.
 5. **Given** a new lock is on the main branch, **When** `scripts/production-sync` runs on a host, **Then** it provisions HOST_ENV from that lock as in User Story 1 and does not write the lock.
 
 ---
@@ -128,7 +136,7 @@ The owner reads a project's `pyproject.toml` and sees, at each pin, why it is th
 
 ---
 
-### User Story 6 - Call sites and guidance in the other repositories (Priority: P3)
+### User Story 6 - Call sites and guidance in the other repositories (Priority: P3, version 2)
 
 Every place that starts or installs a host project uses HOST_ENV, in every repository of this account, and the provisioning guidance that agents read prescribes the two shared environments.
 
@@ -163,17 +171,17 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 
 **The definition and HOST_ENV**
 
-- **FR-001**: The repository MUST hold one definition of HOST_ENV in `production-python/`: one `pyproject.toml` whose dependencies are the members, each with a path source to `~/Dropbox/repos/PROJECT` in editable form and with the member's development group, and one `uv.lock`.
-- **FR-002**: The initial members MUST be the host projects that lock together at the newest versions on CPython 3.14. On 2026-12-31 these were: agent-conversations, ai/opencode, ai/scripts, ai/spec-kit/structured, ai/spec-kit/workflows, ai/opencode/scripts/skill, ai/spec-kit/extensions/mathematical-research, ai-review-ci, automated-reviews, coordinator, github-summary, itree, lean-cas-dsl-leaf-contracts, lean-jupyter-kernel/nbdsl_kernel, lean-sage-port/tools/inventory, math-pdf-reader, mathread, openmath-status, project-management, usage-limits, user-emulator, zotero-library/lib/book_finder, spec-kit, flowmark, new-qual-site. A project of this list that no longer locks with the others is left out, with its cause stated as FR-021 requires.
+- **FR-001**: The repository MUST hold one definition of HOST_ENV in `production-python/`: one `pyproject.toml` whose dependencies are the members, each with a path source to `~/Dropbox/repos/PROJECT` in editable form and with each dependency group and each extra of the member, and one `uv.lock`.
+- **FR-002**: The initial members MUST be the host projects that lock together at the newest versions on CPython 3.14. On 2026-12-31 these were: agent-conversations, ai/opencode, ai/scripts, ai/spec-kit/structured, ai/spec-kit/workflows, ai/opencode/scripts/skill, ai/spec-kit/extensions/mathematical-research, ai-review-ci, automated-reviews, coordinator, github-summary, itree, lean-cas-dsl-leaf-contracts, lean-jupyter-kernel/nbdsl_kernel, lean-sage-port/tools/inventory, math-pdf-reader, mathread, openmath-status, project-management, usage-limits, user-emulator, zotero-library/lib/book_finder, spec-kit, flowmark, new-qual-site. A project of this list that no longer locks with the others is left out, with its cause stated as FR-021 requires. Five members inside this repository are selected from the start: ai/scripts, ai/spec-kit/structured, ai/spec-kit/workflows, ai/opencode/scripts/skill and ai/spec-kit/extensions/mathematical-research. `ai/opencode` and each member of another repository are selected in version 2, by a change of `production-python/members` after the work unit that the file names on the member's line.
 - **FR-003**: Where a member names another member through a Git source, the definition MUST replace that source with the member's checkout, and the member's own `pyproject.toml` MUST stay unchanged for this.
-- **FR-004**: `just -g production-python` MUST install the published lock into HOST_ENV without writing the lock, write the list of member checkouts beside HOST_ENV, link each command that a member declares into `~/.local/bin`, validate (FR-005), and print the line of User Story 1, scenario 1.
-- **FR-005**: Validation MUST start each linked command with `--help` and import each member's package under HOST_ENV. It MUST print one line for each failure, end with a non-zero status when one failed, and record on the machine whether the last validation passed.
+- **FR-004**: `just -g production-python` MUST install the published lock into HOST_ENV without writing the lock and validate (FR-005). After a validation that passed it MUST write the list of the selected members' checkouts beside HOST_ENV, link each command that a selected member declares into `~/.local/bin`, and print the line of User Story 1, scenario 1.
+- **FR-005**: Validation MUST start each command that a selected member declares, from HOST_ENV, with `--help`, and import each member's package under HOST_ENV. It MUST print one line for each failure, end with a non-zero status when one failed, and record on the machine whether the last validation passed.
 - **FR-006**: HOST_ENV MUST exist on bahamut and on rack at the same path, from the same published lock.
 
 **The launcher**
 
 - **FR-007**: The launcher MUST be the `uv` that an interactive shell of the owner, an agent's shell and the systemd user manager find first on PATH, on bahamut and on rack.
-- **FR-008**: The launcher MUST find the project directory of a call: the value of `--directory`, else the value of `--project` when it stands before the command of `uv run`, else the working directory; from there the nearest directory upwards that holds a `pyproject.toml`.
+- **FR-008**: The launcher MUST find the project directory of a call: the value of `--directory`, else the value of `--project` (for `uv run`: when it stands before the program to run), else the working directory; from there the nearest directory upwards that holds a `pyproject.toml`.
 - **FR-009**: When that directory is a member checkout, the launcher MUST make the call use HOST_ENV as the project environment with no implicit update of it, and otherwise MUST start the real uv with the arguments and the environment unchanged.
 - **FR-010**: In a member checkout the launcher MUST refuse `uv sync` and `uv venv` with status 2 and the message of User Story 2, scenario 4, and MUST NOT start uv for them.
 - **FR-011**: The launcher MUST pass every other command through, with its exit status and its output unchanged.
@@ -181,29 +189,29 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 
 **Retirement and call sites in this repository**
 
-- **FR-013**: `just -g production-python-retire` MUST act only after a validation that passed, MUST move to the trash each `uv tool` installation of a project of this account and each `.venv` of a member checkout, and MUST print `retired: PATH` for each.
+- **FR-013**: `just -g production-python-retire` MUST act only after a validation that passed, MUST move to the trash each `uv tool` installation of a selected member's project and each `.venv` of a selected member's checkout, and MUST print `retired: PATH` for each.
 - **FR-014**: Before it moves an environment, the recipe MUST look for a running process that uses it. For a systemd user service it MUST stop the service, move the environment and start the service. For any other process it MUST leave the environment, print `in use, retry later: PATH (PID)` and end with a non-zero status after the others are done.
-- **FR-015**: `just install` and `scripts/production-sync` MUST NOT run `uv tool install` for a project of this account. `scripts/production-sync` MUST provision HOST_ENV when the published lock changed, and MUST NOT write the lock.
+- **FR-015**: `just install` and `scripts/production-sync` MUST NOT run `uv tool install` for the project of a selected member. On a machine that was provisioned before, `scripts/production-sync` MUST provision HOST_ENV when the published lock, the member file or a member's `pyproject.toml` changed. It MUST NOT write the lock.
 - **FR-016**: Each line of production use in this repository that runs `uv sync` for a host project, runs `uv pip` against a project environment, names `.venv/bin` of a host project or runs `uv tool install` for a project of this account MUST start the command from HOST_ENV or through `uv run` in the member checkout. A line that sets up CI or another host MUST keep installing and running its project alone from the project's own `pyproject.toml`.
 
 **The lock**
 
-- **FR-017**: One lock job on rack MUST be the only writer of `production-python/uv.lock`. It MUST run on a schedule and when a member's requirements changed on the main branch.
+- **FR-017**: One lock job on rack MUST be the only writer of `production-python/uv.lock`. It MUST run on a schedule and when a member's requirements changed in its checkout on rack.
 - **FR-018**: The lock job MUST lock every package at the newest version that the members' requirements allow, in a clean clone, provision a fresh environment from the new lock, validate it (FR-005), and publish the lock to the main branch only when the validation passed. On a conflict or a failed validation it MUST leave the published lock unchanged and end with a non-zero status.
 
 **Pins and exceptions**
 
 - **FR-019**: Each pin in a `pyproject.toml` of this repository MUST be removed, or MUST carry a comment at the pin with its reason. An exact version, an upper bound, a commit `rev` and a release cooldown MUST also state there the condition that removes it. Source: issue 232, Expected Behavior ("A pin states its reason at the pin"), and `docs/operating-constraints.md` at d9e60315, line 837 ("needs its reason at the pin, with the condition that removes it").
-- **FR-020**: The repository MUST hold a pin check that reads the `pyproject.toml` files of a repository, prints each pin that FR-019 does not allow, and ends with a non-zero status when it printed one. A direct reference is a pin, also when it names a branch or no revision. The path sources of the definition are direct references and carry their reason in the definition.
+- **FR-020**: The repository MUST hold a pin check that reads the `pyproject.toml` files of a repository, prints each pin that FR-019 does not allow, and ends with a non-zero status when it printed one. A direct reference is a pin, also when it names a branch or no revision. A path source names code on the same machine and is no pin.
 - **FR-021**: A project in neither shared environment MUST state the cause in a comment in the `[project]` table of its `pyproject.toml`, and MUST be absent from the definition.
-- **FR-022**: `docs/operating-constraints.md` MUST state the rule: one shared production environment where requirements resolve together; lower bounds only; a pin with its reason and removal condition; each shared lock upgraded on a schedule. (On main since d9e60315.)
+- **FR-022**: `docs/operating-constraints.md` MUST state the rule: one shared production environment where requirements resolve together; lower bounds only; a pin with its reason and removal condition; each shared lock upgraded on a schedule. (On main since d9e60315.) It MUST also name the shared host environment: its path, its definition `production-python/` in this repository, its owner (the lock job on rack, this repository), and how a project selects it (the launcher in a selected member's checkout; `uv sync` and `uv venv` are refused there).
 
 **Other repositories**
 
 - **FR-023**: For every other repository of this account that holds a project, FR-019 and FR-021 MUST hold, and each call site of User Story 6, scenario 1 MUST be changed, and scenario 4 of that story MUST hold. Each change is made and verified in the owning repository through a work unit of that repository.
 - **FR-024**: The user services under `~/.config/systemd/user` that start a host project MUST run from HOST_ENV, or their project states its cause (FR-021).
 - **FR-025**: The skill tool-provisioning-and-environment-hygiene of dzackgarza/ai-review-ci MUST prescribe the two shared environments.
-- **FR-026**: This work unit MUST NOT be reported complete before FR-023 to FR-025 hold.
+- **FR-026**: The report of dzackgarza/ai#232 MUST state that version 2 (dzackgarza/ai#234) is open, and MUST NOT state that FR-021 or FR-023 to FR-025 hold. Version 2 is complete when they hold.
 
 **Not changed**
 
@@ -240,10 +248,10 @@ On bahamut and on rack, with HOST_ENV provisioned from its definition and lock:
 
 ## Assumptions
 
-- bahamut and rack keep the same layout under `~/Dropbox/repos`, and `scripts/production-sync` keeps each production checkout at the main branch. (Read on 2026-12-31.)
+- The Dropbox daemon keeps `~/Dropbox/repos` the same on bahamut and on rack. Measured on 2026-12-31: the daemon on rack was still syncing. Of the 25 members, 22 had the same `pyproject.toml` on both hosts, one differed in one line (new-qual-site, the target of a console command), and the checkouts of coordinator and of zotero-library/lib/book_finder were not on rack yet. A member's checkout changes when somebody pulls or merges in it, as today; `scripts/production-sync` updates this repository and openmath-status only, and this work does not change that.
 - HOST_ENV runs on CPython 3.14, the version on which the members were measured to lock together.
-- A member's tests run in its checkout against HOST_ENV, so the definition includes each member's development group. A member whose development group cannot join (agent-memory holds `pytest<9` with a stated reason) stays outside until its pin is removed.
+- A member's tests run in its checkout against HOST_ENV, so the definition includes each dependency group and each extra of each member. A member whose groups cannot join (agent-memory holds `pytest<9` with a stated reason) stays outside until its pin is removed.
 - A project is developed in a clone, where uv's default applies; the checkout under `~/Dropbox/repos` is the production copy. (`docs/operating-constraints.md`, Environments and disk use.)
 - The retirement uses the trash, as `docs/operating-constraints.md` (Recoverable deletion) requires; nobody but the owner empties it.
-- The work units of the other repositories (FR-023) need an issue in each owning repository. Filing them is a public action that waits for the owner's permission.
+- The work units of the other repositories (FR-023 to FR-025) are filed as issues in the owning repositories; dzackgarza/ai#234 lists them. An archived repository (sage-categories, project-management) takes no change.
 - The spike launcher did not read `--project`; FR-008 requires it. The other launcher behavior of this specification was measured in the spike on 2026-12-31 (evidence/launcher-spike-results.json of run 5046e4c2).
