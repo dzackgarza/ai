@@ -2608,8 +2608,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "jsonschema", specifier = ">=4.23,<5" },
-    { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "jsonschema", specifier = ">=4.23" },
+    { name = "pyyaml", specifier = ">=6" },
 ]
 
 [[package]]
@@ -5443,7 +5443,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "itree", git = "https://github.com/dzackgarza/itree.git?rev=9b0d7677c97d548c2525260c02951b749b26af3e" }]
+requires-dist = [{ name = "itree", git = "https://github.com/dzackgarza/itree.git" }]
 
 [[package]]
 name = "sqlalchemy"

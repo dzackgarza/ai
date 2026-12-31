@@ -35,6 +35,7 @@ tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.s
 tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
 tmux_systemd_dir := dotfiles_dir / "systemd"
 openmath_host := "racknerd-dd7c4e1"
+graphql_core := "graphql-core>=3.2.6,<3.3"
 tmux_bin_dir := dotfiles_dir / "bin"
 
 
@@ -1002,9 +1003,9 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ "{{ case }}" == "OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor" ]]; then
-        uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+        uv run --with pyyaml --with "{{ graphql_core }}" python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
     else
-        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with "{{ graphql_core }}" python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
     fi
 
 [doc("Exercise the native scoped installation boundary in a disposable checkout, or one exact case.")]
@@ -1017,7 +1018,7 @@ test-publication-config-boundary:
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
-    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml --with "{{ graphql_core }}" python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
 [doc("Exercise native Git publication of timing records or one exact case.")]
 test-native-timing-publication case="":
@@ -1025,7 +1026,7 @@ test-native-timing-publication case="":
 
 [doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
 test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
-    @timeout --signal=TERM --kill-after=5s 750s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_native_conflict_resolution.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 750s uv run --with pyyaml --with "{{ graphql_core }}" python "{{ justfile_directory() }}/scripts/tests/test_native_conflict_resolution.py" {{ case }}
 
 [doc("Exercise systemic causal admission, commissions and same-issue association, or one exact case.")]
 test-systemic-investigation case="":
@@ -1053,7 +1054,7 @@ test-repository-issue-cycle case="":
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
-    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_routes_no_plan_investigation_then_reviewed_repair
+    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with "{{ graphql_core }}" python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_routes_no_plan_investigation_then_reviewed_repair
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
@@ -1175,9 +1176,10 @@ check-orchestrator-model:
     exit $status
 
 [private]
+[doc("Build the test environment of this repository. graphql_core stays below 3.3: graphql-core 3.3 refuses the schema that GitHub publishes and scripts/tests/github_api.py serves (Interface field Node.id is not deprecated, so implementation field Project.id must not be deprecated). Remove the bound when scripts/tests/github/schema.graphql passes that validation.")]
 _prepare-test:
     @test -x .venv/bin/python || uv venv --clear --python 3.14 .venv
-    @uv pip install --python .venv/bin/python pytest pyyaml graphql-core==3.2.6 "pydantic>=2" tomlkit ./spec-kit/structured
+    @uv pip install --python .venv/bin/python pytest pyyaml "{{ graphql_core }}" "pydantic>=2" tomlkit ./spec-kit/structured
     @cd spec-kit/workflows/formal && lake build --quiet flow flow-fixture
 
 [doc("Run the tests of the shared Python environment of the host projects, or one exact case.")]
@@ -1192,7 +1194,7 @@ rack_test_modules := "rack_home_clean test_orchestrator_permissions test_product
 
 [doc("Run on rack the tests that need its rootless Docker service, its OpenCode or its SearXNG settings, which the hosted runner lacks.")]
 test-rack:
-    cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with graphql-core==3.2.6 python -m unittest -v {{ rack_test_modules }}
+    cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with "{{ graphql_core }}" python -m unittest -v {{ rack_test_modules }}
 
 [doc("Print the test modules that the daily hosted run divides among its jobs: every one that test-rack does not hold.")]
 [private]

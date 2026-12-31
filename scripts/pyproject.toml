@@ -20,3 +20,6 @@ package-dir = {"" = ".."}
 [tool.setuptools.packages.find]
 where = [".."]
 include = ["scripts*"]
+
+[tool.pins.usage-limits]
+reason = "usage-limits has no release on an index. The default branch of its repository is its newest version."
