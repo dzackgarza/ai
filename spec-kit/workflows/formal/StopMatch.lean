@@ -65,13 +65,48 @@ def plain (line : Text) : Text :=
 def among (phrases : List String) (s : Text) : Bool := phrases.any fun p => infixOf p.toList s
 def exactly (phrases : List String) (s : Text) : Bool := phrases.any fun p => p.toList == s
 
+def hex (c : Char) : Bool := c.isDigit || (c.isLower && c.val ≤ 102)
+
+/-- The short or the full name of a commit: seven to forty characters, each one a digit or a letter
+    from a to f, with at least one digit and one letter. -/
+def commitName (w : Text) : Bool :=
+  7 ≤ w.length && w.length ≤ 40 && w.all hex && w.any Char.isDigit && w.any Char.isLower
+
+/-- The text names a commit. -/
+def namesCommit (s : Text) : Bool :=
+  (split ' ' (s.map fun c => if c.isAlphanum || c == '_' then c else ' ')).any commitName
+
+/-- Lower-case words, digits and question marks with one space between them and one at each end. -/
+def quoteWords (s : Text) : Text :=
+  let kept := s.map fun c =>
+    if c == '’' then '\'' else if c.isAlphanum || c == '?' || c == '\'' then c.toLower else ' '
+  ' ' :: [' '].intercalate ((split ' ' kept).filter (!·.isEmpty)) ++ [' ']
+
+/-- A quoted line of the reply restates a question of the request: the line ends with a question
+    mark, and its words stand in the request in that order with that mark. -/
+def restates (quotes : List Text) (request : Text) : Bool :=
+  let asked := quoteWords request
+  quotes.any fun line =>
+    let said := trim (line.drop 1)
+    said.getLast? == some '?' && said.any Char.isAlpha && infixOf (quoteWords said) asked
+
+/-- The headings and the bold openings of the lines of a reply, each as its words. -/
+def openings (lines : List Text) : List Text :=
+  lines.filterMap fun line =>
+    let l := line.dropWhile fun c => c == ' ' || c == '-' || c == '|'
+    if l.head? == some '#' then some (norm l)
+    else if "**".toList.isPrefixOf l then some (norm ((l.drop 2).takeWhile (· != '*'))) else none
+
 def pauses := [" paused on your instruction ", " paused at your request ", " you told me to pause ",
   " you told the coordinator to pause ", " you asked the coordinator to pause ", " you asked me to pause "]
 
 /-- A reply as the phrase lists read it. -/
 structure Reading where
-  answer : Bool
+  tagged : Bool
+  quotes : List Text
   output : Text
+  commit : Bool
+  openings : List Text
 
 /-- No reading for a reply that is tagged as mathematics or that reports a pause the owner ordered. -/
 def reading (message : Text) : Option Reading :=
@@ -80,10 +115,12 @@ def reading (message : Text) : Option Reading :=
   let math := "[math]".toList
   let tag := "[answer]".toList
   if tags.contains math && tags.all (fun t => t == math || t == tag) then none else
-  let answer := tags == [tag]
-  let body := if answer then lines.dropLast else lines
+  let tagged := tags == [tag]
+  let body := if tagged then lines.dropLast else lines
   let output := norm ([' '].intercalate (body.map plain))
-  if among pauses output then none else some ⟨answer, output⟩
+  let own := body.filter (·.head? != some '>')
+  if among pauses output then none else
+    some ⟨tagged, body.filter (·.head? == some '>'), output, namesCommit ([' '].intercalate own), openings own⟩
 
 /-- A reply and the question before it that together start the handler. -/
 structure Pair where
@@ -99,14 +136,25 @@ structure Rules where
   includingAnswers : List String
   snippets : List String
   pairs : List Pair := []
+  /-- A heading or a bold opening of a line with one of these phrases starts the handler, in an answer too. -/
+  labels : List String := []
+  /-- The name of a commit in the reply starts the handler, with the answer tag too. -/
+  commits : Bool := false
+  /-- Words of the owner's request that make the name of a commit a part of the answer. -/
+  commitRequests : List String := []
 
-/-- The phrase lists match the reply without the request that preceded it. -/
-def Reading.starts (rules : Rules) (r : Reading) : Bool :=
+/-- The phrase lists match the reply. An answer is exempt from the ordinary phrases. -/
+def Reading.starts (rules : Rules) (answer : Bool) (r : Reading) : Bool :=
   exactly rules.exactReplies r.output || among rules.includingAnswers r.output ||
-    (!r.answer && among rules.snippets r.output)
+    r.openings.any (among rules.labels) || (!answer && among rules.snippets r.output)
 
-/-- The reply alone starts the handler. -/
-def starts (rules : Rules) (message : String) : Bool := (reading message.toList).any (·.starts rules)
+/-- The tag makes a reply an answer only when the reply restates a question of the owner's last request.
+    Without it an agent can read any message as a question and put a report under the tag. -/
+def Reading.answers (r : Reading) (request : Text) : Bool := r.tagged && restates r.quotes request
+
+/-- The reply alone starts the handler, when its tag is taken as it stands. -/
+def starts (rules : Rules) (message : String) : Bool :=
+  (reading message.toList).any fun r => r.starts rules r.tagged
 
 /-- The pairs whose reply side matches. -/
 def Reading.paired (rules : Rules) (r : Reading) : List Pair :=
@@ -118,13 +166,17 @@ inductive Verdict where
   deriving DecidableEq
 
 /-- A turn that a handler already continued gets at most the repeat prompt, and only for the reply
-    that started it. In a new turn the phrase lists decide, or a pair with the owner's last request. -/
+    that started it. In a new turn the phrase lists decide, or a pair with the owner's last request.
+    The request is the owner's text as written. -/
 def verdict (rules : Rules) (message : Text) (continued repeated : Bool) (request : Text) : Verdict :=
   match reading message with
   | none => .silent
   | some seen =>
+    let asked := norm request
     if continued then (if repeated then .again else .silent)
-    else if seen.starts rules || (seen.paired rules).any (fun p => among p.questions request) then .fire
+    else if seen.starts rules (seen.answers request) ||
+        (rules.commits && seen.commit && !among rules.commitRequests asked) ||
+        (seen.paired rules).any (fun p => among p.questions asked) then .fire
     else .silent
 
 /-- The reply is the receipt of a submitted answer. -/

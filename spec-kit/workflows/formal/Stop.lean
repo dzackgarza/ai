@@ -170,7 +170,7 @@ def request (events : List Json) : Text := Id.run do
     let item := if t == "response_item" then p else get e "message"
     let value := if t == "event_msg" && field p "type" == "user_message" then field p "message"
       else if field item "role" == "user" then content (get item "content") else ""
-    if human value then return norm value.toList
+    if human value then return value.toList
   return []
 
 def lastRequest (path : String) : IO Text := do
@@ -239,7 +239,7 @@ def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) 
   let reply := clean message
   let reply := if reply.endsWith "</oai-mem-citation>" then
     clean ("\n<oai-mem-citation>".intercalate (reply.splitOn "\n<oai-mem-citation>").dropLast) else reply
-  let some seen := reading reply.toList | return ""
+  if (reading reply.toList).isNone then return ""
   let session := field event "session_id"
   if session.isEmpty || session.contains '/' then return ""
   let tmp : FilePath := (← IO.getEnv "TMPDIR").getD "/tmp"
@@ -249,8 +249,7 @@ def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) 
     let prior ← IO.FS.readFile matched
     IO.FS.removeFile matched
     repeated := prior == message
-  let asked ← if !active && !seen.starts rules && !(seen.paired rules).isEmpty then
-    lastRequest (field event "transcript_path") else pure []
+  let asked ← if active then pure [] else lastRequest (field event "transcript_path")
   match verdict rules reply.toList active repeated asked with
   | .silent => return ""
   | .again => return rules.repeatPrompt
@@ -298,7 +297,7 @@ def before (boundary : String) : Text :=
   request [json% {"type": "event_msg", "payload": {"type": "user_message", "message": "Did you fix the import?"}},
     json% {"type": "event_msg", "payload": {"type": $boundary}}]
 
-#guard before "agent_message" == norm "Did you fix the import?".toList
+#guard before "agent_message" == "Did you fix the import?".toList
 #guard ["task_started", "task_complete", "turn_aborted"].all fun boundary => before boundary == []
 
 def said (text : String) : Json :=
@@ -307,11 +306,11 @@ def said (text : String) : Json :=
 
 #guard request [said "Have you fixed the export yet?", said "Has upstream fixed the export yet?",
     said "<hook_prompt hook_run_id=\"stop:1\">Check</hook_prompt>"] ==
-  norm "Has upstream fixed the export yet?".toList
+  "Has upstream fixed the export yet?".toList
 
 #guard request [json% {"type": "user", "message": {"role": "user", "content": "Did you finish the import?"}},
     json% {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "OK"}]}}] ==
-  norm "Did you finish the import?".toList
+  "Did you finish the import?".toList
 
 end Stop
 

@@ -57,6 +57,32 @@ example, and a bare “No” can leave a repair undone without matching any prom
 The same reply can contain agreement, a caveat and a deferral. Adding the rows
 would count that reply more than once.
 
+## What the owner reads
+
+The owner wants two things from a reply at the end of work: that the requested
+work is done, and what work is outstanding. A question gets its answer. Nothing
+else belongs there unless the owner asks for it. A correction in the middle of
+a session does not change this: it is not a request for an account of the
+session. An employee does not tell the head of the company which wrong turn
+they took on the way to work, and an agent that does so has not asked what its
+reader does with the text.
+
+These marks show a report that nobody asked for. The Stop program reads for
+most of them.
+
+| Mark | Why it is narration | Where the content belongs |
+| --- | --- | --- |
+| The name of a commit | The owner seldom needs it | The repository holds it |
+| "What changed", "New", "Now ..." as a heading or label | It is a change log | The commit message |
+| "Missed", and an account of an earlier failure | It tells how the work went | Nowhere; correct the cause |
+| "Still ..." | The agent knows that it did less than the request | Do the work |
+| "Yesterday", "earlier today" | A story has a past; a result does not | The commit message |
+| "No" or "Yes" after a message that asked nothing | The agent made up a question so that the answer tag applies | Quote the question, or do not tag |
+
+Narration is also a way to talk about outstanding work in place of doing it.
+When a draft names something that is still open and that the agent can do, the
+draft is not a reply yet.
+
 ## The observed tics
 
 Every one of these appears repeatedly in this system's transcripts:

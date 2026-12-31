@@ -293,12 +293,32 @@ in [StopRules.lean](spec-kit/workflows/formal/StopRules.lean) once on an exact r
 On the initial match both hooks recognize wording that reports an explicit owner pause and
 respect a final `[math]` tag. A tag mentioned in the body has no effect.
 Tags go on their own line before any memory citations. A final `[answer]`
-tag exempts a reply from ordinary `snippets`. Use `including_answers` for
+tag exempts a reply from ordinary `snippets`, but only when a line of the
+reply that starts with `>` restates a question of the owner's last message,
+with its words in their order and its question mark (`restates` in
+[StopMatch.lean](spec-kit/workflows/formal/StopMatch.lean)). A reply of
+31 December 2026 began with "No" after a message that asked nothing, and its
+tag kept the phrases from a report of landed changes. A heading or a bold
+opening of a line that has one of the `labels` of the rules starts the
+narration hook in an answer too: "What changed", "New", "Still ..." and
+"State" name a report. The word "still" inside a sentence stays out of the
+phrases, because a recorded reply says that a window is still open. Use `including_answers` for
 phrases that warrant a check even in a tagged answer, such as an admission
 that the agent skipped a required check. Use `exact_replies` for a bare
 acknowledgement that would be harmless within a longer answer.
 See [Questions](docs/operating-constraints.md#questions) and
 [process narration](opencode/skills/response-preparation/references/process-narration.md#the-observed-tics).
+
+The name of a commit in a reply starts the narration hook, with the `[answer]`
+tag too. The owner seldom needs such a name, and a reply that carries one
+mostly reports the agent's own work. The name does not count in a quoted line,
+or when the owner's request has one of the `commitRequests` words of
+[StopRules.lean](spec-kit/workflows/formal/StopRules.lean). `namesCommit` in
+[StopMatch.lean](spec-kit/workflows/formal/StopMatch.lean) reads the reply for
+it, because the phrase lists see letters only. On 1 January 2027 such a name
+stood in 39 of 136 accepted turns, 45 of 122 narrated turns and 46 of 141 turns
+that stopped early, and in 277 of the 987 replies with the answer tag that the
+memory database held for the 30 days before.
 
 An explanation can quote the very phrase that would trigger feedback.
 Try both the phrase in prose and the same words as a quoted example.

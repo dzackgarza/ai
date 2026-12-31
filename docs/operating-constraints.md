@@ -478,7 +478,7 @@ When writing for others, lead with what the reader needs to know or do. Use only
 - **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
 - **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: AGENTS.global.md stays in my voice.
 - **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
-- **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Questions](#questions).
+- **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. Its first line quotes that question from my last message, word for word and with its question mark, after `> `. The hook reads a tagged reply without such a line as an ordinary reply. A message of mine that asks nothing has no answer, so a reply to it carries no tag. See [Questions](#questions).
 
 ## Tuning a prompt
 
@@ -717,7 +717,7 @@ One procedure prevents both.
 
 A question with heat ("???", "wtf", capitals, "how is this not", "why in the world") after a failure is a complaint. Step 1 still applies: answer it in one plain sentence. Then repair the thing that the complaint names.
 
-Put `[answer]` on the last line when the reply is the answer of step 1 and step 2 found no open work.
+Put `[answer]` on the last line when the reply is the answer of step 1 and step 2 found no open work, and quote the question in the first line after `> `. The quotation shows which question the reply answers. An agent that reads a statement or a correction as a question, and answers "No" to it, has no question to quote.
 
 Agents fail on my questions in two opposite ways. Both are frequent.
 

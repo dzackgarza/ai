@@ -356,7 +356,7 @@ def unfinishedWork : Rules where
 
 /-- A reply that narrates the process in place of the result. -/
 def processNarration : Rules where
-  prompt := "In your final reply, lead with the requested result or direct answer. Include the facts the user needs to use it."
+  prompt := "In your final reply, lead with the requested result or direct answer. Include the facts the user needs to use it. Say whether the requested work is done and what is outstanding. Leave out commits, pushes, check results, what changed and the account of your own work. Use the answer tag only below a line that starts with > and quotes the question that the user asked."
   repeatPrompt := "In your final reply, state the specific result. Use the facts the user supplied and what you observed."
   submissionPrefixes := []
   exactReplies := [" agreed ",
@@ -388,7 +388,11 @@ def processNarration : Rules where
     " understood i ",
     " you're right that it shouldn't ",
     " you're right to call that out "]
-  snippets := [" a second thread ",
+  snippets := [" yesterday ",
+    " earlier today ",
+    " missed ",
+    " what changed ",
+    " a second thread ",
     " agent are still running ",
     " agents are now ",
     " agents are still running ",
@@ -536,5 +540,8 @@ def processNarration : Rules where
     " what changed in this ",
     " what my session has left "]
   pairs := []
+  labels := [" what changed ", " changed ", " changes ", " new ", " now ", " still ", " missed ", " state ", " status ", " checks ", " records "]
+  commits := true
+  commitRequests := [" commit ", " commits ", " hash ", " hashes ", " sha ", " revision ", " revisions "]
 
 end Stop
