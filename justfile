@@ -745,6 +745,9 @@ install:
     ln -snf "{{ tmux_bin_dir }}/tmr" "{{ home }}/.local/bin/tmr"
     ln -snf "{{ repo }}/home-justfile" "{{ home }}/justfile"
     ln -snf "{{ repo }}/scripts/worker-scratch-clean" "{{ home }}/.local/libexec/worker-scratch-clean"
+    just --justfile {{ quote(repo / "justfile") }} _install-uv-launcher
+    "{{ home }}/.local/libexec/uv/uv" self update
+    just --justfile {{ quote(repo / "justfile") }} _uv-launcher-options
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
     ln -snf "{{ tmux_systemd_dir }}/home-clean.service" "{{ home }}/.config/systemd/user/home-clean.service"
@@ -846,6 +849,40 @@ _install-specify-cli:
 [private]
 _install-speckit-structured:
     uv tool install --force "{{ justfile_directory() }}/spec-kit/structured"
+
+[doc("Put the uv launcher first on PATH. The real uv moves to ~/.local/libexec/uv once (specs/052-shared-python-environment/contracts/launcher.md).")]
+[private]
+_install-uv-launcher: && _uv-launcher-options
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin="$HOME/.local/bin" lib="$HOME/.local/libexec/uv"
+    mkdir -p "$lib"
+    if [[ ! -e $lib/uv ]]; then
+        if [[ ! -e $bin/uv || ! -e $bin/uvx ]]; then
+            echo "No uv and uvx in $bin to move. Install uv with its installer first." >&2
+            exit 1
+        fi
+        mv "$bin/uv" "$bin/uvx" "$lib/"
+    fi
+    receipt="$HOME/.config/uv/uv-receipt.json"
+    if [[ -f $receipt && $(jq -r .install_prefix "$receipt") != "$lib" ]]; then
+        jq --arg prefix "$lib" '.install_prefix = $prefix' "$receipt" > "$receipt.new"
+        mv "$receipt.new" "$receipt"
+    fi
+    ln -sfn "$lib/uvx" "$bin/uvx"
+    install -m 755 "{{ justfile_directory() }}/production-python/uv-launcher" "$bin/uv.new"
+    mv "$bin/uv.new" "$bin/uv"
+
+[doc("Write the options of the real uv that take a value, which the launcher skips together with their value.")]
+[private]
+_uv-launcher-options:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    lib="$HOME/.local/libexec/uv"
+    { "$lib/uv" --help; "$lib/uv" run --help; } 2>/dev/null |
+        sed -n 's/^ *\(-[A-Za-z], \)\{0,1\}\(--[a-z0-9-]*\) <.*/\1\2/p' |
+        command tr -d ' ' | command tr ',' '\n' | sort -u > "$lib/value-options.new"
+    mv "$lib/value-options.new" "$lib/value-options"
 
 [private]
 install-speckit-flow:

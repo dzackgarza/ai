@@ -1,0 +1,46 @@
+#!/bin/sh
+real=$HOME/.local/libexec/uv/uv
+state=$HOME/.local/share/production-python
+[ -r "$state/members" ] || exec "$real" "$@"
+
+directory= project= command= pending=
+for argument do
+    if [ -n "$pending" ]; then
+        case $pending in
+            directory) directory=$argument ;;
+            project) project=$argument ;;
+        esac
+        pending=
+        continue
+    fi
+    case $argument in
+        --) break ;;
+        --directory) pending=directory ;;
+        --directory=*) directory=${argument#--directory=} ;;
+        --project) pending=project ;;
+        --project=*) project=${argument#--project=} ;;
+        -*=*) ;;
+        -*) if grep -qxF -e "$argument" "$HOME/.local/libexec/uv/value-options" 2>/dev/null; then pending=value; fi ;;
+        *)
+            if [ -z "$command" ]; then
+                command=$argument
+            elif [ "$command" = run ]; then
+                break
+            fi ;;
+    esac
+done
+
+checkout=$(cd "${directory:-.}" 2>/dev/null && cd "${project:-.}" 2>/dev/null && pwd -P) || exec "$real" "$@"
+until [ -f "$checkout/pyproject.toml" ]; do
+    [ -n "$checkout" ] || exec "$real" "$@"
+    checkout=${checkout%/*}
+done
+grep -qxF -e "$checkout" "$state/members" || exec "$real" "$@"
+
+case $command in
+    sync | venv)
+        echo "uv $command: $checkout runs from the shared environment $state/venv. Change it through production-python in ~/ai." >&2
+        exit 2 ;;
+esac
+export UV_PROJECT_ENVIRONMENT="$state/venv" UV_NO_SYNC=1
+exec "$real" "$@"

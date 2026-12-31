@@ -102,6 +102,9 @@ class Machine(unittest.TestCase):
         self.passed(self.run_in(self.definition, UV, "lock"))
         return (self.definition / "uv.lock").read_text()
 
+    def packages(self, environment=None):
+        return self.passed(self.run_in(self.home, UV, "pip", "list", "--python", environment or self.host))
+
 
 class TestDefinition(Machine):
     def test_members_with_groups_an_extra_and_a_git_source_between_them(self):
@@ -184,6 +187,190 @@ generated-from = "production-python/members"
         self.assertNotEqual(generated.returncode, 0)
         self.assertEqual(generated.stderr.strip(), "missing/project: no pyproject.toml")
         self.assertEqual(generated.stdout, "")
+
+
+PREFIX = "import sys; print(sys.prefix)"
+
+
+class TestLauncher(Machine):
+    """contracts/launcher.md, by its numbered lines and the rows of its table."""
+
+    def setUp(self):
+        super().setUp()
+        self.alpha = self.member("alpha")
+        self.member("beta")
+        self.bare = self.member("bare", requires=["beta"], backend=None)
+        self.other = self.member("other", commands=["other-tool"])
+        (self.alpha / "sub").mkdir()
+        self.define("alpha\nbare\nbeta after owner/repository#1\n")
+        self.provision_by_hand(self.alpha, self.bare)
+        self.passed(self.run_in(self.home, "just", "--justfile", REPO / "justfile", "_install-uv-launcher"))
+        self.before = self.packages()
+
+    def provision_by_hand(self, *selected):
+        """The state that a provisioning leaves: the environment, and the list of the selected checkouts."""
+        self.passed(self.run_in(self.definition, UV, "sync", "--locked", UV_PROJECT_ENVIRONMENT=str(self.host)))
+        (self.state / "members").write_text("".join(f"{checkout}\n" for checkout in selected))
+
+    def uv(self, where, *arguments):
+        return self.run_in(where, "uv", *arguments)
+
+    def prefix(self, where, *arguments):
+        return self.passed(self.uv(where, *arguments, "python", "-c", PREFIX)).strip()
+
+    def assert_served(self, where, *arguments):
+        """alpha is installed in the shared environment only, so its import shows which environment runs."""
+        result = self.uv(where, *arguments, "python", "-c", "import alpha; print(alpha.__file__)")
+        self.assertEqual(self.passed(result).strip(), str(self.alpha / "src/alpha/__init__.py"))
+
+    def assert_refused(self, result, command, checkout):
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, f"uv {command}: {checkout} runs from the shared environment {self.host}. "
+                                        "Change it through production-python in ~/ai.\n")
+        self.assertFalse((checkout / ".venv").exists())
+        self.assertEqual(self.packages(), self.before)
+
+    def test_the_recipe_moves_the_real_uv_once_and_a_second_run_changes_nothing(self):
+        library = self.home / ".local/libexec/uv"
+        self.assertEqual((library / "uv").resolve(), UV)
+        self.assertEqual((self.bin / "uvx").readlink(), library / "uvx")
+        self.assertEqual((self.bin / "uv").read_text(), (REPO / "production-python/uv-launcher").read_text())
+        options = (library / "value-options").read_text().split()
+        for option in ("--project", "--directory", "--with", "-w", "--python", "-p", "--cache-dir"):
+            self.assertIn(option, options)
+        for flag in ("--offline", "--quiet", "-q", "--no-sync"):
+            self.assertNotIn(flag, options)
+        state = {path: path.lstat().st_mtime_ns for path in (library / "uv", library / "uvx", self.bin / "uv")}
+        self.passed(self.run_in(self.home, "just", "--justfile", REPO / "justfile", "_install-uv-launcher"))
+        self.assertEqual((library / "uv").resolve(), UV)
+        self.assertEqual({path: path.lstat().st_mtime_ns for path in state} | {self.bin / "uv": 0},
+                         state | {self.bin / "uv": 0})
+        self.assertEqual(self.prefix(self.alpha, "run"), str(self.host))
+
+    def test_the_recipe_sets_the_install_prefix_of_the_receipt(self):
+        receipt = self.home / ".config/uv/uv-receipt.json"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text('{"install_prefix": "/somewhere/bin", "version": "1"}')
+        self.passed(self.run_in(self.home, "just", "--justfile", REPO / "justfile", "_install-uv-launcher"))
+        self.assertEqual(json.loads(receipt.read_text()),
+                         {"install_prefix": str(self.home / ".local/libexec/uv"), "version": "1"})
+
+    def test_run_in_a_selected_checkout_uses_the_shared_environment(self):
+        result = self.uv(self.alpha, "run", "python", "-c", "import sys, alpha; print(sys.prefix, alpha.__file__)")
+        self.assertEqual(self.passed(result).split(), [str(self.host), str(self.alpha / "src/alpha/__init__.py")])
+        self.assertFalse((self.alpha / ".venv").exists())
+        self.assertEqual(self.packages(), self.before)
+
+    def test_the_directory_is_found_from_each_form_of_the_two_options(self):
+        elsewhere = self.home
+        for arguments in (["--directory", self.alpha, "run"], [f"--directory={self.alpha}", "run"],
+                          ["--project", self.alpha, "run"], [f"--project={self.alpha}", "run"],
+                          ["run", "--project", self.alpha], ["run", "--with-editable", self.other, "--project", self.alpha],
+                          ["--color", "never", "run", "--project", self.alpha],
+                          ["--directory", self.repos, "--project", "alpha", "run"],
+                          ["--directory", self.other, "--project", self.alpha, "run"]):
+            with self.subTest(arguments=arguments):
+                self.assert_served(elsewhere, *arguments)
+        self.assert_served(self.alpha / "sub", "run")
+        link = self.home / "link"
+        link.symlink_to(self.alpha)
+        self.assert_served(link, "run")
+
+    def test_with_both_options_the_project_is_read_from_the_directory_as_uv_reads_it(self):
+        self.assertEqual(self.prefix(self.home, "--directory", self.alpha, "--project", self.other, "run"),
+                         str(self.other / ".venv"))
+
+    def test_reading_stops_at_the_program_of_run_and_at_two_dashes(self):
+        show = "import sys; print(sys.prefix, sys.argv[1:])"
+        for arguments in (["run", "python", "-c", show, "--project", self.alpha],
+                          ["run", "--", "python", "-c", show, "--project", self.alpha]):
+            with self.subTest(arguments=arguments):
+                result = self.passed(self.uv(self.other, *arguments))
+                self.assertEqual(result.strip(), f"{self.other / '.venv'} ['--project', '{self.alpha}']")
+
+    def test_sync_and_venv_are_refused_in_a_selected_checkout(self):
+        self.assert_refused(self.uv(self.alpha, "sync"), "sync", self.alpha)
+        self.assert_refused(self.uv(self.alpha, "venv", "--clear"), "venv", self.alpha)
+        self.assert_refused(self.uv(self.alpha / "sub", "--quiet", "sync", "--all-groups"), "sync", self.alpha)
+        self.assert_refused(self.uv(self.home, "--color", "never", "sync", "--project", self.alpha), "sync", self.alpha)
+        self.assert_refused(self.uv(self.home, "venv", "--directory", self.alpha), "venv", self.alpha)
+
+    def test_a_virtual_member_runs_from_the_shared_environment(self):
+        result = self.uv(self.bare, "run", "python", "-c", "import sys, beta; print(sys.prefix)")
+        self.assertEqual(self.passed(result).strip(), str(self.host))
+        self.assert_refused(self.uv(self.bare, "sync"), "sync", self.bare)
+
+    def test_other_directories_keep_their_own_environment(self):
+        clone = self.home / "clones/other"
+        shutil.copytree(self.other, clone)
+        beta = self.repos / "beta"
+        for checkout in (self.other, clone, beta):
+            with self.subTest(checkout=checkout):
+                self.assertEqual(self.prefix(checkout, "run"), str(checkout / ".venv"))
+        self.passed(self.uv(beta, "sync"))
+        self.assertEqual(self.packages(), self.before)
+
+    def test_without_a_member_list_every_directory_keeps_its_own_environment(self):
+        (self.state / "members").unlink()
+        self.passed(self.uv(self.other, "sync"))
+        self.assertEqual(self.prefix(self.other, "run"), str(self.other / ".venv"))
+
+    def test_a_directory_that_is_absent_goes_to_uv_unchanged(self):
+        result = self.uv(self.home, "--directory", self.home / "absent", "sync")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(result.stderr.startswith("error: "), result.stderr)
+        self.assertNotIn("shared environment", result.stderr)
+
+    def test_the_status_and_both_streams_are_those_of_uv(self):
+        result = self.uv(self.alpha, "run", "python", "-c",
+                         "import sys; print('out'); print('err', file=sys.stderr); sys.exit(7)")
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (7, "out\n", "err\n"))
+
+    def test_run_with_a_package_uses_an_overlay(self):
+        result = self.uv(self.alpha, "run", "--with-editable", self.other, "python", "-c", "import alpha, other")
+        self.passed(result)
+        self.assertEqual(self.packages(), self.before)
+
+    def test_run_of_a_script_with_its_own_requirements_leaves_the_shared_environment(self):
+        script = self.alpha / "tool.py"
+        script.write_text('# /// script\n# requires-python = ">=3.14"\n# dependencies = []\n# ///\n' + PREFIX + "\n")
+        self.assertNotEqual(self.passed(self.uv(self.alpha, "run", "--script", "tool.py")).strip(), str(self.host))
+        self.assertEqual(self.packages(), self.before)
+
+    def test_add_and_remove_edit_the_project_and_no_environment(self):
+        self.passed(self.uv(self.alpha, "add", "--editable", self.other))
+        self.assertIn("other", (self.alpha / "pyproject.toml").read_text().split("dependencies")[1].split("]")[0])
+        self.assertIn('name = "other"', (self.alpha / "uv.lock").read_text())
+        self.passed(self.uv(self.alpha, "remove", "other"))
+        self.assertNotIn('name = "other"', (self.alpha / "uv.lock").read_text())
+        self.assertFalse((self.alpha / ".venv").exists())
+        self.assertEqual(self.packages(), self.before)
+
+    def test_lock_tree_export_and_build_write_no_environment(self):
+        beta = self.repos / "beta"
+        (self.state / "members").write_text(f"{beta}\n")
+        for arguments in (["lock"], ["tree"], ["export"], ["build"]):
+            with self.subTest(arguments=arguments):
+                self.passed(self.uv(beta, *arguments))
+        self.assertTrue(list((beta / "dist").glob("beta-0*.whl")))
+        self.assertFalse((beta / ".venv").exists())
+        self.assertEqual(self.packages(), self.before)
+
+    def test_pip_finds_no_environment_in_a_selected_checkout(self):
+        for arguments in (["pip", "install", "-e", self.other], ["pip", "uninstall", "beta"]):
+            with self.subTest(arguments=arguments):
+                result = self.uv(self.alpha, *arguments)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("No virtual environment found", result.stderr)
+        self.assertEqual(self.packages(), self.before)
+
+    def test_tool_and_uvx_use_the_tool_directory(self):
+        self.assertEqual(self.passed(self.uv(self.alpha, "tool", "dir")).strip(), str(self.home / ".local/share/uv/tools"))
+        self.passed(self.uv(self.alpha, "tool", "install", "--editable", self.other))
+        self.assertTrue((self.home / ".local/share/uv/tools/other").is_dir())
+        self.assertIn("uvx", self.passed(self.run_in(self.alpha, "uvx", "--version")))
+        self.assertEqual(self.packages(), self.before)
 
 
 if __name__ == "__main__":
