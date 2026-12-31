@@ -1,0 +1,142 @@
+[project]
+name = "production-python"
+version = "0"
+requires-python = ">=3.14"
+dependencies = [
+    "ai-review-ci",
+    "automated-reviews[webapp-testing]",
+    "book-finder",
+    "cas-leaf-contracts",
+    "chatgpt-web-export",
+    "extract-unresolved-issues",
+    "flowmark",
+    "github-summary",
+    "itree",
+    "mathematical-research-workflow",
+    "mathread",
+    "nbdsl-kernel[test]",
+    "opencode-workspace",
+    "openmath-status",
+    "pdfbucket",
+    "project-management-dashboard",
+    "qualc",
+    "sage-inventory",
+    "skill-cli",
+    "specify-cli[test]",
+    "speckit-structured",
+    "speckit-task-graph",
+    "usage-limits",
+    "user-emulator",
+    "workspace-scripts",
+]
+
+[dependency-groups]
+dev = [
+    "PyYAML",
+    "actionlint-py>=1.7.12.25",
+    "basedpyright==1.29.5",
+    "bibtexparser>=2.0.1",
+    "build",
+    "codespell>=2.4.1",
+    "datamodel-code-generator>=0.116.0",
+    "fastapi",
+    "funlog>=0.2.1",
+    "httpx",
+    "httpx>=0.28.1",
+    "jinja2",
+    "jupyter_client>=8",
+    "mypy>=1.13",
+    "playwright>=1.55",
+    "playwright>=1.65.3",
+    "pytest",
+    "pytest-cov>=5.0",
+    "pytest-json-report>=1.5.0",
+    "pytest-split>=0.10",
+    "pytest-sugar>=1.0.0",
+    "pytest-xdist>=3.8.0",
+    "pytest>=8",
+    "pytest>=8.0",
+    "pytest>=8.3.5",
+    "pytest>=9.0",
+    "pytest>=9.0.0",
+    "pytest>=9.0.2",
+    "pytest>=9.2.0",
+    "responses>=0.25",
+    "rich>=14.0.0",
+    "ruff>=0.11.9",
+    "ruff>=0.8",
+    "selenium>=4.25",
+    "types-PyYAML",
+    "types-PyYAML>=6",
+    "types-networkx>=3.6.0",
+    "types-protobuf>=5.29",
+    "types-psutil",
+    "types-psutil>=7.2.2.20260906",
+    "types-pyyaml",
+    "types-pyyaml>=6.0",
+    "types-requests>=2.32",
+    "types-unidiff>=0.7.0.20260518",
+    "uvicorn",
+    "websocket-client>=1.9.2",
+]
+
+[tool.uv]
+package = false
+override-dependencies = [
+    "ai-review-ci",
+    "automated-reviews[webapp-testing]",
+    "book-finder",
+    "cas-leaf-contracts",
+    "chatgpt-web-export",
+    "extract-unresolved-issues",
+    "flowmark",
+    "github-summary",
+    "itree",
+    "mathematical-research-workflow",
+    "mathread",
+    "nbdsl-kernel[test]",
+    "opencode-workspace",
+    "openmath-status",
+    "pdfbucket",
+    "project-management-dashboard",
+    "qualc",
+    "sage-inventory",
+    "skill-cli",
+    "specify-cli[test]",
+    "speckit-structured",
+    "speckit-task-graph",
+    "usage-limits",
+    "user-emulator",
+    "workspace-scripts",
+]
+
+[tool.uv.sources]
+ai-review-ci = { path = "/home/dzack/Dropbox/repos/ai-review-ci", editable = true }
+automated-reviews = { path = "/home/dzack/Dropbox/repos/automated-reviews", editable = true }
+book-finder = { path = "/home/dzack/Dropbox/repos/zotero-library/lib/book_finder", editable = true }
+cas-leaf-contracts = { path = "/home/dzack/Dropbox/repos/lean-cas-dsl-leaf-contracts", package = false }
+chatgpt-web-export = { path = "/home/dzack/Dropbox/repos/agent-conversations", editable = true }
+extract-unresolved-issues = { path = "/home/dzack/Dropbox/repos/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues", editable = true }
+flowmark = { path = "/home/dzack/Dropbox/repos/flowmark", editable = true }
+github-summary = { path = "/home/dzack/Dropbox/repos/github-summary", editable = true }
+itree = { path = "/home/dzack/Dropbox/repos/itree", editable = true }
+mathematical-research-workflow = { path = "/home/dzack/Dropbox/repos/ai/spec-kit/extensions/mathematical-research", package = false }
+mathread = { path = "/home/dzack/Dropbox/repos/mathread", editable = true }
+nbdsl-kernel = { path = "/home/dzack/Dropbox/repos/lean-jupyter-kernel/nbdsl_kernel", editable = true }
+opencode-workspace = { path = "/home/dzack/Dropbox/repos/ai/opencode", package = false }
+openmath-status = { path = "/home/dzack/Dropbox/repos/openmath-status", editable = true }
+pdfbucket = { path = "/home/dzack/Dropbox/repos/math-pdf-reader", editable = true }
+project-management-dashboard = { path = "/home/dzack/Dropbox/repos/project-management", editable = true }
+qualc = { path = "/home/dzack/Dropbox/repos/new-qual-site", editable = true }
+sage-inventory = { path = "/home/dzack/Dropbox/repos/lean-sage-port/tools/inventory", editable = true }
+skill-cli = { path = "/home/dzack/Dropbox/repos/ai/opencode/scripts/skill", editable = true }
+specify-cli = { path = "/home/dzack/Dropbox/repos/spec-kit", editable = true }
+speckit-structured = { path = "/home/dzack/Dropbox/repos/ai/spec-kit/structured", editable = true }
+speckit-task-graph = { path = "/home/dzack/Dropbox/repos/ai/spec-kit/workflows", package = false }
+usage-limits = { path = "/home/dzack/Dropbox/repos/usage-limits", editable = true }
+user-emulator = { path = "/home/dzack/Dropbox/repos/user-emulator", editable = true }
+workspace-scripts = { path = "/home/dzack/Dropbox/repos/ai/scripts", editable = true }
+
+[tool.production-python]
+generated-by = "scripts/production_python_definition.py"
+generated-from = "production-python/members"

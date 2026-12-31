@@ -116,3 +116,15 @@ Measured on 2026-12-31 with `git grep` over the tracked files of each repository
 - **Decision**: the member list is the mark of a provisioned machine. On a machine without it, `just install` and `scripts/production-sync` install skill-cli and speckit-structured with `uv tool install` as they do today, and `scripts/production-sync` starts no provisioning. On a machine with it, they install neither, and `scripts/production-sync` provisions when the hash differs from the validation record.
 - **Rationale**: `sync_structured` in `scripts/production-sync` keeps the `speckit` command of each host at the published source. Rack is provisioned at milestone v1.3 at the earliest, and only when Dropbox has delivered each member checkout (R11). Until then its commands stay current by the present path, and nothing on rack changes when milestone v1.2 is pushed.
 - **Alternatives considered**: remove the two installations on every machine (rack's `speckit` would stay at its last version until rack is provisioned); let `just install` provision (it would fail on rack while a checkout is absent).
+
+## R18. coordinator is a project of rack only
+
+Measured on 2026-12-31 between 19:47 and 19:50 UTC, when the generator of unit U01 named `coordinator: no pyproject.toml` on bahamut.
+
+- On rack the checkout is `~/gitclones/coordinator`, a directory outside `~/Dropbox/repos`: its HEAD is of 2026-12-31, it has 1235 tracked files and no change. Rack has no `~/Dropbox/repos/coordinator`.
+- On bahamut `~/gitclones` is a link to `~/Dropbox/repos`. `~/Dropbox/repos/coordinator` there is a copy whose HEAD is of 2026-12-26, and 902 of its 962 tracked files, `pyproject.toml` among them, were absent from its working tree.
+- The link `~/coordinator` on each host is of 2026-12-26: on rack it leads to `~/gitclones/coordinator`, on bahamut to a directory outside every checkout.
+
+- **Decision**: coordinator leaves the member list, which has 25 members since then. The definition names each member by one absolute path that both hosts need (R3), and the generator refuses an absent checkout. FR-021 has its cause at dzackgarza/coordinator#25. Its line returns to `production-python/members` when a checkout of it exists at one path on both hosts.
+- **Correction of R11**: the Dropbox daemon was never to deliver this directory to rack. The other absent file of R11, `zotero-library/lib/book_finder/pyproject.toml`, is in the daemon's queue as R11 says.
+- **Task T001** names 26 lines for the members file. The file has the 25 lines of FR-002 as it stands now.

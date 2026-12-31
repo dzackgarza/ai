@@ -1125,6 +1125,10 @@ _prepare-test:
     @uv pip install --python .venv/bin/python pytest pyyaml graphql-core==3.2.6 "pydantic>=2" tomlkit ./spec-kit/structured
     @cd spec-kit/workflows/formal && lake build --quiet flow flow-fixture
 
+[doc("Run the tests of the shared Python environment of the host projects, or one exact case.")]
+test-production-python case="":
+    @PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/tests" ai-test-focus --runner pytest --file scripts/tests/test_production_python.py {{if case == "" { "" } else { "--case " + quote(case) }}} --timeout "${AI_REVIEW_CI_LOCAL_BUDGET:-60}"
+
 [doc("Run one Python test file or exact pytest case in the prepared environment.")]
 test-file file case="":
     @PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/tests:$PWD/spec-kit/structured/src" ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}} --timeout "${AI_REVIEW_CI_LOCAL_BUDGET:-60}"

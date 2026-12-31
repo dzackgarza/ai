@@ -1,0 +1,27 @@
+# The members of the shared host environment, one for each line (specs/052-shared-python-environment/data-model.md).
+# PATH is selected. PATH after OWNER/REPO#N is installed, and is selected when that work unit is done.
+agent-conversations after dzackgarza/ai#234
+ai/opencode after dzackgarza/dotfiles#14
+ai/scripts
+ai/spec-kit/structured
+ai/spec-kit/workflows
+ai/opencode/scripts/skill
+ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues
+ai/spec-kit/extensions/mathematical-research
+ai-review-ci after dzackgarza/ai#234
+automated-reviews after dzackgarza/ai#234
+github-summary after dzackgarza/ai#234
+itree after dzackgarza/ai#234
+lean-cas-dsl-leaf-contracts after dzackgarza/ai#234
+lean-jupyter-kernel/nbdsl_kernel after dzackgarza/ai#234
+lean-sage-port/tools/inventory after dzackgarza/ai#234
+math-pdf-reader after dzackgarza/ai#234
+mathread after dzackgarza/ai#234
+openmath-status after dzackgarza/ai#234
+project-management after dzackgarza/ai#234
+usage-limits after dzackgarza/ai#234
+user-emulator after dzackgarza/ai#234
+zotero-library/lib/book_finder after dzackgarza/ai#234
+spec-kit after dzackgarza/ai#234
+flowmark after dzackgarza/ai#234
+new-qual-site after dzackgarza/ai#234

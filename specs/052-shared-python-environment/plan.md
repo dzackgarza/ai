@@ -30,7 +30,7 @@ Decisions and measurements: [research.md](research.md). Files and states: [data-
 
 **Constraints**: Not stated by the request
 
-**Scale/Scope**: 26 members installed, 6 selected, two hosts
+**Scale/Scope**: 25 members installed (26 until coordinator left the list; [research.md](research.md), R18), 6 selected, two hosts
 
 ## Constitution Check
 
@@ -50,7 +50,7 @@ Checked again after the design: no change.
 | Version | Work unit | Content |
 | --- | --- | --- |
 | 1 | dzackgarza/ai#232, this plan | User Stories 1 to 5; FR-001 to FR-020, FR-022, FR-027; the success criteria for the selected members and for this repository |
-| 2 | dzackgarza/ai#234 | User Story 6; FR-021, FR-023 to FR-025; the success criteria for every member and every repository. It selects `ai/opencode` and the nineteen member checkouts of other repositories, adds agent-memory and zotero-local-write-api, and holds the list of the work units in the other repositories |
+| 2 | dzackgarza/ai#234 | User Story 6; FR-021, FR-023 to FR-025; the success criteria for every member and every repository. It selects `ai/opencode` and the eighteen member checkouts of other repositories (nineteen until coordinator left the list), adds agent-memory and zotero-local-write-api, and holds the list of the work units in the other repositories |
 
 Version 2 is planned in its own run of dzackgarza/ai#234, after version 1 has proved the launcher, the provisioning, the retirement and the lock job on the six selected members. A consumer of the core changes only when the core's contracts are proved (constitution defaults, Complete planning). FR-026 keeps the report of dzackgarza/ai#232 from claiming version 2.
 
