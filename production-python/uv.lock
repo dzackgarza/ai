@@ -3179,7 +3179,7 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "rich" },
     { name = "tiktoken" },
-    { name = "workspace-scripts", editable = "../../../../../Dropbox/repos/ai/scripts" },
+    { name = "workspace-scripts", editable = "../../../../Dropbox/repos/ai/scripts" },
 ]
 
 [package.metadata.requires-dev]
