@@ -454,10 +454,12 @@ class TestProvisioning(Provisioned):
         self.assertFalse(self.host.exists())
 
     def assert_fails(self, lines, state):
+        """The failure lines, the list and the links as before, and no record of a pass."""
         result = self.provision()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("failed: ")], lines)
-        self.assertEqual(self.machine_state(), state)
+        files, links = state
+        self.assertEqual(self.machine_state(), ({name: text for name, text in files.items() if name != "validated"}, links))
 
     def test_a_command_that_fails_and_a_module_that_does_not_import(self):
         self.passed(self.provision())
@@ -600,6 +602,15 @@ class TestRetirement(Provisioned):
         self.assertFalse((self.bin / "alpha-old").is_symlink())
         self.assertTrue((self.bin / "alpha-tool").exists())
 
+    def test_after_a_validation_that_failed_nothing_moves(self):
+        (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
+        self.assertEqual(self.provision().returncode, 1)
+        result = self.retire()
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("Run production-python first", result.stderr)
+        self.assertTrue((self.alpha / ".venv").is_dir())
+        self.assertFalse((self.home / ".local/share/Trash").exists())
+
 
 class Published(Provisioned):
     """A machine whose production checkout of this repository is a clone that production-sync keeps."""
@@ -712,7 +723,7 @@ class TestInstallAndSync(Published):
         self.assertEqual((self.tools(), self.packages()), ([], packages))
         self.assertEqual((checkout / "production-python/uv.lock").read_text(), lock)
 
-    def test_the_sync_reports_a_provisioning_that_fails_and_keeps_the_record(self):
+    def test_the_sync_reports_a_provisioning_that_fails_and_tries_again_until_one_passes(self):
         checkout = self.published_checkout()
         self.passed(self.run_in(self.home, checkout / "scripts/production-python"))
         record = (self.state / "validated").read_text()
@@ -722,7 +733,11 @@ class TestInstallAndSync(Published):
         result = self.run_sync()
         self.assertEqual(result.returncode, 1)
         self.assertIn("failed: alpha-tool --help", result.stdout)
-        self.assertEqual((self.state / "validated").read_text(), record)
+        self.assertFalse((self.state / "validated").exists())
+        self.assertIn("failed: alpha-tool --help", self.run_sync().stdout)
+        (self.alpha / "src/alpha/__init__.py").write_text(PROGRAM)
+        self.assertIn(f"production-python: {self.host}, 2 members, 1 commands linked", self.sync())
+        self.assertNotEqual((self.state / "validated").read_text(), record)
 
 
 class TestLockJob(Published):

@@ -181,7 +181,7 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 **The launcher**
 
 - **FR-007**: The launcher MUST be the `uv` that an interactive shell of the owner, an agent's shell and the systemd user manager find first on PATH, on bahamut and on rack.
-- **FR-008**: The launcher MUST find the project directory of a call: the value of `--directory`, else the value of `--project` (for `uv run`: when it stands before the program to run), else the working directory; from there the nearest directory upwards that holds a `pyproject.toml`.
+- **FR-008**: The launcher MUST find the project directory of a call: the value of `--directory`, else the value of `--project` (for `uv run`: when it stands before the program to run), else the working directory, and with both options the value of `--project` read from the directory of `--directory`, as uv reads it; from there the nearest directory upwards that holds a `pyproject.toml`.
 - **FR-009**: When that directory is a member checkout, the launcher MUST make the call use HOST_ENV as the project environment with no implicit update of it, and otherwise MUST start the real uv with the arguments and the environment unchanged.
 - **FR-010**: In a member checkout the launcher MUST refuse `uv sync` and `uv venv` with status 2 and the message of User Story 2, scenario 4, and MUST NOT start uv for them.
 - **FR-011**: The launcher MUST pass every other command through, with its exit status and its output unchanged.

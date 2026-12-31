@@ -12,4 +12,4 @@
 
 A linked command replaces an existing symbolic link of the same name in `~/.local/bin`. An existing regular file of that name is a validation failure `failed: ~/.local/bin/NAME is not a link`.
 
-Validation starts each command as `HOST_ENV/bin/NAME --help`. After a failed validation the member list, the links and the validation record are as they were before, so the launcher and the retirement keep their earlier state. A selected member of the members file that the published definition does not hold is a validation failure, `failed: MEMBER is not in the published lock`; the member list stays as it was.
+Validation starts each command as `HOST_ENV/bin/NAME --help`. After a failed validation the member list and the links are as they were before, so the launcher keeps its earlier state, and the validation record is removed: the retirement refuses, and `scripts/production-sync` provisions again at each run until a validation passes. A selected member of the members file that the published definition does not hold is a validation failure, `failed: MEMBER is not in the published lock`; the member list stays as it was.

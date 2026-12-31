@@ -8,6 +8,7 @@ usage: production-python [--definition DIR] [--environment DIR] [--validate-only
 Installs the published lock into the shared environment of the host projects and
 validates it. After a validation that passed it writes the member list, links the
 commands of the selected members into ~/.local/bin and writes the validation record.
+After a validation that failed it removes that record and leaves the list and the links.
 
   --definition DIR   the directory with members, pyproject.toml and uv.lock
                      (default: production-python/ of this repository)
@@ -95,7 +96,10 @@ for module in sorted(modules):
 PY
     )
 done < <(jq -r '.[] | select(.package) | [.name, .path] | @tsv' <<<"$members")
-if ((failed)); then exit 1; fi
+if ((failed)); then
+    if ! $validate_only; then rm -f "$state/validated"; fi
+    exit 1
+fi
 if $validate_only; then exit 0; fi
 
 mkdir -p "$HOME/.local/bin"
