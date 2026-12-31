@@ -2460,7 +2460,12 @@ the correction did not change, and that the complete review did not report,
 is a debt finding only while that complete review remains valid for the obligation.
 For the documents that the clerk hands over, the reader's dossier holds
 `changes.diff`, the change since the request of the last answered review, and
-`document.md` gives the reader this rule.
+`document.md` gives the reader this rule. The decisions `judged-files` and
+`changes` of `flow` choose that request and write the listing
+([ReviewChanges.lean](formal/ReviewChanges.lean)). `script_exact` proves that
+the kept and removed lines of a listing are the earlier text and its kept and
+added lines the present one, and `unchanged_is_silent` that an unchanged file
+is left out.
 
 **The whole before the parts.** The answer to a review of documents starts with
 `assessment`: what somebody who builds exactly what the documents say will have

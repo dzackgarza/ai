@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import ReviewQueue
+import ReviewChanges
 import Socratic
 import Reviewers
 import Collect
@@ -85,6 +86,11 @@ def decisions : List (String × (Json → Except String Json)) :=
    ("reviewers", Reviewers.plan),
    ("review-answer", fun input =>
      Clerk.checkAnswer (Wire.rows (Wire.get input "policies")) (Wire.get input "answer")),
+   ("judged-files", fun input => .ok
+     ((ReviewChanges.since (Wire.get input "subject") (Wire.rows (Wire.get input "earlier"))).getD .null)),
+   ("changes", fun input => match Wire.rows input with
+     | [before, after] => .ok (Json.str (ReviewChanges.changes before after))
+     | _ => .error "The decision changes takes the files of two requests."),
    ("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
    ("account-cycle", fun input => Cycle.conclude (Wire.truthy (Wire.get input "advanced")) input),

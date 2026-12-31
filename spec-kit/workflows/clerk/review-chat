@@ -1,7 +1,6 @@
 #!/usr/bin/python3 -I
 """Read one numbered request as the login holder. Only the clerk can supply the work."""
 
-import difflib
 import fcntl
 import json
 import os
@@ -68,7 +67,7 @@ def material(folder, entry, source, register=REGISTER, library=LIBRARY, clerk="c
         (folder / "files" / name).write_text(kept(name, digest))
     earlier = set(entry["earlier"])
     filed = []
-    asked, answered = {}, set()
+    held = []
     for path in sorted((register / "entries").glob("[0-9]*.json")):
         text = written(path, clerk)
         found = json.loads(text)
@@ -76,18 +75,11 @@ def material(folder, entry, source, register=REGISTER, library=LIBRARY, clerk="c
             filed.append(found["reviewer"]["model"])
         if (found["form"] == "request" and found["number"] in earlier) or found.get("request") in earlier:
             (folder / "earlier" / path.name).write_text(text)
-            if found["form"] == "request":
-                asked[found["number"]] = found["subject"]["files"]
-            elif found.get("reviewer"):
-                answered.add(found["request"])
-    judged = [asked[request] for request in sorted(answered & asked.keys())]
-    if judged and subject["phase"] in DOCUMENTS and not subject["policies"]:
-        lines = []
-        for name in sorted({*judged[-1], *subject["files"]}):
-            before, after = (kept(name, files[name]).splitlines(keepends=True) if name in files else []
-                             for files in (judged[-1], subject["files"]))
-            lines.extend(difflib.unified_diff(before, after, f"earlier/{name}", f"files/{name}"))
-        (folder / "changes.diff").write_text("".join(lines))
+            held.append(found)
+    judged = reviewers.decide(library / "flow", "judged-files", {"subject": subject, "earlier": held}) if held else None
+    if judged is not None:
+        texts = [{name: kept(name, digest) for name, digest in files.items()} for files in (judged, subject["files"])]
+        (folder / "changes.diff").write_text(reviewers.decide(library / "flow", "changes", texts))
     if subject["policies"]:
         prompts = ["policies.md", "workflow-output.md"]
     elif subject["phase"] in DOCUMENTS:
