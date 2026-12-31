@@ -2,6 +2,13 @@
 
 > Learn how to write effective Skills that Claude can discover and use successfully.
 
+> [!IMPORTANT]
+> This is a vendor's text. Its advice to build evaluations, to test with each model and
+> to test a Skill with a fresh instance does not hold on this machine: a staged test of
+> agent behavior has zero predictive power
+> ([`AGENT021`](../writing/agent-audiences/agent-audiences.md#create-evaluations-first)).
+> Put the Skill into real sessions that do real work and correct it from their history.
+
 Good Skills are concise, well-structured, and tested with real usage.
 This guide provides practical authoring decisions to help you write Skills that Claude
 can discover and use effectively.
