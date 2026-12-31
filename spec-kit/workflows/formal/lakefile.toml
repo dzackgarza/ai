@@ -12,6 +12,7 @@ roots = [
   "StopRules",
   "StopCases",
   "StopReplies",
+  "StopTurns",
   "TaskRouting",
   "TaskEstimation",
   "Guards",
@@ -70,6 +71,7 @@ globs = [
   "StopRules",
   "StopCases",
   "StopReplies",
+  "StopTurns",
   "TaskRouting",
   "TaskEstimation",
   "Guards",
@@ -136,6 +138,11 @@ root = "Flow"
 [[lean_exe]]
 name = "stop"
 root = "Stop"
+leanOptions = { warningAsError = true }
+
+[[lean_exe]]
+name = "stop-check"
+root = "StopCheck"
 leanOptions = { warningAsError = true }
 
 [[lean_exe]]

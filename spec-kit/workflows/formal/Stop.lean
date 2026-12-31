@@ -160,8 +160,8 @@ def transcript (path : String) (offset : Nat) : IO (List Json) := do
   let _ ← child.wait
   return events.toList
 
-def lastRequest (path : String) : IO Text := do
-  let events ← transcript path ((← size path) - 65536)
+/-- The owner's last request in the current turn, from the events of a transcript in their order. -/
+def request (events : List Json) : Text := Id.run do
   for e in events.reverse do
     let p := get e "payload"
     let t := field e "type"
@@ -172,6 +172,9 @@ def lastRequest (path : String) : IO Text := do
       else if field item "role" == "user" then content (get item "content") else ""
     if human value then return norm value.toList
   return []
+
+def lastRequest (path : String) : IO Text := do
+  return request (← transcript path ((← size path) - 65536))
 
 structure Activity where
   newRequest : Bool := false
@@ -232,8 +235,7 @@ def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) 
   let message := field event "last_assistant_message"
   let active := flag event "stop_hook_active"
   if unfinished then
-    let receipt := rules.submissionPrefixes.any fun p => p.toList.isPrefixOf (norm message.toList)
-    if let some result ← pending db event receipt then return result
+    if let some result ← pending db event (receipt rules message.toList) then return result
   let reply := clean message
   let reply := if reply.endsWith "</oai-mem-citation>" then
     clean ("\n<oai-mem-citation>".intercalate (reply.splitOn "\n<oai-mem-citation>").dropLast) else reply
@@ -242,20 +244,26 @@ def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) 
   if session.isEmpty || session.contains '/' then return ""
   let tmp : FilePath := (← IO.getEnv "TMPDIR").getD "/tmp"
   let matched := tmp / s!"stop-feedback-{session}.txt"
-  if active then
-    if !rules.repeatPrompt.isEmpty && (← matched.pathExists) then
-      let prior ← IO.FS.readFile matched
-      IO.FS.removeFile matched
-      if prior == message then return rules.repeatPrompt
-    return ""
-  unless seen.starts rules do
-    let pairs := rules.pairs.filter fun p => exactly p.exact seen.output || among p.replies seen.output
-    if pairs.isEmpty then return ""
-    let request ← lastRequest (field event "transcript_path")
-    unless pairs.any (fun p => among p.questions request) do return ""
-  IO.FS.writeFile matched message
-  if unfinished then return ← start db event
-  return rules.prompt
+  let mut repeated := false
+  if active && !rules.repeatPrompt.isEmpty && (← matched.pathExists) then
+    let prior ← IO.FS.readFile matched
+    IO.FS.removeFile matched
+    repeated := prior == message
+  let asked ← if !active && !seen.starts rules && !(seen.paired rules).isEmpty then
+    lastRequest (field event "transcript_path") else pure []
+  match verdict rules reply.toList active repeated asked with
+  | .silent => return ""
+  | .again => return rules.repeatPrompt
+  | .fire =>
+    IO.FS.writeFile matched message
+    if unfinished then return ← start db event
+    return rules.prompt
+
+/-- The reply to the harness: Codex takes a decision, Claude Code takes added context. -/
+def envelope (codex : Bool) (prompt : String) : Json :=
+  if codex then Json.mkObj [("decision", toJson "block"), ("reason", toJson prompt)]
+  else Json.mkObj [("hookSpecificOutput", Json.mkObj [
+    ("hookEventName", toJson "Stop"), ("additionalContext", toJson prompt)])]
 
 def run (args : List String) : IO UInt32 := do
   let input ← (← IO.getStdin).readToEnd
@@ -272,12 +280,38 @@ def run (args : List String) : IO UInt32 := do
   let event ← IO.ofExcept (Json.parse input)
   let prompt ← try feedback db rules event unfinished catch _ => pure rules.prompt
   unless prompt.isEmpty do
-    let result := if args.contains "--codex" then
-      Json.mkObj [("decision", toJson "block"), ("reason", toJson prompt)]
-    else Json.mkObj [("hookSpecificOutput", Json.mkObj [
-      ("hookEventName", toJson "Stop"), ("additionalContext", toJson prompt)])]
-    IO.println result.compress
+    IO.println (envelope (args.contains "--codex") prompt).compress
   return 0
+
+/-! Cases of the parts that read JSON or build text. The build evaluates them. -/
+
+def token := "0123456789abcdef0123456789abcdef"
+
+#guard taskOnly (render {} token).toList
+#guard ((render {} token).splitOn ("submit-answer " ++ token)).length == 2
+#guard [processNarration.prompt, processNarration.repeatPrompt].all (·.startsWith "In your final reply,")
+#guard envelope true "x" == json% {"decision": "block", "reason": "x"}
+#guard envelope false "x" == json% {"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": "x"}}
+
+/-- A request, then one event of the given kind. -/
+def before (boundary : String) : Text :=
+  request [json% {"type": "event_msg", "payload": {"type": "user_message", "message": "Did you fix the import?"}},
+    json% {"type": "event_msg", "payload": {"type": $boundary}}]
+
+#guard before "agent_message" == norm "Did you fix the import?".toList
+#guard ["task_started", "task_complete", "turn_aborted"].all fun boundary => before boundary == []
+
+def said (text : String) : Json :=
+  json% {"type": "response_item",
+    "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": $text}]}}
+
+#guard request [said "Have you fixed the export yet?", said "Has upstream fixed the export yet?",
+    said "<hook_prompt hook_run_id=\"stop:1\">Check</hook_prompt>"] ==
+  norm "Has upstream fixed the export yet?".toList
+
+#guard request [json% {"type": "user", "message": {"role": "user", "content": "Did you finish the import?"}},
+    json% {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "OK"}]}}] ==
+  norm "Did you finish the import?".toList
 
 end Stop
 

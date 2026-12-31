@@ -108,4 +108,54 @@ def Reading.starts (rules : Rules) (r : Reading) : Bool :=
 /-- The reply alone starts the handler. -/
 def starts (rules : Rules) (message : String) : Bool := (reading message.toList).any (·.starts rules)
 
+/-- The pairs whose reply side matches. -/
+def Reading.paired (rules : Rules) (r : Reading) : List Pair :=
+  rules.pairs.filter fun p => exactly p.exact r.output || among p.replies r.output
+
+/-- What a handler does with a reply. -/
+inductive Verdict where
+  | silent | again | fire
+  deriving DecidableEq
+
+/-- A turn that a handler already continued gets at most the repeat prompt, and only for the reply
+    that started it. In a new turn the phrase lists decide, or a pair with the owner's last request. -/
+def verdict (rules : Rules) (message : Text) (continued repeated : Bool) (request : Text) : Verdict :=
+  match reading message with
+  | none => .silent
+  | some seen =>
+    if continued then (if repeated then .again else .silent)
+    else if seen.starts rules || (seen.paired rules).any (fun p => among p.questions request) then .fire
+    else .silent
+
+/-- The reply is the receipt of a submitted answer. -/
+def receipt (rules : Rules) (message : Text) : Bool :=
+  rules.submissionPrefixes.any fun p => p.toList.isPrefixOf (norm message)
+
+/-- A handler never starts twice in one turn on a new reply. -/
+theorem continued_turn_is_silent (rules : Rules) (message request : Text) :
+    verdict rules message true false request = .silent := by
+  unfold verdict
+  split <;> rfl
+
+/-- A reply without a reading starts nothing. -/
+theorem unread_reply_is_silent (rules : Rules) (message request : Text) (continued repeated : Bool)
+    (none : reading message = none) : verdict rules message continued repeated request = .silent := by
+  simp [verdict, none]
+
+def word (c : Char) : Bool := c.isAlphanum || c == '_'
+
+def dotPy : Text → Bool
+  | [] => false
+  | c :: cs => (c == '.' && "py".toList.isPrefixOf cs && ((cs.drop 2).head?.all fun d => !word d)) || dotPy cs
+
+/-- The text names the task alone: no part of the machinery that produced it. -/
+def taskOnly (s : Text) : Bool :=
+  let low := s.map Char.toLower
+  let words := (split ' ' (low.map fun c => if word c then c else ' ')).filter (!·.isEmpty)
+  !among ["hook", "socratic", "agents.md", "skill.md", "sqlite", "traceback", "json", "matched wording",
+      "completion policy", "examplecase", "followups", "tool call", "call_id", "/home/"] low &&
+    !words.any (fun w => "exam".toList.isSuffixOf w || "examination".toList.isSuffixOf w ||
+      w == "form".toList || w == "forms".toList) &&
+    !dotPy low
+
 end Stop

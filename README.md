@@ -264,7 +264,7 @@ from replies the owner rejected. The labelled turns are in
 Compare matches before and after a change on all three sets.
 
 Keep the missed reply and its closest false alarm together in
-[`just test-stop-hooks`](scripts/tests/test_stop_hooks.py). Look for the
+[`StopReplies.lean`](spec-kit/workflows/formal/StopReplies.lean). Look for the
 words that change the meaning.
 
 - “Still open” can describe unfinished tasks or a browser window that

@@ -101,7 +101,7 @@ Every one of these appears repeatedly in this system's transcripts:
 18. **Report activity or progress up the chain** — "nine of ten finished", a fix "live,
     awaiting a cycle", what a thread was told or is doing, effort framed as achievement.
     *Reporting up the chain* in AGENTS.md gives the reasons; the observed cases are in
-    `scripts/tests/test_stop_hooks.py`.
+    `spec-kit/workflows/formal/StopReplies.lean`.
 
 ## Defensive hedging
 

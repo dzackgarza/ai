@@ -1576,15 +1576,15 @@ install-safety-net:
 
 [doc("Build the native Stop and answer command with its Lean proofs.")]
 build-stop:
-    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet stop flow)
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet stop stop-check flow)
 
 [doc("Register the harness hooks. Use --stop-only to update only the two Stop commands.")]
 install-hooks scope="": build-stop
     @python3 {{quote(justfile_directory() / "hooks/install-just-privacy.py")}} {{if scope == "" { "" } else { quote(scope) }}}
 
-[doc("Check the harness integration or one exact case in it.")]
+[doc("Run the Stop program through its cases, or through one case by name.")]
 test-stop-hooks case="": build-stop
-    @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
+    @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/stop-check")}} {{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/stop")}} {{if case == "" { "" } else { quote(case) }}}
 
 [doc("Run the command time limit test file or one exact case in it.")]
 test-command-limit case="":

@@ -381,7 +381,7 @@
     "Forms.lean":
       "469f29a4a793947049d880d3bd6c2dbe37c7332b4d5275f8c5e627c289f8633d",
     "Generate.lean":
-      "a02adead9a47aed6baf0bb8fa50a4696c5a6691a7be013d8c3d4e7e5c0dfd435",
+      "627196562f7747f7b914b12a4951426dd38a881dfbe972d22838e0441dd0d822",
     "Guards.lean":
       "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean":
@@ -493,15 +493,19 @@
     "Stage.lean":
       "26cf8767d00212c61cb362a67ee3f40a36e9d7994526d66c6e5c9ed22f1249e7",
     "Stop.lean":
-      "46d8dea99071225b2920b8a2419713548eb38588ecf74351f58cdbc93dabd12f",
+      "0f7cf0768111ec459d10752c4a2a6f309dfa47f9c313c28f8402e710ca1c40f1",
     "StopCases.lean":
       "373cb1d6f614182ca742562166bbefecd4baea1b48f9edbf0491a85ac059c974",
+    "StopCheck.lean":
+      "ca588e93c207e1ae2fb47d87ea3bf83b716c4db0573e2d1928c465dd6bd2b66a",
     "StopMatch.lean":
-      "b7f016deb916ccd43e113a761ba959fdbd400215a353155014f10c396e7383c3",
+      "4a3c27acf57f963cee9ee51446cea016bd9d3d9d407ecbcf5db173884e4a4c73",
     "StopReplies.lean":
       "67e3e43632d138b4f1971c377308f1a9253c9a696aee3b191e6317749963ffca",
     "StopRules.lean":
       "33faac719a1d04e4be693267f8c7002e26a03d5779e31e8a3bf94d307dc0fb8a",
+    "StopTurns.lean":
+      "62bba8a38beb86d5f6a34e814fe2365090a631919640b481a4b7df32675857a2",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
@@ -533,9 +537,9 @@
     "Wire.lean":
       "8d9675a6472064fc0b86d9fc6dec6b908d1414fee17632a9a50cfa1724292e11",
     "check.sh":
-      "6031185047bc3f19c1188039095c6fec58509ffaac16a988774b6882f383839e",
+      "52e9a4bb90f54a56041481efbceed7ac93c2edbf12fcb0d196e70176e4c369d7",
     "lakefile.toml":
-      "19e950e0d10c8803cb164d835473769b27ccf1222f2df46efc5bb766bfefd995",
+      "88771e4a379d8218a2018cdd744ab7fbfca17e246364f740ae37e8b3195c3c4a",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

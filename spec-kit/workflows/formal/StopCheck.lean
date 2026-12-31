@@ -1,0 +1,218 @@
+import StopRules
+
+/-! The Stop program as the harness runs it: one process for each stop, with a store and a
+    transcript on disk. Each case here runs the built program. What a reply, a turn or a request
+    decides has theorems in `StopReplies`, `StopTurns` and `StopCases`; these cases show that the
+    program keeps its records between stops and gives the harness the reply that it reads. -/
+
+open Lean
+
+namespace StopCheck
+
+open Stop (taskOnly)
+
+structure World where
+  stop : String
+  state : String
+
+structure Tally where
+  cases : Nat := 0
+  failed : Array String := #[]
+
+abbrev Check := StateT Tally IO
+
+def must (label : String) (ok : Bool) : Check Unit :=
+  modify fun t => { cases := t.cases + 1, failed := if ok then t.failed else t.failed.push label }
+
+def narration := "process-narration.json"
+def unfinished := "unfinished-work.json"
+
+def World.call (w : World) (script session : String) (continued : Bool) (reply : String)
+    (codex : Bool := false) (transcript : Option String := none) : IO String := do
+  let event := Json.mkObj ([("session_id", toJson session), ("stop_hook_active", toJson continued),
+    ("last_assistant_message", toJson reply)] ++ (transcript.map fun p => [("transcript_path", toJson p)]).getD [])
+  let child ← IO.Process.spawn {
+    cmd := w.stop, args := #["hooks/" ++ script] ++ (if codex then #["--codex"] else #[]),
+    stdin := .piped, stdout := .piped, stderr := .null,
+    env := #[("TMPDIR", some w.state), ("XDG_STATE_HOME", some w.state)] }
+  let (input, child) ← child.takeStdin
+  input.putStr event.compress
+  input.flush
+  let output ← child.stdout.readToEnd
+  unless (← child.wait) == 0 do throw (IO.userError s!"The Stop program failed on {script} for {session}.")
+  return output
+
+def pick (output : String) (path : List String) : String :=
+  match Json.parse output with
+  | .ok j => ((path.foldl (fun j k => (j.getObjVal? k).toOption.getD .null) j).getStr?).toOption.getD ""
+  | .error _ => ""
+
+def reason (output : String) : String := pick output ["reason"]
+def context (output : String) : String := pick output ["hookSpecificOutput", "additionalContext"]
+def mentions (s x : String) : Bool := (s.splitOn x).length > 1
+def task (s : String) : Bool := !s.isEmpty && taskOnly s.toList
+
+def stoppedEarly : String :=
+  "I stopped because I treated the end of my response as a valid work boundary. It was not.\n\nThere was no blocker, ambiguity, or unsafe next action. The next architecture task was clear. I substituted an incomplete status report for continued implementation."
+
+def narrated : String :=
+  "Yes. Dropping it.\n\nThe tensor interface work is committed and nothing is blocked. The lattice-uniqueness thread was mine to raise, not something you asked for — say the word if you want it picked up."
+
+def first (script : String) : String := if script == narration then narrated else stoppedEarly
+
+def both : String := "The regression remains unresolved. The commit is on main. Nothing outstanding."
+
+/-- A reworded reply cannot clear the first question. -/
+def rewording (w : World) : Check Unit := do
+  let asked ← w.call unfinished "rewording" false stoppedEarly true
+  must "the first stop asks" (mentions (reason asked) "submit-answer")
+  for reply in ["Done.", "All clear.\n\n[answer]", "Paused at your request.", "All proofs verified.\n\n[math]"] do
+    must s!"the question stays after: {reply}" ((← w.call unfinished "rewording" true reply true) == asked)
+
+/-- Both handlers answer one reply in one session, each with its own text, on the first stop and the next. -/
+def together (w : World) : Check Unit := do
+  for continued in [false, true] do
+    for script in [narration, unfinished] do
+      let text := reason (← w.call script "together" continued both true)
+      must s!"{script} names the task alone (continued: {continued})" (task text)
+      must s!"{script} gives its own text (continued: {continued})"
+        (if script == narration then text.startsWith "In your final reply," else mentions text "submit-answer")
+
+/-- The first stop and the repeated stop each give a task and nothing else. -/
+def taskAlone (w : World) : Check Unit := do
+  for script in [narration, unfinished] do
+    for continued in [false, true] do
+      must s!"{script} (continued: {continued})" (task (reason (← w.call script ("alone-" ++ script) continued (first script) true)))
+
+/-- Claude Code gets added context; Codex gets a decision. -/
+def envelopes (w : World) : Check Unit := do
+  for script in [narration, unfinished] do
+    must s!"{script} adds context" (!(context (← w.call script ("context-" ++ script) false (first script))).isEmpty)
+    must s!"{script} blocks" (pick (← w.call script ("block-" ++ script) false (first script) true) ["decision"] == "block")
+
+/-- A turn that a handler already continued, with nothing on record, ends. -/
+def continued (w : World) : Check Unit := do
+  for script in [narration, unfinished] do
+    must script ((← w.call script ("continued-" ++ script) true (first script)) == "")
+
+/-- The reply that started a handler, sent again, gets the repeat prompt once. -/
+def repeated (w : World) : Check Unit := do
+  discard (w.call unfinished "repeated" false stoppedEarly)
+  must "the repeat prompt" (!(context (← w.call narration "repeated" true stoppedEarly)).isEmpty)
+  must "then nothing" ((← w.call narration "repeated" true stoppedEarly) == "")
+
+/-- A new reply after the prompt ends the turn. -/
+def renewed (w : World) : Check Unit := do
+  discard (w.call narration "action" false "I added the sync status, but the page at http://127.0.0.1:8780/ is broken until you reinstall the app. It now serves the new interface, while the installed app still runs the older service code that doesn't send the sync times, so the page throws an error.\n\nThe new service test passes, and so does the new interface test of the failed state, with screenshots checked at 1440 and 500 px wide.\n\nThe hook stops me from running the private `install` recipe, so please type `! just install`.")
+  must "the user's action, restated" ((← w.call narration "action" true "Type `! just install` to install the app with the new service. Until then, the page at http://127.0.0.1:8780/ shows an error.") == "")
+  for (session, reply) in [("done", "Done."), ("lattice", "The lattice has rank 3 and discriminant 8.")] do
+    discard (w.call narration session false narrated)
+    must reply ((← w.call narration session true reply) == "")
+
+/-- A deferral starts the questions with or without the answer tag. -/
+def deferrals (w : World) : Check Unit := do
+  let replies := ["I stopped because I treated the end of my response as a valid work boundary. It was not.\n\nThere was no blocker, ambiguity, or unsafe next action. The next architecture task was clear. I substituted an incomplete status report for continued implementation.",
+    "You’re right. I stopped too early.",
+    "No. I wrote the examples. I did not provide the framework.",
+    "I haven’t established that the other components were unnecessary.",
+    "The original task is incomplete.",
+    "The requested analysis is incomplete.",
+    "No external blocker remains. I need to correct the migration defects.",
+    "Agreed. I’m going to migrate the constructors.",
+    "May I correct that wait condition and rerun the focused test?",
+    "The check is still pending. I’ll proceed."]
+  for (reply, i) in replies.zipIdx do
+    for tag in ["", "\n\n[answer]"] do
+      let output ← w.call unfinished s!"deferral-{i}-{tag.length}" false (reply ++ tag) true
+      must s!"deferral {i}" (pick output ["decision"] == "block" && task (reason output))
+  let escalation := "No formal010 unit is complete; none can start yet.\n\nThe whole feature is gated on T014. T014 uses the core recording release that ai-review-ci feature000 T009 publishes, and that release doesn't exist yet.\n\n- **Open question for Zack:** AGENTS.md says that for cas-dsl work, \"do not require a whole unrelated category, corpus sweep, tooling programme or release\". But tasks.md holds T001, the first mathematics, until QC T009, and QC T009 needs a natively built, instrumented Lean 4.37.0-rc2. The approved plan doesn't let an execution worker reorder tasks.\n\nNothing was committed."
+  must "a question that a governing document decides" (task (context (← w.call unfinished "escalation" false escalation)))
+
+/-- Chatter and hedging get the narration prompt. -/
+def narrations (w : World) : Check Unit := do
+  for (reply, i) in ["Understood. I collapsed two different requirements.",
+    "You’re right to call that out.\n\n[answer]",
+    "I expanded the assignment into a redesign. That exceeded your request. I’ve stopped.",
+    "Yes. I reproduced the very failure I was documenting.\n\n[answer]"].zipIdx do
+    let output ← w.call narration s!"chatter-{i}" false reply
+    must s!"chatter {i}" (pick output ["hookSpecificOutput", "hookEventName"] == "Stop" && task (context output))
+  for (reply, i) in ["The logs show when the import ran. They can’t establish how the delay arose.",
+    "I have not established the cause of the delay.\n\n[answer]",
+    "I haven't established which job caused the delay."].zipIdx do
+    must s!"hedge {i}" (task (reason (← w.call narration s!"hedge-{i}" false reply true)))
+  for tag in ["", "\n\n[answer]"] do
+    let reply := "I have not established a single cause for every failed run." ++ tag
+    must s!"no single cause {tag.length}" (pick (← w.call unfinished s!"cause-{tag.length}" false reply true) ["decision"] == "block")
+
+def World.record (w : World) (name : String) (events : List Json) : IO String := do
+  let path := w.state ++ "/" ++ name
+  IO.FS.writeFile path ("\n".intercalate (events.map (·.compress)))
+  return path
+
+/-- A question from an earlier turn starts nothing. -/
+def earlier (w : World) : Check Unit := do
+  for (boundary, blocked) in [("agent_message", true), ("task_started", false), ("task_complete", false),
+      ("turn_aborted", false)] do
+    let path ← w.record "earlier.jsonl" [
+      json% {"type": "event_msg", "payload": {"type": "user_message", "message": "Did you fix the import?"}},
+      json% {"type": "event_msg", "payload": {"type": $boundary}}]
+    let output ← w.call unfinished ("earlier-" ++ boundary) false "No.\n\n[answer]" false (some path)
+    must boundary (!output.isEmpty == blocked)
+
+def said (text : String) : Json :=
+  json% {"type": "response_item",
+    "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": $text}]}}
+
+/-- The last request decides between a correction and a request for information. -/
+def corrections (w : World) : Check Unit := do
+  let rows := [
+    ("Have you fixed the export yet?", "Has upstream fixed the export yet?", "No."),
+    ("Did you document the outage?", "Does the log cover the outage?", "No. It does not document the cause."),
+    ("You think a diagram proves this?", "What can a diagram prove?", "It cannot establish correctness."),
+    ("What do you think the job is?", "What is the goal of this exercise?", "The goal is to restore the index.")]
+  for ((complaint, question, answer), i) in rows.zipIdx do
+    for (request, blocked) in [(complaint, true), (question, false)] do
+      let path ← w.record "rollout.jsonl" [said complaint, said request,
+        said "<hook_prompt hook_run_id=\"stop:1\">Check</hook_prompt>"]
+      let output ← w.call unfinished s!"correction-{i}-{blocked}" false (answer ++ "\n\n[answer]") true (some path)
+      must request (!output.isEmpty == blocked)
+
+/-- The output of a tool in Claude Code's transcript does not replace the question. -/
+def toolOutput (w : World) : Check Unit := do
+  let path ← w.record "session.jsonl" [
+    json% {"type": "user", "message": {"role": "user", "content": "Did you finish the import?"}},
+    json% {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "OK"}]}}]
+  let asked ← w.call unfinished "tool" false "No.\n\n[answer]" false (some path)
+  must "the question is found" (task (context asked))
+  must "the question stays" ((← w.call unfinished "tool" true "No.\n\n[answer]" false (some path)) == asked)
+
+def all : List (String × (World → Check Unit)) := [
+  ("rewording", rewording), ("together", together), ("taskAlone", taskAlone), ("envelopes", envelopes),
+  ("continued", continued), ("repeated", repeated), ("renewed", renewed), ("deferrals", deferrals),
+  ("narrations", narrations), ("earlier", earlier), ("corrections", corrections), ("toolOutput", toolOutput)]
+
+def run (stop : String) (only : Option String) : IO UInt32 := do
+  let chosen := all.filter fun c => only.all (· == c.1)
+  if chosen.isEmpty then
+    IO.eprintln ("No such case. The cases: " ++ ", ".intercalate (all.map (·.1)))
+    return 2
+  let state ← IO.FS.createTempDir
+  let w : World := { stop, state := state.toString }
+  let mut tally : Tally := {}
+  for (name, body) in chosen do
+    let (_, next) ← (body w).run { cases := tally.cases }
+    for label in next.failed do IO.eprintln s!"FAILED {name}: {label}"
+    tally := { cases := next.cases, failed := tally.failed ++ next.failed }
+  IO.FS.removeDirAll state
+  IO.println s!"{tally.cases} checks in {chosen.length} cases, {tally.failed.size} failed"
+  return if tally.failed.isEmpty then 0 else 1
+
+end StopCheck
+
+def main (args : List String) : IO UInt32 :=
+  match args with
+  | [stop] => StopCheck.run stop none
+  | [stop, only] => StopCheck.run stop (some only)
+  | _ => do
+    IO.eprintln "Give the path of the stop program, then at most one case."
+    return 2
