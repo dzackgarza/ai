@@ -15,7 +15,7 @@
 - **Host project**: a Python project of this account that does not import Sage and runs on bahamut or on rack outside the Sage container.
 - **HOST_ENV**: the one shared environment of the host projects on a machine. Its path is `~/.local/share/production-python/venv` (labelled default: a fixed path under the user's data directory, outside the Dropbox tree, the same on both machines).
 - **Definition**: the directory `production-python/` of this repository, with one `pyproject.toml` and one `uv.lock`. Its dependencies are the member projects.
-- **Member**: a host project that the definition names. A member is installed into HOST_ENV from its checkout under `~/Dropbox/repos`, in editable form, with each of its dependency groups and extras.
+- **Member**: a host project that the definition names, with each of its dependency groups and extras. A member that is a package (its `pyproject.toml` has a `[build-system]` table and does not set `tool.uv.package = false`) is installed into HOST_ENV from its checkout under `~/Dropbox/repos`, in editable form. A member that is no package is a **virtual member**: HOST_ENV holds its requirements, and its files run from the checkout. On 2026-12-31 five members were virtual: ai/opencode, ai/spec-kit/workflows, ai/spec-kit/extensions/mathematical-research, coordinator and lean-cas-dsl-leaf-contracts.
 - **Member checkout**: the directory of a member under `~/Dropbox/repos`, as HOST_ENV installed it. A second copy of the same project elsewhere is a clone and is not a member checkout.
 - **Selected member**: a member whose checkout the launcher serves from HOST_ENV. A member is installed into HOST_ENV from the start. It is selected once no recipe, hook or service of its repository needs the project's own `.venv` any more; `production-python/members` names the work unit that removes that need. Where this specification speaks of the launcher, the linked commands, the retirement and SC-001 to SC-005, "member checkout" means the checkout of a selected member. At the end of version 2 every member is selected.
 - **Launcher**: the `uv` command that PATH finds first on bahamut and on rack.
@@ -54,7 +54,7 @@ The owner, or an agent for him, runs one recipe on a machine. HOST_ENV then exis
 
 1. **Given** no HOST_ENV, **When** the owner runs `just -g production-python`, **Then** the recipe installs the published lock without changing it, and prints uv's own summary and then one line: `production-python: HOST_ENV, N members, M commands linked`, with the path and the two counts.
 2. **Given** the recipe ended with status 0, **When** the owner runs `readlink -f ~/.local/bin/skill-cli`, **Then** the result lies inside HOST_ENV, and the same holds for each command that a selected member declares.
-3. **Given** the recipe installed HOST_ENV, **When** it validates, **Then** it starts each command that a selected member declares, from HOST_ENV, with `--help` and imports each member's package from HOST_ENV, and it prints one line for each failure and ends with a non-zero status when one fails. It has removed nothing, and it has written no link and no member list.
+3. **Given** the recipe installed HOST_ENV, **When** it validates, **Then** it starts each command that a selected member declares, from HOST_ENV, with `--help` and imports each top-level module of each member that is a package from HOST_ENV, and it prints one line for each failure and ends with a non-zero status when one fails. It has removed nothing, and it has written no link and no member list.
 4. **Given** the lock in the checkout is behind a member's requirements, **When** the owner runs the recipe, **Then** it ends with a non-zero status and uv's message that the lock is behind, and HOST_ENV is as before.
 5. **Given** HOST_ENV exists and matches the lock, **When** the owner runs the recipe again, **Then** it ends with status 0 and the package list of HOST_ENV is unchanged.
 
@@ -71,7 +71,7 @@ In the checkout of a member, the owner or an agent types `uv run ...` or `just t
 **Acceptance Scenarios**:
 
 1. **Given** a member checkout, **When** a person runs `uv run python -c 'import sys; print(sys.prefix)'` there or in one of its subdirectories, **Then** the output is the path of HOST_ENV.
-2. **Given** the same checkout, **When** the member's package is imported under `uv run`, **Then** its file lies inside that checkout.
+2. **Given** the same checkout, **When** the member's package is imported under `uv run` (the member is a package), **Then** its file lies inside that checkout.
 3. **Given** the same checkout with no `.venv`, **When** a person runs `uv run`, `uv run --with PACKAGE ...`, `uv add PACKAGE`, `uv lock` or `uv run --script FILE` there, **Then** no `.venv` exists afterwards.
 4. **Given** a member checkout, **When** a person runs `uv sync` or `uv venv` there, with or without global options before the command, **Then** the command ends with status 2, prints `uv COMMAND: CHECKOUT runs from the shared environment HOST_ENV. Change it through production-python in ~/ai.` on standard error, with the three names filled in, and the package list of HOST_ENV is the same before and after.
 5. **Given** another directory, **When** a person runs `uv --directory CHECKOUT run ...` or `uv run --project CHECKOUT ...`, **Then** the result is that of scenarios 1 to 3.
@@ -84,7 +84,7 @@ In the checkout of a member, the owner or an agent types `uv run ...` or `just t
 
 ### User Story 3 - Retire the environments that HOST_ENV replaces (Priority: P2)
 
-After a validated provisioning, the owner runs a second recipe. The `uv tool` installations of this account's projects and the `.venv` directories of member checkouts move to the trash, and nothing recreates them.
+After a validated provisioning, the owner runs a second recipe. The `uv tool` installations of the selected members' projects and the `.venv` directories of their checkouts move to the trash, and nothing recreates them.
 
 **Why this priority**: until they are gone, two environments can serve the same project.
 
@@ -92,11 +92,11 @@ After a validated provisioning, the owner runs a second recipe. The `uv tool` in
 
 **Acceptance Scenarios**:
 
-1. **Given** a provisioning whose validation passed, **When** the owner runs `just -g production-python-retire`, **Then** each `uv tool` installation of a project of this account and each `.venv` of a member checkout is moved to the trash, and the recipe prints `retired: PATH` for each.
+1. **Given** a provisioning whose validation passed, **When** the owner runs `just -g production-python-retire`, **Then** each `uv tool` installation of a selected member's project and each `.venv` of a selected member's checkout is moved to the trash, and the recipe prints `retired: PATH` for each.
 2. **Given** the last provisioning on this machine failed validation or did not run, **When** the owner runs the recipe, **Then** it ends with a non-zero status and removes nothing.
 3. **Given** a systemd user service whose process runs from an environment to retire, **When** the recipe reaches that environment, **Then** it stops the service, moves the environment, starts the service, and the service's new process runs from HOST_ENV.
 4. **Given** any other process that runs from an environment to retire, **When** the recipe reaches that environment, **Then** it leaves it, prints `in use, retry later: PATH (PID)`, continues with the next one, and ends with a non-zero status.
-5. **Given** the recipe ended with status 0, **When** the owner runs `uv tool list`, **Then** no line names a project of this account.
+5. **Given** the recipe ended with status 0, **When** the owner runs `uv tool list`, **Then** no line names the project of a selected member.
 6. **Given** the retirement is complete, **When** `just install`, one run of `scripts/production-sync` and one start of each timer, hook and user service of this repository that runs a host project have finished, **Then** each of them worked, no member checkout has a `.venv`, scenario 5 still holds, and the package list of HOST_ENV is unchanged.
 
 ---
@@ -171,11 +171,11 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 
 **The definition and HOST_ENV**
 
-- **FR-001**: The repository MUST hold one definition of HOST_ENV in `production-python/`: one `pyproject.toml` whose dependencies are the members, each with a path source to `~/Dropbox/repos/PROJECT` in editable form and with each dependency group and each extra of the member, and one `uv.lock`.
+- **FR-001**: The repository MUST hold one definition of HOST_ENV in `production-python/`: one `pyproject.toml` whose dependencies are the members, each with a path source to `~/Dropbox/repos/PROJECT` (in editable form for a package, with `package = false` for a virtual member) and with each dependency group and each extra of the member, and one `uv.lock`.
 - **FR-002**: The initial members MUST be the host projects that lock together at the newest versions on CPython 3.14. On 2026-12-31 these were: agent-conversations, ai/opencode, ai/scripts, ai/spec-kit/structured, ai/spec-kit/workflows, ai/opencode/scripts/skill, ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues, ai/spec-kit/extensions/mathematical-research, ai-review-ci, automated-reviews, coordinator, github-summary, itree, lean-cas-dsl-leaf-contracts, lean-jupyter-kernel/nbdsl_kernel, lean-sage-port/tools/inventory, math-pdf-reader, mathread, openmath-status, project-management, usage-limits, user-emulator, zotero-library/lib/book_finder, spec-kit, flowmark, new-qual-site. A project of this list that no longer locks with the others is left out, with its cause stated as FR-021 requires. Six members inside this repository are selected from the start: ai/scripts, ai/spec-kit/structured, ai/spec-kit/workflows, ai/opencode/scripts/skill, ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues and ai/spec-kit/extensions/mathematical-research. `ai/opencode` and each member of another repository are selected in version 2, by a change of `production-python/members` after the work unit that the file names on the member's line.
 - **FR-003**: Where a member names another member through a Git source, the definition MUST replace that source with the member's checkout, and the member's own `pyproject.toml` MUST stay unchanged for this.
 - **FR-004**: `just -g production-python` MUST install the published lock into HOST_ENV without writing the lock and validate (FR-005). After a validation that passed it MUST write the list of the selected members' checkouts beside HOST_ENV, link each command that a selected member declares into `~/.local/bin`, and print the line of User Story 1, scenario 1.
-- **FR-005**: Validation MUST start each command that a selected member declares, from HOST_ENV, with `--help`, and import each member's package under HOST_ENV. It MUST print one line for each failure, end with a non-zero status when one failed, and record on the machine whether the last validation passed.
+- **FR-005**: Validation MUST start each command that a selected member declares, from HOST_ENV, with `--help`, and import each top-level module of each member that is a package under HOST_ENV. It MUST print one line for each failure, end with a non-zero status when one failed, and record on the machine whether the last validation passed.
 - **FR-006**: HOST_ENV MUST exist on bahamut and on rack at the same path, from the same published lock.
 
 **The launcher**
@@ -191,8 +191,8 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 
 - **FR-013**: `just -g production-python-retire` MUST act only after a validation that passed, MUST move to the trash each `uv tool` installation of a selected member's project and each `.venv` of a selected member's checkout, and MUST print `retired: PATH` for each.
 - **FR-014**: Before it moves an environment, the recipe MUST look for a running process that uses it. For a systemd user service it MUST stop the service, move the environment and start the service. For any other process it MUST leave the environment, print `in use, retry later: PATH (PID)` and end with a non-zero status after the others are done.
-- **FR-015**: `just install` and `scripts/production-sync` MUST NOT run `uv tool install` for the project of a selected member. On a machine that was provisioned before, `scripts/production-sync` MUST provision HOST_ENV when the published lock, the member file or a member's `pyproject.toml` changed. It MUST NOT write the lock.
-- **FR-016**: Each line of production use in this repository that runs `uv sync` for a host project, runs `uv pip` against a project environment, names `.venv/bin` of a host project or runs `uv tool install` for a project of this account MUST start the command from HOST_ENV or through `uv run` in the member checkout. A line that sets up CI or another host MUST keep installing and running its project alone from the project's own `pyproject.toml`.
+- **FR-015**: On a provisioned machine (one that has a member list), `just install` and `scripts/production-sync` MUST NOT run `uv tool install` for the project of a selected member, and `scripts/production-sync` MUST provision HOST_ENV when the published lock, the member file or a member's `pyproject.toml` changed. On a machine without a member list both MUST install those projects as before this feature. `scripts/production-sync` MUST NOT write the lock.
+- **FR-016**: Each line of production use in this repository that runs `uv sync` for a host project, runs `uv pip` against a project environment, names `.venv/bin` of a host project or runs `uv tool install` for the project of a selected member MUST start the command from HOST_ENV or through `uv run` in the member checkout. A line that sets up CI or another host MUST keep installing and running its project alone from the project's own `pyproject.toml`.
 
 **The lock**
 
@@ -233,7 +233,7 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 On bahamut and on rack, with HOST_ENV provisioned from its definition and lock:
 
 - **SC-001**: In the checkout of each host project without a stated cause, `uv run python -c 'import sys; print(sys.prefix)'` prints the path of HOST_ENV.
-- **SC-002**: In the same checkout, the project's package is imported from a file inside that checkout.
+- **SC-002**: In the same checkout, the project's package, where the project is one, is imported from a file inside that checkout.
 - **SC-003**: No such checkout has a `.venv`, before and after those commands.
 - **SC-004**: No tool that `uv tool list` prints is a project of this account.
 - **SC-005**: `uv sync` in the checkout of any host project exits non-zero or changes nothing: the package list of HOST_ENV is the same before and after.

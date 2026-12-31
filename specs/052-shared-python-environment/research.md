@@ -4,8 +4,8 @@ Every "measured" line was run on 2026-12-31 on bahamut with uv 0.12.5, or on rac
 
 ## R1. How the definition includes each member's dependency groups and extras
 
-- **Decision**: `production-python/pyproject.toml` is generated from `production-python/members`. The generator reads each member's `pyproject.toml` and writes the member with each of its extras as a dependency (`NAME[EXTRA,...]`), the requirements of each of its dependency groups (with `include-group` entries followed) into the definition's own `dev` group, one editable path source for the member, and the member's name in `override-dependencies`.
-- **Rationale**: uv includes the dependency groups of workspace members in a lock, and not those of a path dependency (uv source, `crates/uv-workspace/src/workspace.rs`, `group_requirements`; pip-interface docs `docs/pip/packages.md`: `--group` reads the current project). Members name their test requirements in different places: `spec-kit/structured` has a group `test`. The measurement that the 25 members lock together read the dependencies, each extra and each dependency group of each project (issue 232, E2). Measured for the generator: a generated definition with four members and their groups locks (87 packages).
+- **Decision**: `production-python/pyproject.toml` is generated from `production-python/members`. The generator reads each member's `pyproject.toml` and writes the member with each of its extras as a dependency (`NAME[EXTRA,...]`), the requirements of each of its dependency groups (with `include-group` entries followed) into the definition's own `dev` group, one path source for the member, and the member's name in `override-dependencies`. The source of a member that is a package (a `[build-system]` table, and no `tool.uv.package = false`) is `{ path = PATH, editable = true }`. The source of a virtual member is `{ path = PATH, package = false }`: uv then installs the member's requirements and not the member (uv documentation, Dependencies, "Virtual dependencies").
+- **Rationale**: uv includes the dependency groups of workspace members in a lock, and not those of a path dependency (uv source, `crates/uv-workspace/src/workspace.rs`, `group_requirements`; pip-interface docs `docs/pip/packages.md`: `--group` reads the current project). Members name their test requirements in different places: `spec-kit/structured` has a group `test`. The measurement that the 25 members lock together read the dependencies, each extra and each dependency group of each project (issue 232, E2). Measured for the generator: a generated definition with four members and their groups locks (87 packages). Five members have no build backend (ai/opencode, ai/spec-kit/workflows, ai/spec-kit/extensions/mathematical-research, coordinator and lean-cas-dsl-leaf-contracts); without `package = false` uv would build them with the legacy setuptools backend (uv 0.8 changelog). Measured on 2026-12-31: a definition with three of them as `package = false` sources, their names in `override-dependencies`, and two packages locks (155 packages), and the lock records them as `source = { virtual = PATH }`. `ai/scripts` is a package with a setuptools layout; its editable installation exists today in `opencode/.venv`, and its `workspace_scripts.egg-info` directory is ignored by Git.
 - **Alternatives considered**: `uv pip install --group PATH:dev` after the sync (documented, but its result is not in the lock); the group `dev` only (a member whose tests need another group could not run them in its checkout).
 
 ## R2. Where the launcher and the real uv live
@@ -24,7 +24,7 @@ Every "measured" line was run on 2026-12-31 on bahamut with uv 0.12.5, or on rac
 
 ## R4. How the retirement finds a user of an environment
 
-- **Decision**: a process uses an environment when its `/proc/PID/cmdline` or `/proc/PID/maps` names a path inside it. Its unit is the last `*.service` component of `/proc/PID/cgroup` below `user@UID.service`.
+- **Decision**: a process uses an environment when its `/proc/PID/cmdline` or `/proc/PID/maps` names a path inside it. Its unit is the last `*.service` component of `/proc/PID/cgroup` below `user@UID.service`. A process in the unit that the recipe itself runs in is no service process: the recipe reports it as in use and stops nothing, so a recipe that an agent starts from inside a user service never stops that service.
 - **Rationale**: the interpreter of a uv environment is a link to a shared CPython under `~/.local/share/uv/python`, so `/proc/PID/exe` does not name the environment (measured on the three services that run from `research/subrepos/jupyter-assistant-api/.venv`).
 
 ## R5. Which uv tool installations belong to this account
@@ -38,7 +38,7 @@ Every "measured" line was run on 2026-12-31 on bahamut with uv 0.12.5, or on rac
 
 ## R7. Interpreter of the scripts
 
-- **Decision**: the launcher is POSIX `sh` (about 5 ms a call, measured). Provisioning, retirement and the lock job are `bash` scripts beside `scripts/production-sync`, which they extend. The generator and the pin check are single Python files with inline metadata and no third-party import, started with `uv run --script`.
+- **Decision**: the launcher is POSIX `sh` (about 5 ms a call, measured). Provisioning, retirement and the lock job are `bash` scripts beside `scripts/production-sync`, which they extend. The generator and the pin check are single Python files with no third-party import, started with `python3` (3.14 on bahamut, 3.12 on rack; `tomllib` needs 3.11).
 - **Rationale**: none of them can run from HOST_ENV, which they build.
 
 ## R8. specify-cli
@@ -60,7 +60,7 @@ Filed on 2026-12-31. They are version 2 of this feature; dzackgarza/ai#234 lists
 
 ## R10. Editable members after a change
 
-- **Decision**: provisioning runs when the SHA-256 over the lock and over each member's `pyproject.toml` differs from the validation record.
+- **Decision**: provisioning runs when the hash differs from the validation record. The hash is one value in every script: the SHA-256 over `production-python/uv.lock`, `production-python/members` and each member's `pyproject.toml`, in the order of the members file (data-model.md).
 - **Rationale**: measured: after a member gained a console command with no change of its requirements, `uv lock --check` passed and `uv sync --locked` installed the member again and created the command. The lock alone does not show this change.
 
 ## R11. Member checkouts on rack
@@ -109,3 +109,9 @@ Measured on 2026-12-31 with `git grep` over the tracked files of each repository
 
 - **Decision**: it is a member and is selected from the start. The launcher serves those `uv run --directory` calls from HOST_ENV, and no text of the skill changes.
 - **Measured on 2026-12-31**: a generated definition with four members and this project locks (88 packages: the 87 of R1 and the project). Its checkout has no `.venv`, and no recipe, hook or service names one. Its `pyproject.toml` has the same SHA-256 on both hosts.
+
+## R17. A machine that is not provisioned
+
+- **Decision**: the member list is the mark of a provisioned machine. On a machine without it, `just install` and `scripts/production-sync` install skill-cli and speckit-structured with `uv tool install` as they do today, and `scripts/production-sync` starts no provisioning. On a machine with it, they install neither, and `scripts/production-sync` provisions when the hash differs from the validation record.
+- **Rationale**: `sync_structured` in `scripts/production-sync` keeps the `speckit` command of each host at the published source. Rack is provisioned at milestone v1.3 at the earliest, and only when Dropbox has delivered each member checkout (R11). Until then its commands stay current by the present path, and nothing on rack changes when milestone v1.2 is pushed.
+- **Alternatives considered**: remove the two installations on every machine (rack's `speckit` would stay at its last version until rack is provisioned); let `just install` provision (it would fail on rack while a checkout is absent).
