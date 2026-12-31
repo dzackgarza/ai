@@ -195,7 +195,9 @@ workflow instructions prime.
 5. Check the changed model (TLC for TLA+, the engine's own validation for
    Spec Kit YAML) before any agent runs it.
 6. Predict what the next run does differently, and compare the next run's
-   record with the prediction.
+   record with the prediction. *(owner)* That run is a real session that does
+   real work. A staged or mocked run has zero predictive power, because the
+   agent knows that it is in a test and what result is wanted.
 
 Specification errors, not runtime errors, caused the failures in the paper:
 over-strict guards (Retail lost 15 tasks to 9), a turn budget too small for
@@ -234,3 +236,4 @@ the checks (month-end close at 24 turns), and an unbound permission.
 | Guess an expected answer in a guard | Encodes unjustified task assumptions | Check procedural obligations directly; use a trusted checker for the fixed formal proposition |
 | Accept mathematics from process records or a review verdict | Neither establishes the proposition | Require a checked proof against the unchanged statement and definitions |
 | Restart in a fresh context from the brief | Repeats work; loses failed measurements | Persist state and resume |
+| Test a prompt, skill or procedure with a staged agent run | The agent knows that it is in a test and what result is wanted, so the result has zero predictive power *(owner)* | Run it in real sessions that do real work, never in a mocked one, and correct it from their history; put what must hold into a gate |

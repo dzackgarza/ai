@@ -223,6 +223,8 @@ Keep it, with its source.
 
 Effectiveness varies by model.
 Skills that work for Claude Opus may need more detail for Claude Haiku.
+Read the difference from the history of each model's real sessions
+([`AGENT021`](#create-evaluations-first)).
 
 ### Distill Evaluations Into Task Rules
 
@@ -534,32 +536,32 @@ Always use forward slashes (Unix style):
 
 Before writing extensive documentation:
 
-1. Identify gaps with LLM working without docs
+1. Identify the gaps in the history of real sessions that worked without the docs
 
-2. Create 3+ representative test cases
+2. Collect 3+ real cases that show them
 
-3. Establish baseline performance
+3. Convert the observed failures into object-level rules or examples
 
-4. Convert observed failures into object-level rules or examples
+4. Put the text into use in real sessions
 
-5. Test and iterate based on results
+5. Read the history of those sessions, correct the text and repeat
 
 Evaluation notes are for the skill author.
 A worker-facing skill should receive the distilled invariant, not the test transcript or
 the evaluator’s diagnosis.
 
-When baseline and guided workers both solve isolated examples, report no demonstrated
-improvement. Such a result can expose a gap between explaining a principle and applying
-it during execution. Include task-shaped cases where the worker must notice the
-condition without a prompt naming the failure. Sustained-use claims require observed
-source selection, implementation, reuse, or closure decisions over time. Passing a
-short exercise or strengthening instruction wording cannot establish those claims.
+A claim that a text changes behavior requires decisions observed in real sessions over
+time: source selection, implementation, reuse or closure. An exercise cannot establish
+it, and stronger wording cannot either.
 
-These cases find missing facts and unclear text. They do not measure behavior. A worker
-can tell that its task is a test, and then it does not work as it does on real work: it
-holds back, or it games the test. So a staged trial does not show how an instruction
-changes behavior, whatever its result. For behavior, state before the change what the
-next real run will do differently, and compare the record of that run.
+A staged test of a worker's behavior has zero predictive power. An agent knows when it is in
+a test and what the wanted result looks like, as a participant of a study who knows its
+hypothesis does, and it holds back or cheats. Never run a trial, an evaluation, a
+rehearsal or a fresh-instance check with a live agent to learn how agents behave under a
+prompt, a skill or a workflow, however the task is disguised, and never cite one. The
+only test is in the wild: the text runs in real sessions that do real work, never in a
+mocked or simulated one, and you correct it again and again from the history of those
+sessions.
 
 ### Separate Worker Concerns from Orchestrator Concerns
 
@@ -612,10 +614,10 @@ contaminating worker guidance with orchestrator concerns.
 
 4. Remove unnecessary background; preserve lessons tied to observed execution failures
 
-5. Compare the records of the real tasks that follow with what the docs were meant to
-   change; a staged test does not show behavior ([`AGENT021`](#create-evaluations-first))
+5. Put the docs into use in real sessions
 
-6. Iterate based on observations
+6. Iterate on the history of those sessions; a staged test has zero predictive power
+   ([`AGENT021`](#create-evaluations-first))
 
 ## Related Skills
 
@@ -633,4 +635,5 @@ contaminating worker guidance with orchestrator concerns.
 
 Effective LLM documentation assumes reasoning capacity, teaches distinctions through
 examples, places checks at the decisions they govern, and supports progressive discovery.
-Test with target models and iterate based on real usage patterns.
+Put the text into real use with the target models and correct it from the history of
+those sessions.
