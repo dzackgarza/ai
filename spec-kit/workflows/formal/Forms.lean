@@ -15,7 +15,7 @@ def stated : Schema := .text "statement" fun value => !value.trimAscii.isEmpty
 /-- What a reviewer that nobody briefed says of a contribution, on the commits that the clerk names. -/
 def contribution : Form := {
   id := "contribution-review", filer := .reviewer,
-  fields := [⟨"verdict", .judgement, among ["aligned", "tasks_appended"]⟩,
+  fields := [⟨"assessment", .judgement, string⟩, ⟨"verdict", .judgement, among ["aligned", "tasks_appended"]⟩,
     ⟨"requirements", .judgement, .list (.record "requirement" true [need "requirement" stated, need "source" stated,
       need "status" (among ["met", "unmet", "unverified"]), preset "unseen" (among ["", "command", "place"]) "",
       preset "path" string "", preset "line" (.integer 0) 0])⟩,
@@ -23,7 +23,7 @@ def contribution : Form := {
       preset "path" string "", preset "line" (.integer 0) 0, need "finding" stated, need "correction" stated])⟩,
     ⟨"earlier", .shortfall, .list (.record "earlier" true [need "review" (.integer 1), need "id" stated,
       need "settled" .flag, preset "path" string "", preset "line" (.integer 0) 0])⟩],
-  absent := [("earlier", .arr #[])],
+  absent := [("assessment", .str ""), ("earlier", .arr #[])],
   looked := [("commits", .commit), ("base", .commit), ("outcome", .status), ("filed", .time)] }
 
 /-- What a reviewer that nobody briefed says of a research candidate, one policy after the other. -/
@@ -65,6 +65,14 @@ def supervision : List Form := [opening, visit, settlement]
 theorem taken : ([contribution, policies] ++ supervision).map Form.id = Form.taken := rfl
 
 theorem forms_sound : ([contribution, policies] ++ supervision).all Form.sound = true := by decide +kernel
+
+/-- A reviewer judges the whole before its parts: the form asks for that judgement first. -/
+theorem whole_before_parts : contribution.fields.map (·.key) =
+    ["assessment", "verdict", "requirements", "findings", "earlier"] := by decide +kernel
+
+/-- An answer that a reviewer wrote before the form asked for the judgement of the whole still has a
+    value for it, so the clerk can file that answer. -/
+theorem whole_has_a_fallback : (contribution.absent.map (·.1)).contains "assessment" = true := by decide +kernel
 
 /-- The records of supervision can say that the work is not done. -/
 theorem forms_admit_shortfall : supervision.all (·.asks .shortfall) = true := by decide

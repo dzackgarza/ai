@@ -1017,14 +1017,53 @@ features to keep, because the product answers that.
 At `product-ideation` and `interaction-design`, write the reasoning in
 `product-design.md` in the private native run directory. Start with the
 recorded request and pre-change authority; keep these distinct from inferred
-choices. Answer these questions using the actual product and actual examples:
+choices.
 
-1. **Problem and purpose.** Who performs the task, in what situation, and
-   why? What happens before it? What result does the user need, and what
-   will they do with that result? State the user's task independently of
-   any proposed feature or mechanism. Would solving a simpler problem or
-   reusing an existing operation meet the whole request?
-2. **Expectations and precedent.** What concepts, vocabulary, controls and
+A design goes wrong when its author chooses an organizing idea first and fits
+the request to it afterwards. So the questions below stand in the order in which
+each answer needs the one before it. Answer each one under its name, from the
+actual product, the owner's systems and actual examples, before you write the
+next. Find each fact yourself: do not ask the owner for what a file, a command
+or the product shows. When a later answer contradicts an earlier one, one of
+them is wrong: correct it where it stands and write what changed. Questions 1 to
+4 belong to `product-ideation` and questions 5 to 8 to `interaction-design`.
+The depth follows the request. For one changed interaction, questions 1 to 4
+take a few lines. For a product, they are the main work, and a design that
+starts at question 5 has no product to design.
+
+1. **Users and situations.** Who uses the product, in which situations, and
+   why? What happens before, what result does the user need, and what will they
+   do with that result? A product has several situations: write each one. For a
+   product that exists, the stories give them.
+2. **User requirements.** Write what the user needs to do, one line each in the
+   form "The user can ...", in the words of the user and with no screen, control
+   or mechanism in it: "The user can see which builds failed last night", not
+   "a status column". Give each line its source: a sentence of the request, an
+   entry of the inventory, or `inferred` with the reason. For a product that
+   exists, each story gives a line. A request to integrate it adds lines about
+   going from one thing to a related thing, and it removes none. Would a simpler
+   problem or an existing operation meet the whole request?
+3. **The owner's systems.** For each line: how does the owner do this today, and
+   which system holds the data and performs the action? Read that system, its
+   command, its files or its API, and record what you read. A record of where a
+   thing is kept can be old, so confirm it in the system itself. Then say what
+   the product adds for this line: a view across many items, a shorter way, a
+   place where two systems meet. When it adds nothing, the product opens that
+   system and does not copy it.
+4. **The product.** Write one paragraph that the user would agree with: what the
+   product is, for whom, and what they get from it that the systems of question
+   3 do not give alone. Then write its model: the few kinds of thing that it
+   shows, how they relate, and how the user goes from each one to the others.
+   Give each line of question 2 its place in the model, at the level at which
+   the user works. A line with no place shows that the model is wrong: change
+   the model and keep the line. Write what the product is not, each with the
+   source that allows it. Write what would make it a failure even when each
+   line is met, such as an ordinary task that the user must leave the product to
+   finish, or two places that show one thing differently. When the owner is in
+   the session, report the paragraph and the lines in chat in plain words as you
+   advance `framed`, and do not wait for an answer. A wrong reading of the
+   request costs least when it is seen at this point.
+5. **Expectations and precedent.** What concepts, vocabulary, controls and
    outcomes would the user expect from the applications or tools they
    already know? Consult concrete mature applications, official guides,
    reference implementations or actual demonstrations of the analogous
@@ -1033,14 +1072,19 @@ choices. Answer these questions using the actual product and actual examples:
    If a direct example does not exist, identify the closest analogy and
    explain precisely where it differs. Do not invent prior art, user
    interviews, survey results or implicit owner preferences.
-3. **Alternatives and default.** Start with the simplest established pattern.
+6. **Alternatives and default.** Compare whole models of the product before
+   single controls: two or three ways to organize the same lines of question 2,
+   with what each makes easy and what it makes hard. Start with the simplest
+   established pattern.
    Compare materially different plausible solutions against the same goal.
    Describe the specific real constraint or unmet user need, with evidence,
    that justifies each departure from ordinary practice. If there is none,
    use the conventional solution. A system's current limitations, preferred
    implementation, existing spec or convenience for its developer is not
    itself a reason to impose work on its user.
-4. **Walkthrough.** Write an actual sequence from initial state to achieved
+7. **Walkthrough.** Take three situations of question 1 and actual items of the
+   owner, with their real names and numbers. For each one, write an actual
+   sequence from initial state to achieved
    result, including the exact action, label, location, visible feedback,
    resulting state and subsequent normal use. Walk the same task again,
    reverse or switch when relevant, and continue unrelated work. For a CLI
@@ -1052,8 +1096,10 @@ choices. Answer these questions using the actual product and actual examples:
    action actually do what its label and purpose promise, or does it give
    the user another task to perform? Remove gratuitous interactions and
    surprising restrictions. Use sketches or concrete examples if they expose
-   the design more clearly than prose.
-5. **Decision.** Record the selected interaction, rejected alternatives and
+   the design more clearly than prose. Then suppose that the owner stops using
+   the product after one week. Write the most likely reason, and change the
+   design for it.
+8. **Decision.** Record the selected interaction, rejected alternatives and
    their concrete tradeoffs, including the cumulative configuration, maintenance
    and recovery cost. Identify the actual failure or binding constraint that
    warrants each departure, distinguishing measurements from estimates. Write
@@ -1065,6 +1111,32 @@ choices. Answer these questions using the actual product and actual examples:
    selected design in chat in a few plain lines as you advance `proposed`: what
    the product is, its views, and what it keeps, changes and removes. It is a
    report, so do not wait for an answer.
+
+The questions follow published practice, read on 31 December 2026. A design
+skill in wide use makes the author read the present project until it can say
+how the relevant parts work, forbids a question that the project answers, plays
+its understanding back in plain words before it writes a design, and records
+goals, non-goals and what would make the result a failure
+([superpowers, brainstorming](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md)).
+An interview skill orders decisions as a tree, asks only those whose
+prerequisites are settled, and gives facts to the agent and decisions to the
+person ([grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md));
+its companion states problem and solution from the user's side with a long list
+of stories ([to-spec](https://github.com/mattpocock/skills/blob/main/skills/engineering/to-spec/SKILL.md)).
+[OpenSpec](https://github.com/Fission-AI/OpenSpec/blob/main/docs/concepts.md)
+keeps the present behavior as the source of truth and writes a change as what it
+adds, modifies and removes. BMad ends its first stage when the author can state
+what must be true when the work is finished and what must not change, and it
+looks a second time at a first answer with named methods such as the pre-mortem
+([clarify](https://docs.bmad-method.org/clarify/clarify-the-idea/),
+[advanced elicitation](https://docs.bmad-method.org/clarify/advanced-elicitation/)).
+A [Shape Up pitch](https://basecamp.com/shapeup/1.5-chapter-06) starts with one
+specific story that shows why the present state fails, and a
+[design document at Google](https://www.industrialempathy.com/posts/design-docs-at-google/)
+gives its goals, its non-goals and the alternatives that it compared. These
+skills ask a person. For a private tool the product and the owner's systems
+answer most of those questions, so here the author reads them. The search found
+no published skill for the redesign of a product that exists.
 
 A feature does not become valid because the author can describe it precisely.
 The independent design reviewer checks the decisions themselves before they
@@ -1088,6 +1160,30 @@ judges it with [document.md](clerk/document.md) and [design.md](clerk/design.md)
 [Contribution review](#contribution-review) states what the author does and does
 not do.
 
+- The reviewer judges the product and not the completeness of a list. Before it
+  opens the design, it writes from the published text and the present product
+  who the user is and what the user needs to do, one line each. Its answer
+  starts with `assessment`: what the product is, whether it is one product, and
+  the most serious way in which its user does not get what they need. Read that
+  first. When it says that the product is not what was asked, do not correct
+  the findings one by one: go back to question 4. A design is held when a line
+  has no place, a capability is lost without a reason, the parts are not one
+  product, a view names a source that does not hold its data, or an action does
+  not do what it promises. An edge case of one value, a count, a label and a
+  detail of layout are for the specification.
+- A design review of 31 December 2026 held a design on nine things that the
+  design did not mention, among them a panel of settings and an overlap at one
+  window width, and said nothing about whether the product was the right one.
+  An earlier review of the same work accepted a design that had removed most
+  views of the product. That is why the reviewer now judges the whole first.
+  Published practice agrees: the design of the whole is the first thing to
+  review, and a change is approved when it improves the system, also when it
+  is not perfect ([Google](https://google.github.io/eng-practices/review/reviewer/standard.html));
+  a model that is asked for important and unimportant defects reports the
+  unimportant ones, and asking only for the important ones corrects this
+  ([Qodo](https://www.qodo.ai/blog/effective-code-suggestions-llms-less-is-more));
+  more reviewers find more defects and raise more false alarms
+  ([study](https://arxiv.org/abs/2505.17928)).
 - The reviewer reads the design, the published text that authorizes the work
   and the repository. It does not read `request.md`, because that file can hold
   private words of the owner. A request that is not published at the owning issue
@@ -2382,6 +2478,18 @@ For the documents that the clerk hands over, the reader's dossier holds
 `changes.diff`, the change since the request of the last answered review, and
 `document.md` gives the reader this rule.
 
+**The whole before the parts.** The answer to a review of documents starts with
+`assessment`: what somebody who builds exactly what the documents say will have
+built, whether the person who asked gets what they asked for, and the most
+serious way in which they do not. The reviewer writes it before it judges a
+single requirement, because documents can satisfy each sentence of a request
+and miss the request. The author reads it first and corrects a wrong whole at
+its origin, not finding by finding. Each finding says what goes wrong, and for
+whom, when the work is built as written; a finding that cannot say this does
+not hold the work. The complete report gives every finding that holds the work,
+the most serious first, and at most three that do not, because small defects
+hide the serious ones.
+
 **Audit findings.** Identify the substantive defect and its consequence.
 Never report incomplete paperwork or missing process records as an audit
 finding, even as debt. The author updates the related records while fixing
@@ -3152,6 +3260,9 @@ the owner hold for all work on this code:
 - Every loop has a largest number of passes. A check speaks only about what the workflow declares and never
   about data or behaviour outside it.
 - Before you build a part, look for an existing tool or language that does it, and adapt that.
+- All of it is Lean: the programs of Spec Kit, the workflows, the hooks and their tests. A test is a
+  theorem, or an evaluated case where a theorem cannot state the property. Add no Python to this code,
+  also not as a test.
 
 The [assurance register](formal/Assurance.md) links each of the 115
 historical requirements to its checked theorems and assumptions. Its

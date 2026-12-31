@@ -457,6 +457,18 @@ def checkAnswer (policies : List Json) (answer : Json) : Except String Json := d
       throw s!"{text (get entry "policy")} failed without a finding."
   return found
 
+/-- What a reviewer answers on the single requirements, without its judgement of the whole. -/
+private def parts : Json := Json.mkObj [("verdict", .str "aligned"), ("findings", .arr #[]),
+  ("requirements", .arr #[Json.mkObj [("requirement", .str "one product"), ("source", .str "authority/issue.json"),
+    ("status", .str "met"), ("path", .str "product-design.md"), ("line", toJson (1 : Nat))]])]
+
+/-- The judgement of the whole, as a reviewer writes it. -/
+private def whole : Json := .str "It is one product, and its user gets what the request asks for."
+
+#guard (checkAnswer [] (parts.mergeObj (Json.mkObj [("assessment", whole)]))).toOption.map (get · "assessment") == some whole
+#guard (checkAnswer [] parts).toOption.map (get · "assessment") == some (.str "")
+#guard (checkAnswer [] (parts.mergeObj (Json.mkObj [("opinion", whole)]))).toOption.isNone
+
 /-- The answer, its outcome, and what somebody else still has to look at. -/
 def answered (desk : Desk) (register : List Json) (asked answer : Json) : IO (Json × Outcome × List Json) := do
   let subject := get asked "subject"

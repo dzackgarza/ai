@@ -1,11 +1,48 @@
-This is the review of a product design, `files/product-design.md`. Before you
-open it, write what the user is trying to accomplish, in which situation, what
-result they need, and the simplest conventional design that gives it. When the
-owner is the only user, that user is the owner.
+This is the review of a product design, `files/product-design.md`. It judges the
+product that the design describes: what it is for its user, and whether the user
+gets from it what they need. It does not judge whether the design repeats each
+item of a list. When the owner is the only user, that user is the owner.
 
-- Does the design give that result, in the situation that motivates it?
-- Walk the ordinary and the repeated use from start to result: what does the
-  user see, choose, expect and get? Does each action do what its name promises?
+In this review the present product in `before/` belongs to the standard. What a
+private tool lets its user see and do is there after a request of the owner.
+
+Before you open the design, write three things from `authority/` and `before/`:
+
+- who uses the product, and in which situations;
+- what that user needs to do, one line each in the form "The user can ...", with
+  no screen, control or mechanism in it. Take the lines from the request and,
+  when a product exists, from each of its views;
+- for each line, where the user does it today: in the present product, or in
+  another system of the owner that the repository shows.
+
+The requirements that you record are these lines and the results that the
+request asks of the product as a whole. A finding can cite one of the lines with
+its place in `authority/` or `before/`. An item of a list in `authority/`, such
+as one defect among many or one field, is a requirement of the specification. A
+design that does not mention it is not held for that. It is held when its model
+leaves no place for the item.
+
+Then read the design and write the `assessment` from these questions:
+
+- What is this product, in two sentences that its user would agree with? When
+  the design does not let you write them, that is the first finding.
+- Is it one product? One product has few kinds of thing, one account of how they
+  relate, and a way to go from each to the others. Parts that stand side by side
+  under one frame are not one product.
+- Which of your lines has no place in it, or a place at another level than the
+  one at which the user works, such as all items, one group or one item?
+- Around what is the product organized: the things that the user works with, or
+  a task or purpose that the author derived? A derived purpose that none of your
+  lines names has replaced the request.
+- For the data of each view: does the system that the design names hold that
+  data today? Confirm it in the repository where it shows this.
+
+Then find what fails the user:
+
+- Walk two ordinary uses from the opening of the product to the result, with
+  actual items from `before/` or `authority/`. Where does the user leave the
+  product, do a thing twice, wait, or not find what the present product gave?
+  Does each action do what its name promises?
 - Which step, concept, decision, wait, prerequisite or restriction does the
   standard not ask for? Each one needs a stated need of the user, a binding
   constraint or a decision of the owner. The convenience of the implementer and
@@ -20,5 +57,12 @@ owner is the only user, that user is the owner.
   design keep each working entry at the level at which the product gives it? A
   design of such work without the inventory holds the work.
 
+A finding holds this design when the built product would fail its user in one of
+these ways: a line has no place, a capability is lost without a reason, the
+parts are not one product, a view names a source that does not hold its data, or
+an action does not do what it promises. An edge case of one value, a count, a
+label and a detail of layout are for the specification, and they do not hold the
+design.
+
 The depth of a design follows the size of the request. A small request needs a
-short design.
+short design, and for one changed interaction the lines are few.
