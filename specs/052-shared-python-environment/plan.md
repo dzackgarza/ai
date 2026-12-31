@@ -8,7 +8,7 @@
 
 The projects of this account that run on the host and import no Sage get one environment, HOST_ENV, at `~/.local/share/production-python/venv` on bahamut and on rack. `production-python/` in this repository defines it: a generated `pyproject.toml` that names each member checkout as an editable path source, and one `uv.lock` at the newest versions. A short launcher is the first `uv` on PATH. In the checkout of a selected member it makes `uv` use HOST_ENV and refuses `uv sync` and `uv venv`; everywhere else it starts the real uv unchanged. One job on rack upgrades the lock, validates it and publishes it. Each host installs the published lock. A pin needs its reason at the pin, and a check prints the pins that have none.
 
-This plan is version 1 of the specification. Every member is installed into HOST_ENV. Five members inside this repository are selected, which means that the launcher serves their checkouts and their own `.venv` goes to the trash. The other members are selected in version 2 (dzackgarza/ai#234), because recipes, hooks and services of their repositories still need the project's own `.venv` ([research.md](research.md), R14). So no caller breaks when the launcher arrives.
+This plan is version 1 of the specification. Every member is installed into HOST_ENV. Six members inside this repository are selected, which means that the launcher serves their checkouts and their own `.venv` goes to the trash. The other members are selected in version 2 (dzackgarza/ai#234), because recipes, hooks and services of their repositories still need the project's own `.venv` ([research.md](research.md), R14). So no caller breaks when the launcher arrives.
 
 Decisions and measurements: [research.md](research.md). Files and states: [data-model.md](data-model.md). Interfaces: [contracts/](contracts/). Steps a person runs to see the result: [quickstart.md](quickstart.md).
 
@@ -30,7 +30,7 @@ Decisions and measurements: [research.md](research.md). Files and states: [data-
 
 **Constraints**: Not stated by the request
 
-**Scale/Scope**: 25 members installed, 5 selected, two hosts
+**Scale/Scope**: 26 members installed, 6 selected, two hosts
 
 ## Constitution Check
 
@@ -52,7 +52,7 @@ Checked again after the design: no change.
 | 1 | dzackgarza/ai#232, this plan | User Stories 1 to 5; FR-001 to FR-020, FR-022, FR-027; the success criteria for the selected members and for this repository |
 | 2 | dzackgarza/ai#234 | User Story 6; FR-021, FR-023 to FR-025; the success criteria for every member and every repository. It selects `ai/opencode` and the nineteen member checkouts of other repositories, adds agent-memory and zotero-local-write-api, and holds the list of the work units in the other repositories |
 
-Version 2 is planned in its own run of dzackgarza/ai#234, after version 1 has proved the launcher, the provisioning, the retirement and the lock job on the five selected members. A consumer of the core changes only when the core's contracts are proved (constitution defaults, Complete planning). FR-026 keeps the report of dzackgarza/ai#232 from claiming version 2.
+Version 2 is planned in its own run of dzackgarza/ai#234, after version 1 has proved the launcher, the provisioning, the retirement and the lock job on the six selected members. A consumer of the core changes only when the core's contracts are proved (constitution defaults, Complete planning). FR-026 keeps the report of dzackgarza/ai#232 from claiming version 2.
 
 ## Project Structure
 
@@ -102,14 +102,14 @@ justfile                            # install, test-production-python, call site
 
 ## Design notes that the contracts do not hold
 
-- **Members file at unit U01.** `ai/scripts`, `ai/spec-kit/structured`, `ai/spec-kit/workflows`, `ai/opencode/scripts/skill`, `ai/spec-kit/extensions/mathematical-research` are selected: one line `PATH` each. `ai/opencode` has the line `ai/opencode after dzackgarza/dotfiles#14`. Each member of another repository has the line `PATH after dzackgarza/ai#234`.
+- **Members file at unit U01.** `ai/scripts`, `ai/spec-kit/structured`, `ai/spec-kit/workflows`, `ai/opencode/scripts/skill`, `ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues`, `ai/spec-kit/extensions/mathematical-research` are selected: one line `PATH` each. `ai/opencode` has the line `ai/opencode after dzackgarza/dotfiles#14`. Each member of another repository has the line `PATH after dzackgarza/ai#234`.
 - **Generator.** `scripts/production_python_definition.py` reads `production-python/members` and each member's `pyproject.toml`, and prints the definition ([research.md](research.md), R1). It fails with `MEMBER: no pyproject.toml` when a checkout is absent. Output for the same input is byte-identical.
 - **First lock.** Unit U01 makes the first lock with the generator and `uv lock`, the two commands of the lock job. From unit U07 the lock job is the only writer (FR-017).
 - **Linked commands.** Provisioning reads the `[project.scripts]` table of each selected member and links `HOST_ENV/bin/NAME` to `~/.local/bin/NAME`. The old `uv tool` installations placed links of the same names there, so a link replaces a link. The uv tool of a member that is not selected stays, and so does its `uv tool install` line: `_install-specify-cli` (`justfile` 844) and `sync_engine` (`scripts/production-sync` 46) are unchanged in version 1.
 - **Lines of this repository that change, unit U05.** `justfile` 840 and 848 and `sync_structured` in `scripts/production-sync` (line 64): no `uv tool install` of skill-cli and of speckit-structured. `scripts/tests/test_production_sync.py` asserts that installation for speckit-structured today (lines 129 to 147); U05 changes those cases with the script. The cases for specify-cli stay.
 - **Lines of this repository that change (FR-016), unit U06.** `justfile` 689, 1323, 1358, 1360 and 1366: `uv run --project "{{ opencode_dir }}" python` in place of `opencode/.venv/bin/python`. `justfile` 961: `--python "$(uv run --project "{{ opencode_dir }}" python -c 'import sys; print(sys.executable)')"`, which gives `ai-test-focus` the path of an interpreter. Both forms use `opencode/.venv` today and HOST_ENV once `ai/opencode` is selected. `FREE_VISION_MODELS.md` 50 gets the same command. The example recipes of `opencode/skills/code-patterns/python/references/python-patterns.md` (519, 544) get one comment line: `uv sync` is for a clone and for CI. `docs/operating-constraints.md`: the paragraph of FR-022.
 - **Lines that stay, each for the cause that FR-016 names.** `justfile` 1124–1125 (`_prepare-test`: the test environment of this repository, which CI builds too; the repository root is no project). `scripts/setup-openmath-os`, `scripts/units-setup.sh`, `.github/` and `scripts/openmath_units.py` 126 (setup of CI and of other hosts; the text of line 126 starts with `cd ~/repo`, a directory that exists on neither bahamut nor rack). `hooks/command-limit.sh` 21–22 (a list of command names; it runs none). `uv tool install` of a third-party tool.
-- **Pins of this repository (FR-019), unit U10.** `scripts/pyproject.toml` 15 (direct reference to usage-limits), `spec-kit/extensions/mathematical-research/pyproject.toml` 6 and its tracked copy `.specify/extensions/mathematical-research/pyproject.toml` 6 (`jsonschema<5`, `PyYAML<7`), `spec-kit/workflows/pyproject.toml` 8 and 9 (`rev` of itree and of specify-cli). For each, U10 reads the commit that introduced it, runs the member's tests without it, and removes it or writes the comment of [contracts/pin-comment.md](contracts/pin-comment.md). `graphql-core==3.2.6` in `justfile` 1125 gets the same treatment. `opencode/pyproject.toml` 23 is a path source and no pin.
+- **Pins of this repository (FR-019), unit U10.** `scripts/pyproject.toml` 15 (direct reference to usage-limits), `spec-kit/extensions/mathematical-research/pyproject.toml` 6 and its tracked copy `.specify/extensions/mathematical-research/pyproject.toml` 6 (`jsonschema<5`, `PyYAML<7`), `spec-kit/workflows/pyproject.toml` 8 and 9 (`rev` of itree and of specify-cli). For each, U10 reads the commit that introduced it, runs the member's tests without it, and removes it or writes the comment of [contracts/pin-comment.md](contracts/pin-comment.md). `graphql-core==3.2.6` in `justfile` 950, 952, 965, 973, 1001, 1125 and 1136 gets the same treatment in each line: these lines install a test requirement of this repository and are no `pyproject.toml`, so the pin check does not read them. `opencode/pyproject.toml` 23 is a path source and no pin.
 
 ## Milestones
 
@@ -167,8 +167,8 @@ U01 → U02 → U03 → U04 → U05 → U06 → U07 → U08 → U09 → U10. Eac
 
 Nothing that runs today breaks at any step:
 
-- When the launcher arrives (U02, U03), it serves five checkouts inside this repository. No recipe, hook, timer or service runs `uv sync` or `uv venv` in them, and none names their `.venv` ([research.md](research.md), R14).
-- The retirement of milestone v1.2 moves the `.venv` of those five and the uv tools skill-cli and speckit-structured, after U05 has stopped their reinstallation and provisioning has linked their commands from HOST_ENV. `opencode/.venv` stays, because `ai/opencode` is not selected.
+- When the launcher arrives (U02, U03), it serves six checkouts inside this repository. No recipe, hook, timer or service runs `uv sync` or `uv venv` in them, and none names their `.venv` ([research.md](research.md), R14).
+- The retirement of milestone v1.2 moves the `.venv` of those six, where one exists, and the uv tools skill-cli and speckit-structured, after U05 has stopped their reinstallation and provisioning has linked their commands from HOST_ENV. `opencode/.venv` stays, because `ai/opencode` is not selected.
 - `scripts/production-sync` provisions only a machine that was provisioned by hand, so rack changes first at the inspection of milestone v1.3.
 - The uv tools and the `.venv` of every other member stay until version 2.
 

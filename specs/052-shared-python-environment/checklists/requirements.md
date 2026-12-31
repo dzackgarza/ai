@@ -33,18 +33,19 @@
 
 | Category | Status | Where |
 | --- | --- | --- |
-| Functional scope and behavior | Clear | User Stories 1 to 6, FR-001 to FR-027 |
-| Domain and data model | Clear | Terms, Key Entities |
+| Functional scope and behavior | Clear | User Stories 1 to 6, FR-001 to FR-027; Versions assigns each to version 1 or 2 |
+| Domain and data model | Clear | Terms (member, selected member, pin), Key Entities |
 | Interaction and UX flow | Clear | scenarios state each command, its output line and its exit status |
 | Non-functional quality attributes | Not stated by rule | the request states no timing, scale or hardening target |
-| Integration and external dependencies | Clear | uv, systemd user services, scripts/production-sync, the other repositories (FR-023 to FR-025) |
+| Integration and external dependencies | Clear | uv, systemd user services, scripts/production-sync, the other repositories (FR-023 to FR-025, version 2, dzackgarza/ai#234) |
 | Edge cases and failure handling | Clear | Edge Cases; scenarios 1.3, 1.4, 3.2, 3.4, 4.2, 4.3 |
 | Constraints and tradeoffs | Clear | Design decisions and their reasons |
 | Terminology and consistency | Clear | Terms |
-| Completion signals | Clear | Success Criteria; FR-026 |
+| Completion signals | Clear | Success Criteria; Versions (what each criterion covers in version 1); FR-026 |
 | Misc and placeholders | Clear | none remain |
 
 ## Notes
 
 - Items marked incomplete require source corrections before planning; no mandatory interactive clarification stage.
 - The three unchecked items cannot be met for a feature whose subject is a developer tool; the reason stands at each.
+- Checked again on 2026-12-31 against the specification as the plan review left it. Each checked item was read against the text: no clarification marker remains; the four mandatory sections are present; each functional requirement of version 1 has a scenario or a success criterion with a command and an expected output; Versions bounds the scope of this work unit; Assumptions states the measured state of rack. Corrected at the source in this pass: the member list gained the project `extract_unresolved_issues` of this repository (FR-002), which the first survey had missed.
