@@ -360,7 +360,7 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 | L9 | A research statement is frozen before its proof. Lean fixes the statement that a proof must have. | `owner-sdd`: state the request in words that the finished work meets. |
 | L11 | A review names the revision that it judged. The gate and the push refuse another one. Research review requests are bound to a digest of the candidate. | The gates that record a typed word: change the work after the review. |
 | L3 | The clerk refuses a review without a source for each requirement, or without evidence for each policy. | The gates that record a typed word. The author chooses the `trivial` route. |
-| L2 | The author cannot act as the reviewer's user, and the reviewer's prompt is fixed. It reads the commits from GitHub and not from the author. | The orchestrator starts the reviewer. At the other gates it also briefs it. |
+| L2 | The author cannot act as the reviewer's user, and the reviewer's prompt is fixed. It reads the commits from GitHub and not from the author. | None at these gates: the service `review-queue` starts each reading. At the other gates the orchestrator starts and briefs the reviewer. |
 | L13 | A run keeps its workflow and its bound task. | Select the route and the exemptions oneself. |
 | L16 | None | Say nothing. No step asks what is missing or doubtful. |
 | L6 | A reviewer from the register gets only the request, the commits and the earlier reviews. | Settle a question in messages that the run record does not contain. |

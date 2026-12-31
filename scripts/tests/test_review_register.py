@@ -113,15 +113,13 @@ command = sys.argv[6:]
 if command == ["sh", "-s"]:
     checks = sys.stdin.read()
     assert "sudo -n -l -u clerk /usr/local/bin/clerk request" in checks
-    assert "sudo -n -l -u agent-reviewer /usr/local/bin/review-request 1" in checks
+    assert "systemctl is-active --quiet review-queue.service" in checks
 elif command == ["python3", "-"]:
     source = sys.stdin.read().replace("/var/lib/clerk/entries", str(place / "register/entries"))
     os.execl(sys.executable, sys.executable, "-c", source)
 elif command == ["sudo", "-n", "-u", "clerk", "/usr/local/bin/clerk", "request"]:
     binary = os.environ["TEST_FLOW"]
-    os.execl(binary, binary, "fixture", "worker", "request")
-elif command == ["sudo", "-n", "-u", "agent-reviewer", "/usr/local/bin/review-request", "1"]:
-    os.execl(place / "reviewer", "reviewer", "1")
+    os.execl(binary, binary, "fixture", "counter", "request")
 else:
     sys.exit(str(command))
 """)

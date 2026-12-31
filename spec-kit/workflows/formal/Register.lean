@@ -177,8 +177,9 @@ structure Trust where
   register : System.FilePath
   key : String
   clerk : List String
-  reviewer : List String
   pause : UInt32
+  /-- Milliseconds that a command waits for the verdicts of its request. -/
+  patience : Nat
 deriving Inhabited
 
 def refused {α : Type} (message : String) : IO α := throw (IO.userError message)
@@ -697,19 +698,14 @@ def supervision (desk : Desk) (register : List Json) (form : Json) : IO Nat := d
     ("revision", .str revision), ("rewritten", .bool !kept),
     ("commits", if whole then .arr (commits.map (verdictOn register repository)).toArray else toJson commits)]
 
-/-- The step of the driver at a filed request that the session of the author cannot have read. -/
-def startReviewer (number : String) : String :=
-  s!"The driver of this session starts the reading on rack with: sudo -n -u agent-reviewer /usr/local/bin/review-request {number}"
+/-- Who reads a filed request, for the texts at the gates. -/
+def reads : String :=
+  "The service review-queue on rack reads each filed request by itself, with two models that the author does not choose."
 
-/-- The exit status of a command that filed a request whose reading this user cannot start. -/
-def awaitsDriver : Nat := 4
-
-/-- What a session that cannot start the reviewer does with its filed request. -/
-def handToDriver (number run again problem : String) : String :=
-  s!"Request {number} is filed, and this session cannot start its reading ({problem}). {startReviewer number}\n"
-    ++ s!"Give your driver that command. Do not ask for sudo and do not review the work yourself. When the review is filed, "
-    ++ s!"run speckit-flow next {run}, then {again}, which reads the filed review. "
-    ++ s!"Exit status {awaitsDriver} means that the request waits for the driver."
+/-- What a command says while its request is read. `again` is the command that waits for the same request. -/
+def waiting (number again : String) : String :=
+  s!"Request {number} is filed. {reads} This command waits for both verdicts, often 10 to 20 minutes. "
+    ++ s!"If your harness stops it first, run {again}: it waits for the same request. Nobody has to start anything."
 
 /-- The clerk's command. It takes the name of the form and reads the form from its input. The user that
 called it decides which form it takes. -/

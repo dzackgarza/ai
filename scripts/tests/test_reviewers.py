@@ -408,7 +408,7 @@ class TestReviewGates(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("analyze", seen)
 
-    def test_a_session_that_sudo_refuses_the_reviewer_hands_the_request_to_its_driver(self):
+    def test_the_command_of_the_author_waits_for_the_queue_and_prints_both_verdicts(self):
         project = fixture.TaskBoundCommitTest()
         self.addCleanup(project.doCleanups)
         project.setUp()
@@ -417,36 +417,36 @@ class TestReviewGates(unittest.TestCase):
         result, state = project.flow("start", unit)
         self.assertEqual(result.returncode, 0, result.stderr)
         run = state["run_id"]
-        command = "sudo -n -u agent-reviewer /usr/local/bin/review-request"
         rule = state["review_gates"]["the_clerk_has_it_reviewed"]["rule"]
         gates = state["review_gates"]["the_clerk_has_it_reviewed"]["gates"]
-        for part in ("exit status 4", f"{command} NUMBER", "driver", f"speckit-flow next {run}"):
+        for part in ("review-queue", "reads each filed request by itself", f"speckit-flow next {run}"):
             self.assertIn(part, rule)
+        self.assertNotIn("agent-reviewer", rule)
         for verdict in fixture.TO_EXECUTE:
             if state["gate"]["step_id"] in gates:
                 break
             result, state = project.flow("advance", run, state["occurrence_id"], verdict)
             self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"{command} NUMBER", state["reviewer"])
+        self.assertEqual(rule, state["reviewer"])
 
         reviewer = project.register / "reviewer"
-        allowed = reviewer.read_text()
-
-        def review(program):
-            reviewer.write_text(program)
-            return clerk_fixture.design(project.register, project.workspace, run, project.env)
-
-        refused = review("#!/bin/sh\necho 'sudo: a password is required' >&2\nexit 1\n")
-        self.assertEqual((refused.returncode, refused.stdout), (4, ""), refused.stderr)
-        for part in ("Request 1 is filed", "sudo: a password is required", f"{command} 1", "driver",
-                     f"speckit-flow next {run}", f"speckit-flow review {run}"):
-            self.assertIn(part, refused.stderr)
-        broken = review("#!/bin/sh\necho 'jq: parse error' >&2\nexit 5\n")
-        self.assertEqual(broken.returncode, 1)
-        self.assertIn("jq: parse error", broken.stderr)
-        read = review(allowed)
-        self.assertEqual(read.returncode, 0, read.stderr)
-        self.assertEqual(json.loads(read.stdout)["request"], 1)
+        reads = reviewer.read_text()
+        reviewer.write_text("#!/bin/sh\n")
+        clerk_fixture.prepare(project.register, project.workspace, run, text=clerk_fixture.DESIGN)
+        settings = {**project.env, "CLERK_FIXTURE": str(project.register)}
+        waits = subprocess.Popen([clerk_fixture.BINARY, "speckit", "review", run], cwd=project.workspace, text=True,
+                                 env=settings, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(waits.kill)
+        self.assertIn("Request 1 is filed", waits.stderr.readline())
+        failed = clerk_fixture.file(project.register, "reviewer", "review", {"request": 1, "unfinished": "No quota."})
+        self.assertEqual(failed.returncode, 0, failed.stderr)
+        self.assertIn("No quota. The queue repeats it.", waits.stderr.readline())
+        self.assertIsNone(waits.poll())
+        reviewer.write_text(reads)
+        subprocess.run([reviewer, "1"], check=True, env=settings, capture_output=True)
+        printed, problem = waits.communicate(timeout=20)
+        self.assertEqual(waits.returncode, 0, problem)
+        self.assertEqual(json.loads(printed)["request"], 1)
 
 
 if __name__ == "__main__":

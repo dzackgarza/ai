@@ -20,17 +20,26 @@ def main (arguments : List String) : IO UInt32 := do
   let act := fun (role : String) => [home.toString ++ "/flow-fixture", "fixture", role]
   let trust : OpenMath.Clerk.Trust := {
     register := place / "register", key := ← IO.FS.readFile (place / "key.asc"),
-    clerk := act "worker", reviewer := [(place / "reviewer").toString], pause := 50 }
+    clerk := act "counter", pause := 50, patience := 30000 }
   OpenMath.Clerk.trusted.set trust
   match arguments with
   | ["laptop"] =>
     OpenMath.Clerk.trusted.set { OpenMath.Clerk.laptop with key := trust.key, pause := 50 }
     OpenMath.Clerk.checkConnection
     let form ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
-    OpenMath.Clerk.obtain form "RUN_ID" "speckit-flow review RUN_ID"
+    OpenMath.Clerk.obtain form "speckit-flow review RUN_ID"
     if (← OpenMath.Contribution.standingText (form.getObjValD "subject")).isNone then
       throw (IO.userError "The laptop does not find the review that rack filed.")
     return 0
+  -- The clerk of the review host with its queue: the reviewer of the test reads each request when it is filed.
+  | "fixture" :: "counter" :: rest =>
+    let filed ← IO.Process.output { cmd := home.toString ++ "/flow-fixture", args := (["fixture", "worker"] ++ rest).toArray }
+      (← (← IO.getStdin).readToEnd)
+    if filed.exitCode == 0 && rest == ["request"] then
+      discard <| IO.Process.output { cmd := (place / "reviewer").toString, args := #[filed.stdout.trimAscii.toString] }
+    IO.print filed.stdout
+    IO.eprint filed.stderr
+    return filed.exitCode
   | "fixture" :: role :: rest =>
     try
       let duty := if role == "reviewer" then OpenMath.Clerk.Role.reviewer else .worker

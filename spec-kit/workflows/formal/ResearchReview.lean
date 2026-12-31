@@ -431,14 +431,15 @@ def filedVerdict (directory : String) (record : Json) : IO Json := do
   let some request := Clerk.requestOf register subject
     | refused s!"The register has no review request for this work. File it with flow review obtain {directory}"
   let some review := Clerk.reviewOf register request
-    | refused s!"The reviewer has not filed the review of request {(get request "number").compress}. {Clerk.startReviewer (get request "number").compress}"
+    | refused (s!"Request {(get request "number").compress} has no two verdicts yet. {Clerk.reads} "
+      ++ s!"Wait for them with flow review obtain {directory}")
   verdictOf record (← applicablePolicies record) (get review "answer")
 
 def obtain (directory : String) : IO Unit := do
   let record ← load (directory ++ "/request.json")
   reviewFiles directory record
   let run := ((← IO.getEnv "REVIEW_RUN_ID").filter (!blank ·)).getD "RUN_ID"
-  Clerk.obtain (← filing directory record) run s!"speckit-flow resume {run}"
+  Clerk.obtain (← filing directory record) s!"speckit-flow resume {run}"
   let verdict ← filedVerdict directory record
   emit (Json.mkObj [("verdict", get verdict "verdict"), ("findings", get verdict "findings")])
 

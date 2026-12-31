@@ -16,8 +16,8 @@ to have the work reviewed.
 | User | Can | Cannot |
 | --- | --- | --- |
 | `clerk` | Read the key in its home. Write the register in `/var/lib/clerk`. | Log in. |
-| `agent-worker` | Read the register. Run `clerk request` and `clerk assign` as the clerk, not `clerk supervise`: a worker does not supervise itself. | Read the clerk's home, write the register, file a review, start a reviewer. |
-| `agent-reviewer` | Read the register. Run `clerk review` as the clerk, and `review-chat NUMBER` as the reader. | Read the clerk's home or the login of the models, write the register, file a request or an assignment. |
+| `agent-worker` | Read the register. Run `clerk request` and `clerk assign` as the clerk, not `clerk supervise`: a worker does not supervise itself. | Read the clerk's home, write the register, file a review, start, choose or stop a reviewer. |
+| `agent-reviewer` | Run the service `review-queue`, which starts each reading. Read the register. Run `clerk review` as the clerk, and `review-chat NUMBER` as the reader. | Read the clerk's home or the login of the models, write the register, file a request or an assignment. |
 | the reader | Hold the client logins and read the usage limits. | Choose what the models are asked. `review-chat` takes it from the register. |
 
 The users, one file in `/etc/sudoers.d` and the programs in `/usr/local` are
@@ -76,21 +76,25 @@ speckit-flow review RUN_ID                                    # a contribution, 
 speckit-flow start --workflow review --request DIR review:DIR # a frozen research request
 ```
 
-Both file the request. A user that may start the reviewer also starts it and
-waits for the review. A session that may not, such as one of `agent-worker`, gets
-exit status 4 and a message with the number of the request. The request is filed,
-and the work has not failed. The session gets no `sudo` for this. It gives its
-driver the command of the message, and the driver starts the reading on rack:
+Both file the request and wait until the register holds both verdicts, often 10 to 20
+minutes. Then they print the review and the run goes on. Nobody starts a reading: the
+service `review-queue` on rack reads each filed request by itself. A session of
+`agent-worker` needs no driver and no `sudo` for a review.
+
+When a harness stops the command, or it ends after 55 minutes without two verdicts, run it
+again. The same work gives the same request number, so it waits for the same reading. A run of
+the `review` workflow continues with `speckit-flow resume RUN_ID`.
+
+The queue works on two requests at a time. A reading without an answer, for example
+because every reader has used its limit, is repeated after 1 minute, then after 2, 4 and so
+on, up to 6 hours. A later request for the same phase, runs and unit replaces an unread one. The
+register is the only state of the queue, so a restart of rack loses no request and repeats
+no finished review.
 
 ```sh
-sudo -n -u agent-reviewer /usr/local/bin/review-request NUMBER
+systemctl status review-queue            # on rack: is the queue active
+sudo journalctl -u review-queue -n 50    # which readings started and how they ended
 ```
-
-When the review is filed, the session runs `speckit-flow next RUN_ID` and repeats
-the first command, which reads the filed review. A run of the `review` workflow
-fails in its step `obtain-review` with the same message. Continue it with
-`speckit-flow resume RUN_ID`. Asking again for the same work gives the same number.
-Any other failure has exit status 1.
 
 The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same

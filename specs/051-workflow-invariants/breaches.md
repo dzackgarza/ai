@@ -29,8 +29,9 @@ clerk files.
 ## A. A review of documents, and going on with open findings
 
 These gates read the clerk's register already: `flow review RUN` gives the clerk the documents, the
-reviewer files the answer, and the gate refuses the accepting word without it. What remains at `review` is
-the author who starts the reviewer (L2) and hands over the request (L9), as in group C, and the declaration, which
+reviewer files the answer, and the gate refuses the accepting word without it. The service `review-queue` starts
+each reading (L2); the declaration does not state that yet. What remains at `review` is
+the author who hands over the request (L9), as in group C, and the declaration, which
 names no step that shows what the reviewer examined (L3) and which text the verdict covers (L11).
 
 Closes it: the declaration names the program step that freezes the documents, once the workflow has one.
@@ -67,9 +68,9 @@ Who: A change of the definition, after the clerk takes the form. One definition 
 
 ## C. The author still starts the reviewer
 
-Closes it: these gates read the clerk's entry already. What remains: the author starts the reviewer (L2) and
-hands over the request that the reviewer measures against (L9). The clerk starts the reviewer, and the
-registry fetches the request from the issue or message that holds it.
+Closes it: these gates read the clerk's entry already, and the service `review-queue` starts each reading. What
+remains: the declaration states that for L2, and the author hands over the request that the reviewer measures
+against (L9). The registry fetches the request from the issue or message that holds it.
 
 Who: The registry and its forms. The program around the clerk has one owner at a time. Do not start a second version of it.
 

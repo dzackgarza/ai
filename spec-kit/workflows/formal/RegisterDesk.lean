@@ -20,15 +20,14 @@ def standing : Trust := {
   register := "/var/lib/clerk",
   key := key,
   clerk := ["sudo", "-n", "-u", "clerk", "/usr/local/bin/clerk"],
-  reviewer := ["sudo", "-n", "-u", "agent-reviewer", "/usr/local/bin/review-request"],
-  pause := 5000 }
+  pause := 5000,
+  patience := 3300000 }
 
 initialize trusted : IO.Ref Trust ← IO.mkRef standing
 
 def rack := ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "rack"]
 
-def laptop : Trust := { standing with
-  clerk := rack ++ standing.clerk, reviewer := rack ++ standing.reviewer }
+def laptop : Trust := { standing with clerk := rack ++ standing.clerk }
 
 /-- Only the production client on bahamut uses the mesh. The clerk always uses standing. -/
 def connect : IO Unit := do
@@ -70,9 +69,7 @@ for program in /usr/local/bin/clerk /usr/local/bin/review-request /usr/local/bin
 done
 sudo -n -l -u clerk /usr/local/bin/clerk request
 sudo -n -l -u clerk /usr/local/bin/clerk assign
-if [ $(id -un) != agent-worker ]; then
-  sudo -n -l -u agent-reviewer /usr/local/bin/review-request 1
-fi
+systemctl is-active --quiet review-queue.service || { echo The service review-queue is not active on $(hostname) >&2; exit 1; }
 "
   discard readRegister
 
@@ -99,12 +96,11 @@ def handed (command name : String) (form : Json) : IO Json := do
 /-- Hands an assignment to the clerk and returns the filed entry with its signature. -/
 def assign (form : Json) : IO Json := handed "assign" "assignment" form
 
-/-- Hands the request to the clerk and starts the reviewer, which runs as its own user and goes on when
-this program stops. It returns when the register holds the review. The caller passes only the number of
-the request, so nothing from the author reaches the reviewer outside the filed form. A user that sudo refuses
-the reviewer gets the step of its driver and the exit status awaitsDriver. `run` is the run that waits and
-`again` the command that reads the filed review. -/
-def obtain (form : Json) (run again : String) : IO Unit := do
+/-- Hands the request to the clerk and returns when the register holds both reviews. The service review-queue on
+the review host reads each filed request, so nothing from the author reaches the reviewer outside the filed form.
+A reading without an answer does not end the wait, because the queue repeats it. `again` is the command that waits
+for the same request. -/
+def obtain (form : Json) (again : String) : IO Unit := do
   let trust ← trusted.get
   let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ ["request"]) form.compress
   demand (code == 0) s!"The clerk did not take the request. {Orchestrator.strip problem}"
@@ -119,17 +115,17 @@ def obtain (form : Json) (run again : String) : IO Unit := do
       (answers.map (Wire.text <| Wire.get · "unfinished")).filter (!blank ·))
   let (reviewed, before) ← found
   if reviewed then return
-  let (code, _, problem) ← ran (trust.reviewer.headD "") (trust.reviewer.tail ++ [number])
-  let problem := Orchestrator.strip problem
-  if code != 0 && code != 3 && (lines problem).any (fun line => line.startsWith "sudo: " || line.startsWith "Sorry, user ") then
-    IO.eprintln (handToDriver number run again problem)
-    throw (IO.userError s!"\x00{awaitsDriver}")
-  demand (code == 0 || code == 3) s!"Request {number} is filed, and its reading did not start. {problem} {startReviewer number}"
+  IO.eprintln (waiting number again)
+  let stop := (← IO.monoMsNow) + trust.patience
+  let mut told := before.length
   repeat
-    let (reviewed, now) ← found
+    let (reviewed, failed) ← found
     if reviewed then return
-    demand (now.length == before.length) (s!"The review of request {number} did not finish: {now.getLastD ""} "
-      ++ "Run this step again for a new reading.")
+    if failed.length > told then
+      IO.eprintln s!"A reading of request {number} gave no answer: {failed.getLastD ""} The queue repeats it."
+      told := failed.length
+    demand ((← IO.monoMsNow) < stop) (s!"Request {number} is filed and has no two verdicts yet. The queue goes on reading. "
+      ++ s!"Run {again} to wait for the same request. The state of the queue on rack: systemctl status review-queue.")
     IO.sleep trust.pause
 
 end OpenMath.Clerk

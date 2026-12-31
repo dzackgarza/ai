@@ -1792,8 +1792,8 @@ The author starts the review and waits for it:
 speckit-flow start --workflow review --request "$DIRECTORY" "review:$DIRECTORY"
 ```
 
-The run hands the frozen request to the clerk, and the clerk's host starts the
-reviewer as another user. The author gives the reviewer nothing outside the
+The run hands the frozen request to the clerk, and the service `review-queue` on the
+clerk's host reads it as another user. The author gives the reviewer nothing outside the
 frozen files. The review run writes these copies into the request directory:
 
 | File | Content |
@@ -2422,13 +2422,12 @@ gates under `review_gates`. At a gate, `reviewer` gives its instruction:
 from the [review register](../../docs/review-register.md). Only the clerk can
 file a verdict.
 
-A session that `sudo` refuses the reviewer, such as one of `agent-worker`, gets exit
-status 4 from `speckit-flow review RUN`. The request is filed by then. The message
-names its number and the command with which the driver of the session starts the
-reading. After the review is filed, the session runs `speckit-flow next RUN` and then
-the command that the message names. `review_gates` and `reviewer` state this at the
-start and at each hand-over. The step `obtain-review` of a `review` run stops in the
-same way. See [Ask for a review](../../docs/review-register.md#ask-for-a-review).
+The service `review-queue` on rack reads each filed request by itself. The command
+`speckit-flow review RUN` waits for both verdicts and prints them, and the session goes on
+with `speckit-flow next RUN`. When a harness stops the command first, run it again: it
+waits for the same request. The step `obtain-review` of a `review` run waits in the same
+way. No session starts a reading, and no session needs `sudo` or a driver for one. See
+[Ask for a review](../../docs/review-register.md#ask-for-a-review).
 
 `speckit-flow reviewer --availability` reads the limits of the reviewer
 clients without starting a model.

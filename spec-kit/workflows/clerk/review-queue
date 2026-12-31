@@ -1,0 +1,82 @@
+#!/usr/bin/python3 -I
+"""Read every request of the register, with no person and no session.
+
+The service review-queue runs this as agent-reviewer. The register holds the whole state: a request is due until it has
+both reviews, so a restart of the host neither loses nor repeats a reading. An author can only file a request. The login
+account chooses the readers in review-chat, which leaves out each model that the commits credit.
+"""
+
+import json
+import subprocess
+import time
+from datetime import datetime
+from pathlib import Path
+
+ENTRIES = Path("/var/lib/clerk/entries")
+AFTER = Path("/usr/local/lib/clerk/review-queue.after")
+READ = "/usr/local/bin/review-request"
+REVIEWS = 2
+PARALLEL = 2
+PAUSE = 5
+LONGEST = 6 * 3600
+
+
+def delay(tries):
+    """Seconds between a reading that failed and the next one: a spent quota comes back, a missing revision may not."""
+    return min(60 * 2 ** min(tries - 1, 10), LONGEST) if tries else 0
+
+
+def replaces(new, old):
+    """A later request for the same work. A research request names a frozen candidate, so none replaces it."""
+    one, other = new["subject"], old["subject"]
+    return new["number"] > old["number"] and not other["policies"] and all(
+        one[key] == other[key] for key in ("repository", "phase", "runs", "unit"))
+
+
+class Queue:
+    def __init__(self, entries=ENTRIES, after=None, read=READ):
+        self.entries = entries
+        self.after = int(AFTER.read_text()) if after is None else after
+        self.read = read
+        self.register = {}
+        self.tried = {}
+        self.running = {}
+
+    def load(self):
+        """The clerk renames each finished entry into place and never changes it."""
+        while (path := self.entries / f"{len(self.register) + 1:06}.json").exists():
+            self.register[len(self.register) + 1] = json.loads(path.read_text())
+
+    def due(self, now):
+        requests = [e for e in self.register.values() if e["form"] == "request" and e["number"] > self.after]
+        for entry in requests:
+            number = entry["number"]
+            answers = [e for e in self.register.values() if e["form"] == "review" and e["request"] == number]
+            failed = [datetime.fromisoformat(e["filed"]).timestamp() for e in answers if not e.get("reviewer")]
+            if len(answers) - len(failed) >= REVIEWS or any(replaces(other, entry) for other in requests):
+                continue
+            count, last = self.tried.get(number, (0, 0))
+            if now >= max([last, *failed]) + delay(max(count, len(failed))):
+                yield number
+
+    def turn(self, now):
+        for number, child in list(self.running.items()):
+            if child.poll() is not None:
+                print(f"The reading of request {number} ended with status {child.returncode}.", flush=True)
+                del self.running[number]
+        self.load()
+        for number in self.due(now):
+            if number in self.running:
+                continue
+            if len(self.running) >= PARALLEL:
+                break
+            self.tried[number] = (self.tried.get(number, (0, 0))[0] + 1, now)
+            self.running[number] = subprocess.Popen([self.read, str(number)], stdin=subprocess.DEVNULL)
+            print(f"The reading of request {number} started.", flush=True)
+
+
+if __name__ == "__main__":
+    queue = Queue()
+    while True:
+        queue.turn(time.time())
+        time.sleep(PAUSE)

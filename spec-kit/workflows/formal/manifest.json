@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "48aa3be01acc4c60cff639e5549586c6008ae31a3750bc081f099075830198d9",
+      "00408f079a58dea527060206f6e0413fca924b3edc3a047fb09dda7ac5f61179",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -375,7 +375,7 @@
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
     "FlowFixture.lean":
-      "3d4f5b34cc1ea1fc47300c54ed5fbe98786ad224119a7670413b0652ff3af235",
+      "4b093dc730f82a8094598c966b5695925f58d5384fbb8aa3410393414867d31c",
     "FlowProof.lean":
       "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Forms.lean":
@@ -457,9 +457,9 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "2c980839aea20e4080bffe7c9762e809e225eb663c2a6e3f1009df029555e516",
+      "4692f3a87b3910dcc577c1405fe3a4fff4f555b07379b3c66b1ee158151be04f",
     "RegisterDesk.lean":
-      "8e0deab1d2d6a452bd7928f1a19f81ff0cd3bca622e7f4d9490c5914986b8e78",
+      "22e284ee9bf940e467f8da9b26e26f0c23893ff70d0c66cb13bbe5f9668accca",
     "Regression.lean":
       "c0c52f6ecc90a04fd0a3576ed9ac89746fdf5b80646818cdc6e35c284081e4cd",
     "Replay.lean":
@@ -467,7 +467,7 @@
     "Research.lean":
       "bcbe1bece58342cf376157712481fedbd17ea5c33f107caf6e63b7db60bfb089",
     "ResearchReview.lean":
-      "3ae9d6828ec172009062eb282b32e3f30e0f59cf75df4681856d0ca7a256ec01",
+      "a4c77634c6c8efbab5f732b03fcc641d43993e5ef0477056842c315eecfba59e",
     "Returns.lean":
       "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
     "Reviewers.lean":
@@ -489,7 +489,7 @@
     "SpeckitOrder.lean":
       "21becdc84c7ea25702da49667ae0082a5bd42c26edcf947ebe6867574852244d",
     "SpeckitStart.lean":
-      "2c3eb0a11c6bb818b93a7ad7759ea928aa2db4d774a6f4f0d2bf67bc91b52306",
+      "73810f776020e10b93976573acd821622be4222cd0be797987b0bb71c1d7cca9",
     "Stage.lean":
       "26cf8767d00212c61cb362a67ee3f40a36e9d7994526d66c6e5c9ed22f1249e7",
     "Stop.lean":

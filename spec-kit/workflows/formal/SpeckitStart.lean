@@ -136,9 +136,8 @@ def turnCommand (run place workflow : String) (inputs : Json) : Turn.Act → Str
 
 def byClerk (run : String) : String :=
   "The clerk files the request and a reviewer that you neither start nor brief judges it; run the command of the gate. "
-    ++ s!"A session that sudo refuses the reviewer gets exit status {Clerk.awaitsDriver} and the NUMBER of the filed request. "
-    ++ s!"{Clerk.startReviewer "NUMBER"} The session gives its driver that command. When the review is filed, it runs "
-    ++ s!"speckit-flow next {run} and then the command of the gate again."
+    ++ s!"{Clerk.reads} The command waits for both verdicts and prints them. If your harness stops it first, run it again: "
+    ++ s!"it waits for the same request. Then go on with speckit-flow next {run}. A review needs no driver and no sudo."
 
 def bySession (run : String) : String :=
   s!"At this gate run speckit-flow reviewer {run} {dashes}writer MODEL < PROMPT in the authoritative checkout. "
