@@ -295,6 +295,30 @@ def test_cross_repo_readiness_lease_completion_and_verdict(tmp_path: Path, empty
     assert row["latest_verdicts"][0]["outcome"] == "accepted"
 
 
+def test_a_read_for_one_repository_parses_the_plans_of_that_repository_only(
+    tmp_path: Path, empty_history, monkeypatch
+) -> None:
+    from speckit_structured import store as stores
+
+    provider, consumer = (parse_plan_json(json.dumps(plan)) for plan in _two_feature_plans())
+    store = SqliteWorkflowStore(tmp_path / "workflow.db")
+    store.load_plan("dzackgarza/agent-conversations", "aaaa111", provider)
+    store.load_plan("dzackgarza/coordinator", "bbbb222", consumer)
+    for repo, plan in (("dzackgarza/coordinator", consumer), ("dzackgarza/agent-conversations", provider)):
+        run = store.bind_unit(repo, plan.feature, "U01", holder="agent-a")
+        store.complete_run(run["run_id"], completed_sha="cccc333")
+    rows, ready = store.status(), store.ready_units()
+    parsed = []
+    parse = stores.parse_plan_dict
+    monkeypatch.setattr(stores, "parse_plan_dict", lambda raw: parsed.append(raw["feature"]) or parse(raw))
+
+    repo = "dzackgarza/coordinator"
+    assert store.status(repo=repo) == [row for row in rows if row["repo"] == repo]
+    assert store.ready_units(repo=repo) == [unit for unit in ready if unit["repo"] == repo]
+    assert [unit["unit_id"] for unit in store.ready_units(repo=repo)] == ["U02"]
+    assert parsed == [consumer.feature] * 3
+
+
 def test_plan_rejects_cycles_and_unassigned_tasks() -> None:
     _, consumer = _two_feature_plans()
     tasks = consumer["tasks"]

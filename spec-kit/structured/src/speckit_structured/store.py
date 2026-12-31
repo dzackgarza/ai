@@ -7,7 +7,7 @@ import json
 import os
 import sqlite3
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -59,14 +59,24 @@ AwaitingReview = dict[TaskKey, tuple[str, int | None]]
 """Delivered tasks without an accepted review: the state of the latest request and its number."""
 
 
-def _index_tasks(plans: dict[tuple[str, str], tuple[str, PlanDocument]]) -> IssueIndex:
+def _index_entries(entries: Iterable[tuple[tuple[str, str], str | None, Iterable[str]]]) -> IssueIndex:
+    """The plan that owns each task of an issue, or None when two plans name the same one."""
     index: IssueIndex = {}
-    for owner, (_, plan) in plans.items():
-        if plan.issue:
-            for task in plan.tasks:
-                key = (plan.issue.lower(), task.id)
+    for owner, issue, tasks in entries:
+        if issue:
+            for task in tasks:
+                key = (issue.lower(), task)
                 index[key] = None if key in index else owner
     return index
+
+
+def _index_tasks(
+    plans: dict[tuple[str, str], tuple[str, PlanDocument]],
+    others: Iterable[tuple[tuple[str, str], str | None, Iterable[str]]] = (),
+) -> IssueIndex:
+    """Index these plans with the issue and the task IDs of the plans that were not read whole."""
+    own = ((owner, plan.issue, [task.id for task in plan.tasks]) for owner, (_, plan) in plans.items())
+    return _index_entries([*own, *others])
 
 
 def _prerequisites(
@@ -507,7 +517,7 @@ class SqliteWorkflowStore(WorkflowIndex):
                             )
 
     def _read_world(
-        self, conn: sqlite3.Connection, holder: str | None = None
+        self, conn: sqlite3.Connection, holder: str | None = None, repo: str | None = None
     ) -> tuple[
         dict[tuple[str, str], tuple[str, PlanDocument]],
         IssueIndex,
@@ -516,13 +526,17 @@ class SqliteWorkflowStore(WorkflowIndex):
         AwaitingReview,
     ]:
         rows = conn.execute(
-            "SELECT repo, feature, git_sha, issue_ref, plan_json FROM plan_snapshots ORDER BY loaded_at ASC, rowid ASC"
+            "SELECT repo, feature, git_sha, plan_json FROM plan_snapshots ORDER BY loaded_at ASC, rowid ASC"
         ).fetchall()
-        latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {}
-        for repo, feature, git_sha, issue_ref, plan_json in rows:
-            plan = parse_plan_dict(json.loads(plan_json))
-            latest_plans[(repo, feature)] = (git_sha, plan)
-        issue_index = _index_tasks(latest_plans)
+        latest = {(owner, feature): (git_sha, json.loads(plan_json)) for owner, feature, git_sha, plan_json in rows}
+        latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {
+            key: (git_sha, parse_plan_dict(raw))
+            for key, (git_sha, raw) in latest.items() if repo is None or key[0] == repo
+        }
+        issue_index = _index_tasks(latest_plans, (
+            (key, raw.get("issue"), [task["id"] for task in raw["tasks"]])
+            for key, (_, raw) in latest.items() if key not in latest_plans
+        ))
 
         task_statuses: dict[tuple[str, str, str], str] = {
             (r, f, t): s
@@ -593,7 +607,7 @@ class SqliteWorkflowStore(WorkflowIndex):
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             self._expire_stale_leases(conn, now_iso)
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder, repo)
             conn.execute("COMMIT")
         return _compute_ready_units(
             latest_plans, issue_index, task_statuses, active_leases, awaiting, repo, feature
@@ -812,7 +826,7 @@ class SqliteWorkflowStore(WorkflowIndex):
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             self._expire_stale_leases(conn, now_iso)
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, repo=repo)
             active_runs_rows = conn.execute(
                 "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at, created_at, state_json FROM runs WHERE active = 1"
             ).fetchall()
@@ -955,7 +969,7 @@ class PostgresWorkflowStore(WorkflowIndex):
                             )
 
     def _read_world(
-        self, conn: psycopg.Connection[Any], holder: str | None = None
+        self, conn: psycopg.Connection[Any], holder: str | None = None, repo: str | None = None
     ) -> tuple[
         dict[tuple[str, str], tuple[str, PlanDocument]],
         IssueIndex,
@@ -963,18 +977,31 @@ class PostgresWorkflowStore(WorkflowIndex):
         set[tuple[str, str, str]],
         AwaitingReview,
     ]:
-        rows = conn.execute(
-            """
-            SELECT DISTINCT ON (repo, feature) repo, feature, git_sha, issue_ref, plan_json
+        latest = """
+            SELECT DISTINCT ON (repo, feature) repo, feature, git_sha, plan_json
             FROM workflow.plan_snapshots
             ORDER BY repo, feature, loaded_at DESC
-            """
+        """
+        rows = conn.execute(
+            f"SELECT repo, feature, git_sha, plan_json FROM ({latest}) latest"
+            " WHERE %(repo)s::text IS NULL OR repo = %(repo)s",
+            {"repo": repo},
         ).fetchall()
-        latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {}
-        for repo, feature, git_sha, issue_ref, plan_json in rows:
-            plan = parse_plan_dict(plan_json)
-            latest_plans[(repo, feature)] = (git_sha, plan)
-        issue_index = _index_tasks(latest_plans)
+        latest_plans: dict[tuple[str, str], tuple[str, PlanDocument]] = {
+            (owner, feature): (git_sha, parse_plan_dict(plan_json)) for owner, feature, git_sha, plan_json in rows
+        }
+        others = [] if repo is None else conn.execute(
+            f"""
+            SELECT repo, feature, plan_json->>'issue',
+                   ARRAY(SELECT task->>'id' FROM jsonb_array_elements(plan_json->'tasks') task)
+            FROM ({latest}) latest
+            WHERE repo <> %(repo)s
+            """,
+            {"repo": repo},
+        ).fetchall()
+        issue_index = _index_tasks(
+            latest_plans, (((owner, feature), issue, tasks) for owner, feature, issue, tasks in others)
+        )
 
         task_statuses: dict[tuple[str, str, str], str] = {
             (r, f, t): s
@@ -1045,7 +1072,7 @@ class PostgresWorkflowStore(WorkflowIndex):
     ) -> list[dict[str, Any]]:
         with self._connect() as conn:
             self._expire_stale_leases(conn)
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, holder, repo)
             conn.commit()
         return _compute_ready_units(
             latest_plans, issue_index, task_statuses, active_leases, awaiting, repo, feature
@@ -1264,7 +1291,7 @@ class PostgresWorkflowStore(WorkflowIndex):
     ) -> list[dict[str, Any]]:
         with self._connect() as conn:
             self._expire_stale_leases(conn)
-            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn)
+            latest_plans, issue_index, task_statuses, active_leases, awaiting = self._read_world(conn, repo=repo)
             active_runs_rows = conn.execute(
                 "SELECT run_id, repo, feature, unit_id, holder, stage, lease_expires_at, created_at, state_json FROM workflow.runs WHERE active"
             ).fetchall()
