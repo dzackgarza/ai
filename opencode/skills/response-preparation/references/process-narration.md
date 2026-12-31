@@ -174,7 +174,7 @@ What this reads as, from the outside, is a middle manager extending a meeting to
 the work: accountability language performing the function of a delay.
 
 **Every one of these has a destination that is not chat.** A durable expectation or a
-lesson about how to work goes in the [[agent-memory/SKILL|agent-memory]] vault; what
+lesson about how to work goes in the shared memory database (`memory add`); what
 changed and why goes in the commit body; a trap owned by an external tool goes in that
 project's traps file; how a thing works and what must not be violated goes in the repo's
 own documents; remaining work and gaps go in issues on the owning repository. AGENTS.md

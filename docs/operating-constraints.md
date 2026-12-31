@@ -19,7 +19,7 @@ the diff and the run record. Never supply an intended verdict as evidence.
 | `guide` | [The assignment and current operation](#guided-routing) | The next questions, restrictions or instructions for that step |
 | `context` | [Operations](#procedure-index) and their observed facts | All applicable procedure decisions |
 | `procedure` | A [rule](#procedure-index) with `yes` and `no` lists | Next observation or action |
-| `activities` | `operations` from the [activity vocabulary](#activity-vocabulary) and optional `vaultFailed` | Ordered skills and duties without duplicates |
+| `activities` | `operations` from the [activity vocabulary](#activity-vocabulary) | Ordered skills and duties without duplicates |
 | `continuation` | List of true `WorkFact` values | Next action for the open assignment |
 | `socratic` | [Task lists and independent selections](stop-hook-obligations.md#run-the-lean-module) for one assignment | Next question or instruction carrying the outstanding actions |
 | `publication` | List of true `PublicationFact` values | Publication destination |
@@ -502,8 +502,7 @@ Route `skill` for each selection. Read it silently once at the point of use. Ref
 
 ## Activity vocabulary
 
-Use every applicable input. Each names an observation. The [policy](../spec-kit/workflows/OperatingPolicy.lean) computes their combined requirements. Supply `vaultFailed` only for a failed memory operation.
-
+Use every applicable input. Each names an observation. The [policy](../spec-kit/workflows/OperatingPolicy.lean) computes their combined requirements.
 | Input | Object or operation |
 | --- | --- |
 | `git` | git commit, branch, PR, issue, or deletion |
@@ -530,7 +529,7 @@ Use every applicable input. Each names an observation. The [policy](../spec-kit/
 | `labels` | labels on an issue/PR in an ai-review-ci repo |
 | `external` | error, tool, library, API, or diagnostic owned by an external project |
 | `install` | tool or dependency to install |
-| `memory` | agent-memory CLI or memory vault |
+| `memory` | shared memory database or the `memory` command |
 | `plan` | implementation plan |
 | `specKit` | Spec Kit constitution, spec, task list, or workflow |
 | `transcript` | Agent lookup of any conversation, session history or tool event |
@@ -659,7 +658,7 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
   | how a thing works, what must not be violated | the repo's `AGENTS.md` or `docs/` |
   | current decisions and unresolved obligations | the owning repo artifact or GitHub issue |
   | current inventories, comparisons, status | the authoritative sources, queried when needed |
-  | a durable lesson or corrected expectation that is not my stated opinion or correction | the agent-memory vault |
+  | a durable lesson or corrected expectation that is not my stated opinion or correction | the shared memory database, with `memory add` |
   | an opinion, preference or correction of mine | its [guidance owner](#guidance-ownership) |
 
 - **What reaches me.** I own the work; I am not the engineer on each task. Inside an assigned task, the inputs of `Policy.askOwner` decide whether a question comes to me; this rule decides which work is routed to me at all. Agent-finishable work in any of my repositories (a ready patch to land, stuck work to salvage, a review, an install) goes to an agent, never to me; decisions that my specs, issues and skills already make are not put to me again. Only items that are urgent and important, where no agent can act and no spec decides, reach me. Rank with [`scripts/urgency-boxes`](../scripts/urgency-boxes) over measured, evidence-backed inputs (rule: ai#155), never by subjective sorting; ranking covers project work only, never my conferences, travel or personal mail. When trivial work stalls, report the systemic cause, not the chore; a report names problems in words, per `response-preparation`. Inputs I curated myself, such as alerts and subscriptions, have already been selected for relevance; propose no second filter over them. [Reporting up the chain](#reporting-up-the-chain) gives the reasons and decides every case this rule does not list.

@@ -392,9 +392,9 @@ its quota-dead source disabled, the same case ran for 44 seconds and gave a legi
 `needs_review`. The cause is in commit `172b0351f44e99e224830a276290c6df19df76ae` of
 `dzackgarza/zotero-library` (2026-06-21): `urllib.urlopen` had no timeout, and Google
 Books, early in the cascade with a spent daily quota, cost about 155 seconds of retry
-backoff for nearly every book. The report that records the case is
-`global/references/claude-workstream-inefficiency-report-2026-06-16-to-2026-06-23`
-in the agent-memory vault, lines 138-147.
+backoff for nearly every book. The report that records the case is the note
+`global/references/claude-workstream-inefficiency-report-2026-06-16-to-2026-06-23.md`
+in the shared memory database (`memory search`), lines 138-147.
 
 ### Bounds before the loop
 

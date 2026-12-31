@@ -327,7 +327,7 @@ The reader learns nothing from either until the action lands.
 
 **House rule.** State what is true of the system now, and what the reader must do about
 it. Your intentions, your reversals, your sequencing, and your self-assessment have a
-durable home — the commit body, the traps file, the memory vault — and it is never the
+durable home — the commit body, the traps file, the memory database — and it is never the
 report.
 
 ## Copy that describes the work instead of the result
@@ -366,7 +366,7 @@ version does not include X" instead of removing X.
 
 **House rule.** This is `process narrative` and `Removal Means Deletion` in the global
 AGENTS.md, which owns both. Each urge has a durable home — commit body, traps file, repo
-docs, issues, memory vault — and the reply is not it. The mechanism behind the tic, its
+docs, issues, memory database — and the reply is not it. The mechanism behind the tic, its
 seventeen shapes, and the signal-against-noise test are in
 `response-preparation/references/process-narration.md`.
 

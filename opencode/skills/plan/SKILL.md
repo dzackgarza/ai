@@ -160,9 +160,9 @@ Each kind of state has one owner:
 | Intake, requirements, acceptance evidence | The owning GitHub issue |
 | Task order and completion | `tasks.md` of the feature directory |
 | Execution state, bindings, blocked state | The native run (`speckit-flow next RUN_ID`, the lane index) |
-| Durable knowledge and lessons | agent-memory |
+| Durable knowledge and lessons | The shared memory database (`memory` command) |
 
-Link research and decisions in the issue comments. agent-memory holds no plan and no
+Link research and decisions in the issue comments. The memory database holds no plan and no
 current-state record. An issue comment that reports progress is history, not state.
 To resume, follow [Resuming an assignment](../../../spec-kit/workflows/README.md#resuming-an-assignment).
 Keep durable product specifications and architecture in the project repository.

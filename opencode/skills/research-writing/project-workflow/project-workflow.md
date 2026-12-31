@@ -8,13 +8,6 @@ Use itree to select research work and Spec Kit to specify, plan and execute the
 selected issue. Its body and comments carry the original mathematical obligation,
 plan, task state, decisions and review evidence.
 
-## Existing research plans
-
-Read existing vault cards through [[agent-memory/SKILL|agent-memory]]. Use the
-project’s card schemas to interpret Nimbalyst records. Match their contents to
-existing issues before creating work. Preserve source definitions, dependencies,
-task order, acceptance criteria and outstanding proof obligations.
-
 ## How to load repo-local skills
 
 Skills referenced by the research repo’s `AGENTS.md` (research-state-machine,
@@ -44,7 +37,7 @@ Every new session must:
 4. If legacy `plans/` artifacts are relevant, read `plans/AGENTS.md` to interpret
    their structure before migration or audit.
 
-5. Use [[agent-memory/SKILL|agent-memory]] to load relevant reusable knowledge.
+5. Search the shared memory database with `memory search` for relevant reusable knowledge.
 
 ## Task execution posture
 

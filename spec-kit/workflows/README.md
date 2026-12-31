@@ -742,9 +742,9 @@ Each kind of state has one owner:
 | Intake, requirements, acceptance evidence | The owning GitHub issue |
 | Task order and completion | `tasks.md` of the feature directory |
 | Execution state, bindings, blocked state | The native run (`speckit-flow next RUN_ID`, the lane index) |
-| Durable knowledge and lessons | agent-memory |
+| Durable knowledge and lessons | The shared memory database (`memory` command) |
 
-agent-memory holds no plan and no current-state record. An issue comment that
+The memory database holds no plan and no current-state record. An issue comment that
 reports progress is history, not state.
 
 **Resume rule.** Find the run of the assignment with `speckit-flow list`. Read

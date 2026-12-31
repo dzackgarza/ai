@@ -80,7 +80,6 @@ if [[ ! -d "$HOME/ai" || "$(realpath "$HOME/ai")" != "$ai" ]]; then
 fi
 sync_repo ai-review-ci "$HOME/ai-review-ci"
 sync_repo automated-reviews "$HOME/gitclones/automated-reviews"
-sync_repo agent-memory "$HOME/gitclones/agent-memory"
 sync_repo taste-skill "$HOME/gitclones/taste-skill"
 sync_repo itree "$HOME/gitclones/itree"
 sync_repo sage "$HOME/gitclones/sage" develop docker

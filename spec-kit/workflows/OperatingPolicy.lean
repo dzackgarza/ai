@@ -614,11 +614,11 @@ inductive Skill where
   | «design» | «responsive-design» | «reviewing-llm-code»
   | «anti-slop» | «policy-index» | «fixing-slop»
   | «pr-feedback-triage» | «label-routing» | «known-solution-first»
-  | «tool-provisioning-and-environment-hygiene» | «system-conventions» | «agent-memory»
+  | «tool-provisioning-and-environment-hygiene» | «system-conventions»
   | «speckit-plan» | «plan» | «reading-transcripts»
   | «response-preparation» | «writing-goals»
   | «procedure-enforcement» | «technical-copy» | «writing-scripts-and-cli-interfaces»
-  | «handling-corrections» | «vault-maintenance»
+  | «handling-corrections»
   deriving Repr, DecidableEq, Lean.ToJson
 
 inductive Duty where
@@ -629,11 +629,7 @@ inductive Duty where
   | surveyOwner | resumeWork | requestedAlternative
   deriving Repr, DecidableEq, Lean.ToJson
 
-inductive SkillFact where
-  | vaultFailed
-  deriving Repr, DecidableEq
-
-def requirements : Activity → DecisionTree SkillFact (List Duty)
+def requirements : Activity → DecisionTree Empty (List Duty)
   | .git => .leaf [.load .«git-guidelines»]
   | .testFile => .leaf [.load .«test-guidelines»]
   | .justfile => .leaf [.load .«justfile»]
@@ -658,9 +654,7 @@ def requirements : Activity → DecisionTree SkillFact (List Duty)
   | .labels => .leaf [.load .«label-routing»]
   | .external => .leaf [.load .«known-solution-first»]
   | .install => .leaf [.load .«tool-provisioning-and-environment-hygiene», .load .«system-conventions»]
-  | .memory => .ask .vaultFailed
-      (.leaf [.load .«agent-memory», .load .«vault-maintenance»])
-      (.leaf [.load .«agent-memory»])
+  | .memory => .leaf [.load .«reading-transcripts»]
   | .plan => .leaf [.load .«speckit-plan», .load .«plan»]
   | .specKit => .leaf [.matchingSpecKit]
   | .transcript | .chatOnSteroids => .leaf [.load .«reading-transcripts»]
@@ -680,35 +674,21 @@ def requirements : Activity → DecisionTree SkillFact (List Duty)
 
 structure Activities where
   operations : List Activity
-  vaultFailed : Option Bool
   deriving Lean.FromJson
 
-def Activities.read (a : Activities) : SkillFact → Bool
-  | .vaultFailed => a.vaultFailed.getD false
+def Activities.read (_ : Activities) : Empty → Bool :=
+  nofun
 
 def Activities.duties (a : Activities) : List Duty :=
   (a.operations.flatMap fun op => (requirements op).eval a.read).eraseDups
 
-theorem transcript_duties (source : Activity) (h : source = .transcript ∨ source = .chatOnSteroids)
-    (vaultFailed : Option Bool) :
-    (Activities.mk [source] vaultFailed).duties = [.load .«reading-transcripts»] := by
+theorem transcript_duties (source : Activity) (h : source = .transcript ∨ source = .chatOnSteroids) :
+    (Activities.mk [source]).duties = [.load .«reading-transcripts»] := by
   rcases h with rfl | rfl <;> rfl
 
 theorem duty_iff (a : Activities) (d : Duty) :
     d ∈ a.duties ↔ ∃ op ∈ a.operations, d ∈ (requirements op).eval a.read := by
   simp [Activities.duties]
-
-theorem vault_iff (a : Activities) :
-    .load .«vault-maintenance» ∈ a.duties ↔ .memory ∈ a.operations ∧ a.vaultFailed = some true := by
-  rw [duty_iff]
-  constructor
-  · rintro ⟨op, mem, required⟩
-    cases op <;> simp [requirements, Activities.read] at required
-    exact ⟨mem, by cases h : a.vaultFailed with
-      | none => simp [h] at required
-      | some b => cases b <;> simp_all⟩
-  · rintro ⟨mem, failed⟩
-    exact ⟨.memory, mem, by simp [requirements, Activities.read, failed]⟩
 
 inductive WorkFact where
   | verified | allLanded | untrackedResolved | overBudget | ownerPaused | authorizedStep
@@ -838,7 +818,7 @@ inductive Action where
   | proveLeanTree | checkStaticGraph | encodeAndDocument | delegateRepair | fileAtOwner
   | amendAgentGuidance | amendOwningRepoGuidance | preserveAtResearchSource
   | applyGuidance | commitBody | projectTraps | maintainedDocs | owningArtifact
-  | queryAuthority | memoryVault | integrateInWork | trackAtOwner
+  | queryAuthority | memoryDatabase | integrateInWork | trackAtOwner
   | writeAndSynthesizeIssues | answerInChat | preserveAtPrivateOwner
   | integrateAtMathematicalOwner | extendMaintainedNotes | allowHandoffCheck
   | deliverActualInputs | allowClosureCheck | publishAtOwner
@@ -940,7 +920,7 @@ def tree : Rule → DecisionTree Fact Action
             (.ask .durableInvariant (.leaf .maintainedDocs)
               (.ask .openObligation (.leaf .owningArtifact)
                 (.ask .changingInventory (.leaf .queryAuthority)
-                  (.ask .durableLesson (.leaf .memoryVault) (.leaf .applyReportDecision))))))))
+                  (.ask .durableLesson (.leaf .memoryDatabase) (.leaf .applyReportDecision))))))))
   | .findings => .ask .actingNow (.leaf .integrateInWork)
       (.ask .deferred (.leaf .trackAtOwner)
         (.ask .documentRequested (.leaf .writeAndSynthesizeIssues)
@@ -1007,8 +987,8 @@ def tree : Rule → DecisionTree Fact Action
       (.leaf .inspectLayout)
   | .skills => .ask .alreadyLoaded (.leaf .reuseContext)
       (.ask .cliAvailable (.leaf .loadSelectedSkill) (.leaf .loadProjectSkill))
-  | .memory => .ask .memoryRequested (.leaf .memoryVault)
-      (.ask .durableExpectation (.leaf .memoryVault) (.leaf .useGuidanceOwner))
+  | .memory => .ask .memoryRequested (.leaf .memoryDatabase)
+      (.ask .durableExpectation (.leaf .memoryDatabase) (.leaf .useGuidanceOwner))
   | .event => .ask .eventStarted
       (.ask .resultAvailable
         (.ask .eventSucceeded (.leaf .useVerifiedResult) (.leaf .reviseAndRepeat))
@@ -1501,7 +1481,7 @@ def instruction : Action → String
   | .maintainedDocs => "Put the invariant in the maintained project documentation."
   | .owningArtifact => "Record the open obligation in its owning artifact."
   | .queryAuthority => "Query the current authority for the changing inventory."
-  | .memoryVault => "Use the agent-memory CLI for the central vault. Keep public decisions at their owning issue or wiki."
+  | .memoryDatabase => "Store it in the shared memory database with memory add. Keep public decisions at their owning issue or wiki."
   | .integrateInWork => "Apply the finding to the current work."
   | .trackAtOwner => "Track the deferred finding with its owner."
   | .writeAndSynthesizeIssues => "Write the requested synthesis and connect it to the owning issues."
@@ -1592,7 +1572,6 @@ structure Input where
   observed : Option Estimation.Observed
   «at» : Option (List Occasion)
   activities : Option (List Activity)
-  vaultFailed : Option Bool
   yes : Option (List Fact)
   no : Option (List Fact)
   review : Option ReviewRecord
@@ -1767,7 +1746,7 @@ def operationActivities : Occasion → List Activity
 def actionActivities : Action → List Activity
   | .editWithStructuredTool => [.jsonYaml]
   | .amendAgentGuidance => [.agentText]
-  | .memoryVault => [.memory]
+  | .memoryDatabase => [.memory]
   | .proveLeanTree => [.lean]
   | .writeIntendedBehaviorTest => [.testFile]
   | _ => []
@@ -1931,10 +1910,10 @@ def Input.selected (g : Input) (actions : Actions) : Activities :=
   let fromTask := if g.events.contains .request then g.assignment.parts.flatMap taskActivities else []
   { operations := (fromTask ++ g.events.flatMap operationActivities ++
       actions.flatMap (actionActivities ·.2) ++ g.activities.getD []).eraseDups
-    vaultFailed := g.vaultFailed }
+  }
 
 theorem explicit_duty (g : Input) (actions : Actions) (d : Duty)
-    (required : d ∈ (Activities.mk (g.activities.getD []) g.vaultFailed).duties) :
+    (required : d ∈ (Activities.mk (g.activities.getD [])).duties) :
     d ∈ (g.selected actions).duties := by
   obtain ⟨op, member, duty⟩ := (duty_iff _ _).mp required
   exact (duty_iff _ _).mpr ⟨op, by simp [Input.selected, show op ∈ g.activities.getD [] from member], duty⟩
@@ -1944,8 +1923,7 @@ def skillName : Duty → Option Skill
   | _ => none
 
 def dutyInstruction : Duty → Option String
-  | .load .«reading-transcripts» => some "Read session history only through memory against the shared database. Leave live files and synced copies alone."
-  | .load .«agent-memory» => some "Use only the agent-memory CLI for the vault. Check authority for a write at preference."
+  | .load .«reading-transcripts» => some "Read session history and stored memories only through memory against the shared database. Leave live files and synced copies alone."
   | .load .«handling-corrections» => some "Keep the whole assignment. Recheck the disputed premise, correct any error at its source and finish the affected work. Route new requirements at preference."
   | .load .«ssh-workstation-and-tmux» => some "Use docs/operating-constraints.md#ssh-mesh-setup for remote access."
   | .load _ => none

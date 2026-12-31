@@ -269,11 +269,10 @@ auditable.
 | Information | Where it goes |
 | --- | --- |
 | What changed, why, tradeoffs, decisions | Commit message body |
-| Learned lessons, corrected workflows, calibration | Memory files |
+| Learned lessons, corrected workflows, calibration | The shared memory database (`memory add`) |
 | Current state, outstanding gaps, future work | Repo artifacts (e.g. LEDGER.md) |
 
 Completed work history belongs in commits, never in repo docs.
-**See: [[agent-memory/SKILL|agent-memory]]** for the full decision test.
 
 ## PR Review Workflow
 

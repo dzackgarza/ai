@@ -1,6 +1,6 @@
 ---
 name: project-initialization
-description: "Use after cloning or switching to a repository for substantive work, or when it lacks a remote, QC hooks, a justfile, or memory."
+description: "Use after cloning or switching to a repository for substantive work, or when it lacks a remote, QC hooks, or a justfile."
 ---
 
 # Project Initialization
@@ -42,7 +42,7 @@ Repository presence alone does not require work on an unassigned project.
 - If git state is dirty, conflicted, diverged, or behind remote, load
   [[git-guidelines/SKILL|git-guidelines]] and resolve that state before feature work.
 - Normalize by using the owning tool or scaffold, not by copying snippets from
-  memory. Use [[agent-memory/SKILL|agent-memory]] for memory setup, [[justfile/SKILL|justfile]] for recipe design, and
+  memory. Use [[justfile/SKILL|justfile]] for recipe design and
   `~/ai-review-ci` for QC scaffolds/hooks/review workflows.
 - If a project is intentionally tiny or non-code, record why a normal-form item is
   not applicable instead of forcing irrelevant infrastructure.
@@ -114,7 +114,7 @@ Load the repository's own instructions before editing.
 - Read top-level `README*`, `AGENTS.md`, and nearby nested `AGENTS.md` files that
   govern the task path.
 - Read the project constitution and the owning issue. Use Spec Kit for the plan
-  and task list. Use [[agent-memory/SKILL|agent-memory]] for reusable knowledge.
+  and task list. Search the shared memory database with `memory search` for reusable knowledge.
 - If instructions conflict, direct user instructions win; then prefer the most
   local repo instructions over broader AGENTS.md/global skill guidance.
 
@@ -182,48 +182,23 @@ Expected contents, when applicable:
 
 - `.agents/justfile` for private agent recipes, all marked `[private]`;
 - small scripts used by those private recipes;
-- no loose durable process docs that should be typed project memories instead.
+- no loose durable process docs.
 
-[[agent-memory/SKILL|agent-memory]] binds the checkout by linking `.agents` and
-`.hermes` to the vault-owned project directory. Use its initializer to create the links.
+`.agents/` is an ordinary directory of the repository.
 
 Create `.agents/` only when you know the project root. Do not scatter agent
 artifacts in source directories.
 
-### Agent Memory
+### Memory
 
-Check the project memory binding during initialization.
+Memories live in the shared memory database on rack, not in files.
 
-- Load [[agent-memory/SKILL|agent-memory]] for the current command surface.
-- Use the GitHub `uvx` runner to check memory tooling unless a verified setup has
-  already placed [[agent-memory/SKILL|agent-memory]] on `PATH`:
-  `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory --help`,
-  then `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory doctor`.
-  If either exits before showing help because a required runtime dependency is
-  missing, treat that as setup failure and use the [[agent-memory/SKILL|agent-memory]] skill plus the
-  `~/gitclones/agent-memory` checkout to provision dependencies.
-- Confirm that `.agents` and `.hermes` resolve to the project directory in the vault.
-  To initialize a checkout for reusable memories, run
-  `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory init project --vault <vault>`,
-  then `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory doctor`.
-- Confirm the bound project directory exists under the configured vault. A repo
-  binding without a vault-side project directory is not initialized.
-- Confirm native harness routes are in place according to
-  `opencode/skills/agent-memory/references/harness-state-hijacking-research.md`:
-  - Claude Code auto memory writes into the vault-owned Claude project
-    directory.
-  - [[codex/SKILL|Codex]] memories and memory extensions are routed into the vault, while
-    `~/.codex/sessions/` and `~/.codex/archived_sessions/` remain normal [[codex/SKILL|Codex]]
-    runtime directories outside the vault.
-  - Agent instructions direct planning to the selected itree issue and its Spec Kit
-    stages. Correct instructions that direct a harness to maintain another plan.
-  - Antigravity/`agy` brain artifacts, when used for the project, preserve their
-    native directory names and metadata while landing under the vault-owned
-    compatibility area.
-- Before implementation, search project/global memories for terms from the user
+- Before implementation, search it with `memory search` for terms from the user
   task, repo name, active module, branch, and recent failure mode.
 - Treat memories as leads. Verify drift-prone facts against the current repo
   before acting.
+- Store a claim, finding or handoff with
+  `memory add KIND --title TITLE --repo OWNER/REPO`, which reads the text from stdin.
 - If no relevant memory exists, say that briefly in the initialization stamp and
   continue.
 
@@ -303,7 +278,7 @@ Prefer this order:
 2. Inspect GitHub public state when the remote is GitHub-backed.
 3. Classify local docs, plans, TODOs, and scratchpads by durable owner.
 4. Load repo instructions and task-relevant memories.
-6. Initialize or repair `.agents/` and memory binding.
+6. Initialize or repair `.agents/`.
 7. Normalize [[justfile/SKILL|justfile]] public/private surfaces.
 8. Delegate QC to `~/ai-review-ci` and install hooks/workflows where appropriate.
 9. Run the smallest proof that the normalized surface works.
@@ -323,7 +298,7 @@ Project initialization:
 - Git: <root, branch, dirty/freshness/remote status>
 - GitHub: <wiki state, relevant issues/milestones/PRs, canonical tracker or gap>
 - Instructions: <README/AGENTS/memory surfaces checked>
-- Memory: <initialized? relevant memories searched?>
+- Memory: <relevant memories searched?>
 - Durable state: <local docs/plans classified? migrations or pointers needed?>
 - Justfile: <present? public surface? global-QC delegation?>
 - QC/hooks/CI: <ai-review-ci scaffold/hooks/workflows status>

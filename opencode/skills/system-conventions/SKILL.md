@@ -78,7 +78,7 @@ Problem → canonical system convention.
 | JS-based projects | **bun.** Runtime and package execution for any JavaScript/TypeScript project. |
 | JS dependency management | Install dependencies and run scripts with `pnpm`. |
 | Nontrivial CLIs | **Python** ([[writing-scripts-and-cli-interfaces/SKILL|writing-scripts-and-cli-interfaces]] skill). Build command-line tools in Python, not shell, once the task outgrows a one-liner. |
-| Memory | **agent-memory** ([[agent-memory/SKILL|agent-memory]] skill). Store reusable knowledge in the central vault. |
+| Memory | The shared memory database on rack. Store a claim, finding or handoff with `memory add`; read with `memory search` and `memory show`. Keep no memory files. |
 | Plans | Select the work-unit issue with itree. Use Spec Kit to write its plan and tasks on the issue. |
 | System-wide search | **locate** (or `kpsewhich` for TeX), not `rg ~`-style filesystem crawls. Use the right index for the domain. |
 | Mathematical calculations | **Prefer symbolic and semantic.** `sage`, `sympy`, GAP, Julia, Macaulay2, Singular — not naive float arithmetic. |
@@ -103,7 +103,7 @@ Add `--hidden --no-ignore` to include hidden and ignored paths.
 
 Prefer tool-routing skills over memorized commands:
 
-- Memory and agent-facing documentation: [[agent-memory/SKILL|agent-memory]]
+- Memory: the `memory` command, described in [[reading-transcripts/SKILL|reading-transcripts]]
 - GitHub, `gh`, commits, PRs, issues, deletion: [[git-guidelines/SKILL|git-guidelines]]
 - Project automation and command discovery: [[justfile/SKILL|justfile]]
 - Local structure and debugging surfaces: [[reality-grounded-debugging/SKILL|reality-grounded-debugging]]
