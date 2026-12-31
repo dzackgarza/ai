@@ -250,6 +250,50 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertFalse(scratch.exists())
         self.assertEqual(self.show(main, self.saved(main, ahead, "head") + ":work"), "committed and never pushed")
 
+    def test_an_abandoned_checkout_under_a_worker_root_goes_whatever_its_name(self) -> None:
+        state = self.home / ".local/state"
+        named = [self.clone(str(state / "coordinator/transport-delivery/ai")),
+                 self.clone(str(state / "coordinator/pre-dropbox-cb20ace")),
+                 self.clone(str(state / "cas-dsl/review-1/runtime-1"))]
+        record = state / "coordinator/stub-worker/chats/record.json"
+        record.parent.mkdir(parents=True)
+        record.write_text("{}")
+        recent = self.clone(str(state / "coordinator/live-assignment/ai"))
+        for tree, age in [*((tree, 4 * 86400) for tree in (*named, record.parent.parent)), (recent, 7200)]:
+            for path in (*tree.rglob("*"), tree):
+                os.utime(path, (time.time() - age, time.time() - age), follow_symlinks=False)
+        self.run_script()
+        for tree in named:
+            self.assertFalse(tree.exists(), tree)
+        self.assertEqual(record.read_text(), "{}")
+        self.assertTrue((recent / ".git").is_dir())
+
+    def test_saved_work_goes_once_the_main_branch_contains_it(self) -> None:
+        main = self.clones / "first"
+        (main / "tracked").write_text("published")
+        self.git(main, "add", "tracked")
+        self.commit(main, "Tracked file")
+        self.git(main, "push", "-q", "origin", "HEAD:main")
+        self.git(main, "remote", "set-head", "origin", "main")
+        landed = self.clone("hourly-landed")
+        (landed / "tracked").write_text("landed later")
+        self.git(landed, "commit", "-qam", "Not pushed")
+        lacking = self.clone("hourly-lacking")
+        (lacking / "tracked").write_text("the main branch never gets this")
+        self.git(lacking, "commit", "-qam", "Not pushed")
+        for tree in (landed, lacking):
+            for path in (*tree.rglob("*"), tree):
+                os.utime(path, (time.time() - 4 * 86400, time.time() - 4 * 86400), follow_symlinks=False)
+        self.run_script()
+        self.assertEqual(self.show(main, self.saved(main, landed, "head") + ":tracked"), "landed later")
+        (main / "tracked").write_text("landed later")
+        self.git(main, "commit", "-qam", "The same change as another commit")
+        self.git(main, "push", "-q", "origin", "HEAD:main")
+        self.run_script()
+        refs = subprocess.check_output(["git", "-C", main, "for-each-ref", "--format=%(refname)", "refs/rescue"], text=True)
+        self.assertNotIn("hourly-landed", refs)
+        self.assertEqual(self.show(main, self.saved(main, lacking, "head") + ":tracked"), "the main branch never gets this")
+
 
 if __name__ == "__main__":
     unittest.main()
