@@ -59,6 +59,15 @@ class ProductionSyncTest(unittest.TestCase):
     def builds(self):
         return len((self.home / "builds").read_text().splitlines())
 
+    def test_a_unit_that_another_merge_changed_is_reloaded(self):
+        """Only systemd is replaced: it says that a loaded unit is older than its file."""
+        fake = self.home / "bin/systemctl"
+        fake.write_text('#!/bin/sh\necho "$*" >> "$HOME/systemctl"\ncase "$*" in *show*) echo NeedDaemonReload=yes;; esac\n')
+        fake.chmod(0o755)
+        result = self.sync()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--user daemon-reload", (self.home / "systemctl").read_text().splitlines())
+
     def test_host_local_release_updates_without_touching_the_development_tree(self):
         local = self.home / "release"
         self.git(self.home, "clone", "-q", self.origin, local)
