@@ -498,6 +498,8 @@
       "373cb1d6f614182ca742562166bbefecd4baea1b48f9edbf0491a85ac059c974",
     "StopMatch.lean":
       "b7f016deb916ccd43e113a761ba959fdbd400215a353155014f10c396e7383c3",
+    "StopReplies.lean":
+      "67e3e43632d138b4f1971c377308f1a9253c9a696aee3b191e6317749963ffca",
     "StopRules.lean":
       "33faac719a1d04e4be693267f8c7002e26a03d5779e31e8a3bf94d307dc0fb8a",
     "Successor.lean":
@@ -533,7 +535,7 @@
     "check.sh":
       "98e13eb91f26d78a7df43987f37de926ad1ceab86c5c97bcf496ff3321f84245",
     "lakefile.toml":
-      "99c5f46353dcdb991d1c305b0693e48b926e55353c21a81d0e88f6b92d348409",
+      "588be414bb8fbc8cf9496c0c06a83ee45bb7191805f7bbfc149f1dd119c22cb6",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":
