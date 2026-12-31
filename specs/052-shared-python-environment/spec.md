@@ -129,9 +129,9 @@ The owner reads a project's `pyproject.toml` and sees, at each pin, why it is th
 
 **Acceptance Scenarios**:
 
-1. **Given** the `pyproject.toml` files of this repository, **When** the pin check runs, **Then** it prints each pin that lacks a comment at the pin with its reason, and each exact version, upper bound, commit `rev` and cooldown whose comment states no condition that removes it, and it ends with a non-zero status when it printed one.
+1. **Given** the `pyproject.toml` files of this repository, **When** the pin check runs, **Then** it prints each pin that lacks its reason in the table `[tool.pins]` of the same file, and each exact version, upper bound, commit `rev` and cooldown whose entry states no condition that removes it, and it ends with a non-zero status when it printed one.
 2. **Given** a pin whose reason no longer holds, **When** the work on that repository is done, **Then** the pin is removed and the requirement is a lower bound.
-3. **Given** a project that is in neither shared environment, **When** a person reads its `pyproject.toml`, **Then** a comment in the `[project]` table states the cause.
+3. **Given** a project that is in neither shared environment, **When** a person reads its `pyproject.toml`, **Then** the key `own-environment` of its table `[tool.production-python]` states the cause.
 4. **Given** every repository of this account that holds a project, **When** the pin check runs over each, **Then** it prints nothing.
 
 ---
@@ -201,9 +201,9 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 
 **Pins and exceptions**
 
-- **FR-019**: Each pin in a `pyproject.toml` of this repository MUST be removed, or MUST carry a comment at the pin with its reason. An exact version, an upper bound, a commit `rev` and a release cooldown MUST also state there the condition that removes it. Source: issue 232, Expected Behavior ("A pin states its reason at the pin"), and `docs/operating-constraints.md` at d9e60315, line 837 ("needs its reason at the pin, with the condition that removes it").
-- **FR-020**: The repository MUST hold a pin check that reads the `pyproject.toml` files of a repository, prints each pin that FR-019 does not allow, and ends with a non-zero status when it printed one. A direct reference is a pin, also when it names a branch or no revision. A path source names code on the same machine and is no pin.
-- **FR-021**: A project in neither shared environment MUST state the cause in a comment in the `[project]` table of its `pyproject.toml`, and MUST be absent from the definition.
+- **FR-019**: Each pin in a `pyproject.toml` of this repository MUST be removed, or MUST have its reason in the table `[tool.pins]` of the same file, under the name of the pinned package ([contracts/pin-comment.md](contracts/pin-comment.md)). An exact version, an upper bound, a commit `rev` and a release cooldown MUST also state there the condition that removes it. The reason is no comment, because the commit hook of this account's repositories refuses every code comment, in a `pyproject.toml` too ([research.md](research.md), R19). Source: issue 232, Expected Behavior ("A pin states its reason at the pin"), and `docs/operating-constraints.md` at d9e60315, line 837 ("needs its reason at the pin, with the condition that removes it").
+- **FR-020**: The repository MUST hold a pin check that reads the `pyproject.toml` files of a repository, prints each pin that FR-019 does not allow, and ends with a non-zero status when it printed one. A direct reference is a pin, also when it names a branch or no revision. A path source names code on the same machine and is no pin. The check MUST also print an entry of `[tool.pins]` that has no pin.
+- **FR-021**: A project in neither shared environment MUST state the cause in the key `own-environment` of the table `[tool.production-python]` of its `pyproject.toml` (no comment, for the cause of R19), and MUST be absent from the definition.
 - **FR-022**: `docs/operating-constraints.md` MUST state the rule: one shared production environment where requirements resolve together; lower bounds only; a pin with its reason and removal condition; each shared lock upgraded on a schedule. (On main since d9e60315.) It MUST also name the shared host environment: its path, its definition `production-python/` in this repository, its owner (the lock job on rack, this repository), and how a project selects it (the launcher in a selected member's checkout; `uv sync` and `uv venv` are refused there).
 
 **Other repositories**

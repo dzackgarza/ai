@@ -32,6 +32,11 @@ production-python-retire:
 production-python-lock:
     @"{{ repo }}/scripts/production-python-lock"
 
+[doc("Print each pin in the tracked pyproject.toml files below DIR that has no reason in its table [tool.pins].")]
+[no-cd]
+pin-check dir:
+    @python3 "{{ repo }}/scripts/pin_check.py" {{ quote(dir) }}
+
 [private]
 usage-limits *ARGS="":
     @uvx --from git+https://github.com/dzackgarza/usage-limits.git usage-limits --notify --anchor {{ ARGS }}

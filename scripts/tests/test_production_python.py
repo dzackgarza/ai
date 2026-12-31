@@ -865,5 +865,143 @@ class TestRackInstall(Machine):
         self.assertFalse((self.home / ".config/environment.d").exists())
 
 
+class TestPinCheck(Machine):
+    """Each kind of pin, with and without its entry in [tool.pins]."""
+
+    def check(self, body, tracked="pkg/pyproject.toml"):
+        project = self.home / "project"
+        (project / "pkg").mkdir(parents=True, exist_ok=True)
+        (project / "pkg/pyproject.toml").write_text('[project]\nname = "pkg"\n' + body)
+        self.passed(self.run_in(project, "git", "init", "--quiet"))
+        if tracked:
+            self.passed(self.run_in(project, "git", "add", tracked))
+        result = self.run_in(self.home, sys.executable, SCRIPTS / "pin_check.py", project)
+        self.assertEqual(result.returncode, 1 if result.stdout else 0, result.stderr)
+        return [line.removeprefix("pkg/pyproject.toml:") for line in result.stdout.splitlines()]
+
+    def test_requirements(self):
+        self.assertEqual(self.check('''dependencies = [
+    "one==1.0",
+    "Two_x==2.0",
+    "three<3",
+    "four>=4",
+    "five~=5.1",
+    "six>=1,<=2; python_version < '3.15'",
+    "seven!=7.1",
+]
+
+[tool.pins.two-x]
+reason = "two-x 3 drops the interface that pkg calls."
+remove-when = "pkg uses the new interface"
+
+[tool.pins.three]
+reason = "three 3 is broken on Python 3.14."
+
+[tool.pins.five]
+reason = "five 5.2 loses data (five issue 9)."
+remove-when = "five 5.3 is out"
+'''), ["4: exact version: one==1.0: no reason in [tool.pins.one]",
+       "6: upper bound: three<3: no removal condition in [tool.pins.three]",
+       "9: upper bound: six>=1,<=2; python_version < '3.15': no reason in [tool.pins.six]"])
+
+    def test_every_table_that_holds_requirements(self):
+        self.assertEqual(self.check('''dependencies = ["a==1", "b<2"]
+
+[project.optional-dependencies]
+more = ["c==1"]
+
+[dependency-groups]
+dev = ["d==1", {include-group = "test"}]
+test = ["a==1"]
+
+[build-system]
+requires = ["e<2"]
+
+[tool.uv]
+constraint-dependencies = ["f==1"]
+override-dependencies = ["g==1"]
+
+[tool.pins]
+a = { reason = "a 2 needs a newer Python.", remove-when = "pkg needs that Python too" }
+'''), ["3: upper bound: b<2: no reason in [tool.pins.b]",
+       "6: exact version: c==1: no reason in [tool.pins.c]", "9: exact version: d==1: no reason in [tool.pins.d]",
+       "13: upper bound: e<2: no reason in [tool.pins.e]",
+       "16: exact version: f==1: no reason in [tool.pins.f]", "17: exact version: g==1: no reason in [tool.pins.g]"])
+
+    def test_requires_python_and_the_release_cooldown(self):
+        self.assertEqual(self.check('''requires-python = ">=3.12,<3.15"
+
+[tool.uv]
+exclude-newer = "2026-12-01T00:00:00Z"
+'''), ["3: requires-python: >=3.12,<3.15: no reason in [tool.pins.requires-python]",
+       "6: exclude-newer: 2026-12-01T00:00:00Z: no reason in [tool.pins.exclude-newer]"])
+        self.assertEqual(self.check('''requires-python = ">=3.12,<3.15"
+
+[tool.uv]
+exclude-newer = "2026-12-01T00:00:00Z"
+
+[tool.pins.requires-python]
+reason = "pkg calls an interface that 3.15 removes."
+remove-when = "pkg has left that interface"
+
+[tool.pins.exclude-newer]
+reason = "The index served a broken release on 2026-12-02."
+'''), ["6: exclude-newer: 2026-12-01T00:00:00Z: no removal condition in [tool.pins.exclude-newer]"])
+        self.assertEqual(self.check('requires-python = ">=3.14"\n'), [])
+
+    def test_sources(self):
+        self.assertEqual(self.check('''dependencies = ["p", "q", "r", "s", "t", "u", "v"]
+
+[tool.uv.sources]
+p = { path = "../p", editable = true }
+q = { git = "https://example.invalid/q", rev = "abc1234" }
+r = { git = "https://example.invalid/r", branch = "main" }
+s = { git = "https://example.invalid/s" }
+t = { git = "https://example.invalid/t", tag = "v1" }
+u = { url = "https://example.invalid/u.whl" }
+v = { git = "https://example.invalid/v", rev = "0123abc" }
+
+[tool.pins]
+s = { reason = "s has no release on an index." }
+t = { reason = "t 2 needs Python 3.15.", remove-when = "pkg runs on Python 3.15" }
+u = { reason = "The archive is the only form of u." }
+v = { reason = "v 3 is not on the index yet." }
+'''), ["7: rev: q abc1234: no reason in [tool.pins.q]",
+       "8: direct reference: r https://example.invalid/r: no reason in [tool.pins.r]",
+       "12: rev: v 0123abc: no removal condition in [tool.pins.v]"])
+
+    def test_direct_references(self):
+        self.assertEqual(self.check('''dependencies = [
+    "one @ git+https://example.invalid/one",
+    "two @ git+https://example.invalid/two@main",
+    "three @ git+https://example.invalid/three@0123456789abcdef",
+    "four @ git+https://example.invalid/four@v1.2",
+    "five @ https://example.invalid/five-1.0.tar.gz#sha256=00",
+]
+
+[tool.pins]
+two = { reason = "No release on an index." }
+three = { reason = "No release on an index." }
+four = { reason = "No release on an index." }
+five = { reason = "five 2 is not released." }
+'''), ["4: direct reference: one @ git+https://example.invalid/one: no reason in [tool.pins.one]",
+       "6: rev: three @ git+https://example.invalid/three@0123456789abcdef: no removal condition in [tool.pins.three]",
+       "7: tag: four @ git+https://example.invalid/four@v1.2: no removal condition in [tool.pins.four]"])
+
+    def test_a_reason_without_its_pin_is_printed(self):
+        self.assertEqual(self.check('''dependencies = ["one>=1"]
+
+[tool.pins.one]
+reason = "one 2 was broken."
+remove-when = "one 2.1 is out"
+'''), ["5: [tool.pins.one]: no such pin"])
+
+    def test_a_file_that_git_does_not_track_is_not_read(self):
+        self.assertEqual(self.check('dependencies = ["one==1.0"]\n', tracked=None), [])
+
+    def test_the_generated_definition_is_not_read(self):
+        self.assertEqual(self.check('dependencies = ["one==1.0"]\n\n[tool.production-python]\ngenerated-by = "a generator"\n'), [])
+
+
 if __name__ == "__main__":
     unittest.main()

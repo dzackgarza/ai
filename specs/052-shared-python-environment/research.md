@@ -128,3 +128,25 @@ Measured on 2026-12-31 between 19:47 and 19:50 UTC, when the generator of unit U
 - **Decision**: coordinator leaves the member list, which has 25 members since then. The definition names each member by one absolute path that both hosts need (R3), and the generator refuses an absent checkout. FR-021 has its cause at dzackgarza/coordinator#25. Its line returns to `production-python/members` when a checkout of it exists at one path on both hosts.
 - **Correction of R11**: the Dropbox daemon was never to deliver this directory to rack. The other absent file of R11, `zotero-library/lib/book_finder/pyproject.toml`, is in the daemon's queue as R11 says.
 - **Task T001** names 26 lines for the members file. The file has the 25 lines of FR-002 as it stands now.
+
+## R19. A comment cannot hold a reason
+
+Measured at the commit of unit U01: the commit hook refused `production-python/pyproject.toml:1: remove code comment`. The check (`ai-review-ci`, `scripts/check_staged_comments.py`) reads each staged file that has a lexer, TOML, shell, Python and `justfile` among them, and refuses the first comment that it finds in the whole file. Every repository of this account that uses these hooks has the same check.
+
+- **Decision**: the reason of a pin is an entry of the table `[tool.pins]` in the same `pyproject.toml` ([contracts/pin-comment.md](contracts/pin-comment.md)), and the cause of a project that keeps its own environment is the key `tool.production-python.own-environment`. Both are data that a check reads without parsing prose. This replaces the comment of R6.
+- **What stays**: the rule of the owner, that a pin states its reason and its removal condition in the project's own file, at the pin's name.
+- **Tasks T009 and T010** name the comment and the two messages of the earlier contract. They are carried out with the table and the messages of [contracts/pin-comment.md](contracts/pin-comment.md) as it stands now.
+- **Alternatives considered**: a file beside `pyproject.toml` (the reason would leave the file that holds the pin); an exemption for `pyproject.toml` in the hook (a change of another repository's check for this one use).
+
+## R20. The lock job under the Git guard
+
+Measured on 2026-12-31 in a clone of this repository at `4403a6cf` on bahamut, with a commit that changed only `production-python/uv.lock`:
+
+- `git commit` ended with status 1: "A trivial task ... needs no run. Commit it with: SPECKIT_TRIVIAL=1 git commit".
+- `SPECKIT_TRIVIAL=1 git commit` passed the hook in 0.7 s.
+- `SPECKIT_TRIVIAL=1 git push --dry-run origin HEAD:main` passed the push hook in 30.5 s.
+
+So the lock job of U07 could not publish: its cases ran against a repository without hooks. `docs/operating-constraints.md` (Git delivery) names the flag for a direct commit and push outside a workflow step, which the publication of a generated lock is.
+
+- **Decision**: the lock job sets `SPECKIT_TRIVIAL=1` for its commit and for its push. Its cases get a hook that refuses both without the flag. The correction is a task that the convergence of the run appends, because a unit cannot change the task list.
+- **Correction of R3**: the sentence that the commit hook needs no task trailer outside a workflow step was not measured in a clone.
