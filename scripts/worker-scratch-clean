@@ -230,7 +230,7 @@ def clean(path, linked_only):
     if original.st_uid != os.getuid() or original.st_dev != trash.stat().st_dev:
         return False
     checkout = path.parent == state / "hourly-implementation-local" or path.parent.parent == state / "coordinator"
-    if checkout:
+    if checkout and (marker.is_symlink() or not marker.is_file()):
         if marker.is_symlink() or not (marker / "HEAD").is_file() or (marker / "worktrees").exists():
             return False
         if (marker / "objects/info/alternates").exists() or (marker / "index.lock").exists():
@@ -249,19 +249,24 @@ def clean(path, linked_only):
         return False
     registration = None
     unregistered = None
+    stray = False
     if marker.is_symlink():
         return False
     if marker.is_file():
         result = subprocess.run(["git", "-C", path, "rev-parse", "--path-format=absolute",
                                  "--git-common-dir", "--git-dir"], capture_output=True)
         named = Path(marker.read_text().removeprefix("gitdir:").strip())
-        if result.returncode and not named.exists() and named.parent.name == "worktrees" and (named.parent.parent / "HEAD").is_file():
+        if result.returncode and not named.exists():
+            # No repository lists this directory, so it is no longer a worktree. Its age decides, as for any other
+            # directory a worker left. A repository that is still on the machine is given its files first.
             if not abandoned(path):
                 return False
-            unregistered = named.parent.parent
+            stray = True
+            if named.parent.name == "worktrees" and (named.parent.parent / "HEAD").is_file():
+                unregistered = named.parent.parent
         else:
             result.check_returncode()
-    if marker.is_file() and unregistered is None:
+    if marker.is_file() and not stray:
         if len(result.stdout.splitlines()) != 2:
             raise OSError(f"Invalid worktree registration for {path}")
         common, registration = map(Path, map(os.fsdecode, result.stdout.splitlines()))
@@ -276,8 +281,9 @@ def clean(path, linked_only):
         return False
     if not os.path.samestat(path.stat(), original) or path.stat().st_mtime_ns != original.st_mtime_ns:
         return False
-    if unregistered:
-        keep_files(path, unregistered)
+    if stray:
+        if unregistered:
+            keep_files(path, unregistered)
     elif marker.exists() and unfinished(path, registration is not None) and not (abandoned(path) and save(path, registration)):
         outputs = list(compiler_output(path))
         for start in range(0, len(outputs), 100):
