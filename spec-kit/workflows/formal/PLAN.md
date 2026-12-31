@@ -37,6 +37,7 @@ related checks are grouped; the effect share is an estimate from reading.
 
 The table does not hold the programs of the review host in [clerk](../clerk).
 The queue is ported: [ReviewQueue.lean](ReviewQueue.lean) is `flow review-queue`,
+and `clerk/review-queue` is a two-line launcher of it that the service starts,
 its cases are theorems in [ReviewQueueCases.lean](ReviewQueueCases.lean), and
 `flow-check` runs it on a register on disk. Three programs remain, read on
 1 January 2027: `reviewers.py` (327 lines), `review-chat` (166) and the shell
