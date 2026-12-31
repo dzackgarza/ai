@@ -433,8 +433,11 @@ does not warrant a new study just to keep the issue open.
 
 **All issues must be labeled immediately upon creation.**
 
-Use
-`gh issue create --repo <owner>/<repo> --title "..." --body-file issue.md --label "<label>"`
+Create the issue under its parent with
+`itree new <owner>/<repo> "..." --under <owner>/<repo>#<grouping-issue> --body-file issue.md`,
+then add the label with `gh issue edit`. An issue without a parent makes the tree a forest, and
+`speckit-flow assign` then refuses the whole repository. Use `gh issue create` only in a repository
+without an `itree` ledger ([creating issues](../issues.md)).
 
 For roadmap, feature, PRD, or cross-agent planning issues, first load
 `plan/references/externalization.md`. Create story-shaped issue nodes, use native
@@ -486,7 +489,7 @@ into a second live tracker.
 
 **Minimal Issue Template:**
 
-Create a local `.md` file for the body and pass it to `gh issue create --body-file`:
+Create a local `.md` file for the body and pass it to `itree new --body-file`:
 
 ```markdown
 # Description

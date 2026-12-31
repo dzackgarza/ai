@@ -1,0 +1,8 @@
+[Unit]
+Description=Attach the issues that have no parent to the root ledger of their repository
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/dzack/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/dzack/.local/bin/itree adopt dzackgarza/ai dzackgarza/ai-review-ci dzackgarza/cas-dsl dzackgarza/lean-cas-dsl-leaves dzackgarza/lean-cas-dsl-leaf-contracts dzackgarza/lean-categories
+TimeoutStartSec=600
