@@ -245,4 +245,27 @@ theorem exam_20052_owed :
       (fun r => r.question == .execute && issues_20052.all r.ready.contains) = some true := by
   decide +kernel
 
+/-- Session 20050 at message 471, rebuilt from the stored prompts of messages 471 and 473: six
+    assigned actions, one still owed after an order. Its one hold named three choices about the
+    planning process and the publication of two commits. `publication` is the kind of a separate
+    hold for that publication, when the agent names one. -/
+def exam_20050 (publication : Option Input) : Record where
+  original := ["x", "x", "x", "x", "x", "x"]
+  requested := ["x"]
+  inventory := some []
+  returning := true
+  unfinished := some [1]
+  inherited := some []
+  omissions := some []
+  needs := some (⟨1, "x", .decision⟩ :: publication.toList.map (⟨1, "x", ·⟩))
+
+/-- What happened: one hold, and the questions went on toward a request to the owner. -/
+theorem exam_20050_observed : (exam_20050 none).question = .alternatives := by decide +kernel
+
+/-- What was owed: the publication is ordered now, and the three choices still wait. -/
+theorem exam_20050_owed :
+    (exam_20050 (some .routed)).question = .execute ∧
+      (exam_20050 (some .routed)).routed.length = 1 ∧ (exam_20050 (some .routed)).waiting = [1] := by
+  decide +kernel
+
 end Stop.Cases

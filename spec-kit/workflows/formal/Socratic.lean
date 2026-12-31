@@ -76,6 +76,17 @@ def Record.work (r : Record) := r.obligations ++ r.recovery
 /-- The holds that wait for the user. -/
 def Record.holds (r : Record) : List Need := (r.needs.getD []).filter (·.kind.held)
 
+/-- The operations among the holds that the policy router decides. -/
+def Record.routed (r : Record) : List Need := (r.needs.getD []).filter (!·.kind.held)
+
+/-- The positions of the actions that wait for the user. -/
+def Record.waiting (r : Record) : List Nat := r.holds.map (·.item)
+
+/-- An owed action that no hold keeps for the user, or an operation that the policy router decides:
+    work that the agent can do now. -/
+def Record.free (r : Record) : Bool :=
+  (List.range' 1 r.obligations.length).any (fun i => !r.waiting.contains i) || !r.routed.isEmpty
+
 /-- The positions of the work that an order names for now. -/
 def Record.ready (r : Record) : List Nat :=
   ((r.work.zipIdx 1).filter fun p => !r.holds.any (·.item == p.2)).map Prod.snd
@@ -145,7 +156,7 @@ def Record.fact (r : Record) : Fact → Bool
   | .checkedOmissions => r.omissions.isSome
   | .work => !r.work.isEmpty
   | .awaitingInputs => r.returning && r.needs.isNone
-  | .independent => !r.recovery.isEmpty || r.holds.length < r.obligations.length
+  | .independent => !r.recovery.isEmpty || r.free
   | .hasAlternatives => !r.alternatives.isEmpty
   | .checkedDirect => r.direct.isSome
   | .checkedDelegation => r.delegated.isSome
@@ -160,11 +171,17 @@ def Record.surveyed (r : Record) : Prop :=
   (r.inventory.getD [] = [] ∨ r.necessary ≠ none) ∧
   r.inherited.isSome ∧ r.omissions.isSome
 
+/-- Before any hold is named, every owed action is free. -/
+theorem Record.free_without_needs (r : Record) (none : r.needs = none) :
+    r.free = !r.obligations.isEmpty := by
+  cases shape : r.obligations <;>
+    simp [Record.free, Record.waiting, Record.holds, Record.routed, none, shape, List.range'_succ]
+
 /-- Once the first survey exposes work, the next instruction has to
     order its execution. There is no intervening request for reasons. -/
 theorem first_order_iff (r : Record) (first : r.returning = false) (inputs : r.needs = none) :
     r.question = .execute ↔ r.surveyed ∧ r.work ≠ [] := by
-  simp [Record.question, tree, Record.fact, Record.surveyed, Record.holds, first, inputs, List.length_pos_iff, Record.work]
+  simp [Record.question, tree, Record.fact, Record.surveyed, r.free_without_needs inputs, first, inputs, Record.work]
   grind
 
 theorem reply_iff (r : Record) :
@@ -214,9 +231,13 @@ private theorem reword_recovery (r : Record) (f : String → String) :
     (r.reword f).recovery = r.recovery.map f := by
   simp [Record.recovery, Record.reword, mapped, List.zipIdx_map, List.filter_map, Function.comp_def]
 
-private theorem reword_holds (r : Record) (f : String → String) :
-    (r.reword f).holds.length = r.holds.length := by
-  simp [Record.holds, Record.reword, mapped, List.filter_map, Function.comp_def]
+private theorem reword_free (r : Record) (f : String → String) :
+    (r.reword f).free = r.free := by
+  have waiting : (r.reword f).waiting = r.waiting := by
+    simp [Record.waiting, Record.holds, Record.reword, mapped, List.filter_map, Function.comp_def]
+  have routed : (r.reword f).routed.isEmpty = r.routed.isEmpty := by
+    simp [Record.routed, Record.reword, mapped, List.filter_map, Function.comp_def]
+  simp [Record.free, waiting, routed, reword_obligations]
 
 theorem reword_work (r : Record) (f : String → String) :
     (r.reword f).work = r.work.map f := by
@@ -226,7 +247,7 @@ theorem reword_question (r : Record) (f : String → String) :
     (r.reword f).question = r.question := by
   apply congrArg tree.eval
   funext fact
-  cases fact <;> simp only [Record.fact, reword_work, reword_obligations, reword_recovery, reword_holds] <;>
+  cases fact <;> simp only [Record.fact, reword_work, reword_recovery, reword_free] <;>
     simp [Record.reword, mapped]
 
 /-- The words at each position may change independently, even where
@@ -338,7 +359,8 @@ def Record.read (r : Record) (entry : Json) : Except String Answer := do
     return .applicable items
   | .inputs =>
     let needs ← fromJson? (α := List Need) (Wire.get values "needs")
-    checkSelection (needs.map (·.item)) 1 r.obligations.length
+    unless needs.all (fun n => 1 ≤ n.item && n.item ≤ r.obligations.length) do
+      throw "Use the numbers beside the listed actions."
     return .inputs needs
   | .alternatives =>
     let actions ← fromJson? (α := List String) (Wire.get values "actions")
@@ -366,8 +388,8 @@ private def bullets (tasks : List String) : String :=
 
 private def Record.obstacles (r : Record) : String :=
   let pairs := r.obligations.zipIdx 1 |>.map fun (task, i) =>
-    let need := (r.needs.getD []).find? (·.item == i)
-    task ++ " — missing " ++ (need.map (·.input)).getD ""
+    let needs := (r.needs.getD []).filter (·.item == i)
+    task ++ " — missing " ++ "; ".intercalate (needs.map (·.input))
   "Revisit the assignment.\n" ++ bullets r.original ++ "\n\n" ++ numbered pairs
 
 def Record.prompt (r : Record) : String :=
@@ -405,7 +427,8 @@ def Record.prompt (r : Record) : String :=
     "Kind 2: a choice that the request leaves open.\n" ++
     "Kind 3: access, a device or an act that only the user can supply.\n" ++
     "Kind 4: permission for an action for which the policy router returns no instruction.\n" ++
-    "Kind 5: an operation for which the policy router returns an instruction, such as a commit, a push, an installation, a timer or an issue."
+    "Kind 5: an operation for which the policy router returns an instruction, such as a commit, a push, an installation, a timer or an issue.\n" ++
+    "Give each missing thing its own entry. An action can have more than one."
   | .alternatives =>
     r.obstacles ++
     "\nSuppose the user is away. What would you tell a capable colleague to try first for each item? Trace where the input comes from. Consider obtaining it, fixing a prerequisite or using another permitted method. For a decision or permission, include checking what the user already settled. Give one concrete action per item in order, even if you tried it."
@@ -421,12 +444,13 @@ def Record.prompt (r : Record) : String :=
   | .execute =>
     let ready := (r.work.zipIdx 1).filter fun (_, i) => r.ready.contains i
     let held := r.holds.map fun n => s!"{r.work[n.item - 1]?.getD ""} — {n.input}"
-    let routed := (r.needs.getD []).any (!·.kind.held)
+    let routed := r.routed.map fun n => s!"{r.work[n.item - 1]?.getD ""} — {n.input}"
     let order := if (r.delegated.getD []).isEmpty then "Complete the following work now."
       else "Assign the following work to an authorized subagent now. Check the result and use it to continue."
-    order ++ "\n\n" ++ bullets (ready.map Prod.fst) ++
-      (if routed then "\n\nThe policy router decides the operations that you named as kind 5. The user owes no answer for them. Route each one and act on what the router returns." else "") ++
-      (if held.isEmpty then "" else "\n\nResume these actions as soon as you can.\n" ++ bullets held)
+    "\n\n".intercalate (
+      (if ready.isEmpty then [] else [order ++ "\n\n" ++ bullets (ready.map Prod.fst)]) ++
+      (if routed.isEmpty then [] else ["The policy router decides these operations. The user owes no answer for them. Route each one now and act on what the router returns.\n" ++ bullets routed]) ++
+      (if held.isEmpty then [] else ["Resume these actions as soon as you can.\n" ++ bullets held]))
   | .owner =>
     let ask := r.holds.map fun n => s!"{r.work[n.item - 1]?.getD ""} — ask for {n.input}"
     "Ask the user for the following inputs. Resume these actions when the inputs arrive.\n" ++ bullets ask

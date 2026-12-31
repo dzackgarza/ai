@@ -27,7 +27,7 @@ theorem reassessment_iff (q : Question) (receipt attempted : Bool) :
 theorem escalation_iff (r : Record) (receipt attempted : Bool) :
     disposition r.question receipt attempted = .askUser ↔
       receipt = false ∧ r.surveyed ∧ r.work ≠ [] ∧ ¬ (r.returning ∧ r.needs.isNone) ∧ r.recovery = [] ∧
-      r.obligations.length ≤ r.holds.length ∧ r.alternatives ≠ [] ∧
+      r.free = false ∧ r.alternatives ≠ [] ∧
       r.direct.isSome ∧ r.delegated.isSome ∧ r.overlooked.isSome := by
   have h : disposition r.question receipt attempted = .askUser ↔
       receipt = false ∧ r.question = .owner := by
@@ -57,21 +57,27 @@ theorem action_still_required (r : Record) (step : String) (i : Nat)
   exact ⟨member, no_reply_with_work r (by intro h; simp [h] at member)⟩
 
 theorem independent_work_first (r : Record) (survey : r.surveyed) (inputs : r.needs.isSome)
-    (free : r.holds.length < r.obligations.length) : r.question = .execute := by
-  have pending : r.obligations ≠ [] := by intro h; simp [h] at free
-  simp [Record.question, tree, Record.fact, Record.work, pending, free, Record.surveyed] at *
+    (pending : r.work ≠ []) (free : r.free = true) : r.question = .execute := by
+  simp [Record.question, tree, Record.fact, pending, free, Record.surveyed] at *
   grind
 
-/-- What the policy router decides is never an input that the user owes. When every hold
-    names such a thing, the next instruction orders the work. -/
+/-- What the policy router decides is never an input that the user owes. A hold that names such
+    an operation is ordered, also when other holds of the same action wait for the user. -/
+theorem routed_need_is_ordered (r : Record) (survey : r.surveyed) (inputs : r.needs.isSome)
+    (pending : r.work ≠ []) (named : r.routed ≠ []) : r.question = .execute :=
+  independent_work_first r survey inputs pending (by simp [Record.free, named])
+
+/-- When every hold names such an operation, the next instruction orders the work. -/
 theorem routed_holds_are_ordered (r : Record) (survey : r.surveyed) (inputs : r.needs.isSome)
     (pending : r.obligations ≠ []) (routed : ∀ n ∈ r.needs.getD [], n.kind = .routed) :
     r.question = .execute := by
-  have none : r.holds = [] := by
-    simp only [Record.holds, List.filter_eq_nil_iff]
+  have none : r.waiting = [] := by
+    simp only [Record.waiting, Record.holds, List.map_eq_nil_iff, List.filter_eq_nil_iff]
     intro n member
     simp [routed n member, Input.held]
-  exact independent_work_first r survey inputs (by simpa [none] using List.length_pos_iff.mpr pending)
+  obtain ⟨task, rest, shape⟩ := List.exists_cons_of_ne_nil pending
+  exact independent_work_first r survey inputs (by simp [Record.work, shape])
+    (by simp [Record.free, none, shape, List.range'_succ])
 
 theorem no_skipped_question (q : Question) (receipt attempted : Bool)
     (openQuestion : q.form.isSome) :

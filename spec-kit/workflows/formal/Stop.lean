@@ -15,7 +15,7 @@ def render (r : Record) (token : String) : String := Id.run do
   let guide := match form.fields.head?.map (·.key) with
     | some "tasks" => "Use one line per task.\nTask: …"
     | some "actions" => "Use one line per action.\nAction: …"
-    | some "needs" => "Repeat these three lines for each affected item.\nItem: …\nKind: …\nNeed: …"
+    | some "needs" => "Repeat these three lines for each missing thing.\nItem: …\nKind: …\nNeed: …"
     | _ => "List the numbers separated by commas.\nItems: …"
   let empty := if r.question.allowNone then "\nIf none apply, write None." else ""
   return r.prompt ++ "\n\n" ++ guide ++ empty ++
