@@ -268,4 +268,45 @@ theorem exam_20050_owed :
       (exam_20050 (some .routed)).routed.length = 1 ∧ (exam_20050 (some .routed)).waiting = [1] := by
   decide +kernel
 
+/-- The hold of session 20050 as stored (message 473): three choices and a publication in one entry. -/
+def hold_20050 : Need :=
+  ⟨1, "The owner's answer to the four decisions in the reply: whether new-product planning skips the investigation (spec 049, scenario 7), whether design and specification get one joint review with only changed text re-checked, whether the bug route drops its design review for small fixes, and whether to publish commits 982802c5 and 09e003ad. No earlier owner message settles them (searched since 10 December).", .decision⟩
+
+/-- The same hold with the three choices alone. -/
+def choices_20050 : Need :=
+  ⟨1, "The owner's answer to the three decisions in the reply: whether new-product planning skips the investigation (spec 049, scenario 7), whether design and specification get one joint review with only changed text re-checked, and whether the bug route drops its design review for small fixes. No earlier owner message settles them (searched since 10 December).", .decision⟩
+
+/-- The holds of session 20045 as stored (message 550), and of session 11616 (message 948). -/
+def holds_20045 : List Need :=
+  [⟨1, "the user's yes or no on making the plan in Spec Kit, which uses the GitHub ticket and pushes main", .decision⟩,
+    ⟨5, "the user's yes or no on committing the repair through a Spec Kit run, which pushes ~/ai, and rebuilding Spec Kit", .decision⟩]
+
+def holds_11616 : List Need :=
+  [⟨2, "The user's permission to push the two commits of the branch laptop-confirms-review to main of the public ai repository.", .permission⟩,
+    ⟨3, "The same push permission, because the import command is task T020.", .permission⟩]
+
+/-- Each stored hold names an operation that the policy router decides as something the user owes.
+    The choices alone do not. -/
+theorem stored_holds_are_mixed :
+    hold_20050.mixed = true ∧ holds_20045.all (·.mixed) = true ∧ holds_11616.all (·.mixed) = true ∧
+      choices_20050.mixed = false := by
+  decide +kernel
+
+/-- Session 20050 at the question about holds. -/
+def asked_20050 : Record := { exam_20050 none with needs := none }
+
+theorem asked_20050_names_holds : asked_20050.question = .inputs := by decide +kernel
+
+private def entry (needs : List (Nat × Nat × String)) : Lean.Json :=
+  Lean.Json.mkObj [(Question.inputs.key, Lean.Json.mkObj [("needs", Lean.toJson (needs.map fun (item, kind, input) =>
+    Lean.Json.mkObj [("item", Lean.toJson item), ("kind", Lean.toJson kind), ("input", Lean.toJson input)]))])]
+
+#guard match asked_20050.read (entry [(1, 2, hold_20050.input)]) with
+  | .error refusal => refusal.startsWith "The entry for action 1 names a commit, a push or a publication"
+  | .ok _ => false
+
+#guard match asked_20050.read (entry [(1, 2, choices_20050.input), (1, 5, "publishing commits 982802c5 and 09e003ad")]) with
+  | .ok answer => (asked_20050.take answer).question == .execute && (asked_20050.take answer).routed.length == 1
+  | .error _ => false
+
 end Stop.Cases

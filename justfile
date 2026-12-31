@@ -1586,6 +1586,11 @@ install-hooks scope="": build-stop
 test-stop-hooks case="": build-stop
     @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/stop-check")}} {{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/stop")}} {{if case == "" { "" } else { quote(case) }}}
 
+[doc("Run the workflow program through its cases, or through one case by name.")]
+test-flow-cases case="":
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet flow policy flow-check)
+    @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/flow-check")}} {{quote(justfile_directory())}} {{if case == "" { "" } else { quote(case) }}}
+
 [doc("Run the command time limit test file or one exact case in it.")]
 test-command-limit case="":
     @timeout --kill-after=5s 60s python3 {{quote(justfile_directory() / "scripts/tests/test_command_limit.py")}} {{if case == "" { "" } else { quote("CommandLimitTest." + case) }}}

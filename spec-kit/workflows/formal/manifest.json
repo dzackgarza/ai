@@ -374,6 +374,8 @@
       "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
+    "FlowCheck.lean":
+      "23b93f1710a97b41710f1231562fa4e192bff07e9feeaa58743ca1c7ab267ac9",
     "FlowFixture.lean":
       "4b093dc730f82a8094598c966b5695925f58d5384fbb8aa3410393414867d31c",
     "FlowProof.lean":
@@ -381,7 +383,7 @@
     "Forms.lean":
       "cc588fe2a7738cc1f2e393c25545e2cec51614ebe5615abf9ff9217d3de0c499",
     "Generate.lean":
-      "627196562f7747f7b914b12a4951426dd38a881dfbe972d22838e0441dd0d822",
+      "1c7c44395b6c41bb6fa7a074b136a6cdec4b0a64c351d7243e9c0ab22f3faf8e",
     "Guards.lean":
       "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean":
@@ -475,9 +477,9 @@
     "RunLaws.lean":
       "b0c522bc8852bbb561a02633059df3562ed2c872737d0903ea541753d080a410",
     "Socratic.lean":
-      "9c95fd140ffadb9351c0d889adbecb253d833e53717fb34732bd059790d3e8bb",
+      "aa999cb38858cdcbb00b04e6d1d4e449f71b33c16a8ae81824cbd583e8269a54",
     "SocraticChecks.lean":
-      "ef54a807a2b4c34de2ecc8dd86be5a62f5b32252ddfa3dc599a44e63bfa02c3e",
+      "587b036798255085ef781d9e735b527662347c806b01a7ce1efbb47e2898e84e",
     "SpeckitAllocate.lean":
       "264da903b799a773daad8c7eb687200f1150891d5da1bd13e5d77066dfe06925",
     "SpeckitBase.lean":
@@ -495,9 +497,9 @@
     "Stop.lean":
       "0c34e7c2dc9e58be887046c57d50d9da575014760b41c637e001c90645acbaf0",
     "StopCases.lean":
-      "2af47d8fb1af345715272e7f980d26fb82243cad6712e37650f2b09ea6b94e11",
+      "5306620a926dd7d35caedd74a91e128063469f3db2f397203eb3cbef45a7e91a",
     "StopCheck.lean":
-      "ca588e93c207e1ae2fb47d87ea3bf83b716c4db0573e2d1928c465dd6bd2b66a",
+      "7e5ea4d0a52fe905299aed6da415d4455989c51a03dd471372b42cca08bb9ede",
     "StopMatch.lean":
       "4a3c27acf57f963cee9ee51446cea016bd9d3d9d407ecbcf5db173884e4a4c73",
     "StopReplies.lean":
@@ -537,9 +539,9 @@
     "Wire.lean":
       "8d9675a6472064fc0b86d9fc6dec6b908d1414fee17632a9a50cfa1724292e11",
     "check.sh":
-      "52e9a4bb90f54a56041481efbceed7ac93c2edbf12fcb0d196e70176e4c369d7",
+      "058301d08bf88ac4f5f60d3d95a5bad1806b481ea1c23e701a630d32bf0589a3",
     "lakefile.toml":
-      "dba781b79efcb590dd0a1d25f7616d152db5231536ad95edcf72ebb5727b271e",
+      "4b5e782588e28a13fb9669c899082195adfa378c570107839e758e33553d65cb",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

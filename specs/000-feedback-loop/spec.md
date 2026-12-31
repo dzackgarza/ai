@@ -28,6 +28,7 @@ Focused recipes (public unless marked), one per tested area:
 | `test-lean-reduction`, `test-research-premises` | the matching `scripts/tests/test_*.py` | none |
 | `test-searxng-measure case=""` | `scripts/tests/test_searxng_measure.py` | none |
 | `test-stop-hooks case=""` | `spec-kit/workflows/formal/StopCheck.lean` | none |
+| `test-flow-cases case=""` | `spec-kit/workflows/formal/FlowCheck.lean` | none |
 | `test-command-limit case=""` | `scripts/tests/test_command_limit.py` | `timeout --kill-after=5s 60s` |
 | `test-speckit-flow` (private) | `spec-kit/workflows/test_owner_sdd.py` | none |
 

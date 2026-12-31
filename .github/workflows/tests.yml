@@ -92,7 +92,6 @@ jobs:
               test_statement_handoff
               test_systemic_investigation
               test_workflow_design
-              test_task_routing
               test_native_parser
           - claim: the queue starts only ready work
             targets: >-
@@ -124,7 +123,6 @@ jobs:
               test_worker_scratch_clean
               test_install_managed_trash
               test_connector_handover
-              test_stop_hooks
               test_operation_contract
               test_publication_config_boundary
               test_sync_mcp_projects

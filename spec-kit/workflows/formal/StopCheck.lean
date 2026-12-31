@@ -14,6 +14,7 @@ open Stop (taskOnly)
 structure World where
   stop : String
   state : String
+  hooks : String
 
 structure Tally where
   cases : Nat := 0
@@ -27,20 +28,22 @@ def must (label : String) (ok : Bool) : Check Unit :=
 def narration := "process-narration.json"
 def unfinished := "unfinished-work.json"
 
-def World.call (w : World) (script session : String) (continued : Bool) (reply : String)
-    (codex : Bool := false) (transcript : Option String := none) : IO String := do
-  let event := Json.mkObj ([("session_id", toJson session), ("stop_hook_active", toJson continued),
-    ("last_assistant_message", toJson reply)] ++ (transcript.map fun p => [("transcript_path", toJson p)]).getD [])
+def World.feed (w : World) (cmd : String) (args : Array String) (event : Json) : IO String := do
   let child ← IO.Process.spawn {
-    cmd := w.stop, args := #["hooks/" ++ script] ++ (if codex then #["--codex"] else #[]),
-    stdin := .piped, stdout := .piped, stderr := .null,
+    cmd, args, stdin := .piped, stdout := .piped, stderr := .null,
     env := #[("TMPDIR", some w.state), ("XDG_STATE_HOME", some w.state)] }
   let (input, child) ← child.takeStdin
   input.putStr event.compress
   input.flush
   let output ← child.stdout.readToEnd
-  unless (← child.wait) == 0 do throw (IO.userError s!"The Stop program failed on {script} for {session}.")
+  unless (← child.wait) == 0 do throw (IO.userError s!"{cmd} failed on {args}.")
   return output
+
+def World.call (w : World) (script session : String) (continued : Bool) (reply : String)
+    (codex : Bool := false) (transcript : Option String := none) : IO String :=
+  w.feed w.stop (#["hooks/" ++ script] ++ (if codex then #["--codex"] else #[]))
+    (Json.mkObj ([("session_id", toJson session), ("stop_hook_active", toJson continued),
+      ("last_assistant_message", toJson reply)] ++ (transcript.map fun p => [("transcript_path", toJson p)]).getD []))
 
 def pick (output : String) (path : List String) : String :=
   match Json.parse output with
@@ -186,10 +189,41 @@ def toolOutput (w : World) : Check Unit := do
   must "the question is found" (task (context asked))
   must "the question stays" ((← w.call unfinished "tool" true "No.\n\n[answer]" false (some path)) == asked)
 
+/-- A session that loaded the Python command of a handler before the Lean program still reaches that handler. -/
+def launchers (w : World) : Check Unit := do
+  for (script, reply) in [("unfinished-work.py", stoppedEarly), ("process-narration.py", narrated)] do
+    let output ← w.feed "python3" #[w.hooks ++ "/" ++ script, "--codex"]
+      (json% {"session_id": $("launcher-" ++ script), "stop_hook_active": false, "last_assistant_message": $reply})
+    must s!"{script} continues the turn" (pick output ["decision"] == "block")
+    must s!"{script} gives the text of its handler" (if script == "unfinished-work.py"
+      then mentions (reason output) "submit-answer" else (reason output).startsWith "In your final reply,")
+
+/-- Registration replaces the Python command of a handler, keeps the commands of others and adds each
+    handler once, also when it runs again. -/
+def installer (w : World) : Check Unit := do
+  let home ← IO.FS.createTempDir
+  let other := "other stop"
+  let group := fun (command : String) => json% {"matcher": "", "hooks": [{"type": "command", "command": $command}]}
+  discard <| IO.Process.run { cmd := "ln", args := #["-s", w.hooks, (home / "alias").toString] }
+  IO.FS.createDirAll (home / ".codex")
+  IO.FS.writeFile (home / ".codex" / "hooks.json") (json% {"hooks": {"Stop":
+    [$(group other), $(group s!"python3 {home / "alias"}/unfinished-work.py --codex")]}}).compress
+  for _ in [1, 2] do
+    discard <| IO.Process.run {
+      cmd := "python3", args := #[w.hooks ++ "/install-just-privacy.py"], env := #[("HOME", some home.toString)] }
+  let registered := (Json.parse (← IO.FS.readFile (home / ".codex" / "hooks.json"))).toOption.getD .null
+  let groups := ((registered.getObjValD "hooks").getObjValD "Stop").getArr?.toOption.getD #[]
+  let commands := groups.toList.map fun g =>
+    (((g.getObjValD "hooks").getArr?.toOption.getD #[])[0]?.getD Json.null).getObjValD "command"
+  IO.FS.removeDirAll home
+  must "each handler is registered once, after the command of another program" (commands ==
+    [other, s!"{w.stop} {w.hooks}/unfinished-work.json --codex", s!"{w.stop} {w.hooks}/process-narration.json --codex"].map Json.str)
+
 def all : List (String × (World → Check Unit)) := [
   ("rewording", rewording), ("together", together), ("taskAlone", taskAlone), ("envelopes", envelopes),
   ("continued", continued), ("repeated", repeated), ("renewed", renewed), ("deferrals", deferrals),
-  ("narrations", narrations), ("earlier", earlier), ("corrections", corrections), ("toolOutput", toolOutput)]
+  ("narrations", narrations), ("earlier", earlier), ("corrections", corrections), ("toolOutput", toolOutput),
+  ("launchers", launchers), ("installer", installer)]
 
 def run (stop : String) (only : Option String) : IO UInt32 := do
   let chosen := all.filter fun c => only.all (· == c.1)
@@ -197,7 +231,9 @@ def run (stop : String) (only : Option String) : IO UInt32 := do
     IO.eprintln ("No such case. The cases: " ++ ", ".intercalate (all.map (·.1)))
     return 2
   let state ← IO.FS.createTempDir
-  let w : World := { stop, state := state.toString }
+  let stop := (← IO.FS.realPath stop).toString
+  let root := (List.range 7).foldl (fun (p : System.FilePath) _ => p.parent.getD p) stop
+  let w : World := { stop, state := state.toString, hooks := (root / "hooks").toString }
   let mut tally : Tally := {}
   for (name, body) in chosen do
     let (_, next) ← (body w).run { cases := tally.cases }

@@ -146,6 +146,11 @@ root = "StopCheck"
 leanOptions = { warningAsError = true }
 
 [[lean_exe]]
+name = "flow-check"
+root = "FlowCheck"
+leanOptions = { warningAsError = true }
+
+[[lean_exe]]
 name = "clerk"
 root = "ClerkMain"
 

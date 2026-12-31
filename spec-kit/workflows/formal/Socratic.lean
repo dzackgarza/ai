@@ -1,5 +1,6 @@
 import DecisionTree
 import Forms
+import StopMatch
 
 namespace Policy.Socratic
 
@@ -34,6 +35,14 @@ instance : FromJson Need where
     let input ← j.getObjValAs? String "input"
     let some kind := Input.ofNat? ((j.getObjValAs? Nat "kind").toOption.getD 2) | throw "Use a listed kind"
     return { item, input, kind }
+
+/-- Words for a commit, a push or a publication. The policy router decides each of these operations. -/
+def delivery : List String :=
+  [" push ", " pushes ", " pushed ", " pushing ", " commit ", " commits ", " committed ", " committing ",
+    " publish ", " publishes ", " published ", " publishing ", " publication "]
+
+/-- A hold for the user whose words name such an operation. -/
+def Need.mixed (n : Need) : Bool := n.kind.held && Stop.among delivery (Stop.norm n.input.toList)
 
 structure Record where
   original : List String := []
@@ -361,6 +370,8 @@ def Record.read (r : Record) (entry : Json) : Except String Answer := do
     let needs ← fromJson? (α := List Need) (Wire.get values "needs")
     unless needs.all (fun n => 1 ≤ n.item && n.item ≤ r.obligations.length) do
       throw "Use the numbers beside the listed actions."
+    if let some n := needs.find? (·.mixed) then
+      throw s!"The entry for action {n.item} names a commit, a push or a publication as something that the user owes. The policy router decides these operations. Give the operation its own entry of kind 5. Keep in this entry only what the user owes."
     return .inputs needs
   | .alternatives =>
     let actions ← fromJson? (α := List String) (Wire.get values "actions")

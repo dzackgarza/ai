@@ -79,6 +79,10 @@ theorem routed_holds_are_ordered (r : Record) (survey : r.surveyed) (inputs : r.
   exact independent_work_first r survey inputs (by simp [Record.work, shape])
     (by simp [Record.free, none, shape, List.range'_succ])
 
+/-- An entry of kind 5 is never refused for the operation that it names. -/
+theorem routed_entry_is_not_mixed (n : Need) (routed : n.kind = .routed) : n.mixed = false := by
+  simp [Need.mixed, routed, Input.held]
+
 theorem no_skipped_question (q : Question) (receipt attempted : Bool)
     (openQuestion : q.form.isSome) :
     disposition q receipt attempted = .repeatPrompt := by

@@ -287,8 +287,8 @@ JSON
 The same ordered history is the value of `socratic` in the
 [policy router](../spec-kit/workflows/OperatingPolicy.lean). Only the
 handler supplies `{"attempt":{}}` after an order. It accepts no result
-fields. The cases of `just test-stop-hooks` cover matching and delivery in
-both harness formats. `scripts/tests/test_stop_hooks.py` covers registration.
+fields. The cases of `just test-stop-hooks` cover matching, delivery in
+both harness formats and registration.
 
 ### What Lean proves
 
