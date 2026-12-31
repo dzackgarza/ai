@@ -1,4 +1,5 @@
 import Investigation
+import ReviewQueue
 
 /-! The workflow program as an agent runs it: a checkout, a commission and a run on disk. Each case
     runs the built program. What the recorded observations select has theorems in `Intake`; these
@@ -119,7 +120,44 @@ def resume (w : World) : Check Unit := do
   must "the command returns the open gate"
     (field (state resumed) "occurrence_id" == field (state started) "occurrence_id" && !run.isEmpty)
 
-def all : List (String × (World → Check Unit)) := [("planning", planning), ("resume", resume)]
+/-- The readings that the queue started, in their order, as the stand-in reader wrote them down. -/
+def started (place : System.FilePath) : IO (List String) := do
+  let log := place / "started"
+  if !(← log.pathExists) then return []
+  return ((← IO.FS.readFile log).splitOn "\n").filter (· != "")
+
+/-- The queue of the review host reads the entries of a register from disk, starts the program that
+    reads one request, and takes its end. The stand-in reader files both reviews. -/
+def queue (w : World) : Check Unit := do
+  let place := w.workspace / "register"
+  IO.FS.createDirAll (place / "entries")
+  let reader := place / "reader"
+  IO.FS.writeFile reader ("#!/bin/sh\nplace=$(dirname \"$0\")\necho \"$1\" >> \"$place/started\"\n" ++
+    "for model in one two; do\n  n=$(($(ls \"$place/entries\" | wc -l) + 1))\n" ++
+    "  printf '{\"form\":\"review\",\"request\":%s,\"number\":%s,\"filed\":\"2026-12-31T00:00:00Z\",\"reviewer\":{\"model\":\"%s\"}}' " ++
+    "\"$1\" \"$n\" \"$model\" > \"$place/entries/$(printf '%06d' \"$n\").json\"\ndone\n")
+  discard <| IO.Process.run { cmd := "chmod", args := #["755", reader.toString] }
+  let ask := fun (number : Nat) (unit : String) =>
+    IO.FS.writeFile (place / "entries" / (ReviewQueue.padded number ++ ".json")) (json% {
+      "form": "request", "number": $number, "filed": "2026-12-31T00:00:00Z",
+      "subject": {"repository": "o/r", "phase": "contribution", "runs": ["run"], "unit": $unit, "policies": []}}).compress
+  let service : ReviewQueue.Service := { entries := place / "entries", after := 0, reader := reader.toString }
+  let finish := fun (state : ReviewQueue.State) => do
+    for (_, child) in state.running do discard child.wait
+    pure state
+  ask 1 "T001"
+  let first ← finish (← ReviewQueue.step service {} 1798675200)
+  must "the first look starts the reading of the request" ((← started place) == ["1"])
+  let second ← finish (← ReviewQueue.step service first 1798675200)
+  must "the same process does not read an answered request again" ((← started place) == ["1"])
+  must "the ended reading is no longer running" second.running.isEmpty
+  ask 4 "T002"
+  discard <| finish (← ReviewQueue.step service {} 1798675200)
+  must "a process that starts later reads only the new request" ((← started place) == ["1", "4"])
+  discard <| finish (← ReviewQueue.step service {} 1798675200)
+  must "a restart repeats no reading" ((← started place) == ["1", "4"])
+
+def all : List (String × (World → Check Unit)) := [("planning", planning), ("resume", resume), ("queue", queue)]
 
 def run (root : String) (only : Option String) : IO UInt32 := do
   let chosen := all.filter fun c => only.all (· == c.1)

@@ -35,13 +35,21 @@ related checks are grouped; the effect share is an estimate from reading.
 | `scripts/speckit-flow` | 3328 | 69 | 5 | 19 | 45 | 50% |
 | Total | 14116 | 325 | 13 | 109 | 203 | |
 
-The table does not hold the four Python programs of the review host in
-[clerk](../clerk), read on 1 January 2027 at `8ee815df`: `reviewers.py` (327
-lines), `review-chat` (166), `review-queue` (82) and `review-request` (42).
-They choose the reviewer models, build the folder that a reviewer reads and run
-the queue, and their cases are Python cases in `scripts/tests/test_reviewers.py`.
-The result above covers them too: they move into `flow` and `clerk`, and their
-cases become theorems. Until then nothing is added to them.
+The table does not hold the programs of the review host in [clerk](../clerk).
+The queue is ported: [ReviewQueue.lean](ReviewQueue.lean) is `flow review-queue`,
+its cases are theorems in [ReviewQueueCases.lean](ReviewQueueCases.lean), and
+`flow-check` runs it on a register on disk. Three programs remain, read on
+1 January 2027: `reviewers.py` (327 lines), `review-chat` (166) and the shell
+program `review-request` (42). They choose the reviewer models and build the
+folder that a reviewer reads, and their cases are Python cases in
+`scripts/tests/test_reviewers.py`. The result above covers them too: they move
+into `flow` and `clerk`, and their cases become theorems. Their port needs
+three things that the Lean library does not give: an open that follows no link
+and reads the owner of the file that it opened, a lock on a file, and a time
+limit that ends the whole process group of a client. Bind these from C first. Do
+not put a separate command in their place: a check of the owner in one command
+and the read in another leave a gap that the present programs do not have.
+Until then nothing is added to them.
 
 Consequences:
 

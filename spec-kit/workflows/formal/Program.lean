@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import ReviewQueue
 import Socratic
 import Reviewers
 import Collect
@@ -193,6 +194,7 @@ def run : List String → IO UInt32
   | "disk" :: arguments => OpenMath.Disk.main arguments
   | "design" :: arguments => OpenMath.Design.main arguments
   | "product" :: arguments => OpenMath.Product.main arguments
+  | "review-queue" :: arguments => OpenMath.ReviewQueue.main arguments
   | "coordinate" :: arguments => OpenMath.Coordinate.main arguments
   | "install" :: arguments => OpenMath.Install.main arguments
   | "review" :: arguments => OpenMath.Review.main arguments
