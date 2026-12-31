@@ -477,7 +477,7 @@
     "RunLaws.lean":
       "b0c522bc8852bbb561a02633059df3562ed2c872737d0903ea541753d080a410",
     "Socratic.lean":
-      "aa999cb38858cdcbb00b04e6d1d4e449f71b33c16a8ae81824cbd583e8269a54",
+      "1a5d0b4b0f9e652e7f6cd0715c807f401c02f96e1f11a1a22fc0a23e97958869",
     "SocraticChecks.lean":
       "587b036798255085ef781d9e735b527662347c806b01a7ce1efbb47e2898e84e",
     "SpeckitAllocate.lean":
@@ -497,9 +497,9 @@
     "Stop.lean":
       "9ea80e928c8c3221ec4710e7a83dcae9af69bf73d5b440bcd0d574892a89ae2f",
     "StopCases.lean":
-      "5306620a926dd7d35caedd74a91e128063469f3db2f397203eb3cbef45a7e91a",
+      "ee41698fe3ea7da221d32562112969bd567e825ee8aa3b6906bd0547986b08d6",
     "StopCheck.lean":
-      "7e5ea4d0a52fe905299aed6da415d4455989c51a03dd471372b42cca08bb9ede",
+      "a57d40f19a12040823646c0346803142805b4adf2ff4bf837b9c2aa810fb1694",
     "StopMatch.lean":
       "83b7d9435fe6b0b7be2f716b8fa8bd94b930b61eadf1ec8979f567a6f5842d8f",
     "StopReplies.lean":

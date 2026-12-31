@@ -36,13 +36,23 @@ instance : FromJson Need where
     let some kind := Input.ofNat? ((j.getObjValAs? Nat "kind").toOption.getD 2) | throw "Use a listed kind"
     return { item, input, kind }
 
-/-- Words for a commit, a push or a publication. The policy router decides each of these operations. -/
-def delivery : List String :=
+/-- Words for an operation that the policy router decides: a commit, a push or a publication, an
+    installation or a download, and a timer. -/
+def decided : List String :=
   [" push ", " pushes ", " pushed ", " pushing ", " commit ", " commits ", " committed ", " committing ",
-    " publish ", " publishes ", " published ", " publishing ", " publication "]
+    " publish ", " publishes ", " published ", " publishing ", " publication ",
+    " install ", " installs ", " installed ", " installing ", " installation ",
+    " download ", " downloads ", " downloaded ", " downloading ",
+    " timer ", " timers ", " recurring job ", " cron "]
 
-/-- A hold for the user whose words name such an operation. -/
-def Need.mixed (n : Need) : Bool := n.kind.held && Stop.among delivery (Stop.norm n.input.toList)
+/-- An issue names such an operation only beside a word for filing it. -/
+def filing : List String := [" file ", " files ", " filing ", " post ", " posting ", " create ", " creating "]
+
+/-- A hold for the user whose words name an operation that the policy router decides. -/
+def Need.mixed (n : Need) : Bool :=
+  let words := Stop.norm n.input.toList
+  n.kind.held && (Stop.among decided words ||
+    (Stop.among [" issue ", " issues "] words && Stop.among filing words))
 
 structure Record where
   original : List String := []
@@ -371,7 +381,7 @@ def Record.read (r : Record) (entry : Json) : Except String Answer := do
     unless needs.all (fun n => 1 ≤ n.item && n.item ≤ r.obligations.length) do
       throw "Use the numbers beside the listed actions."
     if let some n := needs.find? (·.mixed) then
-      throw s!"The entry for action {n.item} names a commit, a push or a publication as something that the user owes. The policy router decides these operations. Give the operation its own entry of kind 5. Keep in this entry only what the user owes."
+      throw s!"The entry for action {n.item} names an operation that the policy router decides as something that the user owes: a commit, a push, a publication, an installation, a download, a timer or an issue. Give the operation its own entry of kind 5. Keep in this entry only what the user owes."
     return .inputs needs
   | .alternatives =>
     let actions ← fromJson? (α := List String) (Wire.get values "actions")

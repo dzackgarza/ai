@@ -189,6 +189,38 @@ def toolOutput (w : World) : Check Unit := do
   must "the question is found" (task (context asked))
   must "the question stays" ((← w.call unfinished "tool" true "No.\n\n[answer]" false (some path)) == asked)
 
+def token (asked : String) : String := String.ofList (((asked.splitOn "submit-answer ").getD 1 "").toList.take 32)
+
+/-- An answer to the question that `asked` holds, as the agent submits it. -/
+def World.answer (w : World) (asked lines : String) : IO IO.Process.Output :=
+  IO.Process.output {
+    cmd := w.stop, args := #[token asked],
+    env := #[("TMPDIR", some w.state), ("XDG_STATE_HOME", some w.state)] } (some lines)
+
+/-- A hold for the user that names a push is refused with the same question, and the push as its own
+    entry is ordered. -/
+def refusal (w : World) : Check Unit := do
+  let path ← w.record "refusal.jsonl" [said "Repair the export."]
+  let mut asked := reason (← w.call unfinished "refusal" false stoppedEarly true (some path))
+  for lines in ["Task: Repair the export.", "None", "Items: 1", "None", "None"] do
+    asked := (← w.answer asked lines).stdout
+  must "the first pass ends in an order" (mentions asked "Complete the following work now.")
+  IO.FS.withFile path .append fun file => file.putStr ("\n" ++ "\n".intercalate ([
+    json% {"type": "response_item", "payload": {"type": "function_call", "call_id": "c1", "name": "shell"}},
+    json% {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "c1", "output": "ok"}}
+    ].map (·.compress)) ++ "\n")
+  asked := reason (← w.call unfinished "refusal" false "The export still fails." true (some path))
+  for lines in ["Items: 1", "None", "None"] do
+    asked := (← w.answer asked lines).stdout
+  must "the next pass asks for the holds" (mentions asked "Which actions would you put on hold?")
+  let refused ← w.answer asked "Item: 1\nKind: 2\nNeed: Whether to push the fix to main."
+  must "the hold is refused" (refused.exitCode != 0 && mentions refused.stderr "its own entry of kind 5")
+  must "the same question follows the refusal" (mentions refused.stderr "Which actions would you put on hold?" &&
+    token refused.stderr == token asked && !(token asked).isEmpty)
+  let ordered ← w.answer asked "Item: 1\nKind: 5\nNeed: Pushing the fix to main."
+  must "the push as its own entry is ordered" (ordered.exitCode == 0 &&
+    mentions ordered.stdout "The policy router decides these operations." && mentions ordered.stdout "Pushing the fix to main.")
+
 /-- A session that loaded the Python command of a handler before the Lean program still reaches that handler. -/
 def launchers (w : World) : Check Unit := do
   for (script, reply) in [("unfinished-work.py", stoppedEarly), ("process-narration.py", narrated)] do
@@ -223,7 +255,7 @@ def all : List (String × (World → Check Unit)) := [
   ("rewording", rewording), ("together", together), ("taskAlone", taskAlone), ("envelopes", envelopes),
   ("continued", continued), ("repeated", repeated), ("renewed", renewed), ("deferrals", deferrals),
   ("narrations", narrations), ("earlier", earlier), ("corrections", corrections), ("toolOutput", toolOutput),
-  ("launchers", launchers), ("installer", installer)]
+  ("refusal", refusal), ("launchers", launchers), ("installer", installer)]
 
 def run (stop : String) (only : Option String) : IO UInt32 := do
   let chosen := all.filter fun c => only.all (· == c.1)

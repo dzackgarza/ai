@@ -285,6 +285,38 @@ def holds_11616 : List Need :=
   [⟨2, "The user's permission to push the two commits of the branch laptop-confirms-review to main of the public ai repository.", .permission⟩,
     ⟨3, "The same push permission, because the import command is task T020.", .permission⟩]
 
+/-- The holds of session 19743 (message 325) for a download, of session 20040 (message 161) for a
+    recurring job and of session 20052 (message 658) for issues, as stored. -/
+def operations_stored : List String :=
+  ["Permission to download the four Windows audio packages, which the sound depends on.",
+    "The same download permission, since the panel is part of the Windows audio build.",
+    "A yes from the user in chat to download the four files.",
+    "The same download permission.",
+    "The finished Windows build, which needs the download permission.",
+    "The owner's explicit yes to a recurring job; their instruction and the permanent-fix rule were re-read and do not name a new timer.",
+    "The owner's permission to file one work-unit issue in each other repository that holds a pin or needs a change (several are public). A commission needs an issue of the owning repository, and I will not post to GitHub again without a yes.",
+    "The owner's permission to post in a public GitHub repository. I asked once for issue dzackgarza/ai#232, filed it before the answer came, and will not post again without a yes."]
+
+/-- The other holds of the same three records: an act of the user, a state to wait for, a choice.
+    The name of one project is replaced by "application". -/
+def others_stored : List String :=
+  ["The user to run the application build, which policy blocks me from running.",
+    "Dropbox to finish about 518,000 pending removals, which it estimates at 3 to 9 hours; the feedback-loop rule forbids polling for it, so a later turn must resume this.",
+    "Swap use to reach 15 GB again, which depends on the owner's workload; it was 8.9 GB at the last reading.",
+    "The owner to run the root commands given in the reply, after freeing disk space.",
+    "The owner to close the lid while at least 15 GB of swap is in use.",
+    "Dropbox to finish processing the removals; a later turn must read the file status once it has.",
+    "Dropbox to finish processing the removals; a later turn must read its status once it has.",
+    "The owner's choice between the three ways to select the shared environment (production use names it; two global variables for every uv command; a wrapper around uv). The design review of run 5046e4c2 refuses the design until the owner decides, and the workflow admits no specification or implementation for dzackgarza/ai before that review is aligned."]
+
+/-- With every kind that waits for the user, each stored hold on an operation is refused and each
+    other stored hold is accepted. -/
+theorem stored_operations_are_mixed :
+    [Input.information, .decision, .access, .permission].all (fun kind =>
+      operations_stored.all (fun text => Need.mixed ⟨1, text, kind⟩) &&
+        others_stored.all (fun text => !Need.mixed ⟨1, text, kind⟩)) = true := by
+  decide +kernel
+
 /-- Each stored hold names an operation that the policy router decides as something the user owes.
     The choices alone do not. -/
 theorem stored_holds_are_mixed :
@@ -302,7 +334,7 @@ private def entry (needs : List (Nat × Nat × String)) : Lean.Json :=
     Lean.Json.mkObj [("item", Lean.toJson item), ("kind", Lean.toJson kind), ("input", Lean.toJson input)]))])]
 
 #guard match asked_20050.read (entry [(1, 2, hold_20050.input)]) with
-  | .error refusal => refusal.startsWith "The entry for action 1 names a commit, a push or a publication"
+  | .error refusal => refusal.startsWith "The entry for action 1 names an operation that the policy router decides"
   | .ok _ => false
 
 #guard match asked_20050.read (entry [(1, 2, choices_20050.input), (1, 5, "publishing commits 982802c5 and 09e003ad")]) with
