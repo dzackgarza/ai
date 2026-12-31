@@ -127,7 +127,7 @@ weakLeanArgs = ["-s65536"]
 [[lean_lib]]
 name = "PolicyCases"
 srcDir = ".."
-roots = ["PolicyCases"]
+roots = ["OperatingPolicy", "PolicyCases"]
 leanOptions = { warningAsError = true }
 weakLeanArgs = ["-s65536"]
 
