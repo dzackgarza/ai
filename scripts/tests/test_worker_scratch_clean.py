@@ -293,6 +293,28 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertNotIn("hourly-landed", refs)
         self.assertEqual(self.show(main, self.saved(main, lacking, "head") + ":tracked"), "the main branch never gets this")
 
+    def test_a_stale_worktree_under_a_worker_root_goes_even_when_its_repository_is_not_on_the_machine(self) -> None:
+        elsewhere = self.home / "volume/project"
+        subprocess.run(["git", "clone", "-q", self.origin, elsewhere], check=True, capture_output=True)
+        state = self.home / ".local/state"
+        stale = [state / "coordinator/old-assignment/project", state / "cas-dsl/review-1/project"]
+        recent = state / "coordinator/live-assignment/project"
+        for tree in (*stale, recent):
+            tree.parent.mkdir(parents=True)
+            self.git(elsewhere, "worktree", "add", "-q", "--detach", str(tree))
+            (tree / "notes").write_text("left by a worker")
+        shutil.rmtree(elsewhere.parent)
+        registered = state / "coordinator/done-assignment/first"
+        registered.parent.mkdir(parents=True)
+        self.git(self.clones / "first", "worktree", "add", "-q", "--detach", str(registered))
+        for tree, age in (*((tree, 4 * 86400) for tree in (*stale, registered)), (recent, 7200)):
+            for path in (*tree.rglob("*"), tree):
+                os.utime(path, (time.time() - age, time.time() - age), follow_symlinks=False)
+        self.run_script()
+        for tree in (*stale, registered):
+            self.assertFalse(tree.exists(), tree)
+        self.assertEqual((recent / "notes").read_text(), "left by a worker")
+
     def test_a_directory_whose_git_metadata_is_half_synced_is_not_a_repository(self) -> None:
         half = self.home / "Dropbox/repos/half-synced/.git"
         (half / "objects").mkdir(parents=True)
