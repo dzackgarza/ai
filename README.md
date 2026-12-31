@@ -140,6 +140,9 @@ Claude Code runs the content of that file before each shell command, in the same
 shell. The script starts a timer in the command's process group and does not change
 the command. The limit applies to foreground, background and monitored commands of the
 main agent and of its subagents, and to the processes that a command leaves behind.
+When the command's shell exits and no process of the command is left, the timer ends.
+An idle timer would otherwise stay for the whole limit and count against the process
+limit of the agent's session.
 At the limit, the timer writes a message to the command's error output and ends the
 process group. The message points to the policy, [Feedback loops](docs/feedback-loops.md).
 The timer writes no message when it ends only processes that a finished command left
