@@ -85,6 +85,24 @@ def test_status_replaces_a_revision_that_origin_does_not_hold(hosts, capsys):
     assert status(capsys)[0]["001-first"] == (lost, 1)
 
 
+def test_a_refresh_with_nothing_to_recover_reads_the_index_once(hosts, capsys, monkeypatch):
+    from speckit_structured.store import SqliteWorkflowStore
+
+    assert load() == 0
+    assert load("002-second") == 0
+    expected, _ = status(capsys)
+    reads = []
+    read = SqliteWorkflowStore.status
+
+    def counted(self, **filters):
+        reads.append(filters)
+        return read(self, **filters)
+
+    monkeypatch.setattr(SqliteWorkflowStore, "status", counted)
+    assert status(capsys)[0] == expected
+    assert reads == [{"repo": REPO, "feature": None}] * 2
+
+
 def test_load_replaces_a_revision_that_origin_does_not_hold(hosts, capsys):
     worker, other, chdir = hosts
     lost = finish("T001")

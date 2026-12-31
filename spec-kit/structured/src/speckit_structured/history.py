@@ -150,25 +150,27 @@ def siblings(store, repo: str, *, committed: bool) -> dict[tuple[str, str], Plan
     return found
 
 
-def recover(store, repo: str, feature: str | None) -> dict[str, str]:
+def recover(store, repo: str, feature: str | None, rows: list[dict] | None = None) -> tuple[dict[str, str], bool]:
     """Replace each indexed revision that origin lost with the state of its default branch.
 
     An indexed commit can exist only in the workspace of one worker. Without this step it
     stops every other checkout of the repository. Return the reason for each feature that
-    keeps a revision which this checkout lacks.
+    keeps a revision which this checkout lacks, and whether the index changed. The caller
+    can supply the rows of the index that it has read already.
     """
     head = git("rev-parse", "HEAD").strip()
     lost: dict[str, list[dict]] = {}
     missing: dict[str, bool] = {}
-    for row in store.status(repo=repo, feature=feature):
+    for row in store.status(repo=repo, feature=feature) if rows is None else rows:
         old = row["plan_sha"]
         if missing.setdefault(old, lacks(old, head) if old not in missing else False):
             lost.setdefault(old, []).append(row)
     if not lost:
-        return {}
+        return {}, False
     held, default = _fetch()
     base = git("rev-parse", "refs/remotes/" + default).strip()
     kept = {}
+    replaced = False
     for old, rows in lost.items():
         names = [name for name in branches_with(old) if name in held]
         if names:
@@ -189,11 +191,12 @@ def recover(store, repo: str, feature: str | None) -> dict[str, str]:
         plans = [plan for _, plan in found]
         receipts = _completions(plans, base)
         store.index_plans(repo, base, plans, receipts=receipts, replaces=old)
+        replaced = True
         reopened = sum(max(0, row["completed"] - len(receipts[plan.feature])) for row, plan in found)
         note(f"replaced indexed revision {old} of {repo}, which no branch of origin contains, "
              f"with {default} {base} for {_names([row for row, _ in found])}; "
              f"{reopened} completed tasks of the lost revision are open again")
-    return kept
+    return kept, replaced
 
 
 def refresh(store, repo: str, feature: str | None, *, rebuild: bool = False, reading: bool = False) -> None:
@@ -203,12 +206,15 @@ def refresh(store, repo: str, feature: str | None, *, rebuild: bool = False, rea
     """
     if origin() != repo:
         return
-    kept = recover(store, repo, feature)
+    rows = store.status(repo=repo, feature=feature)
+    kept, replaced = recover(store, repo, feature, rows)
+    if replaced:
+        rows = store.status(repo=repo, feature=feature)
     head = git("rev-parse", "HEAD").strip()
     plans = []
     changes = {}
     behind: dict[tuple[str, str], list[dict]] = {}
-    for row in store.status(repo=repo, feature=feature):
+    for row in rows:
         old = row["plan_sha"]
         if old not in changes:
             changes[old] = "lacks" if lacks(old, head) else "same" if old == head or unchanged(old, head) else "new"
