@@ -74,9 +74,9 @@ for command in $commands; do
 done
 while IFS=$'\t' read -r name path; do
     while read -r module; do
-        fail "import $module ($path)"
+        [[ -n $module ]] || continue
+        if ! "$environment/bin/python" -c "import $module" > /dev/null 2>&1; then fail "import $module ($path)"; fi
     done < <("$environment/bin/python" - "$name" <<'PY'
-import importlib
 import importlib.metadata
 import importlib.util
 import re
@@ -88,11 +88,7 @@ modules |= {point.module.split(".")[0] for point in distribution.entry_points}
 own = re.sub(r"[-.]+", "_", sys.argv[1])
 if importlib.util.find_spec(own):
     modules.add(own)
-for module in sorted(modules):
-    try:
-        importlib.import_module(module)
-    except Exception:
-        print(module)
+print("\n".join(sorted(modules)))
 PY
     )
 done < <(jq -r '.[] | select(.package) | [.name, .path] | @tsv' <<<"$members")

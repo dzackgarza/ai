@@ -2,6 +2,7 @@
 
 | Entity | Place | Written by | Read by | Content |
 | --- | --- | --- | --- | --- |
+| Lock host | `production-python/lock-host` in this repository | a person | `scripts/production-sync`, the recipe `_install-production-python-host` | the host name of the one machine whose sync starts the lock job and whose install enables its timer: `racknerd-dd7c4e1` |
 | Members file | `production-python/members` in this repository | a person, one line for each member | generator, provisioning | `PATH` (a selected member) or `PATH after OWNER/REPO#N[,OWNER/REPO#N]` (a member that is installed and not yet selected, with the work units that precede its selection); PATH is relative to `~/Dropbox/repos`; `#` starts a comment |
 | Definition | `production-python/pyproject.toml` | generator, in the lock job | uv | members as dependencies with each of their extras, the requirements of each of their dependency groups, one path source for each member (`/home/dzack/Dropbox/repos/PATH`; `editable = true` for a package, `package = false` for a virtual member), `override-dependencies`, `requires-python = ">=3.14"`, `package = false`, and the table `[tool.production-python]` with `generated-by` and `generated-from`, which names the generator in place of a comment and by which the pin check knows the generated file |
 | Lock | `production-python/uv.lock` | lock job only | provisioning (`uv sync --locked`) | uv's lock of the definition |

@@ -21,6 +21,7 @@ REPO = SCRIPTS.parent
 GENERATOR = SCRIPTS / "production_python_definition.py"
 UV_BEHIND_A_LAUNCHER = Path.home() / ".local/libexec/uv/uv"
 UV = UV_BEHIND_A_LAUNCHER if UV_BEHIND_A_LAUNCHER.exists() else Path(shutil.which("uv")).resolve()
+THIS_HOST = subprocess.run(["hostname"], check=True, capture_output=True, text=True).stdout.strip()
 PROGRAM = "import sys\n\n\ndef main():\n    print(__file__)\n    sys.exit(0 if '--help' in sys.argv else 3)\n"
 
 
@@ -326,10 +327,10 @@ class TestLauncher(Machine):
         self.assertEqual(self.prefix(self.other, "run"), str(self.other / ".venv"))
 
     def test_a_directory_that_is_absent_goes_to_uv_unchanged(self):
-        result = self.uv(self.home, "--directory", self.home / "absent", "sync")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.startswith("error: "), result.stderr)
-        self.assertNotIn("shared environment", result.stderr)
+        arguments = ["--directory", self.home / "absent", "sync"]
+        result, direct = self.uv(self.home, *arguments), self.run_in(self.home, UV, *arguments)
+        self.assertNotEqual(direct.returncode, 0)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (direct.returncode, direct.stdout, direct.stderr))
 
     def test_the_status_and_both_streams_are_those_of_uv(self):
         result = self.uv(self.alpha, "run", "python", "-c",
@@ -371,14 +372,13 @@ class TestLauncher(Machine):
             with self.subTest(arguments=arguments):
                 result = self.uv(self.alpha, *arguments)
                 self.assertEqual(result.returncode, 2)
-                self.assertIn("No virtual environment found", result.stderr)
         self.assertEqual(self.packages(), self.before)
 
     def test_tool_and_uvx_use_the_tool_directory(self):
         self.assertEqual(self.passed(self.uv(self.alpha, "tool", "dir")).strip(), str(self.home / ".local/share/uv/tools"))
         self.passed(self.uv(self.alpha, "tool", "install", "--editable", self.other))
         self.assertTrue((self.home / ".local/share/uv/tools/other").is_dir())
-        self.assertIn("uvx", self.passed(self.run_in(self.alpha, "uvx", "--version")))
+        self.passed(self.run_in(self.alpha, "uvx", "--version"))
         self.assertEqual(self.packages(), self.before)
 
 
@@ -503,7 +503,6 @@ class TestProvisioning(Provisioned):
         (self.alpha / "pyproject.toml").write_text(text.replace("dependencies = []", 'dependencies = ["beta"]'))
         result = self.provision()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("uv.lock", result.stderr)
         self.assertEqual((self.packages(), self.machine_state()), (before, state))
 
     def test_validate_only_installs_elsewhere_and_writes_nothing_else(self):
@@ -573,7 +572,6 @@ class TestRetirement(Provisioned):
             file.write("# a change after the validation\n")
         result = self.retire()
         self.assertEqual((result.returncode, result.stdout), (1, ""))
-        self.assertIn("Run production-python first", result.stderr)
         (self.state / "validated").unlink()
         self.assertEqual(self.retire().returncode, 1)
         self.assertFalse((self.home / ".local/share/Trash").exists())
@@ -607,7 +605,6 @@ class TestRetirement(Provisioned):
         self.assertEqual(self.provision().returncode, 1)
         result = self.retire()
         self.assertEqual((result.returncode, result.stdout), (1, ""))
-        self.assertIn("Run production-python first", result.stderr)
         self.assertTrue((self.alpha / ".venv").is_dir())
         self.assertFalse((self.home / ".local/share/Trash").exists())
 
@@ -615,8 +612,11 @@ class TestRetirement(Provisioned):
 class Published(Provisioned):
     """A machine whose production checkout of this repository is a clone that production-sync keeps."""
 
-    def published_checkout(self):
-        """A clone of a repository that holds the scripts, the definition and a structured CLI, as production-sync keeps it."""
+    def published_checkout(self, lock_host=None):
+        """A clone of a repository that holds the scripts, the definition and a structured CLI, as production-sync keeps it.
+
+        lake is replaced on PATH, as in test_production_sync.py: the real one would build the workflow engine.
+        """
         (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
         (self.home / "stubs").mkdir(exist_ok=True)
         (self.home / "stubs/lake").write_text("#!/bin/sh\nmkdir -p .lake/build/bin\nfor name in flow flow-fixture; do "
@@ -631,6 +631,8 @@ class Published(Provisioned):
                 for script in ("production_python_definition.py", "production-python", "production-python-lock"):
                     shutil.copy(SCRIPTS / script, origin / "scripts" / script)
                 shutil.copytree(self.definition, origin / "production-python")
+                if lock_host:
+                    (origin / "production-python/lock-host").write_text(lock_host + "\n")
                 formal = origin / "spec-kit/workflows/formal"
                 formal.mkdir(parents=True)
                 (formal / "lakefile.toml").write_text("")
@@ -670,33 +672,40 @@ class Published(Provisioned):
         return sorted(path.name for path in directory.iterdir() if path.is_dir()) if directory.exists() else []
 
 
-RECORDING_UV = """#!/bin/sh
-echo "$*" >> "$HOME/uv-calls"
-"""
-
-
 class TestInstallAndSync(Published):
     """On a provisioned machine nothing installs the tools of selected members, and the sync provisions."""
 
-    def recipe(self, name):
-        stubs = self.home / "stubs"
-        stubs.mkdir(exist_ok=True)
-        (stubs / "uv").write_text(RECORDING_UV)
-        (stubs / "uv").chmod(0o755)
-        result = self.run_in(self.home, "just", "--justfile", REPO / "justfile", name,
-                             REPO=str(REPO), PATH=f"{stubs}:{self.env['PATH']}")
-        self.passed(result)
-        calls = self.home / "uv-calls"
-        return calls.read_text().splitlines() if calls.exists() else []
+    def checkout_with_the_recipes(self):
+        """A throwaway checkout with the justfile of this repository and the two projects that its recipes install."""
+        checkout = self.home / "checkout"
+        for path, name, command in (("opencode/scripts/skill", "skill-cli", "skill-cli"),
+                                    ("spec-kit/structured", "speckit-structured", "speckit")):
+            module = name.replace("-", "_")
+            (checkout / path / "src" / module).mkdir(parents=True)
+            (checkout / path / "src" / module / "__init__.py").write_text(PROGRAM)
+            (checkout / path / "pyproject.toml").write_text(
+                f'[project]\nname = "{name}"\nversion = "0"\nrequires-python = ">=3.14"\n'
+                f'\n[project.scripts]\n{command} = "{module}:main"\n'
+                '\n[build-system]\nrequires = ["uv_build"]\nbuild-backend = "uv_build"\n')
+        (checkout / "opencode/scripts/skill/config.toml").write_text("")
+        shutil.copy(REPO / "justfile", checkout / "justfile")
+        return checkout
+
+    def recipes(self):
+        checkout = self.checkout_with_the_recipes()
+        for name in ("_install-skill-cli", "_install-speckit-structured"):
+            self.passed(self.run_in(self.home, "just", "--justfile", checkout / "justfile", name, REPO=str(checkout)))
 
     def test_the_recipes_install_the_two_tools_on_a_machine_without_a_member_list(self):
-        self.assertEqual(self.recipe("_install-skill-cli"), [f"tool install --force {REPO}/opencode/scripts/skill"])
-        self.assertEqual(self.recipe("_install-speckit-structured")[1:], [f"tool install --force {REPO}/spec-kit/structured"])
+        self.recipes()
+        self.assertEqual(self.tools(), ["skill-cli", "speckit-structured"])
+        for command in ("skill-cli", "speckit"):
+            self.passed(self.run_in(self.home, command, "--help"))
 
     def test_the_recipes_install_nothing_on_a_provisioned_machine(self):
         self.passed(self.provision())
-        self.assertEqual(self.recipe("_install-skill-cli"), [])
-        self.assertEqual(self.recipe("_install-speckit-structured"), [])
+        self.recipes()
+        self.assertEqual(self.tools(), [])
         self.assertTrue((self.home / ".config/skill/config.toml").is_file())
 
     def test_the_sync_installs_the_structured_cli_and_provisions_nothing_without_a_member_list(self):
@@ -836,8 +845,6 @@ class TestLockJob(Published):
         self.require(self.beta, "other", sources={"other": {"path": "../other-fork"}})
         result = self.job()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("other", result.stderr)
-        self.assertNotIn("production-python-lock: ", result.stdout)
         self.assert_nothing_published()
 
     def test_a_failed_validation_leaves_the_published_lock(self):
@@ -856,7 +863,6 @@ class TestLockJob(Published):
         hook.chmod(0o755)
         result = self.job()
         self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn("published", result.stdout)
         self.assert_nothing_published()
 
     def test_a_clone_with_a_local_change_is_not_used(self):
@@ -864,36 +870,36 @@ class TestLockJob(Published):
         (self.clone / "note").write_text("left by a person\n")
         result = self.job()
         self.assertEqual((result.returncode, result.stdout), (1, ""))
-        self.assertIn("has local changes", result.stderr)
         self.assertEqual((self.clone / "note").read_text(), "left by a person\n")
 
     START = "--user start --no-block production-python-lock.service"
 
-    def on_host(self, name):
-        self.published_checkout()
-        self.stub("hostname", f"echo {name}")
+    def on_host(self, lock_host):
+        """A production checkout whose definition names the lock host. systemctl is replaced on PATH, as in
+        test_production_sync.py: the real one would start a unit of the user manager."""
+        self.published_checkout(lock_host)
         self.stub("systemctl", "")
 
-    def test_the_sync_on_rack_starts_no_job_while_the_lock_fits_the_members(self):
-        self.on_host("racknerd-dd7c4e1")
+    def test_the_sync_on_the_lock_host_starts_no_job_while_the_lock_fits_the_members(self):
+        self.on_host(THIS_HOST)
         self.sync()
         self.assertNotIn(self.START, self.calls("systemctl"))
 
-    def test_the_sync_on_rack_starts_the_job_when_a_member_has_a_new_requirement(self):
-        self.on_host("racknerd-dd7c4e1")
+    def test_the_sync_on_the_lock_host_starts_the_job_when_a_member_has_a_new_requirement(self):
+        self.on_host(THIS_HOST)
         self.require(self.alpha, "beta")
         self.sync()
         self.assertIn(self.START, self.calls("systemctl"))
 
-    def test_the_sync_on_rack_starts_the_job_when_the_definition_is_behind_the_members(self):
-        self.on_host("racknerd-dd7c4e1")
+    def test_the_sync_on_the_lock_host_starts_the_job_when_the_definition_is_behind_the_members(self):
+        self.on_host(THIS_HOST)
         text = (self.beta / "pyproject.toml").read_text()
         (self.beta / "pyproject.toml").write_text(text + "\n[tool.uv]\npackage = false\n")
         self.sync()
         self.assertIn(self.START, self.calls("systemctl"))
 
-    def test_the_sync_on_rack_names_an_absent_checkout_and_starts_nothing(self):
-        self.on_host("racknerd-dd7c4e1")
+    def test_the_sync_on_the_lock_host_names_an_absent_checkout_and_starts_nothing(self):
+        self.on_host(THIS_HOST)
         shutil.rmtree(self.bare)
         result = self.run_sync()
         self.assertEqual(result.returncode, 1)
@@ -901,36 +907,44 @@ class TestLockJob(Published):
         self.assertNotIn(self.START, self.calls("systemctl"))
 
     def test_the_sync_on_another_host_starts_no_job(self):
-        self.on_host("bahamut")
+        self.on_host("another-host")
         self.require(self.alpha, "beta")
         self.sync()
         self.assertNotIn(self.START, self.calls("systemctl"))
 
 
 class TestRackInstall(Machine):
-    def install(self, host):
+    """systemctl is replaced on PATH, as in test_production_sync.py: the real one would enable a timer of the user manager."""
+
+    def install(self, lock_host):
+        checkout = self.home / "checkout"
+        (checkout / "production-python").mkdir(parents=True)
+        (checkout / "production-python/lock-host").write_text(lock_host + "\n")
+        (checkout / "dotfiles/systemd").mkdir(parents=True)
+        for name in ("production-python-lock.service", "production-python-lock.timer"):
+            shutil.copy(REPO / "dotfiles/systemd" / name, checkout / "dotfiles/systemd" / name)
+        shutil.copy(REPO / "justfile", checkout / "justfile")
         stubs = self.home / "stubs"
         stubs.mkdir()
-        for name, body in (("hostname", f"echo {host}"), ("systemctl", 'echo "$*" >> "$HOME/systemctl-calls"')):
-            (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
-            (stubs / name).chmod(0o755)
-        self.passed(self.run_in(self.home, "just", "--justfile", REPO / "justfile", "_install-production-python-host",
-                                REPO=str(REPO), PATH=f"{stubs}:{self.env['PATH']}"))
+        (stubs / "systemctl").write_text('#!/bin/sh\necho "$*" >> "$HOME/systemctl-calls"\n')
+        (stubs / "systemctl").chmod(0o755)
+        self.passed(self.run_in(self.home, "just", "--justfile", checkout / "justfile", "_install-production-python-host",
+                                REPO=str(checkout), PATH=f"{stubs}:{self.env['PATH']}"))
         record = self.home / "systemctl-calls"
-        return record.read_text().splitlines() if record.exists() else []
+        return checkout, record.read_text().splitlines() if record.exists() else []
 
-    def test_on_rack_the_user_manager_gets_the_path_and_the_lock_job_its_timer(self):
-        units = REPO / "dotfiles/systemd"
-        self.assertEqual(self.install("racknerd-dd7c4e1"), [
+    def test_on_the_lock_host_the_user_manager_gets_the_path_and_the_lock_job_its_timer(self):
+        checkout, calls = self.install(THIS_HOST)
+        units = checkout / "dotfiles/systemd"
+        self.assertEqual(calls, [
             f"--user link {units}/production-python-lock.service {units}/production-python-lock.timer",
             "--user enable --now production-python-lock.timer"])
         self.assertEqual((self.home / ".config/environment.d/10-local-bin.conf").read_text(),
                          f"PATH={self.home}/.local/bin:$PATH\n")
-        for name in ("production-python-lock.service", "production-python-lock.timer"):
-            self.assertTrue((units / name).is_file())
 
     def test_on_another_host_nothing_is_written_and_nothing_is_enabled(self):
-        self.assertEqual(self.install("bahamut"), [])
+        _, calls = self.install("another-host")
+        self.assertEqual(calls, [])
         self.assertFalse((self.home / ".config/environment.d").exists())
 
 

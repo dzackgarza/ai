@@ -881,12 +881,12 @@ _install-uv-launcher: && _uv-launcher-options
     install -m 755 "{{ justfile_directory() }}/production-python/uv-launcher" "$bin/uv.new"
     mv "$bin/uv.new" "$bin/uv"
 
-[doc("On rack, give the user manager ~/.local/bin first on PATH and enable the lock job of the shared Python environment.")]
+[doc("On the host that production-python/lock-host names, give the user manager ~/.local/bin first on PATH and enable the lock job of the shared Python environment.")]
 [private]
 _install-production-python-host:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ $(hostname) != "{{ openmath_host }}" ]]; then exit 0; fi
+    if [[ $(hostname) != "$(cat "{{ justfile_directory() }}/production-python/lock-host")" ]]; then exit 0; fi
     mkdir -p "$HOME/.config/environment.d"
     printf 'PATH=%s/.local/bin:$PATH\n' "$HOME" > "$HOME/.config/environment.d/10-local-bin.conf"
     systemctl --user link "{{ tmux_systemd_dir }}/production-python-lock.service" "{{ tmux_systemd_dir }}/production-python-lock.timer"
