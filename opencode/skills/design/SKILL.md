@@ -18,6 +18,11 @@ of interface design serve someone else, a stranger who meets the screen for the 
 time. That is why a title, a legend, a product name or a friendly empty state does not
 feel like a choice while you add it. It is one.
 
+These steps compose a new screen. A screen or product that the owner already has
+shows what the owner asked for, so do not reduce it to one decision: work from
+what it shows, as *Work on an existing product* in
+`~/ai/spec-kit/workflows/README.md` says.
+
 1. Write one sentence: what the owner decides or does after a look at this screen.
 2. Start from an empty surface. Add the marks that the sentence needs, in the owner's
    own shorthand. Do not start from the fields that a source returns and remove some.

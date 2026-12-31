@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "163e2f92d91e7b5af25477fe5e12c70121d22be08f60aa6f02d17eafeb2621b7",
+      "10acb0f3a971123c834e0e256a058acf9b360f9917aa617b798b5aeda3b6e6f4",
     "research-plan.yml":
       "22bf2fc6ffc02481807a90adc332745fdbb317aa2d76ab4ad945905113e92c3c",
     "research-task.yml":
@@ -271,7 +271,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "ffa6911595782f533df52b38ab4c9493d64c056e7396c924a30f463a29d70901",
+      "2990514bb8228ad514b9e5fe17362f3331348b38295d641407d81ecf95677ff6",
     "Definitions/ResearchPlan.lean":
       "983e7b7ff8d73a700a212bb90790dec0ddf2f223f9f9bf38632990975900b28d",
     "Definitions/ResearchTask.lean":

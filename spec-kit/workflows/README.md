@@ -951,13 +951,18 @@ claim before that owner lands.
 
 ## Product design
 
-The source of requirements is the owner's actual goal, not an existing
-implementation, a proposed control or a generated specification. Use
+The source of requirements is what the owner wants the product to do. The
+request states a part of it. Where a product exists, what it lets its user see
+and do states the rest, because each view, value and action of a private tool
+is there after a request of the owner. How the product is built, a proposed
+control and a generated specification are not sources. Use
 [Nielsen's interaction-design heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)
 for familiar terminology, conventional behavior, user control, system status
 and economy of interaction. The [GOV.UK guidance on internal services](https://www.gov.uk/service-manual/design/services-for-government-users)
 explains why a current process is not itself a user need and why repeated
-work and switching tasks matter. These are methods, not substitutes for
+work and switching tasks matter. That concerns the steps that a process makes
+its user take, not the capabilities that a product gives. These are methods, not
+substitutes for
 actual prior art in the feature's domain. Owner-directed unconventional
 behavior remains a requirement, not an invitation to override the owner.
 
@@ -967,13 +972,47 @@ not an ordinary user. The owner knows the accounts, plans and tools behind
 the screen. Apply *Screens for the owner* in the `design` skill: the
 specification names the decision that the screen serves and requires only
 what that decision needs. It does not require each field that a source
-returns, or a title.
+returns, or a title. That procedure composes a new screen. It does not decide
+what an existing product keeps: *Work on an existing product* below does.
 
 A purpose that you derive, from usage figures or from how a tool works, is an
 inferred choice. It can order and group what the product does. Taking away a
 capability that the product gives its user today needs a sentence of the
 request, a measured cost or a decision of the owner. The inferred purpose alone
 is no reason, and the design reviewer asks for the reason of each removal.
+
+**Work on an existing product.** A request to reorganize, integrate, redesign,
+extend or replace a product that exists is answered from that product. Read it
+before you form a purpose, and put three things at the top of
+`product-design.md`:
+
+- **Inventory.** Each view of the product, and of each earlier product that it
+  absorbed, with what the user can see and do there. Read the source files
+  completely, because a search finds only what you expect. Read also the records
+  of the owner's requests, such as a README, a stored prompt, metadata, issues
+  and commit messages. Mark each entry as working, broken, fake (sample or fixed
+  data) or duplicate.
+- **Stories.** For each view one line "When ..., I want ..., so that ...", taken
+  from its behavior and from the words of its interface. Mark a motive that you
+  infer. Give the level at which the view works, such as all repositories, one
+  group, one repository or one item. The owner chose that level, so it is a part
+  of the request.
+- **Named defect.** What the request calls wrong, stated in entries of the
+  inventory: two copies of the same data, a view that the item it describes does
+  not lead to, three names for one thing. A request for a coherent or integrated
+  product names its organization. It does not name its content.
+
+The design changes what the named defect covers. It keeps each working entry at
+its level, repairs each broken one, gives each fake one real data and makes one
+of each set of duplicates. For each kind of data that a view shows, name the
+system of the owner that holds it, and read that system to confirm this before
+the design names a source.
+
+Compare the design with the inventory before you advance `proposed`. When the
+design has fewer views or levels, or is organized around a task that no story
+names, an inferred purpose has replaced the request. Do not repair that design
+entry by entry: start it again from the stories. Do not ask the owner which
+features to keep, because the product answers that.
 
 At `product-ideation` and `interaction-design`, write the reasoning in
 `product-design.md` in the private native run directory. Start with the
@@ -1022,7 +1061,10 @@ choices. Answer these questions using the actual product and actual examples:
    from assumptions introduced by the proposed mechanism. If the existing feature
    is being repaired, do not manufacture a product redesign where a proven
    ordinary interaction only needs its implementation restored; record that
-   interaction and the evidence.
+   interaction and the evidence. When the owner is in the session, report the
+   selected design in chat in a few plain lines as you advance `proposed`: what
+   the product is, its views, and what it keeps, changes and removes. It is a
+   report, so do not wait for an answer.
 
 A feature does not become valid because the author can describe it precisely.
 The independent design reviewer checks the decisions themselves before they
