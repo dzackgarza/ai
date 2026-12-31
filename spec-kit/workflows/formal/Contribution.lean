@@ -363,7 +363,7 @@ def verdictsOn (run phase : String) : IO Nat := do
 /-- The newest finished review of the same documents for the same work. The gate for the design comes before the run
 has a feature, and a later request names that feature in its authority, so the authority is left out here. -/
 def standingText (asked : Json) : IO (Option (Json × Json)) := do
-  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let register ← Clerk.readRegister
   return register.reverse.findSome? fun entry =>
     let subject := get entry "subject"
     if get entry "form" == .str "request" && settled subject == settled asked

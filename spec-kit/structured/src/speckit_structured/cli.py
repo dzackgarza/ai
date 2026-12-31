@@ -66,6 +66,16 @@ def _forward_ssh(argv: list[str], stdin_data: str | None = None) -> int:
     return proc.returncode
 
 
+def _reads_this_checkout(command: str, repo: str | None) -> bool:
+    """Keep Git reads on this host, even for an SSH client of the shared store.
+
+    This checkout may contain commits that have not been pushed.
+    """
+    return command in {"complete", "load"} or bool(
+        command in {"bind", "status", "ready", "task-states", "render"} and repo and history.origin() == repo
+    )
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="speckit", description="Structured Spec Kit CLI")
     parser.add_argument("--db", default=None, help="sqlite:///PATH or postgresql://... (defaults to rack PG)")
@@ -227,19 +237,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     store = _open_store(args.db)
-    # The originating checkout may contain commits that have not been pushed.
-    # Keep Git reads on that host, even for an SSH client of the shared store.
     repo = getattr(args, "repo", None)
     if not repo and args.command in {"ready", "status"}:
         repo = history.origin()
-    local = args.command in {"complete", "load"} or (
-        args.command in {"bind", "status", "ready", "task-states", "render"}
-        and repo and history.origin() == repo
-    )
+    local = _reads_this_checkout(args.command, repo)
     if local and store is None:
         with tempfile.TemporaryDirectory(prefix="speckit-") as directory:
             sock = f"{directory}/.s.PGSQL.5432"
-            command = ["ssh", "-S", "none", "-o", "ExitOnForwardFailure=yes", "-o", "BatchMode=yes",
+            command = ["ssh", "-S", "none", "-o", "ExitOnForwardFailure=no", "-o", "BatchMode=yes",
                        "-L", f"{sock}:/run/user/1000/memory-db/.s.PGSQL.5432",
                        "rack", "echo ready && cat >/dev/null"]
             with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as tunnel:
