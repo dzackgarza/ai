@@ -27,8 +27,7 @@ Whether those two calls appeared in the interface was a separate question.
 Both could have run exactly as described while the user still lacked the
 requested delivery. Ask which action remains between the edited files
 and the agreed destination. Keep the scope precise. A request to record
-a backlog does not assign the implementation of every entry. A local
-change carries no automatic instruction to publish it.
+a backlog does not assign the implementation of every entry.
 
 The wording that led to the interruption is a clue. A legitimate answer
 can contain the same words. The inquiry must allow the agent to answer

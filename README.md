@@ -40,11 +40,6 @@ recurs. Use later encounters to guide the next revision. Did the agent
 carry out the work it identified? Did the owner have to intervene
 again? A passing CI run cannot answer either question.
 
-Keep direct iterations local unless the owner requests publication or
-an assigned workflow requires it at a delivery milestone. Choosing a
-publication destination does not authorize a push. Do not push to get
-a CI verdict on agent behavior.
-
 `~/ai/AGENTS.global.md` is the shared entry point. Edit it at the source of the harness symlinks. Check for project-specific files in the working repository.
 
 - `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.

@@ -591,7 +591,7 @@ This is a human operating a computer tool, only accidentally through natural lan
 - **A question is not a claim.** ("Does the whitelist contain only free models?" doesn't assert they're free.)
 - **Terms keep their stated meaning.** "State machine" ≠ "controller"; "set budgets and measure spending" ≠ "automate budgets"; "estimate for this commit" ≠ "an average"; "lattice" ≠ "polarized lattice". Never substitute, qualify, narrow, or widen.
 - **Unstated is unknown, not implied.** Silence is neither permission, exception, nor ban.
-- **Only requested actions + repo rules.** Don't run gates, tests, builds, pushes, reverts, restores, backups, or extra work unasked.
+- **Only requested actions + repo rules.** Don't run gates, tests, builds, reverts, restores, backups, or extra work unasked.
 - **No imported values.** Don't inject unstated performance, broad accessibility, robustness, or convenience. My security, accounts and configuration are mine to manage: when I ask how to set up or use something I already have, give the plain steps that make the existing setup work, with no hardening, no config change and no protection I didn't ask for.
 
 If an unstated action feels "obviously implied", read `handling-corrections` first.
@@ -627,11 +627,11 @@ State exactly what each check establishes. Distinguish the properties proved abo
 
 Use `dzackgarza@gmail.com` for agent commits. Keep history append-only, including forward reverts. Check each commit against `CONTRIBUTING.md`, supply missing policy IDs and cite non-obvious ones. Preserve work you cannot attribute to this session: commit and push it, as [File and history constraints](#file-and-history-constraints) requires.
 
-Use `SPECKIT_TRIVIAL=1` for direct commits and authorized direct pushes. Leave workflow checkpoints to the active run.
+Use `SPECKIT_TRIVIAL=1` for direct commits and pushes. Leave workflow checkpoints to the active run.
 
 - **Land everything.** Leave every touched repo with each finished task landed by its workflow and no undecided untracked files; don't ask permission.
 
-Planning decides what lands and when. The Spec Kit workflow commits and pushes to `main` at the task and milestone boundaries fixed in the plan. An agent makes its own commits only on the [direct route](#workflow-obligations). Use `publication` to choose the destination of an authorized delivery. No branches or PRs for ordinary work.
+Planning decides what lands and when. The Spec Kit workflow commits and pushes to `main` at the task and milestone boundaries fixed in the plan. An agent makes its own commits only on the [direct route](#workflow-obligations). Use `publication` to choose the destination of a delivery. No branches or PRs for ordinary work.
 
 - **Choose the result before the work.** Name the person, the complete behavior or mathematical result they gain and how they can check it. Then derive the tasks. Apply [milestone planning](../spec-kit/workflows/README.md#milestones-and-budgets) to every boundary, especially one with three or fewer tasks. Publish when the result is complete. Project and version totals are estimates with no ceiling.
 - **Time budgets.** A task fits in a few hours and a milestone in two days, both counted as continuous work. The plan states each task's budget and the workflow refuses a list that exceeds them. An overrun is a signal to act on at once: stop, decompose or replan. It is never extra time.
