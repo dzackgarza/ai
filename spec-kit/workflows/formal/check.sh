@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 root=$PWD
 repo=$(cd ../../.. && pwd)
 action=${1:-check}
-lake build Workflows flow >&2 </dev/null
+lake build Workflows PolicyCases flow >&2 </dev/null
 flow=$root/.lake/build/bin/flow
 if [[ $action == replay ]]; then
     exec "$flow" workflows replay "$repo"

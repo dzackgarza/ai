@@ -112,6 +112,20 @@ theorem planning_uses_artifacts {f : Facts} (work : f.diagnosis = false) (plan :
     route f = earliest f ∧ f.intent.authorization = some "plan_only" := by
   simp [route, Facts.intent, request, work, plan, Intent.tree, Intent.authorization, earliest]
 
+/-- A request for a plan alone, with no specification, starts at the specification, also when the
+    plan is stale. -/
+theorem planning_starts_at_missing_specification {f : Facts} (work : f.diagnosis = false)
+    (plan : f.planning = true) (missing : f.unspecified = true) : route f = .feature := by
+  simp [(planning_uses_artifacts work plan).1, earliest, artifacts, DecisionTree.eval, DecisionTree.run,
+    DecisionTree.Trace.result, Facts.artifact, missing]
+
+/-- A request for a plan alone, with a current specification and a stale plan, starts at the plan. -/
+theorem planning_starts_at_stale_plan {f : Facts} (work : f.diagnosis = false) (plan : f.planning = true)
+    (written : f.unspecified = false) (same : f.changed = false) (stale : f.planned = false) :
+    route f = .plan := by
+  simp [(planning_uses_artifacts work plan).1, earliest, artifacts, DecisionTree.eval, DecisionTree.run,
+    DecisionTree.Trace.result, Facts.artifact, written, same, stale]
+
 theorem defect_reproduced_first {f : Facts} (repair : f.diagnosis = false)
     (authorized : f.planning = false) (found : f.defect = true) :
     route f = .bug := by

@@ -1,5 +1,5 @@
 name = "workflows"
-defaultTargets = ["Workflows"]
+defaultTargets = ["Workflows", "PolicyCases"]
 
 [[lean_lib]]
 name = "Workflows"
@@ -119,6 +119,13 @@ globs = [
   "Definitions.+",
   "Extensions.+",
 ]
+leanOptions = { warningAsError = true }
+weakLeanArgs = ["-s65536"]
+
+[[lean_lib]]
+name = "PolicyCases"
+srcDir = ".."
+roots = ["PolicyCases"]
 leanOptions = { warningAsError = true }
 weakLeanArgs = ["-s65536"]
 
