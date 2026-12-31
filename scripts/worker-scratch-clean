@@ -111,10 +111,11 @@ def project(url):
 
 
 def repositories():
-    """The repositories the owner works in on this machine: those in ~/gitclones and those only in ~/Dropbox/repos."""
+    """The repositories the owner works in on this machine: those in ~/gitclones and those only in ~/Dropbox/repos.
+    A directory that file sync delivered without HEAD is not yet one."""
     found = {entry.resolve() for root in (home / "gitclones", home / "Dropbox/repos") if root.is_dir()
              for entry in root.iterdir() if not entry.name.startswith(("hourly-", "."))}
-    return sorted(main for main in found if (main / ".git").is_dir())
+    return sorted(main for main in found if (main / ".git/HEAD").is_file())
 
 
 def main_repository(path):
