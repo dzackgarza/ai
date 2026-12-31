@@ -758,7 +758,7 @@ inductive Rule where
   | worktree | environment | architecture | implementation | model | tooling | guidance
   | record | findings | research | transfer | handoff | privacy | audio | tags
   | issueCorrection | hook | testimony | deliveryEvidence | bugReview | access | evidence
-  | regression | contribution | reading | skills | memory | event | delegation
+  | regression | contribution | reading | skills | memory | event | delegation | landing
   deriving DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive Fact where
@@ -794,6 +794,7 @@ inductive Fact where
   | designSourcesRead | cliAvailable | alreadyLoaded | memoryRequested
   | durableExpectation | eventStarted | durationExceeded | resultAvailable
   | eventSucceeded | sharedBudgetSet | selectorAndBoundSet | logsAndBuildOwnerSet
+  | savesWork | workOnRemote | routerDecides
   deriving DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive Action where
@@ -817,6 +818,7 @@ inductive Action where
   | obtainDesignDecision | searchSources | useNativeSource | modelCheckTla
   | proveLeanTree | checkStaticGraph | encodeAndDocument | delegateRepair | fileAtOwner
   | amendAgentGuidance | amendOwningRepoGuidance | preserveAtResearchSource
+  | amendRouterDecision | saveWork
   | applyGuidance | commitBody | projectTraps | maintainedDocs | owningArtifact
   | queryAuthority | memoryDatabase | integrateInWork | trackAtOwner
   | writeAndSynthesizeIssues | answerInChat | preserveAtPrivateOwner
@@ -844,7 +846,8 @@ inductive Action where
 def tree : Rule → DecisionTree Fact Action
   | .scope => .ask .namedByRequest (.leaf .perform)
       (.ask .strictlyRequired (.leaf .perform)
-        (.ask .requiredByRepo (.leaf .perform) (.leaf .exclude)))
+        (.ask .requiredByRepo (.leaf .perform)
+          (.ask .savesWork (.leaf .perform) (.leaf .exclude))))
   | .interpret => .ask .exampleMarker (.leaf .applyPrinciple)
       (.ask .continuationMarker (.leaf .enumeratePattern) (.leaf .readLiterally))
   | .authority => .ask .planConflictsWithHigherRule (.leaf .returnToPlanning)
@@ -912,7 +915,10 @@ def tree : Rule → DecisionTree Fact Action
         (.ask .decision (.leaf .proveLeanTree) (.leaf .checkStaticGraph)))
   | .tooling => .ask .thirdScriptUse (.leaf .encodeAndDocument)
       (.ask .reachableByAgent (.leaf .delegateRepair) (.leaf .fileAtOwner))
-  | .guidance => .ask .agentWork (.leaf .amendAgentGuidance) (.leaf .amendOwningRepoGuidance)
+  | .guidance => .ask .agentWork
+      (.ask .routerDecides (.leaf .amendRouterDecision) (.leaf .amendAgentGuidance))
+      (.leaf .amendOwningRepoGuidance)
+  | .landing => .ask .workOnRemote (.leaf .perform) (.leaf .saveWork)
   | .record => .ask .researchInquiry (.leaf .preserveAtResearchSource)
       (.ask .ownerPreference (.leaf .applyGuidance)
         (.ask .pastChange (.leaf .commitBody)
@@ -1059,12 +1065,12 @@ def obligations : Occasion → List Rule
   | .brokenTool => [.tooling]
   | .preference => [.privacy, .guidance, .memory]
   | .inquiry => [.privacy, .record, .research]
-  | .report => [.privacy, .evidence, .record, .findings, .tags]
+  | .report => [.privacy, .evidence, .record, .findings, .tags, .landing]
   | .researchTransfer => [.privacy, .transfer, .handoff]
   | .handoff => [.privacy, .handoff]
   | .recording => [.audio]
   | .inbox => [.testimony]
-  | .reply => [.privacy, .evidence, .tags]
+  | .reply => [.privacy, .evidence, .tags, .landing]
   | .review => [.deliveryEvidence]
   | .bugAudit => [.bugReview]
   | .codeDefect => [.regression]
@@ -1151,7 +1157,7 @@ def restricts : Action → Bool
   | .paraphrasePrivately | .pauseOwnBatchAndOffload | .pauseOwnBatchAndDefer
   | .withholdListeningVerdict | .leaveFinishedThread | .reserveForRemoteReview
   | .repeatAffectedAcceptance | .renewCoverage | .obtainEvidence | .verifyPush
-  | .obtainDesignDecision | .presentAlternatives | .declareEnvironment => true
+  | .obtainDesignDecision | .presentAlternatives | .declareEnvironment | .saveWork => true
   | _ => false
 
 theorem ready_requires_permission (c : Context) (seen : Fact → Option Bool)
@@ -1176,6 +1182,67 @@ theorem excluded_never_ready (c : Context) (seen : Fact → Option Bool)
   injection ha with eq
   subst a
   contradiction
+
+/-- The scope rule leaves an operation out only after four observations: nobody
+    requested it, the request does not need it, no repository rule requires it,
+    and it does not save work that the checkout holds. A commit or a push of
+    that work therefore needs no request. -/
+theorem scope_excludes_iff (seen : Fact → Option Bool) :
+    (tree .scope).resolve seen = .ok .exclude ↔
+      seen .namedByRequest = some false ∧ seen .strictlyRequired = some false ∧
+      seen .requiredByRepo = some false ∧ seen .savesWork = some false := by
+  simp only [tree, DecisionTree.resolve]
+  repeat' split
+  all_goals simp_all
+
+/-- For an operation that nobody requested and no rule requires, the answer
+    about saved work alone decides. The router asks for it before it restricts. -/
+theorem saved_work_decides_scope (seen : Fact → Option Bool)
+    (unnamed : seen .namedByRequest = some false) (optional : seen .strictlyRequired = some false)
+    (unruled : seen .requiredByRepo = some false) :
+    ((tree .scope).resolve seen = .ok .perform ↔ seen .savesWork = some true) ∧
+    ((tree .scope).resolve seen = .error .savesWork ↔ seen .savesWork = none) := by
+  simp only [tree, DecisionTree.resolve, unnamed, optional, unruled]
+  cases seen .savesWork with
+  | none => simp
+  | some b => cases b <;> simp
+
+/-- Saving work does not extend to discarding it. -/
+theorem discard_needs_literal_request (seen : Fact → Option Bool)
+    (discards : seen .destructiveGit = some true) :
+    (tree .history).resolve seen = .ok .perform ↔ seen .explicitlyRequested = some true := by
+  simp only [tree, DecisionTree.resolve, discards]
+  cases seen .explicitlyRequested with
+  | none => simp
+  | some b => cases b <;> simp
+
+/-- No reply or report is released while work of the assignment is only local. -/
+theorem answer_requires_saved_work (c : Context) (seen : Fact → Option Bool)
+    (xs : List (Rule × Action))
+    (answers : Occasion.reply ∈ c.first :: c.rest.getD [] ∨
+      Occasion.report ∈ c.first :: c.rest.getD [])
+    (ready : DecisionTree.assess c.rules c.decision seen restricts = .ready xs) :
+    seen .workOnRemote = some true := by
+  have landing : Rule.landing ∈ select (c.first :: c.rest.getD []) := by
+    rcases answers with h | h
+    · exact (selected_iff _ _).mpr ⟨.reply, h, by decide⟩
+    · exact (selected_iff _ _).mpr ⟨.report, h, by decide⟩
+  obtain ⟨act, ha, safe⟩ := ready_requires_permission c seen xs ready .landing
+    (by simp [Context.rules, landing])
+  cases h : seen .workOnRemote with
+  | none => simp [Context.decision, tree, DecisionTree.resolve, h] at ha
+  | some b =>
+    cases b
+    · simp [Context.decision, tree, DecisionTree.resolve, h] at ha
+      subst act
+      contradiction
+    · rfl
+
+/-- A correction about an operation that the router decides changes the router. -/
+theorem router_owns_its_decisions (seen : Fact → Option Bool)
+    (agent : seen .agentWork = some true) (decided : seen .routerDecides = some true) :
+    (tree .guidance).resolve seen = .ok .amendRouterDecision := by
+  simp [tree, DecisionTree.resolve, agent, decided]
 
 theorem commit_requires_direct_assignment (c : Context) (seen : Fact → Option Bool)
     (xs : List (Rule × Action)) (commit : Occasion.commit ∈ c.first :: c.rest.getD [])
@@ -1250,6 +1317,9 @@ def factQuestion : Fact → String
   | .namedByRequest => "Did the owner ask for this action?"
   | .strictlyRequired => "Is this action necessary to deliver what the owner asked for?"
   | .requiredByRepo => "Does a governing repository rule require it?"
+  | .savesWork => "Does this operation only commit or push work that the checkout already holds?"
+  | .workOnRemote => "Is every change that this assignment made committed and on its remote branch? Answer yes when it made none."
+  | .routerDecides => "Does the router return an instruction for the operation that this guidance is about?"
   | .exampleMarker => "Does the request use e.g. to give an example of a broader principle?"
   | .continuationMarker => "Does the request use etc. to extend a pattern?"
   | .planConflictsWithHigherRule => "Does the plan conflict with an instruction that takes precedence?"
@@ -1426,8 +1496,8 @@ def instruction : Action → String
   | .correctAndReview => "Correct the holding findings and obtain independent review of the change."
   | .assignReviewOwners => "Record owners for the outstanding findings before continuing."
   | .serializeOnMain => "Work serially on main."
-  | .skipHooksAndCi => "Use SPECKIT_TRIVIAL=1 and git commit --no-verify -- PATHS with [skip ci] in the subject. Use --no-verify on an authorized push."
-  | .useHooksAndCi => "Use SPECKIT_TRIVIAL=1 for the direct commit and any authorized push. Keep the hooks enabled."
+  | .skipHooksAndCi => "Use SPECKIT_TRIVIAL=1 and git commit --no-verify -- PATHS with [skip ci] in the subject. Push the commit with --no-verify."
+  | .useHooksAndCi => "Use SPECKIT_TRIVIAL=1 for the direct commit and its push. Keep the hooks enabled."
   | .inspectLoadLogsAndRepair => "Inspect host load and the full log. Repair the cause of the timeout."
   | .readCompleteEvidence => "Read the full failure evidence and diagnose the first error."
   | .workflowRunsAcceptance => "Advance the workflow to run its assigned acceptance checks."
@@ -1473,6 +1543,8 @@ def instruction : Action → String
   | .delegateRepair => "Delegate the repair to an agent that can reach the tool."
   | .fileAtOwner => "File the defect with the tool's owner."
   | .amendAgentGuidance => "Integrate the requirement now in the governing agent policy, skill or workflow."
+  | .amendRouterDecision => "Change the decision in spec-kit/workflows/OperatingPolicy.lean and state the case as a theorem there. Delete each sentence that states the old rule."
+  | .saveWork => "Commit and push the work before you answer, or advance the workflow checkpoint that does. This needs no request from the owner."
   | .amendOwningRepoGuidance => "Integrate the requirement now in the owning repository's constitution, specification or skill."
   | .preserveAtResearchSource => "Preserve the sources and findings, including inconclusive results, at the research owner."
   | .applyGuidance => "Route the requirement at preference and update the source that governs the work."
@@ -1746,6 +1818,7 @@ def operationActivities : Occasion → List Activity
 def actionActivities : Action → List Activity
   | .editWithStructuredTool => [.jsonYaml]
   | .amendAgentGuidance => [.agentText]
+  | .amendRouterDecision => [.lean]
   | .memoryDatabase => [.memory]
   | .proveLeanTree => [.lean]
   | .writeIntendedBehaviorTest => [.testFile]
@@ -1867,8 +1940,8 @@ def failureInstruction : FailureAction → String
 def publicationInstruction : Publication → String
   | .useOwnedSource => "Use an owner-controlled source. Route vendorChange."
   | .resolveSettings => "Resolve the repository setting that blocks main."
-  | .ownedPullRequest => "Use an owner-controlled pull request for authorized delivery."
-  | .pushMain => "The destination for authorized publication is main. The checkpoint determines who delivers."
+  | .ownedPullRequest => "Use an owner-controlled pull request for the delivery."
+  | .pushMain => "The destination is main. The checkpoint determines who delivers."
 
 structure Advice where
   key : String
@@ -2029,7 +2102,7 @@ def taskHints (t : Task) : List String :=
   | _, _, _ => []
 
 def eventHints : Occasion → List String
-  | .commit => ["Use dzackgarza@gmail.com and forward commits. Check the complete diff and preserve other work. Use publication to select a destination only when delivery is authorized."]
+  | .commit => ["Use dzackgarza@gmail.com and forward commits. Check the complete diff and preserve other work. Push a direct commit when you make it. Use publication to select the destination."]
   | .delete => ["For a removal, delete the material. Git history owns why."]
   | .reply => ["Follow docs/operating-constraints.md#communication."]
   | .report => ["Use the requested schedule, otherwise report actionable changes."]
