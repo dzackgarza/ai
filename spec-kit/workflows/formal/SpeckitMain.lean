@@ -454,6 +454,10 @@ def dispatch (arguments : List String) : IO Unit := do
       let code ← child.wait
       if code != 0 then halt code
       return
+  if let "product" :: rest := arguments then
+    let code ← Product.main rest
+    if code != 0 then halt code
+    return
   if let ["read", name] := arguments then
     let data ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
     IO.println (← answer name data).compress

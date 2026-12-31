@@ -2,6 +2,7 @@ import Stage
 import Plan
 import Concluded
 import Contribution
+import Product
 
 /-!
 Program steps that look at a fact which an agent has just claimed at a gate. The gate takes the word of
@@ -510,6 +511,8 @@ def run (arguments : List String) : IO Json := do
   | ["repaired"] => repaired name
   | ["decomposed"] => decomposed name
   | ["reviewed", gate] => reviewed name gate
+  | ["framed"] => Product.observed name false
+  | ["proposed"] => Product.observed name true
   | ["conclusion"] => concluded name
   | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe defect | flow observe decomposed | flow observe reviewed GATE | flow observe conclusion")
 

@@ -3,7 +3,45 @@
 
 ## Doctrine
 
-The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrine](https://github.com/dzackgarza/ai/wiki/Agentic-Delivery-Doctrine) wiki page. Use it when changing prompts, skills, memory behavior, review workflows, or cross-repo agent operating rules.
+This repository builds a deterministic system that directs agents. It does not
+collect instructions for agents to follow.
+
+- **Prose does not hold.** An agent can ignore an instruction in prose, and
+  often does. Prose also grows without limit and comes to contradict itself.
+  Agents add to it: an agent invents a rule and writes it into a durable file to
+  direct the agents after it, and that rule has no authority. So a rule that
+  only prose carries has no value here, and a new one is not added.
+- **Programs carry what is known.** What the owner has learned about the work
+  goes into programs that decide the same way each time and whose properties are
+  proved: workflows, decision trees, forms, hooks, linters and compilers.
+  [Lean holds them](spec-kit/workflows/README.md#authoring-workflows).
+- **The agent is a part of the system.** An agent supplies what no program can
+  decide in advance: the judgement, the invention, the reading of a new case.
+  The system gives it one bounded task, takes the answer in a checked form and
+  decides the next step. A question tree walks the agent through the research,
+  the planning and the reflection that the work needs, one step at a time. A
+  workflow fixes the stages of the engineering work and their order.
+- **Limit the options, not the behaviour.** An agent takes its goal to be the
+  task, by any means. The goal is the task done by the procedures and policies
+  that the owner decided on. An agent that has every means and a list of
+  forbidden ones finds a way around the list. So the system gives an agent only
+  the actions that the procedure needs, through sandboxes and deterministic
+  guards such as the command filter. A permission that only prose states is no
+  limit.
+- **The system grows from the record.** At intervals, read the records of all
+  kinds of the owner's work: sessions, commits, reviews and registers. Where an
+  agent drifted, repeated work, misread the aim or needed a correction, find the
+  part of that path which a program can decide, and add it: a step, a decision,
+  a check, a text that the program gives the agent, or the feedback on an
+  answer.
+- **No test shows that a change works.** A
+  [staged trial with an agent predicts nothing](docs/operating-constraints.md#tuning-a-prompt).
+  The evidence is the past. Take the time of the commit that made the change and
+  the times of the sessions in which the system was to direct the work, and
+  compare the sessions before and after. Did the failure come back? Did the
+  owner correct the agent again? Change the system again from the answer.
+
+The [Agentic Delivery Doctrine](https://github.com/dzackgarza/ai/wiki/Agentic-Delivery-Doctrine) wiki page holds the earlier doctrine for agentic delivery. Use it when changing prompts, skills, memory behavior, review workflows, or cross-repo agent operating rules.
 
 ## Working in this repo
 

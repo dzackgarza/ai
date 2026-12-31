@@ -983,8 +983,8 @@ is no reason, and the design reviewer asks for the reason of each removal.
 
 **Work on an existing product.** A request to reorganize, integrate, redesign,
 extend or replace a product that exists is answered from that product. Read it
-before you form a purpose, and put three things at the top of
-`product-design.md`:
+before you form a purpose. The questions `inventory`, `situations` and `aim` of
+the program below ask for three things:
 
 - **Inventory.** Each view of the product, and of each earlier product that it
   absorbed, with what the user can see and do there. Read the source files
@@ -1014,103 +1014,74 @@ names, an inferred purpose has replaced the request. Do not repair that design
 entry by entry: start it again from the stories. Do not ask the owner which
 features to keep, because the product answers that.
 
-At `product-ideation` and `interaction-design`, write the reasoning in
-`product-design.md` in the private native run directory. Start with the
-recorded request and pre-change authority; keep these distinct from inferred
-choices.
+A program asks the questions of the product design:
+[Product.lean](formal/Product.lean). Until 1 January 2027 this section held
+them as a list, and an author was to answer them in order in a document. An
+author read the list and wrote the document in its own order, with an
+organizing idea first and the request fitted to it afterwards. A list in prose
+cannot prevent that. So the program holds the order, the form of each answer and
+what an answer has to cover, and the author supplies the judgement in each
+answer.
 
-A design goes wrong when its author chooses an organizing idea first and fits
-the request to it afterwards. So the questions below stand in the order in which
-each answer needs the one before it. Answer each one under its name, from the
-actual product, the owner's systems and actual examples, before you write the
-next. Find each fact yourself: do not ask the owner for what a file, a command
-or the product shows. When a later answer contradicts an earlier one, one of
-them is wrong: correct it where it stands and write what changed. Questions 1 to
-4 belong to `product-ideation` and questions 5 to 8 to `interaction-design`.
-The depth follows the request. For one changed interaction, questions 1 to 4
-take a few lines. For a product, they are the main work, and a design that
-starts at question 5 has no product to design.
+| Command | Effect |
+| --- | --- |
+| `speckit-flow product show RUN_ID` | Prints the question that is due and the form of its answer. |
+| `speckit-flow product answer RUN_ID` | Reads one answer as JSON from standard input. It refuses the answer with the reason, or records it and prints the next question. |
+| `speckit-flow product revise RUN_ID QUESTION` | Takes back the answer to that question and to each later one. |
 
-1. **Users and situations.** Who uses the product, in which situations, and
-   why? What happens before, what result does the user need, and what will they
-   do with that result? A product has several situations: write each one. For a
-   product that exists, the stories give them.
-2. **User requirements.** Write what the user needs to do, one line each in the
-   form "The user can ...", in the words of the user and with no screen, control
-   or mechanism in it: "The user can see which builds failed last night", not
-   "a status column". Give each line its source: a sentence of the request, an
-   entry of the inventory, or `inferred` with the reason. For a product that
-   exists, each story gives a line. A request to integrate it adds lines about
-   going from one thing to a related thing, and it removes none. Would a simpler
-   problem or an existing operation meet the whole request?
-3. **The owner's systems.** For each line: how does the owner do this today, and
-   which system holds the data and performs the action? Read that system, its
-   command, its files or its API, and record what you read. A record of where a
-   thing is kept can be old, so confirm it in the system itself. Then say what
-   the product adds for this line: a view across many items, a shorter way, a
-   place where two systems meet. When it adds nothing, the product opens that
-   system and does not copy it.
-4. **The product.** Write one paragraph that the user would agree with: what the
-   product is, for whom, and what they get from it that the systems of question
-   3 do not give alone. Then write its model: the few kinds of thing that it
-   shows, how they relate, and how the user goes from each one to the others.
-   Give each line of question 2 its place in the model, at the level at which
-   the user works. A line with no place shows that the model is wrong: change
-   the model and keep the line. Write what the product is not, each with the
-   source that allows it. Write what would make it a failure even when each
-   line is met, such as an ordinary task that the user must leave the product to
-   finish, or two places that show one thing differently. When the owner is in
-   the session, report the paragraph and the lines in chat in plain words as you
-   advance `framed`, and do not wait for an answer. A wrong reading of the
-   request costs least when it is seen at this point.
-5. **Expectations and precedent.** What concepts, vocabulary, controls and
-   outcomes would the user expect from the applications or tools they
-   already know? Consult concrete mature applications, official guides,
-   reference implementations or actual demonstrations of the analogous
-   action. Record their source locators and actual behavior. Compare how
-   they start, complete and repeat the task; do not just name a product.
-   If a direct example does not exist, identify the closest analogy and
-   explain precisely where it differs. Do not invent prior art, user
-   interviews, survey results or implicit owner preferences.
-6. **Alternatives and default.** Compare whole models of the product before
-   single controls: two or three ways to organize the same lines of question 2,
-   with what each makes easy and what it makes hard. Start with the simplest
-   established pattern.
-   Compare materially different plausible solutions against the same goal.
-   Describe the specific real constraint or unmet user need, with evidence,
-   that justifies each departure from ordinary practice. If there is none,
-   use the conventional solution. A system's current limitations, preferred
-   implementation, existing spec or convenience for its developer is not
-   itself a reason to impose work on its user.
-7. **Walkthrough.** Take three situations of question 1 and actual items of the
-   owner, with their real names and numbers. For each one, write an actual
-   sequence from initial state to achieved
-   result, including the exact action, label, location, visible feedback,
-   resulting state and subsequent normal use. Walk the same task again,
-   reverse or switch when relevant, and continue unrelated work. For a CLI
-   or API, use actual invocations, inputs, results and caller expectations
-   rather than inventing a UI. Is a user invoking an action now, setting a
-   future preference, or starting something? Do not confuse these. Ask what
-   a person would predict before invoking the control. Account for every
-   extra step, decision, concept, waiting period and prerequisite. Does the
-   action actually do what its label and purpose promise, or does it give
-   the user another task to perform? Remove gratuitous interactions and
-   surprising restrictions. Use sketches or concrete examples if they expose
-   the design more clearly than prose. Then suppose that the owner stops using
-   the product after one week. Write the most likely reason, and change the
-   design for it.
-8. **Decision.** Record the selected interaction, rejected alternatives and
-   their concrete tradeoffs, including the cumulative configuration, maintenance
-   and recovery cost. Identify the actual failure or binding constraint that
-   warrants each departure, distinguishing measurements from estimates. Write
-   acceptance scenarios from the user's original situation and objective, not
-   from assumptions introduced by the proposed mechanism. If the existing feature
-   is being repaired, do not manufacture a product redesign where a proven
-   ordinary interaction only needs its implementation restored; record that
-   interaction and the evidence. When the owner is in the session, report the
-   selected design in chat in a few plain lines as you advance `proposed`: what
-   the product is, its views, and what it keeps, changes and removes. It is a
-   report, so do not wait for an answer.
+The program writes `product-design.md` in the private native run directory
+from the recorded answers. It leaves out the quoted words of the request,
+because the document leaves the host for its review. The steps
+`observe-framed` and `observe-proposed` of `owner-sdd` replay the record
+against `request.md` and compare the document with it. The gates
+`product-ideation` and `interaction-design` therefore do not rest on the
+word of the author.
+
+| Question | The author supplies | The program refuses |
+| --- | --- | --- |
+| `inventory` | Each capability of the existing product as "The user can ...", with its place, its level and its state | A line in another form |
+| `aim` | The words of the request that say what is wrong or missing, and the entries that they concern | Words that `request.md` does not hold |
+| `situations` | Who uses the product at which moment, and what they want then | Fewer than three |
+| `requirements` | One line for each capability, with its source: quoted words of the request, or an entry of the inventory | A line that names a screen or a control, a line without a source, a source that the request does not hold |
+| `dropped` | For each entry that is the source of no line: the line that gives the same capability, or the words of the request that remove it | An entry left out, a reason in the words of the author |
+| `systems` | For each line: the system of the owner that holds its things, where the author read that, and what the product adds | A line left out |
+| `product` | The paragraph, the model, the place of each line, what the product is not and what makes it a failure | A line without a place |
+| `precedent` | What the user knows already, and what they expect because of it | An empty list |
+| `models` | Two to four whole models, the conventional one first, each with the lines that it serves badly and its cost | One model |
+| `walkthrough` | Three situations with actual items of the owner, and the steps | Fewer than three different situations, a walk without items |
+| `premortem` | The three most likely reasons why the owner stops using the product after one week, and what answers each | Fewer than three |
+| `assumptions` | What only the owner can decide, each with its question | Nothing |
+| `decision` | The model that the design takes, the reason and what the user gives up | A model that was not compared |
+
+The questions up to `product` belong to `product-ideation`, and the others
+to `interaction-design`. `dropped` is asked only where an entry is the
+source of no line. A run on the route `bug` is asked `aim` and
+`requirements` only: the product stays as it is, and the design is the
+intended operation with its source. A run that supersedes another starts with
+the answers of that run, as far as they hold against its own request.
+
+These theorems hold for every record. A question is asked only when each earlier
+one is settled (`asked_in_order`). An entry of the existing product leaves the
+design only with a line or a reason (`nothing_dropped_silently`,
+`dropped_accounts`). Each line has its system and its place
+(`systems_cover`, `product_places`). A revised question is open again, with
+each later one (`revise_reopens`).
+[ProductCases.lean](formal/ProductCases.lean) holds one design from its first
+answer to its last, and the answers that the program refuses.
+
+No theorem says that an answer is true or wise. The
+[design review](#product-design-review) judges that, and the records of real
+runs show what the questions miss. After a change of the program, read
+`product-design.md` and the reviews of the runs that used it, and change the
+questions, the forms and the refusals from what you find there. To add a
+question, give it a name, a form, a text and a check in `Product.lean`, and an
+answer in the cases.
+
+When the owner is in the session, the author reports the paragraph of the
+product and the lines of the requirements in chat as it advances `framed`, and
+the selected model as it advances `proposed`. Both are reports, so the author
+does not wait for an answer. A wrong reading of the request costs least when it
+is seen at `framed`.
 
 The questions follow published practice, read on 31 December 2026. A design
 skill in wide use makes the author read the present project until it can say
@@ -1137,6 +1108,19 @@ gives its goals, its non-goals and the alternatives that it compared. These
 skills ask a person. For a private tool the product and the owner's systems
 answer most of those questions, so here the author reads them. The search found
 no published skill for the redesign of a product that exists.
+A second reading on 1 January 2027 took these parts from a public
+[set of planning skills](https://github.com/citypaul/.dotfiles/tree/main/claude/.claude/skills).
+Its specification skill keeps the result of the conversation as data, with
+rules, examples and open questions, and makes each assumption of the author a
+question. Its story-splitting skill separates the capability that the user
+needs from the solution that the author already imagines. Its planning skill
+names for each part of the work an actor, a trigger and an outcome that can be
+observed. Its skill for existing solutions fixes the constraints before it
+looks at candidates. A
+[questioning guide](https://github.com/gsd-build/get-shit-done/blob/main/get-shit-done/references/questioning.md)
+asks what the user does today that the product replaces, and what "done" looks
+like. The forms of `requirements`, `dropped`, `systems`, `precedent` and
+`assumptions` come from these.
 
 A feature does not become valid because the author can describe it precisely.
 The independent design reviewer checks the decisions themselves before they
@@ -1166,7 +1150,7 @@ not do.
   starts with `assessment`: what the product is, whether it is one product, and
   the most serious way in which its user does not get what they need. Read that
   first. When it says that the product is not what was asked, do not correct
-  the findings one by one: go back to question 4. A design is held when a line
+  the findings one by one: take back the question `product`, or an earlier one, and answer again from there. A design is held when a line
   has no place, a capability is lost without a reason, the parts are not one
   product, a view names a source that does not hold its data, or an action does
   not do what it promises. An edge case of one value, a count, a label and a
@@ -3260,6 +3244,9 @@ the owner hold for all work on this code:
 - Every loop has a largest number of passes. A check speaks only about what the workflow declares and never
   about data or behaviour outside it.
 - Before you build a part, look for an existing tool or language that does it, and adapt that.
+- A workflow does not rely on an instruction in prose. What an agent must do is asked by a program, in a
+  form that the program checks, and a step of the run observes the result. See the
+  [doctrine](../../README.md#doctrine).
 - All of it is Lean: the programs of Spec Kit, the workflows, the hooks and their tests. A test is a
   theorem, or an evaluated case where a theorem cannot state the property. Add no Python to this code,
   also not as a test.
