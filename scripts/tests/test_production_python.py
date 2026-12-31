@@ -373,5 +373,129 @@ class TestLauncher(Machine):
         self.assertEqual(self.packages(), self.before)
 
 
+class Provisioned(Machine):
+    """Members alpha (a package with a command), bare (virtual) and beta (not yet selected), defined and locked."""
+
+    def setUp(self):
+        super().setUp()
+        self.alpha = self.member("alpha", commands=["alpha-tool"])
+        self.beta = self.member("beta", commands=["beta-tool"])
+        self.bare = self.member("bare", requires=["beta"], backend=None, program="raise RuntimeError('never imported')\n")
+        self.define("alpha\nbare\nbeta after owner/repository#1\n")
+
+    def provision(self, *arguments):
+        return self.run_in(self.home, SCRIPTS / "production-python", "--definition", self.definition, *arguments)
+
+    def machine_state(self):
+        files = {path.name: path.read_text() for path in (self.state / "members", self.state / "validated") if path.exists()}
+        links = {path.name: str(path.readlink()) for path in self.bin.iterdir() if path.is_symlink()}
+        return files, links
+
+
+class TestProvisioning(Provisioned):
+    def test_a_pass_writes_the_list_the_links_and_the_record(self):
+        result = self.provision()
+        self.assertEqual(self.passed(result).splitlines()[-1],
+                         f"production-python: {self.host}, 2 members, 1 commands linked")
+        self.assertEqual((self.state / "members").read_text(), f"{self.alpha}\n{self.bare}\n")
+        self.assertEqual((self.bin / "alpha-tool").readlink(), self.host / "bin/alpha-tool")
+        self.assertFalse((self.bin / "beta-tool").exists())
+        self.assertEqual(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip(),
+                         str(self.alpha / "src/alpha/__init__.py"))
+        self.assertEqual((self.state / "validated").read_text(), self.passed(self.provision("--hash")))
+
+    def test_the_member_list_holds_real_paths(self):
+        (self.home / "Dropbox").rename(self.home / "Elsewhere")
+        (self.home / "Dropbox").symlink_to(self.home / "Elsewhere")
+        self.define()
+        self.passed(self.provision())
+        self.assertEqual((self.state / "members").read_text(),
+                         f"{self.home}/Elsewhere/repos/alpha\n{self.home}/Elsewhere/repos/bare\n")
+
+    def test_a_virtual_member_brings_its_requirements_and_is_not_installed_or_imported(self):
+        self.passed(self.provision())
+        names = [line.split()[0] for line in self.packages().splitlines()[2:]]
+        self.assertEqual(names, ["alpha", "beta"])
+
+    def test_a_second_run_changes_no_package(self):
+        self.passed(self.provision())
+        before, state = self.packages(), self.machine_state()
+        self.assertEqual(self.passed(self.provision()).splitlines()[-1],
+                         f"production-python: {self.host}, 2 members, 1 commands linked")
+        self.assertEqual((self.packages(), self.machine_state()), (before, state))
+
+    def test_the_hash_follows_the_lock_the_members_file_and_each_member(self):
+        first = self.passed(self.provision("--hash"))
+        self.assertRegex(first, r"^[0-9a-f]{64}\n$")
+        with (self.beta / "pyproject.toml").open("a") as file:
+            file.write("# a change\n")
+        second = self.passed(self.provision("--hash"))
+        with self.members.open("a") as file:
+            file.write("# a change\n")
+        third = self.passed(self.provision("--hash"))
+        with (self.definition / "uv.lock").open("a") as file:
+            file.write("# a change\n")
+        self.assertEqual(len({first, second, third, self.passed(self.provision("--hash"))}), 4)
+        self.assertFalse(self.state.exists())
+
+    def assert_fails(self, lines, state):
+        result = self.provision()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("failed: ")], lines)
+        self.assertEqual(self.machine_state(), state)
+
+    def test_a_command_that_fails_and_a_module_that_does_not_import(self):
+        self.passed(self.provision())
+        state = self.machine_state()
+        (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
+        (self.beta / "src/beta/__init__.py").write_text("import absent_module\n")
+        self.assert_fails(["failed: alpha-tool --help", "failed: import beta (beta)"], state)
+
+    def test_a_first_run_that_fails_leaves_the_machine_not_provisioned(self):
+        (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
+        self.assert_fails(["failed: alpha-tool --help"], ({}, {"uv": str(UV), "uvx": str(UV.with_name("uvx"))}))
+        self.assertFalse((self.state / "members").exists())
+
+    def test_a_regular_file_in_the_place_of_a_link(self):
+        (self.bin / "alpha-tool").write_text("#!/bin/sh\n")
+        state = self.machine_state()
+        self.assert_fails(["failed: ~/.local/bin/alpha-tool is not a link"], state)
+        self.assertEqual((self.bin / "alpha-tool").read_text(), "#!/bin/sh\n")
+
+    def test_a_selected_member_that_the_published_lock_lacks(self):
+        self.passed(self.provision())
+        state = self.machine_state()
+        self.member("gamma")
+        with self.members.open("a") as file:
+            file.write("gamma\n")
+        self.assert_fails(["failed: gamma is not in the published lock"], state)
+
+    def test_an_absent_checkout(self):
+        self.passed(self.provision())
+        state = self.machine_state()
+        shutil.rmtree(self.bare)
+        result = self.provision()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stderr.strip(), "bare: no pyproject.toml")
+        self.assertEqual(self.machine_state(), state)
+
+    def test_a_lock_that_is_behind_a_member(self):
+        self.passed(self.provision())
+        before, state = self.packages(), self.machine_state()
+        text = (self.alpha / "pyproject.toml").read_text()
+        (self.alpha / "pyproject.toml").write_text(text.replace("dependencies = []", 'dependencies = ["beta"]'))
+        result = self.provision()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("uv.lock", result.stderr)
+        self.assertEqual((self.packages(), self.machine_state()), (before, state))
+
+    def test_validate_only_installs_elsewhere_and_writes_nothing_else(self):
+        candidate = self.state / "venv.next"
+        self.passed(self.provision("--environment", candidate, "--validate-only"))
+        self.assertTrue((candidate / "bin/alpha-tool").exists())
+        self.assertEqual(sorted(path.name for path in self.state.iterdir()), ["venv.next"])
+        self.assertFalse((self.bin / "alpha-tool").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

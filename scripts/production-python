@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+usage: production-python [--definition DIR] [--environment DIR] [--validate-only] [--hash]
+
+Installs the published lock into the shared environment of the host projects and
+validates it. After a validation that passed it writes the member list, links the
+commands of the selected members into ~/.local/bin and writes the validation record.
+
+  --definition DIR   the directory with members, pyproject.toml and uv.lock
+                     (default: production-python/ of this repository)
+  --environment DIR  where to install (default: ~/.local/share/production-python/venv)
+  --validate-only    install and validate, and write nothing else
+  --hash             print the hash that the validation record holds, and do nothing else
+EOF
+    exit 2
+}
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+state="$HOME/.local/share/production-python"
+definition="$repo/production-python" environment="$state/venv" validate_only=false print_hash=false
+while (($#)); do
+    case $1 in
+        --definition) definition=$(cd "$2" && pwd); shift 2 ;;
+        --environment) environment=$2; shift 2 ;;
+        --validate-only) validate_only=true; shift ;;
+        --hash) print_hash=true; shift ;;
+        *) usage ;;
+    esac
+done
+
+members=$(python3 "$repo/scripts/production_python_definition.py" --list "$definition/members")
+
+present_hash() {
+    { cat "$definition/uv.lock" "$definition/members"
+      jq -r '.[].checkout' <<<"$members" | while read -r checkout; do cat "$checkout/pyproject.toml"; done
+    } | sha256sum | cut -d' ' -f1
+}
+if $print_hash; then present_hash; exit 0; fi
+
+UV_PROJECT_ENVIRONMENT="$environment" uv sync --locked --project "$definition" --python 3.14
+
+failed=0
+fail() { echo "failed: $1"; failed=1; }
+while read -r name; do
+    grep -qxF "name = \"$name\"" "$definition/uv.lock" || fail "$name is not in the published lock"
+done < <(jq -r '.[] | select(.selected) | .name' <<<"$members")
+commands=$(jq -r '.[] | select(.selected) | .scripts[]' <<<"$members")
+for command in $commands; do
+    "$environment/bin/$command" --help >/dev/null 2>&1 || fail "$command --help"
+    if ! $validate_only && [[ -e $HOME/.local/bin/$command && ! -L $HOME/.local/bin/$command ]]; then
+        fail "~/.local/bin/$command is not a link"
+    fi
+done
+while IFS=$'\t' read -r name path; do
+    while read -r module; do
+        fail "import $module ($path)"
+    done < <("$environment/bin/python" - "$name" <<'PY'
+import importlib
+import importlib.metadata
+import importlib.util
+import re
+import sys
+
+distribution = importlib.metadata.distribution(sys.argv[1])
+modules = set((distribution.read_text("top_level.txt") or "").split())
+modules |= {point.module.split(".")[0] for point in distribution.entry_points}
+own = re.sub(r"[-.]+", "_", sys.argv[1])
+if importlib.util.find_spec(own):
+    modules.add(own)
+for module in sorted(modules):
+    try:
+        importlib.import_module(module)
+    except Exception:
+        print(module)
+PY
+    )
+done < <(jq -r '.[] | select(.package) | [.name, .path] | @tsv' <<<"$members")
+if ((failed)); then exit 1; fi
+if $validate_only; then exit 0; fi
+
+mkdir -p "$HOME/.local/bin"
+for command in $commands; do
+    ln -sfn "$environment/bin/$command" "$HOME/.local/bin/$command"
+done
+jq -r '.[] | select(.selected) | .checkout' <<<"$members" |
+    while read -r checkout; do (cd "$checkout" && pwd -P); done > "$state/members.new"
+mv "$state/members.new" "$state/members"
+present_hash > "$state/validated.new"
+mv "$state/validated.new" "$state/validated"
+echo "production-python: $environment, $(wc -l < "$state/members") members, $(wc -w <<<"$commands") commands linked"

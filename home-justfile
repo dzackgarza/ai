@@ -20,6 +20,10 @@ clean:
 clean-agent-temps mode="preview":
     @just -f ~/ai-review-ci/justfiles/shared.just -d . clean-agent-temps {{quote(mode)}}
 
+[doc("Install the published lock into the shared Python environment of the host projects, validate it and link the commands.")]
+production-python:
+    @"{{ repo }}/scripts/production-python"
+
 [private]
 usage-limits *ARGS="":
     @uvx --from git+https://github.com/dzackgarza/usage-limits.git usage-limits --notify --anchor {{ ARGS }}
