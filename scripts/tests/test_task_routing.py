@@ -320,6 +320,32 @@ class TaskRoutingTest(unittest.TestCase):
             with self.subTest("multiple subsystems", end=end):
                 self.assertEqual(sized["workflow"][end]["ready"]["checkpoint"], "workflowCheckpoint")
 
+    def test_saving_work_in_git_needs_no_request(self):
+        mount = {"first": task("mountAndSyncStorage", "operate")}
+        unasked = ["namedByRequest", "strictlyRequired", "requiredByRepo", "privateMessage", "separatelyBilled"]
+        safe = ["destructiveGit", "editBlocksUpdate", "hookRewrote"]
+
+        def route(*at, yes=(), no=()):
+            result = subprocess.run(
+                ["lake", "env", "lean", "-s65536", "--run", "../OperatingPolicy.lean", "route"],
+                cwd=FORMAL, text=True, capture_output=True, timeout=50,
+                input=json.dumps([{"guide": {
+                    "assignment": mount, "at": at, "yes": ["includedScriptedRoute", *yes], "no": [*unasked, *no],
+                }}]),
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return json.loads(result.stdout)
+
+        with self.subTest("the push that nobody requested is not left out unasked"):
+            self.assertIn("savesWork", route("gitUpdate", no=safe)["observe"]["facts"])
+        with self.subTest("a push of work in the checkout proceeds"):
+            self.assertIn("ready", route("gitUpdate", yes=["savesWork"], no=safe))
+        with self.subTest("an extra operation that nobody requested stays out"):
+            self.assertEqual(route("command", no=["savesWork"])["restricted"]["scope"]["action"], "exclude")
+        with self.subTest("discarding work still needs the owner's literal request"):
+            discard = route("gitUpdate", yes=["savesWork", "destructiveGit"], no=["explicitlyRequested"])
+            self.assertEqual(discard["restricted"]["history"]["action"], "preserve")
+
     def test_planning_intake_cannot_authorize_implementation(self):
         fixture = gate_options.OwnerWorkflowGateTest()
         self.addCleanup(fixture.doCleanups)
