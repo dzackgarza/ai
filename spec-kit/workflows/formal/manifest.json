@@ -493,7 +493,9 @@
     "Stage.lean":
       "26cf8767d00212c61cb362a67ee3f40a36e9d7994526d66c6e5c9ed22f1249e7",
     "Stop.lean":
-      "7110cf7bb6e133471ac0c7c9c943a594312c9f5762f3fd38d335821ac0a93e06",
+      "ba467c5fffeb8f171df86cd4aad19e498fcb88aabcacb2643818d59b841fe9f4",
+    "StopMatch.lean":
+      "d65f1679291e03ccec9821a960f2d93426b5a25ed5045260c53f79e14eaba54d",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
@@ -527,7 +529,7 @@
     "check.sh":
       "98e13eb91f26d78a7df43987f37de926ad1ceab86c5c97bcf496ff3321f84245",
     "lakefile.toml":
-      "c804ab80c601510130bdb65a33cd69c3c86bfd7eb9919e268c1f73f4f1f359a2",
+      "12d333a36d6d609db27cf189116992cdd65bf897faf11d34f847adb7fb5adcf2",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

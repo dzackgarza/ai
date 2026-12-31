@@ -1,15 +1,10 @@
 import SocraticChecks
+import StopMatch
 
 open Lean OpenMath.Wire Policy.Socratic
 open System (FilePath)
 
 namespace Stop
-
-def trim (s : String) := s.trimAscii.toString
-def field (j : Json) (key : String) := text (get j key)
-def flag (j : Json) (key : String) := truthy (get j key)
-def strings (j : Json) (key : String) := (rows (get j key)).map text
-def parsed (s : String) := (Json.parse s).toOption.getD .null
 
 def render (r : Record) (token : String) : String := Id.run do
   let some form := r.question.form | return r.prompt
@@ -60,7 +55,6 @@ def entry (q : Question) (input : String) : Except String Json := do
     unless pairs.all (fun p => p.1 ++ "s" == key) do throw labels
     return wrap (pairs.toList.map fun p => toJson p.2)
 
-/- The session token changes on every write. A late writer cannot update a newer question. -/
 def sqlString (s : String) := "'" ++ s.replace "'" "''" ++ "'"
 
 def query (db : FilePath) (sql : String) : IO (List Json) := do
@@ -104,6 +98,7 @@ def history (row : Json) : IO (List Json) := do
   let value ← IO.ofExcept (Json.parse (field row "history"))
   return (← IO.ofExcept value.getArr?).toList
 
+/-- The session token changes on every write. A late writer cannot update a newer question. -/
 def advance (db : FilePath) (row : Json) (r : Record) (events : List Json) : IO String := do
   let offset ← if r.question == .execute then size (field row "transcript")
     else pure ((get row "offset").getNat?.toOption.getD 0)
@@ -133,29 +128,6 @@ def submit (db : FilePath) (token input : String) : IO UInt32 := do
     IO.eprintln (msg ++ "\n\n" ++ render r token)
     return 1
 
-
-def norm (s : String) : String :=
-  let words := s.toLower.replace "’" "'" |>.split (fun c => !(c.isLower || c == '\''))
-  " " ++ " ".intercalate (words.toList.filterMap fun w => if w.isEmpty then none else some w.toString) ++ " "
-
-def plain (line : String) : String := Id.run do
-  if line.startsWith ">" then return ""
-  let mut result := ""
-  let mut closing := none
-  let mut quoted := ""
-  for c in line.toList do
-    if let some endChar := closing then
-      if c == endChar then
-        if c == '\x60' && !quoted.toList.any Char.isWhitespace then result := result ++ quoted
-        result := result.push ' '
-        closing := none
-      else quoted := quoted.push c
-    else if c == '“' || c == '"' || c == '\x60' then
-      closing := some (if c == '“' then '”' else c)
-      quoted := ""
-      result := result.push ' '
-    else result := result.push c
-  return if closing.isSome then result ++ quoted else result
 
 def content (v : Json) : String :=
   if let .str s := v then s else
@@ -248,26 +220,13 @@ def pending (db : FilePath) (event : Json) (receipt : Bool) : IO (Option String)
   | .deliver => discard clear; return some ""
   | .askUser => return some ""
 
-def snippets (rules : Json) (key s : String) := (strings rules key).any fun part => s.contains part
-
 def feedback (db : FilePath) (rules event : Json) (unfinished : Bool) : IO String := do
   let message := field event "last_assistant_message"
   let active := flag event "stop_hook_active"
   if unfinished then
     let receipt := (strings rules "submission_prefixes").any fun p => (norm message).startsWith p
     if let some result ← pending db event receipt then return result
-  let reply := trim message
-  let reply := if reply.endsWith "</oai-mem-citation>" then
-    trim ("\n<oai-mem-citation>".intercalate (reply.splitOn "\n<oai-mem-citation>").dropLast) else reply
-  let lines := reply.splitOn "\n"
-  let tags := ((lines.getLast?.getD "").toLower.splitOn " ").filter (!·.isEmpty)
-  if tags.contains "[math]" && tags.all (fun t => t == "[math]" || t == "[answer]") then return ""
-  let answer := tags == ["[answer]"]
-  let body := if answer then lines.dropLast else lines
-  let output := norm (" ".intercalate (body.map plain))
-  if [" paused on your instruction ", " paused at your request ", " you told me to pause ",
-      " you told the coordinator to pause ", " you asked the coordinator to pause ",
-      " you asked me to pause "].any (fun phrase => output.contains phrase) then return ""
+  let some seen := reading message | return ""
   let session := field event "session_id"
   if session.isEmpty || session.contains '/' then return ""
   let tmp : FilePath := (← IO.getEnv "TMPDIR").getD "/tmp"
@@ -278,10 +237,9 @@ def feedback (db : FilePath) (rules event : Json) (unfinished : Bool) : IO Strin
       IO.FS.removeFile matched
       if prior == message then return field rules "repeat_prompt"
     return ""
-  unless (strings rules "exact_replies").contains output || snippets rules "including_answers" output ||
-      (!answer && snippets rules "snippets" output) do
+  unless seen.starts rules do
     let pairs := (rows (get rules "question_pairs")).filter fun p =>
-      (strings p "exact_replies").contains output || snippets p "replies" output
+      (strings p "exact_replies").contains seen.output || snippets p "replies" seen.output
     if pairs.isEmpty then return ""
     let request ← lastRequest (field event "transcript_path")
     unless pairs.any (fun p => snippets p "questions" request) do return ""
