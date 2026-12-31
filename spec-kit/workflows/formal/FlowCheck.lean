@@ -10,6 +10,7 @@ open Lean OpenMath
 namespace FlowCheck
 
 structure World where
+  root : String
   flow : String
   policy : String
   workspace : System.FilePath
@@ -157,7 +158,65 @@ def queue (w : World) : Check Unit := do
   discard <| finish (← ReviewQueue.step service {} 1798675200)
   must "a restart repeats no reading" ((← started place) == ["1", "4"])
 
-def all : List (String × (World → Check Unit)) := [("planning", planning), ("resume", resume), ("queue", queue)]
+/-- A stand-in for Lake. As Lake does, it leaves an executable alone whose trace says that it is current. -/
+def lake : String := "#!/usr/bin/env bash
+mkdir -p .lake/build/bin
+if [ -x .lake/build/bin/flow ] && cmp -s source.lean .lake/build/trace; then exit 0; fi
+cp source.lean .lake/build/bin/flow
+chmod +x .lake/build/bin/flow
+cp .lake/build/bin/flow .lake/build/bin/flow-fixture
+cp source.lean .lake/build/trace
+"
+
+/-- A host whose production checkout an install also builds in, as the review host does: the published
+    sources change, the install fetches them and builds, and the timer then starts production-sync. -/
+def installed : String := "set -euo pipefail
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.org
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.org
+unset AI_PRODUCTION_CHECKOUT
+for name in ai openmath-status; do
+  git init -q -b main \"$HOME/origin/$name\"
+  echo .lake/ > \"$HOME/origin/$name/.gitignore\"
+  git -C \"$HOME/origin/$name\" add -A
+  git -C \"$HOME/origin/$name\" commit -q -m start
+  git clone -q \"$HOME/origin/$name\" \"$HOME/Dropbox/repos/$name\"
+done
+publish() {
+  mkdir -p \"$HOME/origin/ai/spec-kit/workflows/formal\"
+  : > \"$HOME/origin/ai/spec-kit/workflows/formal/lakefile.toml\"
+  printf %s \"$1\" > \"$HOME/origin/ai/spec-kit/workflows/formal/source.lean\"
+  git -C \"$HOME/origin/ai\" add -A
+  git -C \"$HOME/origin/ai\" commit -q -m change
+}
+formal=\"$HOME/Dropbox/repos/ai/spec-kit/workflows/formal\"
+publish first
+\"$SYNC\" 2> \"$HOME/first.log\"
+publish second
+git -C \"$HOME/Dropbox/repos/ai\" pull -q
+(cd \"$formal\" && lake build flow)
+\"$SYNC\" 2> \"$HOME/second.log\"
+printf '%s %s' \"$(cat \"$formal/.lake/build/bin/flow\")\" \"$(cat \"$HOME/.local/state/production-sync/workflow/flow\")\"
+"
+
+/-- production-sync keeps the executable that an install built from newer sources. Its verified copy is
+    of the sources before, and Lake would not build over it again. -/
+def sync (w : World) : Check Unit := do
+  let home := w.workspace / "home"
+  IO.FS.createDirAll (home / "bin")
+  IO.FS.writeFile (home / "bin" / "lake") lake
+  discard <| IO.Process.run { cmd := "chmod", args := #["755", (home / "bin" / "lake").toString] }
+  let path := (← IO.getEnv "PATH").getD ""
+  let done ← IO.Process.output {
+    cmd := "bash", args := #["-c", installed],
+    env := #[("HOME", some home.toString), ("PATH", some s!"{home}/bin:{path}"),
+      ("SYNC", some (w.root ++ "/scripts/production-sync")), ("GIT_INDEX_FILE", none), ("GIT_DIR", none),
+      ("GIT_WORK_TREE", none)] }
+  must s!"the install and both synchronisations succeed: {done.stderr}" (done.exitCode == 0)
+  must s!"the checkout and the verified copy hold the build of the present sources, not '{done.stdout}'"
+    (done.stdout == "second second")
+
+def all : List (String × (World → Check Unit)) :=
+  [("planning", planning), ("resume", resume), ("queue", queue), ("sync", sync)]
 
 def run (root : String) (only : Option String) : IO UInt32 := do
   let chosen := all.filter fun c => only.all (· == c.1)
@@ -174,7 +233,7 @@ def run (root : String) (only : Option String) : IO UInt32 := do
       "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
       "integration": "claude", "default_integration": "claude"}).compress
     let w : World := {
-      workspace, flow := root ++ "/scripts/speckit-flow",
+      root, workspace, flow := root ++ "/scripts/speckit-flow",
       policy := root ++ "/spec-kit/workflows/formal/.lake/build/bin/policy" }
     let (_, labels) ← (body w).run #[]
     IO.FS.removeDirAll workspace
