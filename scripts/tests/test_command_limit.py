@@ -84,6 +84,14 @@ class CommandLimitTest(unittest.TestCase):
         self.assertFalse(self.alive("32.1") or self.alive("32.2"))
         self.assertEqual((self.root / "output").read_text(), "done\n")
 
+    def test_a_finished_command_that_left_nothing_keeps_no_process(self) -> None:
+        code, output, _ = self.run_command("echo $$")
+        self.assertEqual(code, 0)
+        deadline = time.monotonic() + 1
+        while (left := subprocess.run(["pgrep", "-s", output.strip(), "-l"], capture_output=True, text=True).stdout):
+            self.assertLess(time.monotonic(), deadline, left)
+            time.sleep(0.05)
+
     def test_a_short_command_is_unchanged(self) -> None:
         code, output, seconds = self.run_command("cd /; sleep 0.1 & wait; echo \"it's $PWD\" >&2; exit 7")
         self.assertEqual((code, output), (7, "it's /\n"))

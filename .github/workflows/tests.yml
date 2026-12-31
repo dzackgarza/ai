@@ -131,6 +131,7 @@ jobs:
               test_command_limit.CommandLimitTest.test_a_long_command_and_its_children_are_ended_and_the_agent_is_told
               test_command_limit.CommandLimitTest.test_a_listed_build_has_the_longer_limit
               test_command_limit.CommandLimitTest.test_processes_that_a_finished_command_left_are_ended
+              test_command_limit.CommandLimitTest.test_a_finished_command_that_left_nothing_keeps_no_process
               test_command_limit.CommandLimitTest.test_other_commands_are_refused_the_longer_limit
     steps:
       - uses: actions/checkout@v4
