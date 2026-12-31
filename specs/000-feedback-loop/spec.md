@@ -149,7 +149,7 @@ pytest-only coverage, a Git common directory alone, nor an expiring CI artifact 
 - **FR-008**: Finalized history MUST be kept in the archive on the Dropbox remote
   (`Cloud Archive/timing/OWNER/REPOSITORY`), off the disks of the hosts and out of
   Git. (Amended on 31 December 2026. Before it: ordinary tracked files under
-  `records/timing/` in the consuming repository; those stay where they are.) Existing JSONL recorders and
+  `records/timing/` in the consuming repository; those are in the archive too and leave the work trees.) Existing JSONL recorders and
   native test reports MUST be reused and extended. Pending live records may use
   the existing Git common directory or run workspace; they MUST enter normal
   authorized workflow publication at the recorded evidence cut. CI artifacts
@@ -176,7 +176,7 @@ This is the one shared timing rule. The runbook *Timing history* default states 
 
 - **Storage.** Finalized records are JSONL files in the archive on the Dropbox remote, under
   `Cloud Archive/timing/OWNER/REPOSITORY`, off the disks of the hosts and out of Git (amended on 31 December 2026;
-  records published before it stay tracked under `records/timing/`). Before publication they wait in the existing pending stores: the Git common directory (the
+  the records published before it are in the archive too, and Git history keeps the tracked copies). Before publication they wait in the existing pending stores: the Git common directory (the
   `ai-test-focus` logs and the hook record `<git-common-dir>/ai-review-ci/timing/hooks.jsonl`) or the run
   workspace (the caller's ignored worktree stores, such as `.ai-review-ci/python/pytest-history/` and
   `.ai-review-ci/sage/pytest-history/`, and a CI job's workspace). Pending stores are not history; they enter the archive at the next authorized publication.

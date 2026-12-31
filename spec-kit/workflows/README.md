@@ -3037,7 +3037,7 @@ A Spec Kit constitution should normally include:
   - *Storage and retention.* Finalized records are JSONL files in the archive on the
     Dropbox remote, under `Cloud Archive/timing/OWNER/REPOSITORY`, off the disks of the
     hosts and out of Git, with no expiry or pruning (requirement of 31 December 2026;
-    records published before it stay tracked under `records/timing/`). Until the next authorized workflow
+    the records published before it are in the archive too, and Git history keeps the tracked copies). Until the next authorized workflow
     publication they wait in the existing pending stores (the Git common directory,
     including the `ai-test-focus` logs and hook `hooks.jsonl`, or the run workspace: ignored
     worktree stores such as `.ai-review-ci/python/pytest-history/`, or a CI job's workspace); the
