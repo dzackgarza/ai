@@ -1262,6 +1262,30 @@ theorem local_commits_hold_the_answer :
       restricts .saveWork = true := by
   simp [tree, DecisionTree.resolve, restricts]
 
+/-- Session 20040, message 157: a timer was held for the owner as standing configuration.
+    Every answer of the schedule rule is an action of the agent. -/
+theorem schedule_is_the_agents (seen : Fact → Option Bool) (a : Action)
+    (h : (tree .schedule).resolve seen = .ok a) :
+    a = .enableSchedule ∨ a = .compareQuietAndScheduled ∨ a = .measureCombinedLoad := by
+  simp only [tree, DecisionTree.resolve] at h
+  repeat' split at h
+  all_goals simp_all
+
+/-- Session 19743, message 309: the downloads of an installation were held for the owner's yes.
+    Every answer of the package rule is an action of the agent. -/
+theorem installation_is_the_agents (seen : Fact → Option Bool) (a : Action)
+    (h : (tree .package).resolve seen = .ok a) :
+    a = .addManagedAndCommitLocks ∨ a = .runTemporary ∨ a = .installSystem ∨ a = .buildFromSource := by
+  simp only [tree, DecisionTree.resolve] at h
+  repeat' split at h
+  all_goals simp_all
+
+/-- Session 20052: issues written from public material were held for the owner's yes. -/
+theorem public_issue_uses_public_material (seen : Fact → Option Bool)
+    (open_ : seen .privateMessage = some false) :
+    (tree .privacy).resolve seen = .ok .usePublicMaterial := by
+  simp [tree, DecisionTree.resolve, open_]
+
 theorem commit_requires_direct_assignment (c : Context) (seen : Fact → Option Bool)
     (xs : List (Rule × Action)) (commit : Occasion.commit ∈ c.first :: c.rest.getD [])
     (ready : DecisionTree.assess c.rules c.decision seen restricts = .ready xs) :

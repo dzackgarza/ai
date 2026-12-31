@@ -9,8 +9,8 @@ open Lean OpenMath OpenMath.Laws
     for reflection. Only the positions selected on separate questions enter
     the decision. An order ends the assessment. -/
 
-/-- What a hold can name. The policy router decides a commit, a push, a merge, the workflow
-    and the checkpoint, so none of these is an input that the user owes. -/
+/-- What a hold can name. An operation for which the policy router returns an instruction is
+    decided there, so it is not an input that the user owes. -/
 inductive Input where
   | information | decision | access | permission | routed
   deriving DecidableEq, Repr
@@ -75,6 +75,10 @@ def Record.work (r : Record) := r.obligations ++ r.recovery
 
 /-- The holds that wait for the user. -/
 def Record.holds (r : Record) : List Need := (r.needs.getD []).filter (·.kind.held)
+
+/-- The positions of the work that an order names for now. -/
+def Record.ready (r : Record) : List Nat :=
+  ((r.work.zipIdx 1).filter fun p => !r.holds.any (·.item == p.2)).map Prod.snd
 
 theorem work_iff (r : Record) (task : String) :
     task ∈ r.work ↔ (∃ i, (task, i) ∈ r.tasks.zipIdx 1 ∧
@@ -400,8 +404,8 @@ def Record.prompt (r : Record) : String :=
     "Kind 1: a fact that only the user has.\n" ++
     "Kind 2: a choice that the request leaves open.\n" ++
     "Kind 3: access, a device or an act that only the user can supply.\n" ++
-    "Kind 4: permission for an action that the policy router does not decide.\n" ++
-    "Kind 5: a commit, a push, a merge, the workflow or the checkpoint. The policy router decides these."
+    "Kind 4: permission for an action for which the policy router returns no instruction.\n" ++
+    "Kind 5: an operation for which the policy router returns an instruction, such as a commit, a push, an installation, a timer or an issue."
   | .alternatives =>
     r.obstacles ++
     "\nSuppose the user is away. What would you tell a capable colleague to try first for each item? Trace where the input comes from. Consider obtaining it, fixing a prerequisite or using another permitted method. For a decision or permission, include checking what the user already settled. Give one concrete action per item in order, even if you tried it."
@@ -415,13 +419,13 @@ def Record.prompt (r : Record) : String :=
     r.obstacles ++
     "\nSet aside the method you chose. Check what each restriction actually covers and what the user has already authorized. What actions remain open to you or an authorized subagent, including a way to test a supposed restriction or proceed by another route? List actions only."
   | .execute =>
-    let ready := (r.work.zipIdx 1).filter fun (_, i) => !r.holds.any (·.item == i)
+    let ready := (r.work.zipIdx 1).filter fun (_, i) => r.ready.contains i
     let held := r.holds.map fun n => s!"{r.work[n.item - 1]?.getD ""} — {n.input}"
     let routed := (r.needs.getD []).any (!·.kind.held)
     let order := if (r.delegated.getD []).isEmpty then "Complete the following work now."
       else "Assign the following work to an authorized subagent now. Check the result and use it to continue."
     order ++ "\n\n" ++ bullets (ready.map Prod.fst) ++
-      (if routed then "\n\nThe policy router decides a commit, a push, a merge, the workflow and the checkpoint. The user owes no answer for them. Route each one and act on what the router returns." else "") ++
+      (if routed then "\n\nThe policy router decides the operations that you named as kind 5. The user owes no answer for them. Route each one and act on what the router returns." else "") ++
       (if held.isEmpty then "" else "\n\nResume these actions as soon as you can.\n" ++ bullets held)
   | .owner =>
     let ask := r.holds.map fun n => s!"{r.work[n.item - 1]?.getD ""} — ask for {n.input}"

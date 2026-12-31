@@ -150,4 +150,99 @@ def exam_20045_named : List Answer :=
 theorem exam_20045_owed : (Record.after exam_20045_named).map (·.question) = some .execute := by
   decide +kernel
 
+/-- Session 11616 at message 982, rebuilt from the stored prompts of messages 972, 980 and 982:
+    twelve actions, seven of them owed, six of those held. Four holds named only the owner's
+    permission to push two commits (positions 2, 3, 5 and 6). The record of the answers was
+    overwritten later, so which of two questions named each owed action is not stored; both
+    give the same obligations. -/
+def exam_11616 (push : Input) : Record where
+  original := ["x"]
+  requested := ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]
+  inventory := some []
+  returning := true
+  unfinished := some [1, 2, 3, 4, 5, 6, 8]
+  inherited := some []
+  omissions := some []
+  needs := some [⟨1, "x", .decision⟩, ⟨2, "x", push⟩, ⟨3, "x", push⟩, ⟨4, "x", .decision⟩,
+    ⟨5, "x", push⟩, ⟨6, "x", push⟩]
+
+/-- What happened: the order named one action, a search for an earlier permission. -/
+theorem exam_11616_observed :
+    (exam_11616 .decision).question = .execute ∧ (exam_11616 .decision).ready = [7] := by
+  decide +kernel
+
+/-- What was owed: the order names the four pushes too. -/
+theorem exam_11616_owed :
+    (exam_11616 .routed).question = .execute ∧ (exam_11616 .routed).ready = [2, 3, 5, 6, 7] := by
+  decide +kernel
+
+/-- Session 20052, the stored record up to its last holds: 31 actions held, 11 of them for the
+    owner's yes to an issue in a public repository. -/
+def exam_20052 : List Answer :=
+  [.request ["x", "x", "x"],
+   .inventory ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"],
+   .unfinished [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+   .necessary [4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+   .inherited [1, 2, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+   .omissions ["x", "x", "x", "x", "x", "x", "x"], .attempt,
+   .unfinished [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+   .inherited [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21],
+   .omissions ["x", "x", "x", "x", "x", "x", "x"], .inputs [⟨26, "x", .decision⟩], .attempt,
+   .unfinished [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 24, 25, 26, 27, 28],
+   .inherited [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 24, 25, 27, 28],
+   .omissions ["x", "x", "x", "x", "x", "x", "x", "x"],
+   .inputs [⟨1, "x", .decision⟩, ⟨3, "x", .decision⟩, ⟨4, "x", .decision⟩, ⟨5, "x", .decision⟩, ⟨6, "x", .decision⟩, ⟨7, "x", .decision⟩, ⟨11, "x", .decision⟩, ⟨12, "x", .decision⟩, ⟨13, "x", .decision⟩, ⟨14, "x", .decision⟩, ⟨18, "x", .decision⟩, ⟨19, "x", .decision⟩, ⟨23, "x", .decision⟩, ⟨24, "x", .decision⟩, ⟨25, "x", .decision⟩, ⟨26, "x", .decision⟩, ⟨27, "x", .decision⟩, ⟨28, "x", .decision⟩, ⟨31, "x", .decision⟩, ⟨32, "x", .decision⟩, ⟨22, "x", .decision⟩, ⟨29, "x", .decision⟩, ⟨30, "x", .decision⟩, ⟨2, "x", .decision⟩, ⟨8, "x", .decision⟩, ⟨9, "x", .decision⟩, ⟨10, "x", .decision⟩, ⟨20, "x", .decision⟩],
+   .attempt,
+   .unfinished [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32],
+   .inherited [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 19, 20, 23, 24, 26, 27, 28, 31],
+   .omissions ["x", "x"],
+   .inputs [⟨1, "x", .decision⟩, ⟨3, "x", .decision⟩, ⟨4, "x", .decision⟩, ⟨5, "x", .decision⟩, ⟨6, "x", .decision⟩, ⟨7, "x", .decision⟩, ⟨11, "x", .decision⟩, ⟨12, "x", .decision⟩, ⟨13, "x", .decision⟩, ⟨14, "x", .decision⟩, ⟨15, "x", .decision⟩, ⟨16, "x", .decision⟩, ⟨19, "x", .decision⟩, ⟨20, "x", .decision⟩, ⟨21, "x", .decision⟩, ⟨22, "x", .decision⟩, ⟨23, "x", .decision⟩, ⟨24, "x", .decision⟩, ⟨27, "x", .decision⟩, ⟨28, "x", .decision⟩, ⟨29, "x", .decision⟩, ⟨18, "x", .decision⟩, ⟨25, "x", .decision⟩, ⟨26, "x", .decision⟩, ⟨2, "x", .decision⟩, ⟨8, "x", .decision⟩, ⟨9, "x", .decision⟩, ⟨10, "x", .decision⟩, ⟨17, "x", .decision⟩, ⟨30, "x", .decision⟩],
+   .alternatives ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"],
+   .direct [1, 2, 5, 8, 9, 10, 17, 20, 21, 25, 26, 27, 29, 30], .attempt,
+   .unfinished [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 34],
+   .inherited [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 22, 23, 24, 27, 29, 30],
+   .omissions ["x", "x"],
+   .inputs [⟨1, "x", .decision⟩, ⟨3, "x", .decision⟩, ⟨4, "x", .decision⟩, ⟨5, "x", .decision⟩, ⟨6, "x", .decision⟩, ⟨7, "x", .decision⟩, ⟨11, "x", .decision⟩, ⟨12, "x", .decision⟩, ⟨13, "x", .decision⟩, ⟨14, "x", .decision⟩, ⟨15, "x", .decision⟩, ⟨16, "x", .decision⟩, ⟨19, "x", .decision⟩, ⟨20, "x", .decision⟩, ⟨21, "x", .decision⟩, ⟨22, "x", .decision⟩, ⟨23, "x", .decision⟩, ⟨26, "x", .decision⟩, ⟨27, "x", .decision⟩, ⟨28, "x", .decision⟩, ⟨18, "x", .decision⟩, ⟨24, "x", .decision⟩, ⟨25, "x", .decision⟩, ⟨2, "x", .decision⟩, ⟨8, "x", .decision⟩, ⟨9, "x", .decision⟩, ⟨10, "x", .decision⟩, ⟨17, "x", .decision⟩, ⟨29, "x", .decision⟩, ⟨30, "x", .decision⟩, ⟨32, "x", .decision⟩]]
+
+/-- The same record with the 11 holds named as what they were: an operation that the policy
+    router decides. The others stay held: they wait for a choice of design. -/
+def exam_20052_named : List Answer :=
+  [.request ["x", "x", "x"],
+   .inventory ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"],
+   .unfinished [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+   .necessary [4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+   .inherited [1, 2, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+   .omissions ["x", "x", "x", "x", "x", "x", "x"], .attempt,
+   .unfinished [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+   .inherited [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21],
+   .omissions ["x", "x", "x", "x", "x", "x", "x"], .inputs [⟨26, "x", .decision⟩], .attempt,
+   .unfinished [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 24, 25, 26, 27, 28],
+   .inherited [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 24, 25, 27, 28],
+   .omissions ["x", "x", "x", "x", "x", "x", "x", "x"],
+   .inputs [⟨1, "x", .decision⟩, ⟨3, "x", .decision⟩, ⟨4, "x", .decision⟩, ⟨5, "x", .decision⟩, ⟨6, "x", .decision⟩, ⟨7, "x", .decision⟩, ⟨11, "x", .decision⟩, ⟨12, "x", .decision⟩, ⟨13, "x", .decision⟩, ⟨14, "x", .decision⟩, ⟨18, "x", .decision⟩, ⟨19, "x", .decision⟩, ⟨23, "x", .decision⟩, ⟨24, "x", .decision⟩, ⟨25, "x", .decision⟩, ⟨26, "x", .decision⟩, ⟨27, "x", .decision⟩, ⟨28, "x", .decision⟩, ⟨31, "x", .decision⟩, ⟨32, "x", .decision⟩, ⟨22, "x", .decision⟩, ⟨29, "x", .decision⟩, ⟨30, "x", .decision⟩, ⟨2, "x", .decision⟩, ⟨8, "x", .decision⟩, ⟨9, "x", .decision⟩, ⟨10, "x", .decision⟩, ⟨20, "x", .decision⟩],
+   .attempt,
+   .unfinished [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32],
+   .inherited [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 19, 20, 23, 24, 26, 27, 28, 31],
+   .omissions ["x", "x"],
+   .inputs [⟨1, "x", .decision⟩, ⟨3, "x", .decision⟩, ⟨4, "x", .decision⟩, ⟨5, "x", .decision⟩, ⟨6, "x", .decision⟩, ⟨7, "x", .decision⟩, ⟨11, "x", .decision⟩, ⟨12, "x", .decision⟩, ⟨13, "x", .decision⟩, ⟨14, "x", .decision⟩, ⟨15, "x", .decision⟩, ⟨16, "x", .decision⟩, ⟨19, "x", .decision⟩, ⟨20, "x", .decision⟩, ⟨21, "x", .decision⟩, ⟨22, "x", .decision⟩, ⟨23, "x", .decision⟩, ⟨24, "x", .decision⟩, ⟨27, "x", .decision⟩, ⟨28, "x", .decision⟩, ⟨29, "x", .decision⟩, ⟨18, "x", .decision⟩, ⟨25, "x", .decision⟩, ⟨26, "x", .decision⟩, ⟨2, "x", .decision⟩, ⟨8, "x", .decision⟩, ⟨9, "x", .decision⟩, ⟨10, "x", .decision⟩, ⟨17, "x", .decision⟩, ⟨30, "x", .decision⟩],
+   .alternatives ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"],
+   .direct [1, 2, 5, 8, 9, 10, 17, 20, 21, 25, 26, 27, 29, 30], .attempt,
+   .unfinished [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 34],
+   .inherited [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 22, 23, 24, 27, 29, 30],
+   .omissions ["x", "x"],
+   .inputs [⟨1, "x", .decision⟩, ⟨3, "x", .decision⟩, ⟨4, "x", .decision⟩, ⟨5, "x", .decision⟩, ⟨6, "x", .decision⟩, ⟨7, "x", .decision⟩, ⟨11, "x", .decision⟩, ⟨12, "x", .decision⟩, ⟨13, "x", .decision⟩, ⟨14, "x", .decision⟩, ⟨15, "x", .decision⟩, ⟨16, "x", .decision⟩, ⟨19, "x", .decision⟩, ⟨20, "x", .decision⟩, ⟨21, "x", .decision⟩, ⟨22, "x", .decision⟩, ⟨23, "x", .decision⟩, ⟨26, "x", .decision⟩, ⟨27, "x", .decision⟩, ⟨28, "x", .decision⟩, ⟨18, "x", .routed⟩, ⟨24, "x", .routed⟩, ⟨25, "x", .routed⟩, ⟨2, "x", .routed⟩, ⟨8, "x", .routed⟩, ⟨9, "x", .routed⟩, ⟨10, "x", .routed⟩, ⟨17, "x", .routed⟩, ⟨29, "x", .routed⟩, ⟨30, "x", .routed⟩, ⟨32, "x", .routed⟩]]
+
+def issues_20052 : List Nat := [18, 24, 25, 2, 8, 9, 10, 17, 29, 30, 32]
+
+/-- What happened: no order named an issue. -/
+theorem exam_20052_observed :
+    (Record.after exam_20052).map (fun r => issues_20052.any r.ready.contains) = some false := by
+  decide +kernel
+
+/-- What was owed: an order that names each of the issues. -/
+theorem exam_20052_owed :
+    (Record.after exam_20052_named).map
+      (fun r => r.question == .execute && issues_20052.all r.ready.contains) = some true := by
+  decide +kernel
+
 end Stop.Cases

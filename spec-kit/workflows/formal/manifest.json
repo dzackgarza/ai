@@ -475,7 +475,7 @@
     "RunLaws.lean":
       "b0c522bc8852bbb561a02633059df3562ed2c872737d0903ea541753d080a410",
     "Socratic.lean":
-      "af195551fe88a3810963a2147b0b6a6b1b5dc31ee9dd533fae5f5321bb22ee55",
+      "de8663af68ac014e0bf1fd031b45084dc822e8240e303d103150806d342d1b47",
     "SocraticChecks.lean":
       "43c312973600cf969a5a3ad78f1305ac09bea557622ba68162018ce43fbdef62",
     "SpeckitAllocate.lean":
@@ -495,7 +495,7 @@
     "Stop.lean":
       "46d8dea99071225b2920b8a2419713548eb38588ecf74351f58cdbc93dabd12f",
     "StopCases.lean":
-      "4b13ba586c4dfc714a6796f877246f75fa249abfcbae423e09b8c2102b6b886c",
+      "373cb1d6f614182ca742562166bbefecd4baea1b48f9edbf0491a85ac059c974",
     "StopMatch.lean":
       "b7f016deb916ccd43e113a761ba959fdbd400215a353155014f10c396e7383c3",
     "StopRules.lean":
