@@ -574,10 +574,15 @@ def issueHead (repository : String) (tree : Json) : Except String Json := do
   | some url => return Json.str url
   | none => return Json.null
 
+/-- What a failed program said. A program such as itree prints its diagnostics to stdout. -/
+def diagnostic (out : IO.Process.Output) : String :=
+  let parts := [out.stderr, out.stdout].map (·.trimAscii.toString) |>.filter (· != "")
+  if parts.isEmpty then "it printed no diagnostic" else "\n".intercalate parts
+
 def run (cmd : String) (args : Array String) : IO String := do
   let out ← IO.Process.output { cmd, args }
   if out.exitCode != 0 then
-    throw (IO.userError s!"{cmd} {" ".intercalate args.toList} exited {out.exitCode}: {out.stderr.trimAscii}")
+    throw (IO.userError s!"{cmd} {" ".intercalate args.toList} exited {out.exitCode}: {diagnostic out}")
   return out.stdout
 
 def git (directory : String) (args : List String) : IO String := do
