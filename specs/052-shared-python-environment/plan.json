@@ -7,7 +7,7 @@
   "requirements": [
     {
       "id": "FR-001",
-      "statement": "One generated definition of HOST_ENV in production-python/ with each member as an editable path source, each of its dependency groups and extras, and one uv.lock.",
+      "statement": "One generated definition of HOST_ENV in production-python/ with each member as a path source (editable for a package, package = false for a virtual member), each of its dependency groups and extras, and one uv.lock.",
       "acceptance": "U01: TestDefinition; uv lock --check in production-python."
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "id": "FR-005",
-      "statement": "Validation starts each command of a selected member and imports each member; one line for each failure; a record only after a pass.",
+      "statement": "Validation starts each command of a selected member and imports each top-level module of each member that is a package; one line for each failure; a record only after a pass.",
       "acceptance": "U03: TestProvisioning."
     },
     {

@@ -220,7 +220,7 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 ### Key Entities
 
 - **Definition**: `production-python/pyproject.toml` and `production-python/uv.lock`; names the members and their sources.
-- **HOST_ENV**: the environment at `~/.local/share/production-python/venv`; holds the locked packages and each member in editable form.
+- **HOST_ENV**: the environment at `~/.local/share/production-python/venv`; holds the locked packages and each member that is a package, in editable form.
 - **Member list**: a file beside HOST_ENV with the absolute path of each member checkout, one for each line; written by provisioning, read by the launcher.
 - **Validation record**: a file beside HOST_ENV that says whether the last validation passed and for which lock; written by provisioning, read by the retirement.
 - **Launcher**: the first `uv` on PATH; reads the member list.
