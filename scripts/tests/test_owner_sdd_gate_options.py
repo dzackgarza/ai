@@ -955,7 +955,23 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
 
     def test_too_large_work_unit_without_a_task_list_gets_a_new_task_list(self):
+        self.divide_the_whole_work(structured=False)
+
+    def test_too_large_work_unit_without_a_task_list_gets_a_new_plan(self):
+        self.divide_the_whole_work(structured=True)
+
+    def divide_the_whole_work(self, structured):
         env, hosted, _ = self.enrolled_feature()
+        env["SPECKIT_DB"] = f"sqlite:///{self.workspace / '.specify/store.db'}"
+
+        def speckit(*args):
+            done = subprocess.run(
+                ["speckit", *args], cwd=self.workspace, env=env,
+                capture_output=True, text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            return done.stdout
+
         self.commission("fixture too large unit", "owner-sdd", env=env)
         result, state = self.flow("start", "fixture too large unit", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1028,6 +1044,10 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                 ],
             ))
         )
+        plan = "specs/002-split/plan.json"
+        if structured:
+            speckit("convert", "specs/002-split/tasks.md", "--feature", "002-split", "--out", plan)
+            (split / "tasks.md").write_text(speckit("render", "tasks", plan))
         self.git("add", "specs")
         (directory / "commit-message.txt").write_text(
             "Divide the source correction into T001 and T002\n"
@@ -1041,8 +1061,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         created = self.git("rev-parse", "HEAD")
         self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
         self.assertEqual(
-            self.git("show", "--format=", "--name-only", created),
-            "specs/002-split/tasks.md",
+            self.git("show", "--format=", "--name-only", created).splitlines(),
+            [plan, "specs/002-split/tasks.md"] if structured else ["specs/002-split/tasks.md"],
         )
         self.assertEqual(
             self.git("--git-dir", str(hosted), "rev-parse", "main"), created
@@ -1059,6 +1079,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             (inputs["feature_directory"], inputs["task_ids"]),
             ("specs/002-split", "T001,T002"),
         )
+        if structured:
+            speckit("load", plan, "--repo", "dzackgarza/fixture", "--sha", created)
         result, _ = self.flow("bind", run_id, env=env)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         bound = json.loads((run / "binding.json").read_text())

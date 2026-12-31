@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 import clerk_fixture
-from task_fixture import REPOSITORY, TASKS, TO_EXECUTE, TaskFixture, task_document
+from task_fixture import REPOSITORY, TASKS, TO_EXECUTE, TaskFixture, task_document, with_milestone
 
 
 class ReviewedPlanningTest(TaskFixture):
@@ -403,6 +403,113 @@ class ReviewedPlanningTest(TaskFixture):
         self.assertEqual(
             json.loads((runs / parent / "binding.json").read_text())["tasks"], ["T011"]
         )
+
+    def test_decomposition_publishes_the_split_of_a_structured_plan(self):
+        """The split belongs to plan.json, and completion to Git, so an old box in the view changes nothing."""
+        feature = "specs/001-fixture"
+        folder = self.workspace / feature
+        plan_path, view_path = folder / "plan.json", folder / "tasks.md"
+        self.env["SPECKIT_DB"] = f"sqlite:///{self.workspace / '.specify/store.db'}"
+
+        def speckit(*args):
+            done = subprocess.run(["speckit", *args], cwd=self.workspace, env=self.env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            return done.stdout
+
+        def commit(message, *paths):
+            self.git("add", *paths)
+            self.git("commit", "-q", "--no-verify", "-m", message)
+
+        view_path.write_text(with_milestone(TASKS))
+        speckit("convert", str(view_path), "--feature", "001-fixture", "--out", str(plan_path))
+        view_path.write_text(speckit("render", "tasks", str(plan_path)))
+        commit("Plan the fixture in plan.json", feature)
+        (self.workspace / "first").mkdir()
+        (self.workspace / "first/a.txt").write_text("a\n")
+        commit(
+            "Write the first file\n\nSpec-Kit-Step: git-commit-execute\nSpec-Kit-Tasks: T001\n"
+            f"Spec-Kit-Feature: {feature}",
+            "first/a.txt",
+        )
+        self.git("push", "-q", "--no-verify", "origin", "main")
+        speckit("load", str(plan_path), "--repo", "dzackgarza/fixture", "--sha", self.git("rev-parse", "HEAD"))
+        self.assertIn("- [ ] T001", self.git("show", f"HEAD:{feature}/tasks.md"))
+
+        self.commission_for_feature(feature, tasks=())
+        result, state = self.flow("start", feature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for verdict in TO_EXECUTE:
+            result, state = self.flow("advance", state["run_id"], state["occurrence_id"], verdict)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        parent, runs = state["run_id"], self.workspace / ".specify/workflows/runs"
+        result, bound = self.flow("bind", parent)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(bound["tasks"], ["T002"])
+        (runs / parent / "too-large-T002.md").write_text("T002 did not land after two approaches.\n")
+        result, waiting = self.flow("advance", parent, state["occurrence_id"], "task_too_large")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, child = self.flow(
+            "start", "--workflow", "decompose", "--parent", parent, "--feature", feature, "--tasks", "T002", "decompose"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        run = child["run_id"]
+        (runs / run / "decomposition.md").write_text(
+            "Unit. T002 Write second.txt.\n\nSubtasks:\n"
+            "1. T021 from T002: write second.txt.\n2. T022 from T002: read both files.\n"
+        )
+        for verdict in ("decomposed", "accepted"):
+            result, child = self.flow("advance", run, child["occurrence_id"], verdict)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        committed = plan_path.read_text()
+        data = json.loads(committed)
+        unit, task = data["units"].pop(), data["tasks"].pop()
+        first = {**task, "id": "T021", "description": "Write second.txt", "acceptance": "Write the second file"}
+        last = {**task, "id": "T022", "description": "Read second.txt", "prerequisites": ["T021"]}
+        data["tasks"] += [first, last]
+        data["units"] += [{**unit, "id": f"{unit['id']}{letter}", "budget_hours": 1, "task_ids": [name]}
+                          for letter, name in (("a", "T021"), ("b", "T022"))]
+        split = json.dumps(data, indent=2) + "\n"
+        advanced = []
+
+        def attempt(plan, *paths, edit=lambda view: view):
+            plan_path.write_text(plan)
+            view_path.write_text(edit(speckit("render", "tasks", str(plan_path))))
+            self.git("add", *(paths or (f"{feature}/plan.json", f"{feature}/tasks.md")))
+            (runs / run / "commit-message.txt").write_text("Split T002 into T021 and T022\n")
+            if advanced:
+                self.flow("resume", run)
+            else:
+                advanced.append(self.flow("advance", run, child["occurrence_id"], "written"))
+            record = json.loads((runs / run / "state.json").read_text())
+            if record["status"] != "completed":
+                self.git("reset", "-q", "--hard")
+            return record["status"], record["step_results"]["git-commit-write-tasks"]["output"]
+
+        for reason, refused in (
+            ("does not change specs/001-fixture/plan.json", attempt(split, f"{feature}/tasks.md")),
+            ("is not the output of", attempt(split, edit=lambda view: view.replace("- [ ] T021", "- [x] T021"))),
+            ("word for word", attempt(split.replace("Read both files", "Read one file"))),
+        ):
+            self.assertEqual(refused[0], "failed", refused)
+            self.assertIn(reason, refused[1]["stderr"])
+        status, output = attempt(split)
+        self.assertEqual(status, "completed", output)
+        self.assertEqual(output["data"]["replacements"], ["T021", "T022"])
+        self.assertEqual(
+            self.git("show", "--name-only", "--format=", "HEAD").splitlines(),
+            [f"{feature}/plan.json", f"{feature}/tasks.md"],
+        )
+        self.assertIn("- [x] T001", self.git("show", f"HEAD:{feature}/tasks.md"))
+        result, state = self.flow(
+            "advance", parent, waiting["occurrence_id"], "decomposed", "--decomposition", run
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, bound = self.flow("bind", parent)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(bound["tasks"], ["T021"])
+        active = [row for entry in json.loads(speckit("status", "--repo", "dzackgarza/fixture"))
+                  for row in entry["active_runs"]]
+        self.assertEqual([row["run_id"] for row in active], [bound["workflow_run_id"]])
 
     def test_completed_empty_decomposition_is_recoverable(self):
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)
