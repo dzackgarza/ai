@@ -71,7 +71,8 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
     stamp="$formal/.lake/build/flow.sources"
     if [[ -r $stamp && -r $cache/sources && -x $formal/.lake/build/bin/flow ]]; then
         read -r installed _ < "$stamp" || installed=
-        if [[ -n $installed && $installed == "$(cat "$cache/sources")" ]]; then
+        if [[ -n $installed && $installed == "$(cat "$cache/sources")" &&
+            $installed == "$(git -C "$repo" rev-parse -q --verify HEAD:spec-kit/workflows/formal 2>/dev/null)" ]]; then
             repair_build "$formal/.lake/build/bin" "$installed" || status=1
         fi
     fi
@@ -91,7 +92,6 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
         echo "production-sync: unpublished commits in $repo" >&2
         status=1; continue
     fi
-    # Another agent may have merged here since the last run, so ask systemd, not the commits.
     if systemctl --user show '*' -p NeedDaemonReload | grep -q "=yes"; then
         systemctl --user daemon-reload
     fi
