@@ -1,0 +1,158 @@
+# One shared Python environment for the host projects [dzackgarza/ai#232](https://github.com/dzackgarza/ai/issues/232)
+<!-- GENERATED FROM plan.json — DO NOT EDIT -->
+
+- **Feature:** `052-shared-python-environment`
+- **Workflow:** `owner-sdd`
+
+<!-- itree-task-document:v1:start -->
+## Milestone v1.1: A selected checkout on bahamut runs from HOST_ENV
+Deliverable: On bahamut, uv run in ~/ai/scripts starts the interpreter of HOST_ENV with the code of the checkout and creates no .venv; uv sync there is refused; a clone, a member that is not selected and a project that is no member behave as uv documents.
+Inspect: On bahamut after the push: just install, just -g production-python, then steps 1 to 6 of specs/052-shared-python-environment/quickstart.md.
+Acceptance: just test-production-python
+
+### Unit U01: T001
+Paths: production-python/members, production-python/pyproject.toml, production-python/uv.lock, scripts/production_python_definition.py, scripts/tests/test_production_python.py, justfile, specs/052-shared-python-environment/tasks.md
+Budget: 3h
+Agent: standard
+- [ ] T001 id = "T001"
+    order = 0
+    prerequisites = []
+    requirements = ["FR-001", "FR-002", "FR-003"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Write `production-python/members` (26 lines; plan.md, Design notes, \"Members file at unit U01\"; the list of FR-002; format in data-model.md), the generator `scripts/production_python_definition.py` (research.md R1; Python standard library only; prints the definition; `MEMBER: no pyproject.toml` and a non-zero status for an absent checkout; byte-identical output for the same input), the generated `production-python/pyproject.toml` and the first `production-python/uv.lock` made with `uv lock`. Add the recipe `test-production-python case=\"\"` to `justfile`, modelled on `test-file`: `ai-test-focus --runner pytest --file scripts/tests/test_production_python.py`, with `--case` when a case is given. Write the class `TestDefinition`: the generated text for two throwaway members that have two dependency groups, an extra and a Git source between them; a line with `after`; a comment line; an absent member. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`, so the hosted run and `just test-production-python` both run them. Each case makes a temporary home directory under `~/.cache` (the machine's `/tmp` is a 256 MB tmpfs), builds throwaway member projects there with the build backend `uv_build` and no third-party requirement, and runs the real uv with `--offline`."
+    acceptance = "```console\n$ just test-production-python TestDefinition\n$ python3 scripts/production_python_definition.py | diff - production-python/pyproject.toml\n$ cd production-python && uv lock --check\n```"
+
+### Unit U02: T002
+Paths: production-python/uv-launcher, justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
+Budget: 4h
+Agent: standard
+- [ ] T002 id = "T002"
+    order = 1
+    prerequisites = ["T001"]
+    requirements = ["FR-007", "FR-008", "FR-009", "FR-010", "FR-011", "FR-012", "FR-027"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Write the POSIX `sh` launcher `production-python/uv-launcher` exactly as contracts/launcher.md states it, and its installation in `just install` (research.md R2 and R12): move the real `uv` and `uvx` to `~/.local/libexec/uv` once, set the install prefix in `~/.config/uv/uv-receipt.json` with jq, link `~/.local/bin/uvx` to the real `uvx`, write the list of options that take a value from `uv --help` and `uv run --help`, install the launcher as `~/.local/bin/uv`, then run `uv self update`. A second run changes nothing. Write the class `TestLauncher`: one case for each numbered line and each table row of contracts/launcher.md, with `--directory`, with `--project` before the command, after the command and after an option that takes a value, from a subdirectory, through a symbolic link to the checkout, with no member list, in a clone, in a project that is no member; and the installation in a temporary home, without the update. The scenarios of User Story 2 in spec.md give the expected outputs. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`, so the hosted run and `just test-production-python` both run them. Each case makes a temporary home directory under `~/.cache` (the machine's `/tmp` is a 256 MB tmpfs), builds throwaway member projects there with the build backend `uv_build` and no third-party requirement, and runs the real uv with `--offline`."
+    acceptance = "```console\n$ just test-production-python TestLauncher\n```"
+
+### Unit U03: T003
+Paths: scripts/production-python, home-justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
+Budget: 4h
+Agent: standard
+- [ ] T003 id = "T003"
+    order = 2
+    prerequisites = ["T001", "T002"]
+    requirements = ["FR-004", "FR-005"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Write `scripts/production-python` (bash) and the recipe `production-python` in `home-justfile`, as contracts/recipes.md and data-model.md state: `uv sync --locked` of the definition into HOST_ENV with CPython 3.14; validation (each command of a selected member as `HOST_ENV/bin/NAME --help`, an import of each member's package, a selected member that the definition lacks, a regular file in the place of a link); after a pass the member list, the links into `~/.local/bin`, the validation record and the summary line. After a failure the member list, the links and the record are as before. Write the class `TestProvisioning`: the summary line and status 0; the member list holds the selected members only; the links; each failure line; a selected member that the lock lacks; an absent checkout; a lock behind the definition; a second run changes no package. The scenarios of User Story 1 in spec.md give the expected outputs. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`, so the hosted run and `just test-production-python` both run them. Each case makes a temporary home directory under `~/.cache` (the machine's `/tmp` is a 256 MB tmpfs), builds throwaway member projects there with the build backend `uv_build` and no third-party requirement, and runs the real uv with `--offline`."
+    acceptance = "```console\n$ just test-production-python TestProvisioning\n```"
+
+## Milestone v1.2: The production use of this repository runs from HOST_ENV, and the environments that it replaces are in the trash on bahamut
+Deliverable: just install, scripts/production-sync and each recipe of this repository start the selected members from HOST_ENV; uv tool list names neither skill-cli nor speckit-structured; no selected checkout has a .venv.
+Inspect: On bahamut after the push: just install, just -g production-python-retire, one run of scripts/production-sync, then steps 7 and 8 of specs/052-shared-python-environment/quickstart.md, and SC-011 for this repository.
+Acceptance: just test-production-python
+
+### Unit U04: T004
+Paths: scripts/production-python-retire, home-justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
+Budget: 4h
+Agent: standard
+- [ ] T004 id = "T004"
+    order = 3
+    prerequisites = ["T003"]
+    requirements = ["FR-013", "FR-014"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Write `scripts/production-python-retire` (bash) and the recipe `production-python-retire` in `home-justfile`, as contracts/recipes.md states and research.md R4 and R5 decide: act only when the validation record equals the present hash; move with `trash` the uv tool installation of each selected member's project (found by the tool's receipt) and the `.venv` of each selected member's checkout; print `retired: PATH`; stop a systemd user service that uses an environment, move it and start the service; leave an environment that another process uses, print `in use, retry later: PATH (PID)` and end non-zero after the others. Write the class `TestRetirement`: no matching record (nothing moves); the tool of a selected member, of a member that is not selected and of a third party; the `.venv` of a selected member; a process that uses an environment; a second run prints nothing. The scenarios of User Story 3 in spec.md give the expected outputs. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`, so the hosted run and `just test-production-python` both run them. Each case makes a temporary home directory under `~/.cache` (the machine's `/tmp` is a 256 MB tmpfs), builds throwaway member projects there with the build backend `uv_build` and no third-party requirement, and runs the real uv with `--offline`."
+    acceptance = "```console\n$ just test-production-python TestRetirement\n```"
+
+### Unit U05: T005
+Paths: justfile, scripts/production-sync, scripts/tests/test_production_sync.py, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
+Budget: 3h
+Agent: standard
+- [ ] T005 id = "T005"
+    order = 4
+    prerequisites = ["T003"]
+    requirements = ["FR-015"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Change `justfile` (lines 840 and 848 at 7f1338c3: `uv tool install` of skill-cli and of speckit-structured) and `sync_structured` in `scripts/production-sync` (line 64) so that neither installs a selected member's project with `uv tool`; `_install-specify-cli` and `sync_engine` stay. On a machine that has a validation record, `scripts/production-sync` runs `scripts/production-python` after its fast-forward of this repository when the hash over the lock, the members file and the members' `pyproject.toml` files differs from the record; without a record it does nothing new (contracts/recipes.md). Change the cases of `scripts/tests/test_production_sync.py` that assert the installation of speckit-structured (lines 129 to 147), and write the class `TestInstallAndSync`: provisioning starts when the hash differs, does not start when it is equal, and does not start on a machine without a record; the lock file is unchanged after each. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`, so the hosted run and `just test-production-python` both run them. Each case makes a temporary home directory under `~/.cache` (the machine's `/tmp` is a 256 MB tmpfs), builds throwaway member projects there with the build backend `uv_build` and no third-party requirement, and runs the real uv with `--offline`."
+    acceptance = "```console\n$ just test-production-python TestInstallAndSync\n$ just test-file scripts/tests/test_production_sync.py\n```"
+
+### Unit U06: T006
+Paths: justfile, FREE_VISION_MODELS.md, opencode/skills/code-patterns/python/references/python-patterns.md, docs/operating-constraints.md, specs/052-shared-python-environment/tasks.md
+Budget: 3h
+Agent: standard
+- [ ] T006 id = "T006"
+    order = 5
+    prerequisites = []
+    requirements = ["FR-016", "FR-022"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Change the lines that plan.md lists under \"Lines of this repository that change (FR-016), unit U06\": `justfile` 689 (in `test-push`, with `--no-sync`, because a hook installs nothing), 1323, 1358, 1360 and 1366 use `uv run --project \"{{ opencode_dir }}\" python`; `justfile` 961 passes `--python \"$(uv run --no-sync --project \"{{ opencode_dir }}\" python -c 'import sys; print(sys.executable)')\"`; `FREE_VISION_MODELS.md` 50 gets the same command; the two example recipes of `opencode/skills/code-patterns/python/references/python-patterns.md` (519, 544) get one comment line that `uv sync` is for a clone and for CI. Add to `docs/operating-constraints.md`, in the section that holds the rule of FR-022, one paragraph that names the shared host environment: its path `~/.local/share/production-python/venv`, its definition `production-python/`, its owner (the lock job on rack, this repository) and how a project selects it (the launcher in a selected member's checkout; `uv sync` and `uv venv` are refused there). The lines that plan.md lists under \"Lines that stay\" are unchanged."
+    acceptance = "```console\n$ test -z \"$(git grep -n -F -e 'opencode_dir }}/.venv/bin/python' -e 'uv run --python .venv/bin/python' -- justfile)\"\n$ uv run --no-sync --project opencode python -B opencode/scripts/build_config.py --check\n...\n$ just test-publication-config-boundary\n...\n$ grep -c -F '.local/share/production-python/venv' docs/operating-constraints.md\n<n>\n```"
+
+## Milestone v1.3: One published lock at the newest versions, installed on both hosts
+Deliverable: The lock job on rack publishes an upgraded lock after a validation that passed; bahamut and rack install the same lock; rack has the launcher and HOST_ENV.
+Inspect: On rack after the push: just install, just -g production-python (it names a member checkout that Dropbox has not delivered there and changes nothing until each is present; research.md, R11), just -g production-python-retire, then step 9 of specs/052-shared-python-environment/quickstart.md on both hosts, and SC-012.
+Acceptance: just test-production-python
+
+### Unit U07: T007
+Paths: scripts/production-python-lock, home-justfile, dotfiles/systemd/production-python-lock.service, dotfiles/systemd/production-python-lock.timer, scripts/production-sync, scripts/tests/test_production_sync.py, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
+Budget: 4h
+Agent: standard
+- [ ] T007 id = "T007"
+    order = 6
+    prerequisites = ["T003", "T005"]
+    requirements = ["FR-017", "FR-018"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Write `scripts/production-python-lock` (bash), the recipe `production-python-lock` in `home-justfile`, and `dotfiles/systemd/production-python-lock.service` and `.timer` (daily, a labelled default), as contracts/recipes.md states and research.md R3 decides: in the lock clone `~/.local/share/production-python/lock-clone` at `origin/main`, regenerate the definition, `uv lock --upgrade`, build the candidate environment `venv.next`, validate it as provisioning does, commit and push the two files, and end with `production-python-lock: published COMMIT` or `production-python-lock: no change`; on a conflict, a failed validation or a refused push restore the two files and end non-zero; move the candidate environment to the trash at the end. On rack `scripts/production-sync` starts `production-python-lock.service` when the generator's output differs from the published definition or `uv lock --check` fails, and prints the generator's line and starts nothing when the generator fails. Write the class `TestLockJob` against a local bare repository: an upgrade is published; a conflict between two members and a failed validation leave the published lock and end non-zero; no change publishes nothing; the start from `production-sync` in the three states. The scenarios of User Story 4 in spec.md give the expected outputs. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`, so the hosted run and `just test-production-python` both run them. Each case makes a temporary home directory under `~/.cache` (the machine's `/tmp` is a 256 MB tmpfs), builds throwaway member projects there with the build backend `uv_build` and no third-party requirement, and runs the real uv with `--offline`."
+    acceptance = "```console\n$ just test-production-python TestLockJob\n$ just test-file scripts/tests/test_production_sync.py\n```"
+
+### Unit U08: T008
+Paths: justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
+Budget: 2h
+Agent: standard
+- [ ] T008 id = "T008"
+    order = 7
+    prerequisites = ["T002", "T007"]
+    requirements = ["FR-006", "FR-007"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "On rack, `just install` writes `~/.config/environment.d/10-local-bin.conf` so that the systemd user manager finds `~/.local/bin` first (research.md R2), links the two units of the lock job and enables `production-python-lock.timer`; on bahamut it does neither. Follow the form that `justfile` 771 and 772 use for `production-sync.timer`. Write the class `TestRackInstall`: the content of the file after the recipe ran with the host name of rack in a temporary home, and no file with another host name."
+    acceptance = "```console\n$ just test-production-python TestRackInstall\n```"
+
+## Milestone v1.4: Each pin of this repository states its reason
+Deliverable: just -g pin-check ~/ai prints nothing, and the check prints one line for each pin without its reason in any other repository.
+Inspect: Step 10 of specs/052-shared-python-environment/quickstart.md; just -g pin-check ~/Dropbox/repos/itree prints the pins that dzackgarza/itree#89 lists.
+Acceptance: just test-production-python
+
+### Unit U09: T009
+Paths: scripts/pin_check.py, home-justfile, scripts/tests/test_production_python.py, specs/052-shared-python-environment/tasks.md
+Budget: 3h
+Agent: standard
+- [ ] T009 id = "T009"
+    order = 8
+    prerequisites = []
+    requirements = ["FR-020"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Write `scripts/pin_check.py` (Python standard library only) and the recipe `pin-check DIR` in `home-justfile`, as contracts/pin-comment.md and the row of contracts/recipes.md state: read each tracked `pyproject.toml` below DIR, print `FILE:LINE: KIND: PIN: no reason at the pin` or `...: no removal condition` for each pin that FR-019 does not allow, and end with status 1 when a line was printed. Write the class `TestPinCheck`: each kind of pin of contracts/pin-comment.md with and without its comment (exact version, upper bound, commit `rev`, release cooldown, direct reference at a branch and with no revision), a lower bound, and a path source, which is no pin."
+    acceptance = "```console\n$ just test-production-python TestPinCheck\n```"
+
+### Unit U10: T010
+Paths: scripts/pyproject.toml, scripts/uv.lock, spec-kit/extensions/mathematical-research/pyproject.toml, spec-kit/extensions/mathematical-research/uv.lock, .specify/extensions/mathematical-research/pyproject.toml, spec-kit/workflows/pyproject.toml, spec-kit/workflows/uv.lock, justfile, specs/052-shared-python-environment/tasks.md
+Budget: 3h
+Agent: standard
+- [ ] T010 id = "T010"
+    order = 9
+    prerequisites = ["T009"]
+    requirements = ["FR-019"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "For each pin that plan.md lists under \"Pins of this repository (FR-019), unit U10\" (`scripts/pyproject.toml` 15; `spec-kit/extensions/mathematical-research/pyproject.toml` 6 and its tracked copy under `.specify/extensions`; `spec-kit/workflows/pyproject.toml` 8 and 9; `graphql-core==3.2.6` in `justfile` 950, 952, 965, 973, 1001, 1125 and 1136): read the commit that introduced it, run the tests of the project that holds it without the pin, then remove the pin where they pass, or write at the pin the comment of contracts/pin-comment.md with the reason that the run showed and, where the contract requires one, the condition that removes it. A removed pin changes the project's own lock file with `uv lock`. Name each pin, the command that was run without it and its result in the commit message."
+    acceptance = "```console\n$ python3 scripts/pin_check.py .\n$ just test-production-python TestPinCheck\n```"
+
+<!-- itree-task-document:v1:end -->
