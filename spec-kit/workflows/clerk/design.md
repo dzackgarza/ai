@@ -11,6 +11,9 @@ owner is the only user, that user is the owner.
   constraint or a decision of the owner. The convenience of the implementer and
   an existing bad design are no reasons.
 - Does a simpler established pattern give the same result?
+- Which capability that the present product gives its user does the design take
+  away? Each one needs a sentence of the standard, a measured cost or a decision
+  of the owner. A purpose that the design infers is none of these.
 
 The depth of a design follows the size of the request. A small request needs a
 short design.

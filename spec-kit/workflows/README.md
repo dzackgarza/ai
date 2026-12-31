@@ -969,6 +969,12 @@ specification names the decision that the screen serves and requires only
 what that decision needs. It does not require each field that a source
 returns, or a title.
 
+A purpose that you derive, from usage figures or from how a tool works, is an
+inferred choice. It can order and group what the product does. Taking away a
+capability that the product gives its user today needs a sentence of the
+request, a measured cost or a decision of the owner. The inferred purpose alone
+is no reason, and the design reviewer asks for the reason of each removal.
+
 At `product-ideation` and `interaction-design`, write the reasoning in
 `product-design.md` in the private native run directory. Start with the
 recorded request and pre-change authority; keep these distinct from inferred
@@ -1043,7 +1049,10 @@ not do.
 - The reviewer reads the design, the published text that authorizes the work
   and the repository. It does not read `request.md`, because that file can hold
   private words of the owner. A request that is not published at the owning issue
-  cannot be judged: state it there first, in your own words.
+  cannot be judged: state it there first, in your own words. State the outcome
+  that the owner asked for and the facts that the owner gave, and nothing else.
+  The reviewer takes that text as the owner's standard, so a solution, a purpose
+  or a requirement that you add there is never judged.
 - `product-design.md` leaves the host. The command refuses a design that repeats
   a line of `request.md`.
 - `redesign` needs no review. `accepted` needs an aligned review of the present
@@ -2327,6 +2336,9 @@ defects introduced by the correction. An unsupported finding is withdrawn,
 with the reason, even when the candidate is unchanged. A defect in text that
 the correction did not change, and that the complete review did not report,
 is a debt finding only while that complete review remains valid for the obligation.
+For the documents that the clerk hands over, the reader's dossier holds
+`changes.diff`, the change since the request of the last answered review, and
+`document.md` gives the reader this rule.
 
 **Audit findings.** Identify the substantive defect and its consequence.
 Never report incomplete paperwork or missing process records as an audit

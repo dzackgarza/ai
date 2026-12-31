@@ -240,6 +240,49 @@ class ReviewerTests(unittest.TestCase):
             self.assertIn("+uncommitted change", (result / "contribution.patch").read_text())
             self.assertEqual((result / "others.txt").read_text(), "")
 
+    def test_a_follow_up_review_of_documents_gets_the_change_since_the_last_answered_review(self):
+        role = pwd.getpwuid(os.getuid()).pw_name
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("files", "entries", "library", "published"):
+                (root / name).mkdir()
+            for name in ("document.md", "design.md", "material.sh"):
+                path = root / "library" / name
+                path.write_bytes((CLERK / name).read_bytes())
+                path.chmod(0o600)
+            env = {"HOME": directory, "PATH": os.environ["PATH"]}
+            git = ["git", "-C", root / "published", "-c", "user.name=Test", "-c", "user.email=test@example.org"]
+            subprocess.run([*git, "init", "-q", "-b", "main"], env=env, check=True)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "Start"], env=env, check=True)
+            source = (root / "published").as_uri()
+            material = runpy.run_path(str(CLERK / "review-chat"))["material"]
+
+            def keep(folder, name, text):
+                path = root / folder / name
+                path.write_text(text)
+                path.chmod(0o600)
+
+            def dossier(number, text, earlier):
+                keep("files", reviewers.digest(text), text)
+                subject = {"files": {"product-design.md": reviewers.digest(text)}, "policies": [], "authority": [],
+                           "phase": "design", "repository": "dzackgarza/fixture"}
+                entry = {"number": number, "form": "request", "subject": subject, "earlier": earlier}
+                keep("entries", f"{number:06}.json", json.dumps(entry))
+                folder = root / f"reading-{number}" / "review"
+                folder.mkdir(parents=True)
+                (folder.parent / ".gitconfig").write_text(
+                    f'[url "{source}"]\n    insteadOf = https://github.com/dzackgarza/fixture\n')
+                material(folder, entry, json.dumps(entry), root, root / "library", role, role)
+                return folder / "changes.diff"
+
+            self.assertFalse(dossier(1, "One pane.\nA list.\n", []).exists())
+            keep("entries", "000002.json", json.dumps({"form": "review", "request": 1, "unfinished": "No answer."}))
+            self.assertFalse(dossier(3, "One pane.\nA tree.\n", [1]).exists(), "a reading without an answer judged nothing")
+            keep("entries", "000004.json", json.dumps({"form": "review", "request": 3, "reviewer": {"model": KIMI}}))
+            changed = dossier(5, "One pane.\nA tree.\nA search.\n", [1, 3]).read_text().splitlines()
+        self.assertEqual([line for line in changed if line[:1] in "+-"],
+                         ["--- earlier/product-design.md", "+++ files/product-design.md", "+A search."])
+
     def test_the_reviewer_is_told_what_the_workflow_itself_wrote(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
