@@ -833,7 +833,8 @@ After integration and any hooks that can change the result, check review and acc
 ## Environments and disk use
 
 - When shrinking Git history, keep any temporary rollback copy local and discard it after verifying the published refs, a fresh checkout and any migrated data. Retain or upload a history archive only if I request one. Copies consume storage wherever they live, so report the change in clone size separately from measured space reclaimed on each host or service.
-- Use `uv`-managed venvs; reuse one shared venv where dependencies allow, keeping definitions reproducible.
+- **One shared production environment.** Use `uv`-managed environments. Projects share one production environment where their requirements resolve together, with a reproducible definition. A separate environment for a project needs its reason stated in that project's `pyproject.toml`.
+- **Latest versions, no pins.** A project declares lower bounds only. An exact version, an upper bound, a commit `rev` or a release cooldown needs its reason at the pin, with the condition that removes it. A pin without a reason is a defect: remove it. Upgrade each shared lock on a schedule, because a lock that nobody upgrades is a pin.
 - Monitor disk use. The global post-commit hook may run `clean-agent-temps delete` for the calling agent's private scratch. Keep other maintenance outside commit and push hooks. Protect live processes, tmux sockets, active jobs, my work and warm caches about to be reused.
 - Reuse one checkout per repo. Workers remove their own clones/worktrees once committed and verified pushed (`trash` + `git worktree prune`), and prune merged branches locally and remotely. Check clone/worktree leaks:
 
