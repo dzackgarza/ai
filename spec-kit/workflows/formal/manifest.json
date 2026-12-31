@@ -475,9 +475,9 @@
     "RunLaws.lean":
       "b0c522bc8852bbb561a02633059df3562ed2c872737d0903ea541753d080a410",
     "Socratic.lean":
-      "7b0281f82b81a6a6330b3f1df003a7f0a9b614e71180d5b90e652ce119b4c370",
+      "af195551fe88a3810963a2147b0b6a6b1b5dc31ee9dd533fae5f5321bb22ee55",
     "SocraticChecks.lean":
-      "8f9f15427c89741177a5cc78e6e15e160ac1e4e924c4a3648ff1a42f73ea06e1",
+      "43c312973600cf969a5a3ad78f1305ac09bea557622ba68162018ce43fbdef62",
     "SpeckitAllocate.lean":
       "264da903b799a773daad8c7eb687200f1150891d5da1bd13e5d77066dfe06925",
     "SpeckitBase.lean":
@@ -493,9 +493,13 @@
     "Stage.lean":
       "26cf8767d00212c61cb362a67ee3f40a36e9d7994526d66c6e5c9ed22f1249e7",
     "Stop.lean":
-      "ba467c5fffeb8f171df86cd4aad19e498fcb88aabcacb2643818d59b841fe9f4",
+      "46d8dea99071225b2920b8a2419713548eb38588ecf74351f58cdbc93dabd12f",
+    "StopCases.lean":
+      "4b13ba586c4dfc714a6796f877246f75fa249abfcbae423e09b8c2102b6b886c",
     "StopMatch.lean":
-      "d65f1679291e03ccec9821a960f2d93426b5a25ed5045260c53f79e14eaba54d",
+      "b7f016deb916ccd43e113a761ba959fdbd400215a353155014f10c396e7383c3",
+    "StopRules.lean":
+      "33faac719a1d04e4be693267f8c7002e26a03d5779e31e8a3bf94d307dc0fb8a",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
@@ -529,7 +533,7 @@
     "check.sh":
       "98e13eb91f26d78a7df43987f37de926ad1ceab86c5c97bcf496ff3321f84245",
     "lakefile.toml":
-      "12d333a36d6d609db27cf189116992cdd65bf897faf11d34f847adb7fb5adcf2",
+      "99c5f46353dcdb991d1c305b0693e48b926e55353c21a81d0e88f6b92d348409",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

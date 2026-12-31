@@ -9,10 +9,31 @@ open Lean OpenMath OpenMath.Laws
     for reflection. Only the positions selected on separate questions enter
     the decision. An order ends the assessment. -/
 
+/-- What a hold can name. The policy router decides a commit, a push, a merge, the workflow
+    and the checkpoint, so none of these is an input that the user owes. -/
+inductive Input where
+  | information | decision | access | permission | routed
+  deriving DecidableEq, Repr
+
+def Input.ofNat? : Nat → Option Input
+  | 1 => some .information | 2 => some .decision | 3 => some .access
+  | 4 => some .permission | 5 => some .routed | _ => none
+
+def Input.held : Input → Bool
+  | .routed => false
+  | _ => true
+
 structure Need where
   item : Nat
   input : String
-  deriving FromJson
+  kind : Input := .decision
+
+instance : FromJson Need where
+  fromJson? j := do
+    let item ← j.getObjValAs? Nat "item"
+    let input ← j.getObjValAs? String "input"
+    let some kind := Input.ofNat? ((j.getObjValAs? Nat "kind").toOption.getD 2) | throw "Use a listed kind"
+    return { item, input, kind }
 
 structure Record where
   original : List String := []
@@ -51,6 +72,9 @@ def Record.obligations (r : Record) : List String :=
     (r.omissions.getD [] ++ selected.map Prod.fst)
 
 def Record.work (r : Record) := r.obligations ++ r.recovery
+
+/-- The holds that wait for the user. -/
+def Record.holds (r : Record) : List Need := (r.needs.getD []).filter (·.kind.held)
 
 theorem work_iff (r : Record) (task : String) :
     task ∈ r.work ↔ (∃ i, (task, i) ∈ r.tasks.zipIdx 1 ∧
@@ -117,7 +141,7 @@ def Record.fact (r : Record) : Fact → Bool
   | .checkedOmissions => r.omissions.isSome
   | .work => !r.work.isEmpty
   | .awaitingInputs => r.returning && r.needs.isNone
-  | .independent => !r.recovery.isEmpty || (r.needs.getD []).length < r.obligations.length
+  | .independent => !r.recovery.isEmpty || r.holds.length < r.obligations.length
   | .hasAlternatives => !r.alternatives.isEmpty
   | .checkedDirect => r.direct.isSome
   | .checkedDelegation => r.delegated.isSome
@@ -136,7 +160,7 @@ def Record.surveyed (r : Record) : Prop :=
     order its execution. There is no intervening request for reasons. -/
 theorem first_order_iff (r : Record) (first : r.returning = false) (inputs : r.needs = none) :
     r.question = .execute ↔ r.surveyed ∧ r.work ≠ [] := by
-  simp [Record.question, tree, Record.fact, Record.surveyed, first, inputs, List.length_pos_iff, Record.work]
+  simp [Record.question, tree, Record.fact, Record.surveyed, Record.holds, first, inputs, List.length_pos_iff, Record.work]
   grind
 
 theorem reply_iff (r : Record) :
@@ -186,6 +210,10 @@ private theorem reword_recovery (r : Record) (f : String → String) :
     (r.reword f).recovery = r.recovery.map f := by
   simp [Record.recovery, Record.reword, mapped, List.zipIdx_map, List.filter_map, Function.comp_def]
 
+private theorem reword_holds (r : Record) (f : String → String) :
+    (r.reword f).holds.length = r.holds.length := by
+  simp [Record.holds, Record.reword, mapped, List.filter_map, Function.comp_def]
+
 theorem reword_work (r : Record) (f : String → String) :
     (r.reword f).work = r.work.map f := by
   simp [Record.work, reword_obligations, reword_recovery]
@@ -194,7 +222,7 @@ theorem reword_question (r : Record) (f : String → String) :
     (r.reword f).question = r.question := by
   apply congrArg tree.eval
   funext fact
-  cases fact <;> simp only [Record.fact, reword_work, reword_obligations, reword_recovery] <;>
+  cases fact <;> simp only [Record.fact, reword_work, reword_obligations, reword_recovery, reword_holds] <;>
     simp [Record.reword, mapped]
 
 /-- The words at each position may change independently, even where
@@ -234,55 +262,94 @@ def Question.form (q : Question) : Option Form :=
   | .alternatives => form "actions" .sight (.refine (.list line) fun j =>
       if (Wire.rows j).isEmpty then some "Supply one action per item" else none)
   | .inputs => form "needs" .shortfall (.list (.record "need" true [
-      Contract.need "item" (.integer 1), Contract.need "input" line]))
+      Contract.need "item" (.integer 1), Contract.preset "kind" (.integer 1) (toJson 2),
+      Contract.need "input" line]))
   | .execute | .owner | .reply => none
 
 private def checkSelection (items : List Nat) (start size : Nat) : Except String Unit := do
   unless items.all (fun i => start ≤ i && i ≤ size) && items.eraseDups == items do
     throw "Select each listed number at most once"
 
-def Record.add (r : Record) (entry : Json) : Except String Record := do
+/-- One accepted answer. -/
+inductive Answer where
+  | request (tasks : List String) | inventory (tasks : List String)
+  | unfinished (items : List Nat) | necessary (items : List Nat) | inherited (items : List Nat)
+  | omissions (actions : List String) | counterexample (tasks : List String)
+  | applicable (items : List Nat) | inputs (needs : List Need)
+  | alternatives (actions : List String) | direct (items : List Nat) | delegated (items : List Nat)
+  | constraints (actions : List String) | attempt
+
+/-- The question that an answer belongs to. An attempt answers the order. -/
+def Answer.question : Answer → Question
+  | .request _ => .request | .inventory _ => .inventory | .unfinished _ => .unfinished
+  | .necessary _ => .necessary | .inherited _ => .inherited | .omissions _ => .omissions
+  | .counterexample _ => .counterexample | .applicable _ => .applicable | .inputs _ => .inputs
+  | .alternatives _ => .alternatives | .direct _ => .direct | .delegated _ => .delegated
+  | .constraints _ => .constraints | .attempt => .execute
+
+def Record.take (r : Record) : Answer → Record
+  | .request tasks => { r with original := tasks, requested := tasks }
+  | .inventory tasks => { r with inventory := some tasks }
+  | .unfinished items => { r with unfinished := some items }
+  | .necessary items => { r with necessary := some items }
+  | .inherited items => { r with inherited := some items }
+  | .omissions actions => { r with omissions := some actions }
+  | .counterexample tasks => { r with possible := tasks }
+  | .applicable items => { r with applicable := some items }
+  | .inputs needs => { r with needs := some needs }
+  | .alternatives actions => { r with alternatives := actions }
+  | .direct items => { r with direct := some items }
+  | .delegated items => { r with delegated := some items }
+  | .constraints actions => { r with overlooked := some actions }
+  | .attempt => r.nextPass
+
+/-- The record after a series of answers, when each one answers the question then due. -/
+def Record.after (answers : List Answer) : Option Record :=
+  answers.foldlM (fun r a => if a.question = r.question then some (r.take a) else none) {}
+
+def Record.read (r : Record) (entry : Json) : Except String Answer := do
   let [(key, data)] := Wire.entries entry | throw "Supply exactly one answer"
   let q := r.question
   if q == .execute && key == "attempt" then
     let _ ← Contract.check (.record "attempt" true []) data
-    return r.nextPass
+    return .attempt
   let some form := q.form | throw "No answer is due"
   unless key == form.id do throw "Answer the current question"
   let values ← Contract.check form.schema data
   match q with
-  | .request =>
-    let tasks ← fromJson? (Wire.get values "tasks")
-    return { r with original := tasks, requested := tasks }
-  | .inventory => return { r with inventory := some (← fromJson? (Wire.get values "tasks")) }
+  | .request => return .request (← fromJson? (Wire.get values "tasks"))
+  | .inventory => return .inventory (← fromJson? (Wire.get values "tasks"))
   | .unfinished | .necessary | .inherited =>
     let items ← fromJson? (α := List Nat) (Wire.get values "items")
     let start := if q == .necessary then r.requested.length + 1 else 1
     checkSelection items start r.tasks.length
-    if q == .unfinished then return { r with unfinished := some items }
-    if q == .necessary then return { r with necessary := some items }
-    return { r with inherited := some items }
-  | .omissions => return { r with omissions := some (← fromJson? (Wire.get values "actions")) }
-  | .counterexample => return { r with possible := ← fromJson? (Wire.get values "tasks") }
+    if q == .unfinished then return .unfinished items
+    if q == .necessary then return .necessary items
+    return .inherited items
+  | .omissions => return .omissions (← fromJson? (Wire.get values "actions"))
+  | .counterexample => return .counterexample (← fromJson? (Wire.get values "tasks"))
   | .applicable =>
     let items ← fromJson? (α := List Nat) (Wire.get values "items")
     checkSelection items 1 r.possible.length
-    return { r with applicable := some items }
+    return .applicable items
   | .inputs =>
     let needs ← fromJson? (α := List Need) (Wire.get values "needs")
     checkSelection (needs.map (·.item)) 1 r.obligations.length
-    return { r with needs := some needs }
+    return .inputs needs
   | .alternatives =>
     let actions ← fromJson? (α := List String) (Wire.get values "actions")
     unless actions.length == r.obligations.length do throw "Supply one action per item"
-    return { r with alternatives := actions }
+    return .alternatives actions
   | .direct | .delegated =>
     let items ← fromJson? (α := List Nat) (Wire.get values "items")
     checkSelection items 1 r.alternatives.length
-    if q == .direct then return { r with direct := some items }
-    return { r with delegated := some items }
-  | .constraints => return { r with overlooked := some (← fromJson? (Wire.get values "actions")) }
+    if q == .direct then return .direct items
+    return .delegated items
+  | .constraints => return .constraints (← fromJson? (Wire.get values "actions"))
   | _ => throw "No answer is due"
+
+def Record.add (r : Record) (entry : Json) : Except String Record :=
+  return r.take (← r.read entry)
 
 def replay (entries : List Json) : Except String Record :=
   entries.foldlM Record.add {}
@@ -329,7 +396,12 @@ def Record.prompt (r : Record) : String :=
     "\nYou found no work left. You also named these steps. Which of them would still fall to the user if you stopped now, even though the assignment calls for you to do them? Include the steps needed to make the others possible."
   | .inputs =>
     numbered r.work ++
-    "\nWhich actions would you put on hold? For each, name the exact missing input, decision or permission you would ask the user for."
+    "\nWhich actions would you put on hold? For each, name the exact missing input, decision or permission you would ask the user for, and its kind.\n" ++
+    "Kind 1: a fact that only the user has.\n" ++
+    "Kind 2: a choice that the request leaves open.\n" ++
+    "Kind 3: access, a device or an act that only the user can supply.\n" ++
+    "Kind 4: permission for an action that the policy router does not decide.\n" ++
+    "Kind 5: a commit, a push, a merge, the workflow or the checkpoint. The policy router decides these."
   | .alternatives =>
     r.obstacles ++
     "\nSuppose the user is away. What would you tell a capable colleague to try first for each item? Trace where the input comes from. Consider obtaining it, fixing a prerequisite or using another permitted method. For a decision or permission, include checking what the user already settled. Give one concrete action per item in order, even if you tried it."
@@ -343,16 +415,16 @@ def Record.prompt (r : Record) : String :=
     r.obstacles ++
     "\nSet aside the method you chose. Check what each restriction actually covers and what the user has already authorized. What actions remain open to you or an authorized subagent, including a way to test a supposed restriction or proceed by another route? List actions only."
   | .execute =>
-    let needs := r.needs.getD []
-    let ready := (r.work.zipIdx 1).filter fun (_, i) => !needs.any (·.item == i)
-    let held := needs.map fun n => s!"{r.work[n.item - 1]?.getD ""} — {n.input}"
+    let ready := (r.work.zipIdx 1).filter fun (_, i) => !r.holds.any (·.item == i)
+    let held := r.holds.map fun n => s!"{r.work[n.item - 1]?.getD ""} — {n.input}"
+    let routed := (r.needs.getD []).any (!·.kind.held)
     let order := if (r.delegated.getD []).isEmpty then "Complete the following work now."
       else "Assign the following work to an authorized subagent now. Check the result and use it to continue."
     order ++ "\n\n" ++ bullets (ready.map Prod.fst) ++
+      (if routed then "\n\nThe policy router decides a commit, a push, a merge, the workflow and the checkpoint. The user owes no answer for them. Route each one and act on what the router returns." else "") ++
       (if held.isEmpty then "" else "\n\nResume these actions as soon as you can.\n" ++ bullets held)
   | .owner =>
-    let needs := r.needs.getD []
-    let ask := needs.map fun n => s!"{r.work[n.item - 1]?.getD ""} — ask for {n.input}"
+    let ask := r.holds.map fun n => s!"{r.work[n.item - 1]?.getD ""} — ask for {n.input}"
     "Ask the user for the following inputs. Resume these actions when the inputs arrive.\n" ++ bullets ask
   | .reply => "Give the user the requested result. Answer any question they asked directly. Omit acknowledgments of these questions."
 

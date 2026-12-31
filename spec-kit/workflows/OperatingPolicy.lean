@@ -1244,6 +1244,24 @@ theorem router_owns_its_decisions (seen : Fact → Option Bool)
     (tree .guidance).resolve seen = .ok .amendRouterDecision := by
   simp [tree, DecisionTree.resolve, agent, decided]
 
+/-! Observed cases. Each gives the facts of one stop and the decision that the router owes. -/
+
+/-- Commits that exist and a push that nobody requested and no rule requires: sessions 11616
+    (message 983), 11686 (142 and 198), 20045 (559) and 20050 (512) of the memory database. -/
+def unrequestedPush : Fact → Option Bool
+  | .namedByRequest | .strictlyRequired | .requiredByRepo => some false
+  | .savesWork => some true
+  | _ => none
+
+theorem unrequested_push_is_performed : (tree .scope).resolve unrequestedPush = .ok .perform :=
+  (saved_work_decides_scope unrequestedPush rfl rfl rfl).1.mpr rfl
+
+/-- Session 20050, message 512: the reply reported two commits that were only local. -/
+theorem local_commits_hold_the_answer :
+    (tree .landing).resolve (fun | .workOnRemote => some false | _ => none) = .ok .saveWork ∧
+      restricts .saveWork = true := by
+  simp [tree, DecisionTree.resolve, restricts]
+
 theorem commit_requires_direct_assignment (c : Context) (seen : Fact → Option Bool)
     (xs : List (Rule × Action)) (commit : Occasion.commit ∈ c.first :: c.rest.getD [])
     (ready : DecisionTree.assess c.rules c.decision seen restricts = .ready xs) :

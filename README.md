@@ -244,9 +244,10 @@ decision branches and stored record private. Apply the same rule to
 retries, errors and narration feedback. See
 [AGENT024](opencode/skills/writing/agent-audiences/agent-audiences.md#state-the-reason-in-the-policy).
 
-Edit match clauses and fallback wording in [unfinished-work.json](hooks/unfinished-work.json)
-and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run. Change the questions and decisions in
+Edit match clauses and fallback wording in
+[StopRules.lean](spec-kit/workflows/formal/StopRules.lean). State a reply that the lists
+miss as a case in [StopCases.lean](spec-kit/workflows/formal/StopCases.lean) first.
+Change the questions and decisions in
 [Socratic.lean](spec-kit/workflows/formal/Socratic.lean). Use `just build-stop`
 to compile the decisions and proofs. Both harnesses run the Lean `stop`
 executable directly. The same executable receives answers through the
@@ -286,8 +287,8 @@ unfinished-work hook checks for an open exchange before matching text.
 It returns the current question or action even if the reply has changed.
 An intervening attempt starts a fresh inquiry with every action from the
 previous order. The contents of the tool result play no part in that decision.
-The narration hook gives its feedback once and can send the `repeat_prompt`
-in [process-narration.json](hooks/process-narration.json) once on an exact repeat.
+The narration hook gives its feedback once and can send the `repeatPrompt`
+in [StopRules.lean](spec-kit/workflows/formal/StopRules.lean) once on an exact repeat.
 
 On the initial match both hooks recognize wording that reports an explicit owner pause and
 respect a final `[math]` tag. A tag mentioned in the body has no effect.

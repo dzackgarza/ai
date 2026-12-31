@@ -1,17 +1,21 @@
 import SocraticChecks
-import StopMatch
+import StopRules
 
 open Lean OpenMath.Wire Policy.Socratic
 open System (FilePath)
 
 namespace Stop
 
+def strings (j : Json) (key : String) := (rows (get j key)).map text
+def parsed (s : String) := (Json.parse s).toOption.getD .null
+def clean (s : String) := s.trimAscii.toString
+
 def render (r : Record) (token : String) : String := Id.run do
   let some form := r.question.form | return r.prompt
   let guide := match form.fields.head?.map (·.key) with
     | some "tasks" => "Use one line per task.\nTask: …"
     | some "actions" => "Use one line per action.\nAction: …"
-    | some "needs" => "Repeat these two lines for each affected item.\nItem: …\nNeed: …"
+    | some "needs" => "Repeat these three lines for each affected item.\nItem: …\nKind: …\nNeed: …"
     | _ => "List the numbers separated by commas.\nItems: …"
   let empty := if r.question.allowNone then "\nIf none apply, write None." else ""
   return r.prompt ++ "\n\n" ++ guide ++ empty ++
@@ -20,7 +24,7 @@ def render (r : Record) (token : String) : String := Id.run do
     "~/.local/bin/submit-answer " ++ token
 
 def number (s : String) : Except String Nat :=
-  match (trim s).toNat? with
+  match (clean s).toNat? with
   | some n => .ok n
   | none => .error "Use the numbers beside the listed actions."
 
@@ -30,15 +34,15 @@ def entry (q : Question) (input : String) : Except String Json := do
   let some form := q.form | throw "Follow the last instruction."
   let [spec] := form.fields | throw labels
   let wrap := fun (values : List Json) => Json.mkObj [(form.id, Json.mkObj [(spec.key, toJson values)])]
-  if q.allowNone && (trim input).toLower == "none" then return wrap []
+  if q.allowNone && (clean input).toLower == "none" then return wrap []
   let mut pairs := #[]
   for line in input.splitOn "\n" do
-    if (trim line).isEmpty then continue
+    if (clean line).isEmpty then continue
     let key :: rest := line.splitOn ":" | throw labels
     if rest.isEmpty then throw labels
-    let value := trim (":".intercalate rest)
+    let value := clean (":".intercalate rest)
     if ["", "…", "..."].contains value then throw "Supply a concrete answer for each line."
-    pairs := pairs.push ((trim key).toLower, value)
+    pairs := pairs.push ((clean key).toLower, value)
   if pairs.isEmpty then throw labels
   match spec.key with
   | "items" =>
@@ -46,10 +50,14 @@ def entry (q : Question) (input : String) : Except String Json := do
     return wrap (← (list.splitOn ",").mapM fun s => return toJson (← number s))
   | "needs" =>
     let mut needs := #[]
-    for i in [0:pairs.size:2] do
+    for i in [0:pairs.size:3] do
       let some ("item", n) := pairs[i]? | throw labels
-      let some ("need", value) := pairs[i+1]? | throw labels
-      needs := needs.push (Json.mkObj [("item", toJson (← number n)), ("input", toJson value)])
+      let some ("kind", k) := pairs[i+1]? | throw labels
+      let some ("need", value) := pairs[i+2]? | throw labels
+      let some kind := Input.ofNat? (← number k) | throw "Use a kind from 1 to 5."
+      let _ := kind
+      needs := needs.push (Json.mkObj [("item", toJson (← number n)), ("kind", toJson (← number k)),
+        ("input", toJson value)])
     return wrap needs.toList
   | key =>
     unless pairs.all (fun p => p.1 ++ "s" == key) do throw labels
@@ -135,7 +143,7 @@ def content (v : Json) : String :=
       if ["text","input_text"].contains (field part "type") then some (field part "text") else none)
 
 def human (s : String) : Bool :=
-  let line := trim s
+  let line := clean s
   !line.isEmpty && !(line.startsWith "<" || line.startsWith "# AGENTS.md instructions")
 
 def transcript (path : String) (offset : Nat) : IO (List Json) := do
@@ -152,7 +160,7 @@ def transcript (path : String) (offset : Nat) : IO (List Json) := do
   let _ ← child.wait
   return events.toList
 
-def lastRequest (path : String) : IO String := do
+def lastRequest (path : String) : IO Text := do
   let events ← transcript path ((← size path) - 65536)
   for e in events.reverse do
     let p := get e "payload"
@@ -162,8 +170,8 @@ def lastRequest (path : String) : IO String := do
     let item := if t == "response_item" then p else get e "message"
     let value := if t == "event_msg" && field p "type" == "user_message" then field p "message"
       else if field item "role" == "user" then content (get item "content") else ""
-    if human value then return norm value
-  return ""
+    if human value then return norm value.toList
+  return []
 
 structure Activity where
   newRequest : Bool := false
@@ -220,32 +228,34 @@ def pending (db : FilePath) (event : Json) (receipt : Bool) : IO (Option String)
   | .deliver => discard clear; return some ""
   | .askUser => return some ""
 
-def feedback (db : FilePath) (rules event : Json) (unfinished : Bool) : IO String := do
+def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) : IO String := do
   let message := field event "last_assistant_message"
   let active := flag event "stop_hook_active"
   if unfinished then
-    let receipt := (strings rules "submission_prefixes").any fun p => (norm message).startsWith p
+    let receipt := rules.submissionPrefixes.any fun p => p.toList.isPrefixOf (norm message.toList)
     if let some result ← pending db event receipt then return result
-  let some seen := reading message | return ""
+  let reply := clean message
+  let reply := if reply.endsWith "</oai-mem-citation>" then
+    clean ("\n<oai-mem-citation>".intercalate (reply.splitOn "\n<oai-mem-citation>").dropLast) else reply
+  let some seen := reading reply.toList | return ""
   let session := field event "session_id"
   if session.isEmpty || session.contains '/' then return ""
   let tmp : FilePath := (← IO.getEnv "TMPDIR").getD "/tmp"
   let matched := tmp / s!"stop-feedback-{session}.txt"
   if active then
-    if flag rules "repeat_prompt" && (← matched.pathExists) then
+    if !rules.repeatPrompt.isEmpty && (← matched.pathExists) then
       let prior ← IO.FS.readFile matched
       IO.FS.removeFile matched
-      if prior == message then return field rules "repeat_prompt"
+      if prior == message then return rules.repeatPrompt
     return ""
   unless seen.starts rules do
-    let pairs := (rows (get rules "question_pairs")).filter fun p =>
-      (strings p "exact_replies").contains seen.output || snippets p "replies" seen.output
+    let pairs := rules.pairs.filter fun p => exactly p.exact seen.output || among p.replies seen.output
     if pairs.isEmpty then return ""
     let request ← lastRequest (field event "transcript_path")
-    unless pairs.any (fun p => snippets p "questions" request) do return ""
+    unless pairs.any (fun p => among p.questions request) do return ""
   IO.FS.writeFile matched message
   if unfinished then return ← start db event
-  return field rules "prompt"
+  return rules.prompt
 
 def run (args : List String) : IO UInt32 := do
   let input ← (← IO.getStdin).readToEnd
@@ -256,11 +266,11 @@ def run (args : List String) : IO UInt32 := do
     catch _ =>
       IO.eprintln "Could not record the answer. Retry the latest question."
       return 1
-  unless name.endsWith ".json" do IO.eprintln stale; return 1
-  let rules ← IO.ofExcept (Json.parse (← IO.FS.readFile name))
-  let event ← IO.ofExcept (Json.parse input)
   let unfinished := name.endsWith "unfinished-work.json"
-  let prompt ← try feedback db rules event unfinished catch _ => pure (field rules "prompt")
+  unless unfinished || name.endsWith "process-narration.json" do IO.eprintln stale; return 1
+  let rules := if unfinished then unfinishedWork else processNarration
+  let event ← IO.ofExcept (Json.parse input)
+  let prompt ← try feedback db rules event unfinished catch _ => pure rules.prompt
   unless prompt.isEmpty do
     let result := if args.contains "--codex" then
       Json.mkObj [("decision", toJson "block"), ("reason", toJson prompt)]
