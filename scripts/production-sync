@@ -2,6 +2,7 @@
 set -u
 status=0
 cache="$HOME/.local/state/production-sync/workflow"
+shared_environment="$HOME/.local/share/production-python"
 
 identity() {
     stat -c '%d:%i:%s:%z' "$1"
@@ -52,6 +53,7 @@ sync_engine() {
 
 sync_structured() {
     local repo=$1 tree stamp="$HOME/.local/state/production-sync/structured.sources"
+    [[ ! -r $shared_environment/members ]] || return 0
     [[ -f $repo/spec-kit/structured/pyproject.toml ]] || return 0
     tree=$(git -C "$repo" rev-parse HEAD:spec-kit/structured) || return 1
     if [[ -x $HOME/.local/bin/speckit && $(cat "$stamp" 2>/dev/null) == "$tree" ]]; then return 0; fi
@@ -64,6 +66,19 @@ sync_structured() {
     uv tool install --force "$repo/spec-kit/structured" &&
         "$HOME/.local/bin/speckit" --help >/dev/null &&
         mkdir -p "$(dirname "$stamp")" && echo "$tree" > "$stamp"
+}
+
+provision_when_the_record_is_behind() {
+    local repo=$1 present
+    [[ -r $shared_environment/members && -x $repo/scripts/production-python ]] || return 0
+    present=$("$repo/scripts/production-python" --hash) || return 1
+    [[ $(cat "$shared_environment/validated" 2>/dev/null) == "$present" ]] || "$repo/scripts/production-python"
+}
+
+reload_units_whose_files_changed() {
+    if systemctl --user show '*' -p NeedDaemonReload | grep -q "=yes"; then
+        systemctl --user daemon-reload
+    fi
 }
 
 for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/repos/openmath-status"; do
@@ -91,13 +106,11 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
         echo "production-sync: unpublished commits in $repo" >&2
         status=1; continue
     fi
-    # Another agent may have merged here since the last run, so ask systemd, not the commits.
-    if systemctl --user show '*' -p NeedDaemonReload | grep -q "=yes"; then
-        systemctl --user daemon-reload
-    fi
+    reload_units_whose_files_changed
     if [ -f "$formal/lakefile.toml" ]; then
         sync_engine "$repo" || status=1
         sync_structured "$repo" || status=1
+        provision_when_the_record_is_behind "$repo" || status=1
         if ! edits=$(git -C "$repo" status --porcelain --untracked-files=all -- spec-kit/workflows/formal) || [[ -n $edits ]]; then
             echo "production-sync: local workflow sources differ from main in $formal" >&2
             status=1; continue

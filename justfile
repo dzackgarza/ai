@@ -840,7 +840,9 @@ _install-skill-cli:
     if [[ ! -f "{{ skill_config }}" ]]; then
         cp "{{ skill_cli_dir }}/config.toml" "{{ skill_config }}"
     fi
-    uv tool install --force "{{ skill_cli_dir }}"
+    if [[ ! -r $HOME/.local/share/production-python/members ]]; then
+        uv tool install --force "{{ skill_cli_dir }}"
+    fi
 
 [private]
 _install-specify-cli:
@@ -848,7 +850,11 @@ _install-specify-cli:
 
 [private]
 _install-speckit-structured:
-    uv tool install --force "{{ justfile_directory() }}/spec-kit/structured"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! -r $HOME/.local/share/production-python/members ]]; then
+        uv tool install --force "{{ justfile_directory() }}/spec-kit/structured"
+    fi
 
 [doc("Put the uv launcher first on PATH. The real uv moves to ~/.local/libexec/uv once (specs/052-shared-python-environment/contracts/launcher.md).")]
 [private]

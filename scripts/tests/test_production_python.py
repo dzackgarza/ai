@@ -571,5 +571,111 @@ class TestRetirement(Provisioned):
         self.assertTrue((self.bin / "alpha-tool").exists())
 
 
+RECORDING_UV = """#!/bin/sh
+echo "$*" >> "$HOME/uv-calls"
+"""
+
+
+class TestInstallAndSync(Provisioned):
+    """On a provisioned machine nothing installs the tools of selected members, and the sync provisions."""
+
+    def recipe(self, name):
+        stubs = self.home / "stubs"
+        stubs.mkdir(exist_ok=True)
+        (stubs / "uv").write_text(RECORDING_UV)
+        (stubs / "uv").chmod(0o755)
+        result = self.run_in(self.home, "just", "--justfile", REPO / "justfile", name,
+                             REPO=str(REPO), PATH=f"{stubs}:{self.env['PATH']}")
+        self.passed(result)
+        calls = self.home / "uv-calls"
+        return calls.read_text().splitlines() if calls.exists() else []
+
+    def test_the_recipes_install_the_two_tools_on_a_machine_without_a_member_list(self):
+        self.assertEqual(self.recipe("_install-skill-cli"), [f"tool install --force {REPO}/opencode/scripts/skill"])
+        self.assertEqual(self.recipe("_install-speckit-structured")[1:], [f"tool install --force {REPO}/spec-kit/structured"])
+
+    def test_the_recipes_install_nothing_on_a_provisioned_machine(self):
+        self.passed(self.provision())
+        self.assertEqual(self.recipe("_install-skill-cli"), [])
+        self.assertEqual(self.recipe("_install-speckit-structured"), [])
+        self.assertTrue((self.home / ".config/skill/config.toml").is_file())
+
+    def published_checkout(self):
+        """A clone of a repository that holds the scripts, the definition and a structured CLI, as production-sync keeps it."""
+        (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
+        (self.home / "stubs").mkdir(exist_ok=True)
+        (self.home / "stubs/lake").write_text("#!/bin/sh\nmkdir -p .lake/build/bin\nfor name in flow flow-fixture; do "
+                                              "cp source.lean .lake/build/bin/$name; chmod +x .lake/build/bin/$name; done\n")
+        (self.home / "stubs/lake").chmod(0o755)
+        for name in ("ai", "openmath-status"):
+            origin = self.home / "origin" / name
+            origin.mkdir(parents=True)
+            (origin / ".gitignore").write_text(".lake/\n")
+            if name == "ai":
+                (origin / "scripts").mkdir()
+                for script in ("production_python_definition.py", "production-python"):
+                    shutil.copy(SCRIPTS / script, origin / "scripts" / script)
+                shutil.copytree(self.definition, origin / "production-python")
+                formal = origin / "spec-kit/workflows/formal"
+                formal.mkdir(parents=True)
+                (formal / "lakefile.toml").write_text("")
+                (formal / "source.lean").write_text("#!/bin/sh\n")
+                structured = origin / "spec-kit/structured"
+                (structured / "src/speckit_structured").mkdir(parents=True)
+                (structured / "src/speckit_structured/__init__.py").write_text(PROGRAM)
+                (structured / "pyproject.toml").write_text(
+                    '[project]\nname = "speckit-structured"\nversion = "0"\nrequires-python = ">=3.14"\n'
+                    '\n[project.scripts]\nspeckit = "speckit_structured:main"\n'
+                    '\n[build-system]\nrequires = ["uv_build"]\nbuild-backend = "uv_build"\n')
+            for arguments in (["init", "--quiet"], ["add", "--all"], ["commit", "--quiet", "--message", "first"]):
+                self.passed(self.run_in(origin, "git", *arguments))
+            self.passed(self.run_in(self.home, "git", "clone", "--quiet", origin, self.repos / name))
+        return self.repos / "ai"
+
+    def sync(self):
+        result = self.run_in(self.home, SCRIPTS / "production-sync", PATH=f"{self.home}/stubs:{self.env['PATH']}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def tools(self):
+        directory = self.home / ".local/share/uv/tools"
+        return sorted(path.name for path in directory.iterdir() if path.is_dir()) if directory.exists() else []
+
+    def test_the_sync_installs_the_structured_cli_and_provisions_nothing_without_a_member_list(self):
+        checkout = self.published_checkout()
+        lock = (checkout / "production-python/uv.lock").read_text()
+        self.assertEqual(self.sync(), "")
+        self.assertEqual(self.tools(), ["speckit-structured"])
+        self.passed(self.run_in(self.home, "speckit", "--help"))
+        self.assertFalse(self.state.exists())
+        self.assertEqual((checkout / "production-python/uv.lock").read_text(), lock)
+
+    def test_the_sync_of_a_provisioned_machine_installs_no_tool_and_provisions_when_the_record_is_behind(self):
+        checkout = self.published_checkout()
+        lock = (checkout / "production-python/uv.lock").read_text()
+        self.passed(self.run_in(self.home, checkout / "scripts/production-python"))
+        packages, record = self.packages(), (self.state / "validated").read_text()
+        self.assertNotIn("production-python:", self.sync())
+        self.assertEqual((self.tools(), self.packages(), (self.state / "validated").read_text()), ([], packages, record))
+        with (self.beta / "pyproject.toml").open("a") as file:
+            file.write("\n[tool.other]\nkey = 1\n")
+        self.assertIn(f"production-python: {self.host}, 2 members, 1 commands linked", self.sync())
+        self.assertNotEqual((self.state / "validated").read_text(), record)
+        self.assertEqual((self.tools(), self.packages()), ([], packages))
+        self.assertEqual((checkout / "production-python/uv.lock").read_text(), lock)
+
+    def test_the_sync_reports_a_provisioning_that_fails_and_keeps_the_record(self):
+        checkout = self.published_checkout()
+        self.passed(self.run_in(self.home, checkout / "scripts/production-python"))
+        record = (self.state / "validated").read_text()
+        (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
+        with (self.beta / "pyproject.toml").open("a") as file:
+            file.write("\n[tool.other]\nkey = 1\n")
+        result = self.run_in(self.home, SCRIPTS / "production-sync", PATH=f"{self.home}/stubs:{self.env['PATH']}")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("failed: alpha-tool --help", result.stdout)
+        self.assertEqual((self.state / "validated").read_text(), record)
+
+
 if __name__ == "__main__":
     unittest.main()
