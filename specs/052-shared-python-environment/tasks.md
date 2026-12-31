@@ -208,7 +208,7 @@ Acceptance: just test-production-python
 Paths: scripts/production-python, scripts/tests/test_production_python.py, specs/052-shared-python-environment/contracts/recipes.md, specs/052-shared-python-environment/data-model.md, specs/052-shared-python-environment/spec.md
 Budget: 2h
 Agent: standard
-- [ ] T014 id = "T014"
+- [x] T014 id = "T014"
     order = 13
     prerequisites = ["T003", "T004", "T013"]
     requirements = ["FR-005", "FR-008", "FR-013"]
@@ -216,5 +216,23 @@ Agent: standard
     goals = []
     description = "Record a failed validation (convergence finding: FR-005 asks for a record of whether the last validation passed, and User Story 3, scenario 2 asks the retirement to refuse after a failed validation; `scripts/production-python` left the record of the earlier pass in place, so with an unchanged lock, members file and member projects the retirement still acted after a failure). After a validation that failed, `scripts/production-python` removes the validation record and leaves the member list and the links as they were; the retirement then refuses, and `scripts/production-sync` provisions again at its next run until a validation passes. First add the case to `TestRetirement` (a command of a selected member fails after a pass, the provisioning fails, the retirement moves nothing) and see it fail; then correct the script and the cases that assert the record after a failure. Bring three sentences to the delivered behavior: contracts/recipes.md and data-model.md (the record after a failed validation; the state *failed*), and FR-008 in spec.md (with `--directory` and `--project` together the launcher reads the project from the directory, as contracts/launcher.md states since 546565c6). The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`."
     acceptance = "```console\n$ just test-production-python TestRetirement\n$ just test-production-python TestProvisioning\n$ just test-production-python TestInstallAndSync\n```"
+
+## Milestone v1.8: The cases prove the scripts with the real programs
+Deliverable: The cases of the shared environment replace only systemctl and lake, assert no error text of another program, and the scripts hold no try/except.
+Inspect: Read scripts/tests/test_production_python.py for stand-in programs and for assertions on standard error.
+Acceptance: just test-production-python
+
+### Unit U14: T015
+Paths: scripts/production-python, scripts/production-sync, justfile, production-python/lock-host, scripts/tests/test_production_python.py, specs/052-shared-python-environment/research.md, specs/052-shared-python-environment/data-model.md, specs/052-shared-python-environment/contracts/recipes.md
+Budget: 3h
+Agent: standard
+- [ ] T015 id = "T015"
+    order = 14
+    prerequisites = ["T005", "T008", "T014"]
+    requirements = ["FR-005", "FR-015", "FR-017"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Bring the provisioning script and the cases of this feature to the test guidelines of this repository (`opencode/skills/test-guidelines/SKILL.md`; convergence finding). (1) `scripts/production-python` has no `try`/`except`: it imports each module of a package member in a process of its own and reads the exit status. (2) The host of the lock job is data: the file `production-python/lock-host` holds its name (`racknerd-dd7c4e1`); `scripts/production-sync` and the recipe `_install-production-python-host` compare `hostname` with it, so that the cases run under the real `hostname` and no stand-in. (3) The cases of the recipes `_install-skill-cli` and `_install-speckit-structured` run the real uv against a throwaway checkout that holds a copy of the `justfile`, in place of a program that records the arguments of `uv`. (4) No case asserts on the text of an error message of uv or of a script; the lines that a contract fixes (`failed: ...`, `retired: ...`, `in use, retry later: ...`, the refusal of the launcher, the last line of a recipe, `MEMBER: no pyproject.toml`) stay. `systemctl` and `lake` stay replaced on PATH in the cases that need them, as in `scripts/tests/test_production_sync.py`: a real `systemctl` would start or enable units of the user manager, and a real `lake` would build the workflow engine. Record this in research.md, and name `lock-host` in data-model.md and contracts/recipes.md."
+    acceptance = "```console\n$ just test-production-python\n$ test -z \"$(grep -n -E '^[[:space:]]*(try|except)\\b' scripts/production-python scripts/production-python-retire scripts/production-python-lock scripts/pin_check.py scripts/production_python_definition.py)\"\n```"
 
 <!-- itree-task-document:v1:end -->
