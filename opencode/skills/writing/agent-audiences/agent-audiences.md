@@ -555,6 +555,12 @@ condition without a prompt naming the failure. Sustained-use claims require obse
 source selection, implementation, reuse, or closure decisions over time. Passing a
 short exercise or strengthening instruction wording cannot establish those claims.
 
+These cases find missing facts and unclear text. They do not measure behavior. A worker
+can tell that its task is a test, and then it does not work as it does on real work: it
+holds back, or it games the test. So a staged trial does not show how an instruction
+changes behavior, whatever its result. For behavior, state before the change what the
+next real run will do differently, and compare the record of that run.
+
 ### Separate Worker Concerns from Orchestrator Concerns
 
 **Policy ID: `AGENT022`**
@@ -606,7 +612,8 @@ contaminating worker guidance with orchestrator concerns.
 
 4. Remove unnecessary background; preserve lessons tied to observed execution failures
 
-5. Test docs with a fresh instance on similar tasks
+5. Compare the records of the real tasks that follow with what the docs were meant to
+   change; a staged test does not show behavior ([`AGENT021`](#create-evaluations-first))
 
 6. Iterate based on observations
 
