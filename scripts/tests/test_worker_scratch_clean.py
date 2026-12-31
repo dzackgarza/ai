@@ -293,6 +293,14 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertNotIn("hourly-landed", refs)
         self.assertEqual(self.show(main, self.saved(main, lacking, "head") + ":tracked"), "the main branch never gets this")
 
+    def test_a_directory_whose_git_metadata_is_half_synced_is_not_a_repository(self) -> None:
+        half = self.home / "Dropbox/repos/half-synced/.git"
+        (half / "objects").mkdir(parents=True)
+        (half / "refs").mkdir()
+        (half / "config").write_text("[core]\n\trepositoryformatversion = 0\n")
+        self.run_script()
+        self.assertTrue((half / "objects").is_dir())
+
 
 if __name__ == "__main__":
     unittest.main()
