@@ -150,3 +150,11 @@ So the lock job of U07 could not publish: its cases ran against a repository wit
 
 - **Decision**: the lock job sets `SPECKIT_TRIVIAL=1` for its commit and for its push. Its cases get a hook that refuses both without the flag. The correction is a task that the convergence of the run appends, because a unit cannot change the task list.
 - **Correction of R3**: the sentence that the commit hook needs no task trailer outside a workflow step was not measured in a clone.
+
+## R21. The lock holds paths relative to its directory
+
+Measured on 2026-12-31 with the first real run of the lock job, on bahamut: the job published 9eef49a2, which differs from the lock before in one line, `{ name = "workspace-scripts", editable = "../scripts" }` against `editable = "../../../../../Dropbox/repos/ai/scripts"`. `ai/opencode` names the member `ai/scripts` by the relative path `../scripts` in its own `pyproject.toml`, and uv writes such a path into the lock relative to the directory of the lock. After that commit `uv lock --check` passed in the release clone of `production-sync` (`~/.local/state/production-sync/ai/production-python`, as deep below the home directory as the job's clone) and failed in `~/Dropbox/repos/ai/production-python`.
+
+- **Decision**: every uv command that reads or writes the lock runs in a copy of `pyproject.toml` and `uv.lock` beside the environment, `ENVIRONMENT.definition`: `~/.local/share/production-python/venv.definition` for HOST_ENV and `venv.next.definition` for the candidate of the lock job. Both lie in one directory, which is the same path on both hosts, so the relative paths of the lock are the same for every checkout and every host. `scripts/production-python --lock-check` is the check of the lock; `uv lock --check` in `production-python/` of a checkout says nothing.
+- **Correction of R3**: the sentence that the lock has the same content wherever the definition lies holds for the path sources of the definition, which are absolute, and not for a relative source that one member has for another.
+- **Alternatives considered**: an absolute source in `ai/opencode` (FR-003 leaves a member's file as it is, and the next member with a relative source would bring the defect back); a clone of the job at the depth of the checkout (the release clone and the Dropbox checkout differ in depth on the same host).

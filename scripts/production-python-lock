@@ -7,8 +7,9 @@ usage: production-python-lock
 
 The lock job of the shared environment of the host projects, and the only
 writer of its lock. In its own clone of this repository at origin/main it
-regenerates the definition, locks at the newest versions, builds and validates a
-candidate environment, and commits and pushes production-python/pyproject.toml
+regenerates the definition, locks at the newest versions in a copy beside the
+candidate environment (the lock holds paths relative to its directory), builds
+and validates that environment, and commits and pushes production-python/pyproject.toml
 and production-python/uv.lock. The commit and the push carry SPECKIT_TRIVIAL=1,
 which the Git guard of this repository asks of direct work. Its last line is
 "production-python-lock: published COMMIT" or "production-python-lock: no change".
@@ -22,6 +23,7 @@ repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 state="$HOME/.local/share/production-python"
 clone="$state/lock-clone"
 candidate="$state/venv.next"
+copy_of_the_definition="$candidate.definition"
 published=(production-python/pyproject.toml production-python/uv.lock)
 
 if [[ ! -d $clone/.git ]]; then
@@ -40,11 +42,15 @@ leave_the_clone_at_the_published_commit() {
     git checkout --quiet --detach origin/main
     git checkout --quiet origin/main -- "${published[@]}"
     if [[ -e $candidate ]]; then trash "$candidate"; fi
+    if [[ -e $copy_of_the_definition ]]; then trash "$copy_of_the_definition"; fi
 }
 trap leave_the_clone_at_the_published_commit EXIT
 
 python3 scripts/production_python_definition.py > production-python/pyproject.toml
-(cd production-python && uv lock --upgrade)
+mkdir -p "$copy_of_the_definition"
+install -m 644 production-python/pyproject.toml production-python/uv.lock "$copy_of_the_definition/"
+(cd "$copy_of_the_definition" && uv lock --upgrade)
+install -m 644 "$copy_of_the_definition/uv.lock" production-python/uv.lock
 if git diff --quiet -- "${published[@]}"; then
     echo "production-python-lock: no change"
     exit 0

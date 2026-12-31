@@ -85,7 +85,7 @@ start_the_lock_job_when_the_lock_is_behind() {
     local repo=$1 definition="$1/production-python" generated
     [[ $(hostname) == racknerd-dd7c4e1 && -x $repo/scripts/production-python-lock ]] || return 0
     generated=$(python3 "$repo/scripts/production_python_definition.py") || return 1
-    if [[ $generated != "$(cat "$definition/pyproject.toml")" ]] || ! (cd "$definition" && uv lock --check > /dev/null 2>&1); then
+    if [[ $generated != "$(cat "$definition/pyproject.toml")" ]] || ! "$repo/scripts/production-python" --lock-check > /dev/null 2>&1; then
         systemctl --user start --no-block production-python-lock.service
     fi
 }

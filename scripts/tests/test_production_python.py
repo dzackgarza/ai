@@ -95,11 +95,20 @@ class Machine(unittest.TestCase):
         return self.run_in(self.home, sys.executable, GENERATOR, *arguments, self.members)
 
     def define(self, members=None):
-        """Writes the members file when given, and the definition and its lock, as the lock job does."""
+        """Writes the members file when given, and the definition and its lock, as the lock job does.
+
+        uv locks in a copy beside the environment, because the lock holds paths relative to its directory.
+        """
         if members is not None:
             self.members.write_text(members)
         (self.definition / "pyproject.toml").write_text(self.passed(self.generate()))
-        self.passed(self.run_in(self.definition, UV, "lock"))
+        copy = self.state / "venv.definition"
+        copy.mkdir(parents=True, exist_ok=True)
+        for name in ("pyproject.toml", "uv.lock"):
+            if (self.definition / name).exists():
+                shutil.copy(self.definition / name, copy / name)
+        self.passed(self.run_in(copy, UV, "lock"))
+        shutil.copy(copy / "uv.lock", self.definition / "uv.lock")
         return (self.definition / "uv.lock").read_text()
 
     def packages(self, environment=None):
@@ -209,7 +218,7 @@ class TestLauncher(Machine):
 
     def provision_by_hand(self, *selected):
         """The state that a provisioning leaves: the environment, and the list of the selected checkouts."""
-        self.passed(self.run_in(self.definition, UV, "sync", "--locked", UV_PROJECT_ENVIRONMENT=str(self.host)))
+        self.passed(self.run_in(self.state / "venv.definition", UV, "sync", "--locked", UV_PROJECT_ENVIRONMENT=str(self.host)))
         (self.state / "members").write_text("".join(f"{checkout}\n" for checkout in selected))
 
     def uv(self, where, *arguments):
@@ -374,13 +383,18 @@ class TestLauncher(Machine):
 
 
 class Provisioned(Machine):
-    """Members alpha (a package with a command), bare (virtual) and beta (not yet selected), defined and locked."""
+    """Members alpha (a package with a command), bare (virtual) and beta (not yet selected), defined and locked.
+
+    bare names beta by a relative path, as ai/opencode names ai/scripts: uv writes such a path into the lock
+    relative to the directory of the lock.
+    """
 
     def setUp(self):
         super().setUp()
         self.alpha = self.member("alpha", commands=["alpha-tool"])
         self.beta = self.member("beta", commands=["beta-tool"])
-        self.bare = self.member("bare", requires=["beta"], backend=None, program="raise RuntimeError('never imported')\n")
+        self.bare = self.member("bare", requires=["beta"], backend=None, sources={"beta": {"path": "../beta"}},
+                                program="raise RuntimeError('never imported')\n")
         self.define("alpha\nbare\nbeta after owner/repository#1\n")
 
     def provision(self, *arguments):
@@ -436,7 +450,8 @@ class TestProvisioning(Provisioned):
         with (self.definition / "uv.lock").open("a") as file:
             file.write("# a change\n")
         self.assertEqual(len({first, second, third, self.passed(self.provision("--hash"))}), 4)
-        self.assertFalse(self.state.exists())
+        self.assertFalse((self.state / "members").exists())
+        self.assertFalse(self.host.exists())
 
     def assert_fails(self, lines, state):
         result = self.provision()
@@ -493,8 +508,23 @@ class TestProvisioning(Provisioned):
         candidate = self.state / "venv.next"
         self.passed(self.provision("--environment", candidate, "--validate-only"))
         self.assertTrue((candidate / "bin/alpha-tool").exists())
-        self.assertEqual(sorted(path.name for path in self.state.iterdir()), ["venv.next"])
+        self.assertEqual(sorted(path.name for path in self.state.iterdir()),
+                         ["venv.definition", "venv.next", "venv.next.definition"])
         self.assertFalse((self.bin / "alpha-tool").exists())
+
+    def test_the_lock_check_follows_the_members(self):
+        self.passed(self.provision("--lock-check"))
+        text = (self.alpha / "pyproject.toml").read_text()
+        (self.alpha / "pyproject.toml").write_text(text.replace("dependencies = []", 'dependencies = ["beta"]'))
+        self.assertNotEqual(self.provision("--lock-check").returncode, 0)
+        self.assertFalse(self.host.exists())
+
+    def test_a_lock_provisions_from_a_definition_in_another_directory(self):
+        elsewhere = self.home / "deep/er/checkout/production-python"
+        shutil.copytree(self.definition, elsewhere)
+        result = self.run_in(self.home, SCRIPTS / "production-python", "--definition", elsewhere)
+        self.assertEqual(self.passed(result).splitlines()[-1],
+                         f"production-python: {self.host}, 2 members, 1 commands linked")
 
 
 class TestRetirement(Provisioned):
@@ -664,7 +694,8 @@ class TestInstallAndSync(Published):
         self.assertEqual(self.sync(), "")
         self.assertEqual(self.tools(), ["speckit-structured"])
         self.passed(self.run_in(self.home, "speckit", "--help"))
-        self.assertFalse(self.state.exists())
+        self.assertFalse((self.state / "members").exists())
+        self.assertFalse(self.host.exists())
         self.assertEqual((checkout / "production-python/uv.lock").read_text(), lock)
 
     def test_the_sync_of_a_provisioned_machine_installs_no_tool_and_provisions_when_the_record_is_behind(self):
@@ -761,6 +792,15 @@ class TestLockJob(Published):
         self.assertFalse((self.state / "venv.next").exists())
         self.assertFalse(self.host.exists())
         self.assertEqual(self.passed(self.job()).splitlines()[-1], "production-python-lock: no change")
+
+    def test_a_published_lock_provisions_from_a_checkout_in_another_directory(self):
+        self.require(self.alpha, "beta")
+        self.passed(self.job())
+        self.git(self.work, "pull", "--quiet", "origin", "main")
+        self.passed(self.run_in(self.home, self.work / "scripts/production-python", "--lock-check"))
+        result = self.run_in(self.home, self.work / "scripts/production-python")
+        self.assertEqual(self.passed(result).splitlines()[-1],
+                         f"production-python: {self.host}, 2 members, 1 commands linked")
 
     def test_a_new_member_is_published_with_the_definition(self):
         self.member("gamma")
