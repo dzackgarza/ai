@@ -35,6 +35,14 @@ related checks are grouped; the effect share is an estimate from reading.
 | `scripts/speckit-flow` | 3328 | 69 | 5 | 19 | 45 | 50% |
 | Total | 14116 | 325 | 13 | 109 | 203 | |
 
+The table does not hold the four Python programs of the review host in
+[clerk](../clerk), read on 1 January 2027 at `8ee815df`: `reviewers.py` (327
+lines), `review-chat` (166), `review-queue` (82) and `review-request` (42).
+They choose the reviewer models, build the folder that a reviewer reads and run
+the queue, and their cases are Python cases in `scripts/tests/test_reviewers.py`.
+The result above covers them too: they move into `flow` and `clerk`, and their
+cases become theorems. Until then nothing is added to them.
+
 Consequences:
 
 - The theorems of this directory cover 13 of 325 decisions as the programs
