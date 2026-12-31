@@ -16,4 +16,6 @@ dependencies = [
 
 - Every pin needs the comment.
 - An exact version, a bound, `requires-python`, a `rev`, a `tag` and `exclude-newer` need a comment that contains `Remove when` and the condition.
-- A direct reference without `rev` or `tag` needs the reason only.
+- A direct reference without `rev` or `tag` needs the reason only. In `NAME @ git+URL@REF`, REF is a `rev` when it is 7 to 40 hexadecimal digits, a `tag` when it starts like a version number (`1.2`, `v1.2`), and a branch otherwise.
+
+KIND in a line of `pin-check` is one of `exact version`, `upper bound`, `requires-python`, `rev`, `tag`, `exclude-newer` and `direct reference`.

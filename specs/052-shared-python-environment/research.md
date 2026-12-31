@@ -29,7 +29,8 @@ Every "measured" line was run on 2026-12-31 on bahamut with uv 0.12.5, or on rac
 
 ## R5. Which uv tool installations belong to this account
 
-- **Decision**: a tool whose `uv-receipt.toml` names a directory under `~/Dropbox/repos` or a Git URL under `github.com/dzackgarza/`.
+- **Decision**: a tool is this account's installation of a member's project when its `uv-receipt.toml` names that project with a local directory or with a Git URL under `github.com/dzackgarza/`. A tool of the same name from an index names neither and stays.
+- **Rationale**: measured on bahamut on 2026-12-31: the receipts name the directories `/home/dzack/ai/opencode/scripts/skill` (skill-cli, through the link `~/ai`), `/home/dzack/.local/state/production-sync/ai/spec-kit/structured` (speckit-structured, from the clone of `scripts/production-sync`) and `/home/dzack/gitclones/itree` (itree). The second is not under `~/Dropbox/repos`, so the place of the directory cannot decide.
 
 ## R6. The form of a reason at a pin
 
