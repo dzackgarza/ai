@@ -47,7 +47,7 @@ Non-vision live free models (11) for completeness: `cohere/north-mini-code:free`
 python3 /tmp/vision_probe.py  # or: curl -s https://openrouter.ai/api/v1/models | jq
 
 # Local catalogue invariant
-cd opencode && uv run --python .venv/bin/python scripts/build_config.py --validate-only --strict --provider openrouter
+cd opencode && uv run --project . python scripts/build_config.py --validate-only --strict --provider openrouter
 
 # Vision file is the repo root record; vetting history is the notes file
 cat FREE_VISION_MODELS.md

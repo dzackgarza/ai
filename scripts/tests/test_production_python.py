@@ -54,7 +54,7 @@ class Machine(unittest.TestCase):
         (self.bin / "uv").symlink_to(UV)
         (self.bin / "uvx").symlink_to(UV.with_name("uvx"))
         kept = {key: value for key, value in os.environ.items()
-                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "GIT_"))}
+                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "GIT_", "PYTHONPATH", "PYTHONHOME"))}
         self.env = kept | {
             "HOME": str(self.home), "PATH": f"{self.bin}:{os.environ['PATH']}",
             "UV_OFFLINE": "1", "UV_NO_PROGRESS": "1",

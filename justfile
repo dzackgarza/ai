@@ -686,7 +686,7 @@ _accept-049-t008:
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
 test-push:
-    @"{{ opencode_dir }}/.venv/bin/python" -B "{{ justfile_directory() }}/opencode/scripts/build_config.py" --check
+    @uv run --no-sync --project "{{ opencode_dir }}" python -B "{{ justfile_directory() }}/opencode/scripts/build_config.py" --check
     @ai-review-ci local-check --scope push
 
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
@@ -1001,7 +1001,7 @@ test-install-delivered-source case="":
 
 [doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
 test-publication-config-boundary:
-    @PYTHONDONTWRITEBYTECODE=1 ai-test-focus --runner pytest --python "{{ opencode_dir }}/.venv/bin/python" --file "{{ justfile_directory() }}/scripts/tests/test_publication_config_boundary.py"
+    @PYTHONDONTWRITEBYTECODE=1 ai-test-focus --runner pytest --python "$(uv run --no-sync --project "{{ opencode_dir }}" python -c 'import sys; print(sys.executable)')" --file "{{ justfile_directory() }}/scripts/tests/test_publication_config_boundary.py"
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
@@ -1367,7 +1367,7 @@ build-agents:
 
 [private]
 _build-opencode-config-compile:
-    @cd {{ repo }}/opencode && uv run --python .venv/bin/python scripts/build_config.py
+    @cd {{ repo }}/opencode && uv run --project "{{ opencode_dir }}" python scripts/build_config.py
 
 [private]
 _validate-opencode-agents:
@@ -1402,15 +1402,15 @@ providers-validate provider="":
     set -euo pipefail
     cd {{ opencode_dir }}
     if [[ -n "{{ provider }}" ]]; then
-        uv run --python .venv/bin/python scripts/build_config.py --validate-only --strict --provider {{ provider }}
+        uv run --project "{{ opencode_dir }}" python scripts/build_config.py --validate-only --strict --provider {{ provider }}
     else
-        uv run --python .venv/bin/python scripts/build_config.py --validate-only --strict
+        uv run --project "{{ opencode_dir }}" python scripts/build_config.py --validate-only --strict
     fi
 
 [doc("Show provider partition diagnostics for one provider without failing.")]
 [private]
 providers-debug provider:
-    @cd {{ opencode_dir }} && uv run --python .venv/bin/python scripts/build_config.py --validate-only --provider {{ provider }}
+    @cd {{ opencode_dir }} && uv run --project "{{ opencode_dir }}" python scripts/build_config.py --validate-only --provider {{ provider }}
 
 
 [doc("Count tokens in any file using tiktoken (cl100k_base).")]

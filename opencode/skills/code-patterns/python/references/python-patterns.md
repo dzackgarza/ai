@@ -514,6 +514,7 @@ default:
     @just --list
 
 # Set up the project from scratch
+# uv sync is for a clone and for CI. A checkout that the shared host environment serves refuses it.
 setup:
     uv venv
     uv sync
@@ -539,6 +540,7 @@ add-dev *PKGS:
     uv add --group dev {{PKGS}}
 
 # Update all dependencies
+# uv sync is for a clone and for CI. A checkout that the shared host environment serves refuses it.
 update:
     uv lock --upgrade
     uv sync
