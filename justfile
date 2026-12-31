@@ -748,6 +748,7 @@ install:
     just --justfile {{ quote(repo / "justfile") }} _install-uv-launcher
     "{{ home }}/.local/libexec/uv/uv" self update
     just --justfile {{ quote(repo / "justfile") }} _uv-launcher-options
+    just --justfile {{ quote(repo / "justfile") }} _install-production-python-host
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
     ln -snf "{{ tmux_systemd_dir }}/home-clean.service" "{{ home }}/.config/systemd/user/home-clean.service"
@@ -878,6 +879,17 @@ _install-uv-launcher: && _uv-launcher-options
     ln -sfn "$lib/uvx" "$bin/uvx"
     install -m 755 "{{ justfile_directory() }}/production-python/uv-launcher" "$bin/uv.new"
     mv "$bin/uv.new" "$bin/uv"
+
+[doc("On rack, give the user manager ~/.local/bin first on PATH and enable the lock job of the shared Python environment.")]
+[private]
+_install-production-python-host:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ $(hostname) != "{{ openmath_host }}" ]]; then exit 0; fi
+    mkdir -p "$HOME/.config/environment.d"
+    printf 'PATH=%s/.local/bin:$PATH\n' "$HOME" > "$HOME/.config/environment.d/10-local-bin.conf"
+    systemctl --user link "{{ tmux_systemd_dir }}/production-python-lock.service" "{{ tmux_systemd_dir }}/production-python-lock.timer"
+    systemctl --user enable --now production-python-lock.timer
 
 [doc("Write the options of the real uv that take a value, which the launcher skips together with their value.")]
 [private]

@@ -838,5 +838,32 @@ class TestLockJob(Published):
         self.assertNotIn(self.START, self.calls("systemctl"))
 
 
+class TestRackInstall(Machine):
+    def install(self, host):
+        stubs = self.home / "stubs"
+        stubs.mkdir()
+        for name, body in (("hostname", f"echo {host}"), ("systemctl", 'echo "$*" >> "$HOME/systemctl-calls"')):
+            (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
+            (stubs / name).chmod(0o755)
+        self.passed(self.run_in(self.home, "just", "--justfile", REPO / "justfile", "_install-production-python-host",
+                                REPO=str(REPO), PATH=f"{stubs}:{self.env['PATH']}"))
+        record = self.home / "systemctl-calls"
+        return record.read_text().splitlines() if record.exists() else []
+
+    def test_on_rack_the_user_manager_gets_the_path_and_the_lock_job_its_timer(self):
+        units = REPO / "dotfiles/systemd"
+        self.assertEqual(self.install("racknerd-dd7c4e1"), [
+            f"--user link {units}/production-python-lock.service {units}/production-python-lock.timer",
+            "--user enable --now production-python-lock.timer"])
+        self.assertEqual((self.home / ".config/environment.d/10-local-bin.conf").read_text(),
+                         f"PATH={self.home}/.local/bin:$PATH\n")
+        for name in ("production-python-lock.service", "production-python-lock.timer"):
+            self.assertTrue((units / name).is_file())
+
+    def test_on_another_host_nothing_is_written_and_nothing_is_enabled(self):
+        self.assertEqual(self.install("bahamut"), [])
+        self.assertFalse((self.home / ".config/environment.d").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
