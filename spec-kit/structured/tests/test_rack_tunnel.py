@@ -30,7 +30,7 @@ def test_tunnel_opens_while_another_session_holds_the_reverse_port(tmp_path, mon
     monkeypatch.setattr(cli, "_local_rack_socket", lambda: None)
     monkeypatch.setattr(cli, "PostgresWorkflowStore", lambda _: SqliteWorkflowStore(tmp_path / "state.db"))
     monkeypatch.setattr(history, "origin", lambda: "owner/repo")
-    monkeypatch.setattr(history, "refresh", lambda *_: None)
+    monkeypatch.setattr(history, "refresh", lambda *_, **__: None)
 
     assert cli.main(["task-states", "owner/repo", "specs/001-example"]) == 0
     assert capsys.readouterr().out.strip() == "{}"
