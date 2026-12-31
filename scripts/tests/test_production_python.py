@@ -54,7 +54,7 @@ class Machine(unittest.TestCase):
         (self.bin / "uv").symlink_to(UV)
         (self.bin / "uvx").symlink_to(UV.with_name("uvx"))
         kept = {key: value for key, value in os.environ.items()
-                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "GIT_", "PYTHONPATH", "PYTHONHOME"))}
+                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "GIT_", "PYTHONPATH", "PYTHONHOME", "SPECKIT_"))}
         self.env = kept | {
             "HOME": str(self.home), "PATH": f"{self.bin}:{os.environ['PATH']}",
             "UV_OFFLINE": "1", "UV_NO_PROGRESS": "1",
@@ -717,7 +717,20 @@ class TestLockJob(Published):
         return self.passed(self.run_in(where, "git", *arguments)).strip()
 
     def job(self):
+        self.guard_git()
         return self.run_in(self.home, self.work / "scripts/production-python-lock")
+
+    def guard_git(self):
+        """The Git guard of this repository in small: it refuses a commit and a push without the flag for direct work."""
+        hooks = self.home / "guard-hooks"
+        if hooks.exists():
+            return
+        hooks.mkdir()
+        for name in ("pre-commit", "pre-push"):
+            (hooks / name).write_text(f'#!/bin/sh\n[ "$SPECKIT_TRIVIAL" = 1 ] && exit 0\necho "guard: {name} outside a workflow step" >&2\nexit 1\n')
+            (hooks / name).chmod(0o755)
+        with (self.home / ".gitconfig").open("a") as file:
+            file.write(f"[core]\n\thooksPath = {hooks}\n")
 
     def require(self, checkout, *requirements, sources=None):
         text = (checkout / "pyproject.toml").read_text().replace("dependencies = []", f"dependencies = {toml(list(requirements))}")
@@ -782,7 +795,8 @@ class TestLockJob(Published):
 
     def test_a_refused_push_leaves_the_clone_at_the_published_commit(self):
         self.require(self.alpha, "beta")
-        hook = self.origin / "hooks/pre-receive"
+        self.guard_git()
+        hook = self.home / "guard-hooks/pre-receive"
         hook.write_text("#!/bin/sh\nexit 1\n")
         hook.chmod(0o755)
         result = self.job()

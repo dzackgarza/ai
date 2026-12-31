@@ -9,7 +9,8 @@ The lock job of the shared environment of the host projects, and the only
 writer of its lock. In its own clone of this repository at origin/main it
 regenerates the definition, locks at the newest versions, builds and validates a
 candidate environment, and commits and pushes production-python/pyproject.toml
-and production-python/uv.lock. Its last line is
+and production-python/uv.lock. The commit and the push carry SPECKIT_TRIVIAL=1,
+which the Git guard of this repository asks of direct work. Its last line is
 "production-python-lock: published COMMIT" or "production-python-lock: no change".
 On a failure the clone is at origin/main again and the status is not zero.
 EOF
@@ -50,6 +51,6 @@ if git diff --quiet -- "${published[@]}"; then
 fi
 scripts/production-python --environment "$candidate" --validate-only
 git add -- "${published[@]}"
-git commit --quiet --message "chore: Publish the lock of the shared Python environment"
-git push --quiet origin HEAD:main
+SPECKIT_TRIVIAL=1 git commit --quiet --message "chore: Publish the lock of the shared Python environment"
+SPECKIT_TRIVIAL=1 git push --quiet origin HEAD:main
 echo "production-python-lock: published $(git rev-parse --short HEAD)"
