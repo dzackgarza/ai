@@ -164,6 +164,14 @@
       "inspect": "On bahamut after the push: just -g production-python-lock, then just -g production-python, then journalctl --user -u production-sync.service for the next run.",
       "acceptance_cmd": "just test-production-python",
       "budget_hours": 3
+    },
+    {
+      "id": "v1.7",
+      "title": "A failed validation is on record",
+      "deliverable": "After a provisioning whose validation failed, just -g production-python-retire ends with a non-zero status and moves nothing, also when the lock, the members file and the member projects are unchanged.",
+      "inspect": "Read the cases of TestRetirement and TestProvisioning; on a host, ls ~/.local/share/production-python after a provisioning that failed shows no file validated.",
+      "acceptance_cmd": "just test-production-python",
+      "budget_hours": 2
     }
   ],
   "units": [
@@ -354,6 +362,21 @@
       "task_ids": [
         "T013"
       ]
+    },
+    {
+      "id": "U13",
+      "milestone_id": "v1.7",
+      "paths": [
+        "scripts/production-python",
+        "scripts/tests/test_production_python.py",
+        "specs/052-shared-python-environment/contracts/recipes.md",
+        "specs/052-shared-python-environment/data-model.md",
+        "specs/052-shared-python-environment/spec.md"
+      ],
+      "budget_hours": 2,
+      "task_ids": [
+        "T014"
+      ]
     }
   ],
   "tasks": [
@@ -530,6 +553,22 @@
       ],
       "description": "Make the published lock independent of the directory that holds the definition (convergence finding, measured on 2026-12-31: `ai/opencode` names the member `ai/scripts` by the relative path `../scripts`, uv writes that path into the lock relative to the lock's directory, and the lock that the job published from its clone as 9eef49a2 passes `uv lock --check` in the release clone of `production-sync` and fails it in `~/Dropbox/repos/ai/production-python`). Every uv command that reads or writes the lock runs in a copy of `pyproject.toml` and `uv.lock` beside the environment: `ENVIRONMENT.definition`, which is `~/.local/share/production-python/venv.definition` for HOST_ENV and `venv.next.definition` for the candidate, so that the relative paths in the lock are the same on every host and for every checkout. `scripts/production-python` copies the two files there before `uv sync --locked` and gets the option `--lock-check`, which copies and runs `uv lock --check` there; `scripts/production-python-lock` locks in the copy of the candidate and copies the result into its clone; `scripts/production-sync` asks `--lock-check`. First give the throwaway members of the cases a relative path source between two members and see `TestLockJob.test_no_change_publishes_nothing` fail, because the job publishes a lock that differs only in that path; then correct the scripts. Add a case in which a lock that the job published from its clone provisions from a checkout in another directory. Record the measurement and the decision in research.md and name the copy in data-model.md and contracts/recipes.md. The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`.",
       "acceptance": "```console\n$ just test-production-python TestLockJob\n$ just test-production-python TestProvisioning\n$ just test-production-python TestInstallAndSync\n```",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+    },
+    {
+      "id": "T014",
+      "prerequisites": [
+        "T003",
+        "T004",
+        "T013"
+      ],
+      "requirements": [
+        "FR-005",
+        "FR-008",
+        "FR-013"
+      ],
+      "description": "Record a failed validation (convergence finding: FR-005 asks for a record of whether the last validation passed, and User Story 3, scenario 2 asks the retirement to refuse after a failed validation; `scripts/production-python` left the record of the earlier pass in place, so with an unchanged lock, members file and member projects the retirement still acted after a failure). After a validation that failed, `scripts/production-python` removes the validation record and leaves the member list and the links as they were; the retirement then refuses, and `scripts/production-sync` provisions again at its next run until a validation passes. First add the case to `TestRetirement` (a command of a selected member fails after a pass, the provisioning fails, the retirement moves nothing) and see it fail; then correct the script and the cases that assert the record after a failure. Bring three sentences to the delivered behavior: contracts/recipes.md and data-model.md (the record after a failed validation; the state *failed*), and FR-008 in spec.md (with `--directory` and `--project` together the launcher reads the project from the directory, as contracts/launcher.md states since 546565c6). The cases are `unittest.TestCase` classes in `scripts/tests/test_production_python.py`.",
+      "acceptance": "```console\n$ just test-production-python TestRetirement\n$ just test-production-python TestProvisioning\n$ just test-production-python TestInstallAndSync\n```",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
   ]
