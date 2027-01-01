@@ -1633,6 +1633,11 @@ install-hooks scope="": build-stop
 test-stop-hooks case="": build-stop
     @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/stop-check")}} {{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/stop")}} {{if case == "" { "" } else { quote(case) }}}
 
+[doc("Run a fixture decision without accessing the shared review register.")]
+test-fixture-route route:
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet flow-fixture)
+    @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/flow-fixture")}} setup observation {{quote(route)}}
+
 [doc("Run the workflow program through its cases, or through one case by name.")]
 test-flow-cases case="":
     @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet flow policy flow-check)
