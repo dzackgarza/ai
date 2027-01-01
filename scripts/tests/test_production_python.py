@@ -612,16 +612,12 @@ class TestRetirement(Provisioned):
 class Published(Provisioned):
     """A machine whose production checkout of this repository is a clone that production-sync keeps."""
 
-    def published_checkout(self, lock_host=None):
+    def published_checkout(self, lock_host=None, structured_cli=True):
         """A clone of a repository that holds the scripts, the definition and a structured CLI, as production-sync keeps it.
 
-        lake is replaced on PATH, as in test_production_sync.py: the real one would build the workflow engine.
+        It has no spec-kit/workflows/formal, so the sync builds no workflow engine.
         """
         (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
-        (self.home / "stubs").mkdir(exist_ok=True)
-        (self.home / "stubs/lake").write_text("#!/bin/sh\nmkdir -p .lake/build/bin\nfor name in flow flow-fixture; do "
-                                              "cp source.lean .lake/build/bin/$name; chmod +x .lake/build/bin/$name; done\n")
-        (self.home / "stubs/lake").chmod(0o755)
         for name in ("ai", "openmath-status"):
             origin = self.home / "origin" / name
             origin.mkdir(parents=True)
@@ -633,10 +629,7 @@ class Published(Provisioned):
                 shutil.copytree(self.definition, origin / "production-python")
                 if lock_host:
                     (origin / "production-python/lock-host").write_text(lock_host + "\n")
-                formal = origin / "spec-kit/workflows/formal"
-                formal.mkdir(parents=True)
-                (formal / "lakefile.toml").write_text("")
-                (formal / "source.lean").write_text("#!/bin/sh\n")
+            if name == "ai" and structured_cli:
                 structured = origin / "spec-kit/structured"
                 (structured / "src/speckit_structured").mkdir(parents=True)
                 (structured / "src/speckit_structured/__init__.py").write_text(PROGRAM)
@@ -650,22 +643,12 @@ class Published(Provisioned):
         return self.repos / "ai"
 
     def run_sync(self):
-        return self.run_in(self.home, SCRIPTS / "production-sync", PATH=f"{self.home}/stubs:{self.env['PATH']}")
+        return self.run_in(self.home, SCRIPTS / "production-sync")
 
     def sync(self):
         result = self.run_sync()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
-
-    def stub(self, name, body):
-        """A program on PATH that a case must not really run. It records its arguments."""
-        (self.home / "stubs").mkdir(exist_ok=True)
-        (self.home / "stubs" / name).write_text(f'#!/bin/sh\necho "$*" >> "$HOME/{name}-calls"\n{body}\n')
-        (self.home / "stubs" / name).chmod(0o755)
-
-    def calls(self, name):
-        record = self.home / f"{name}-calls"
-        return record.read_text().splitlines() if record.exists() else []
 
     def tools(self):
         directory = self.home / ".local/share/uv/tools"
@@ -872,79 +855,58 @@ class TestLockJob(Published):
         self.assertEqual((result.returncode, result.stdout), (1, ""))
         self.assertEqual((self.clone / "note").read_text(), "left by a person\n")
 
-    START = "--user start --no-block production-python-lock.service"
+    def asked_for_the_lock_job(self):
+        return (self.state / "lock-requested").exists()
 
-    def on_host(self, lock_host):
-        """A production checkout whose definition names the lock host. systemctl is replaced on PATH, as in
-        test_production_sync.py: the real one would start a unit of the user manager."""
-        self.published_checkout(lock_host)
-        self.stub("systemctl", "")
-
-    def test_the_sync_on_the_lock_host_starts_no_job_while_the_lock_fits_the_members(self):
-        self.on_host(THIS_HOST)
+    def test_the_sync_on_the_lock_host_asks_for_no_job_while_the_lock_fits_the_members(self):
+        self.published_checkout(THIS_HOST, structured_cli=False)
         self.sync()
-        self.assertNotIn(self.START, self.calls("systemctl"))
+        self.assertFalse(self.asked_for_the_lock_job())
 
-    def test_the_sync_on_the_lock_host_starts_the_job_when_a_member_has_a_new_requirement(self):
-        self.on_host(THIS_HOST)
+    def test_the_sync_on_the_lock_host_asks_for_the_job_when_a_member_has_a_new_requirement(self):
+        self.published_checkout(THIS_HOST, structured_cli=False)
         self.require(self.alpha, "beta")
         self.sync()
-        self.assertIn(self.START, self.calls("systemctl"))
+        self.assertTrue(self.asked_for_the_lock_job())
 
-    def test_the_sync_on_the_lock_host_starts_the_job_when_the_definition_is_behind_the_members(self):
-        self.on_host(THIS_HOST)
+    def test_the_sync_on_the_lock_host_asks_for_the_job_when_the_definition_is_behind_the_members(self):
+        self.published_checkout(THIS_HOST, structured_cli=False)
         text = (self.beta / "pyproject.toml").read_text()
         (self.beta / "pyproject.toml").write_text(text + "\n[tool.uv]\npackage = false\n")
         self.sync()
-        self.assertIn(self.START, self.calls("systemctl"))
+        self.assertTrue(self.asked_for_the_lock_job())
 
-    def test_the_sync_on_the_lock_host_names_an_absent_checkout_and_starts_nothing(self):
-        self.on_host(THIS_HOST)
+    def test_the_sync_on_the_lock_host_names_an_absent_checkout_and_asks_for_nothing(self):
+        self.published_checkout(THIS_HOST, structured_cli=False)
         shutil.rmtree(self.bare)
         result = self.run_sync()
         self.assertEqual(result.returncode, 1)
         self.assertIn("bare: no pyproject.toml", result.stderr)
-        self.assertNotIn(self.START, self.calls("systemctl"))
+        self.assertFalse(self.asked_for_the_lock_job())
 
-    def test_the_sync_on_another_host_starts_no_job(self):
-        self.on_host("another-host")
+    def test_the_sync_on_another_host_asks_for_no_job(self):
+        self.published_checkout("another-host", structured_cli=False)
         self.require(self.alpha, "beta")
         self.sync()
-        self.assertNotIn(self.START, self.calls("systemctl"))
+        self.assertFalse(self.asked_for_the_lock_job())
 
 
 class TestRackInstall(Machine):
-    """systemctl is replaced on PATH, as in test_production_sync.py: the real one would enable a timer of the user manager."""
-
     def install(self, lock_host):
         checkout = self.home / "checkout"
         (checkout / "production-python").mkdir(parents=True)
         (checkout / "production-python/lock-host").write_text(lock_host + "\n")
-        (checkout / "dotfiles/systemd").mkdir(parents=True)
-        for name in ("production-python-lock.service", "production-python-lock.timer"):
-            shutil.copy(REPO / "dotfiles/systemd" / name, checkout / "dotfiles/systemd" / name)
         shutil.copy(REPO / "justfile", checkout / "justfile")
-        stubs = self.home / "stubs"
-        stubs.mkdir()
-        (stubs / "systemctl").write_text('#!/bin/sh\necho "$*" >> "$HOME/systemctl-calls"\n')
-        (stubs / "systemctl").chmod(0o755)
         self.passed(self.run_in(self.home, "just", "--justfile", checkout / "justfile", "_install-production-python-host",
-                                REPO=str(checkout), PATH=f"{stubs}:{self.env['PATH']}"))
-        record = self.home / "systemctl-calls"
-        return checkout, record.read_text().splitlines() if record.exists() else []
+                                REPO=str(checkout)))
 
-    def test_on_the_lock_host_the_user_manager_gets_the_path_and_the_lock_job_its_timer(self):
-        checkout, calls = self.install(THIS_HOST)
-        units = checkout / "dotfiles/systemd"
-        self.assertEqual(calls, [
-            f"--user link {units}/production-python-lock.service {units}/production-python-lock.timer",
-            "--user enable --now production-python-lock.timer"])
+    def test_on_the_lock_host_the_user_manager_gets_local_bin_first_on_its_path(self):
+        self.install(THIS_HOST)
         self.assertEqual((self.home / ".config/environment.d/10-local-bin.conf").read_text(),
                          f"PATH={self.home}/.local/bin:$PATH\n")
 
-    def test_on_another_host_nothing_is_written_and_nothing_is_enabled(self):
-        _, calls = self.install("another-host")
-        self.assertEqual(calls, [])
+    def test_on_another_host_nothing_is_written(self):
+        self.install("another-host")
         self.assertFalse((self.home / ".config/environment.d").exists())
 
 

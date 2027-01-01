@@ -1,0 +1,8 @@
+[Unit]
+Description=Start the lock job of the shared Python environment when production-sync asks for it
+
+[Path]
+PathChanged=%h/.local/share/production-python/lock-requested
+
+[Install]
+WantedBy=paths.target

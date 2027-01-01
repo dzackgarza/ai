@@ -81,12 +81,12 @@ reload_units_whose_files_changed() {
     fi
 }
 
-start_the_lock_job_when_the_lock_is_behind() {
+ask_for_the_lock_job_when_the_lock_is_behind() {
     local repo=$1 definition="$1/production-python" generated
     [[ -r $definition/lock-host && $(hostname) == "$(cat "$definition/lock-host")" && -x $repo/scripts/production-python-lock ]] || return 0
     generated=$(python3 "$repo/scripts/production_python_definition.py") || return 1
     if [[ $generated != "$(cat "$definition/pyproject.toml")" ]] || ! "$repo/scripts/production-python" --lock-check > /dev/null 2>&1; then
-        systemctl --user start --no-block production-python-lock.service
+        mkdir -p "$shared_environment" && date -u +%FT%TZ > "$shared_environment/lock-requested"
     fi
 }
 
@@ -117,11 +117,11 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
         status=1; continue
     fi
     reload_units_whose_files_changed
+    sync_structured "$repo" || status=1
+    provision_when_the_record_is_behind "$repo" || status=1
+    ask_for_the_lock_job_when_the_lock_is_behind "$repo" || status=1
     if [ -f "$formal/lakefile.toml" ]; then
         sync_engine "$repo" || status=1
-        sync_structured "$repo" || status=1
-        provision_when_the_record_is_behind "$repo" || status=1
-        start_the_lock_job_when_the_lock_is_behind "$repo" || status=1
         if ! edits=$(git -C "$repo" status --porcelain --untracked-files=all -- spec-kit/workflows/formal) || [[ -n $edits ]]; then
             echo "production-sync: local workflow sources differ from main in $formal" >&2
             status=1; continue

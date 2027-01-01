@@ -779,6 +779,10 @@ install:
             systemctl --user enable --now itree-adopt.timer
             systemctl --user link "{{ tmux_systemd_dir }}/speckit-register-sync.service" "{{ tmux_systemd_dir }}/speckit-register-sync.path"
             systemctl --user enable --now speckit-register-sync.path
+            if [[ $(hostname) == "$(cat "{{ repo }}/production-python/lock-host")" ]]; then
+                systemctl --user link "{{ tmux_systemd_dir }}/production-python-lock.service" "{{ tmux_systemd_dir }}/production-python-lock.timer" "{{ tmux_systemd_dir }}/production-python-lock.path"
+                systemctl --user enable --now production-python-lock.timer production-python-lock.path
+            fi
         fi
         if [ "$enable_repository_timer" = true ]; then
             systemctl --user enable --now repository-issue-cycle.timer
@@ -881,7 +885,7 @@ _install-uv-launcher: && _uv-launcher-options
     install -m 755 "{{ justfile_directory() }}/production-python/uv-launcher" "$bin/uv.new"
     mv "$bin/uv.new" "$bin/uv"
 
-[doc("On the host that production-python/lock-host names, give the user manager ~/.local/bin first on PATH and enable the lock job of the shared Python environment.")]
+[doc("On the host that production-python/lock-host names, give the user manager ~/.local/bin first on PATH, so that its units find the uv launcher.")]
 [private]
 _install-production-python-host:
     #!/usr/bin/env bash
@@ -889,8 +893,6 @@ _install-production-python-host:
     if [[ $(hostname) != "$(cat "{{ justfile_directory() }}/production-python/lock-host")" ]]; then exit 0; fi
     mkdir -p "$HOME/.config/environment.d"
     printf 'PATH=%s/.local/bin:$PATH\n' "$HOME" > "$HOME/.config/environment.d/10-local-bin.conf"
-    systemctl --user link "{{ tmux_systemd_dir }}/production-python-lock.service" "{{ tmux_systemd_dir }}/production-python-lock.timer"
-    systemctl --user enable --now production-python-lock.timer
 
 [doc("Write the options of the real uv that take a value, which the launcher skips together with their value.")]
 [private]
