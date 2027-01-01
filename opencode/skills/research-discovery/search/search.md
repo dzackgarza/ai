@@ -6,7 +6,7 @@ license: MIT
 metadata:
   hermes:
     tags: [Research, Arxiv, Papers, Academic, Science, API]
-    related_skills: [[[ocr-and-documents/SKILL|ocr-and-documents]]]
+    related_skills: [[[reading-pdfs/ocr-and-documents|ocr-and-documents]]]
 ---
 # [[research-discovery/search/search|arXiv]] Research
 
@@ -154,7 +154,7 @@ web_extract(urls=["https://arxiv.org/abs/2402.03300"])
 web_extract(urls=["https://arxiv.org/pdf/2402.03300"])
 ```
 
-For local PDF processing, see the [[ocr-and-documents/SKILL|ocr-and-documents]] skill.
+For local PDF processing, see the [[reading-pdfs/ocr-and-documents|ocr-and-documents]] skill.
 
 ## Common Categories
 
@@ -299,7 +299,7 @@ curl -s "https://api.semanticscholar.org/graph/v1/author/search?query=Yann+LeCun
 
 - HTML (when available): `https://arxiv.org/html/{id}`
 
-- For local PDF processing, see the [[ocr-and-documents/SKILL|ocr-and-documents]] skill
+- For local PDF processing, see the [[reading-pdfs/ocr-and-documents|ocr-and-documents]] skill
 
 ## ID Versioning
 

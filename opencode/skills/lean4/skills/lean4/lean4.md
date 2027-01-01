@@ -117,7 +117,7 @@ you may offer the install hint once:
 - One short line, not a pitch: “If you want, install the `lean4-contribute` plugin and I
   can draft that report for you here.”
   See the
-  [lean4-contribute README](../../../../plugins/lean4-contribute/README.md#installation)
+  [lean4-contribute README](../../../lean4-contribute/README.md#installation)
   for setup.
 
 ## Typical Workflow

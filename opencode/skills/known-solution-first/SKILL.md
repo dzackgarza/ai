@@ -332,7 +332,7 @@ Required when this skill applies:
   External-owner problems require upstream search **before** the hypothesis ledger is
   populated from local probing. Record public sources as observations.
 
-- [[reality-grounded-debugging/SKILL|reality-grounded-debugging]] — command-output discipline, surface-classification
+- [[systematic-debugging/reality-grounded-debugging|reality-grounded-debugging]] — command-output discipline, surface-classification
   matrix. "Actual reality" for external tools includes public docs, issues, release
   notes, and examples before local artifact inference.
 
@@ -346,7 +346,7 @@ Load alongside:
 
 - [[systematic-debugging/SKILL|systematic-debugging]] for building the hypothesis ledger after public sources are
   checked.
-- [[reality-grounded-debugging/SKILL|reality-grounded-debugging]] for local integration inspection after the public
+- [[systematic-debugging/reality-grounded-debugging|reality-grounded-debugging]] for local integration inspection after the public
   contract is established.
 - [[tool-provisioning-and-environment-hygiene/SKILL|tool-provisioning-and-environment-hygiene]] for provisioning rules when a known
   solution requires installation (ephemeral vs project-managed vs persistent-isolated).

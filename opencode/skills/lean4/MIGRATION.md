@@ -261,6 +261,6 @@ loop.
 
 - [README.md](README.md) - Plugin documentation
 
-- [SKILL.md](skills/lean4/SKILL.md) - Core skill reference
+- [Lean 4](skills/lean4/lean4.md) - Core skill reference
 
 - [Commands](commands/) - Command documentation
