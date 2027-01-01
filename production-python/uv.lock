@@ -12,31 +12,31 @@ resolution-markers = [
 
 [manifest]
 overrides = [
-    { name = "ai-review-ci", editable = "/home/dzack/Dropbox/repos/ai-review-ci" },
-    { name = "automated-reviews", extras = ["webapp-testing"], editable = "/home/dzack/Dropbox/repos/automated-reviews" },
-    { name = "book-finder", editable = "/home/dzack/Dropbox/repos/zotero-library/lib/book_finder" },
-    { name = "cas-leaf-contracts", virtual = "/home/dzack/Dropbox/repos/lean-cas-dsl-leaf-contracts" },
-    { name = "chatgpt-web-export", editable = "/home/dzack/Dropbox/repos/agent-conversations" },
-    { name = "extract-unresolved-issues", editable = "/home/dzack/Dropbox/repos/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues" },
-    { name = "flowmark", editable = "/home/dzack/Dropbox/repos/flowmark" },
-    { name = "github-summary", editable = "/home/dzack/Dropbox/repos/github-summary" },
-    { name = "itree", editable = "/home/dzack/Dropbox/repos/itree" },
-    { name = "mathematical-research-workflow", virtual = "/home/dzack/Dropbox/repos/ai/spec-kit/extensions/mathematical-research" },
-    { name = "mathread", editable = "/home/dzack/Dropbox/repos/mathread" },
-    { name = "nbdsl-kernel", extras = ["test"], editable = "/home/dzack/Dropbox/repos/lean-jupyter-kernel/nbdsl_kernel" },
-    { name = "opencode-workspace", virtual = "/home/dzack/Dropbox/repos/ai/opencode" },
-    { name = "openmath-status", editable = "/home/dzack/Dropbox/repos/openmath-status" },
-    { name = "pdfbucket", editable = "/home/dzack/Dropbox/repos/math-pdf-reader" },
-    { name = "project-management-dashboard", editable = "/home/dzack/Dropbox/repos/project-management" },
-    { name = "qualc", editable = "/home/dzack/Dropbox/repos/new-qual-site" },
-    { name = "sage-inventory", editable = "/home/dzack/Dropbox/repos/lean-sage-port/tools/inventory" },
-    { name = "skill-cli", editable = "/home/dzack/Dropbox/repos/ai/opencode/scripts/skill" },
-    { name = "specify-cli", extras = ["test"], editable = "/home/dzack/Dropbox/repos/spec-kit" },
-    { name = "speckit-structured", editable = "/home/dzack/Dropbox/repos/ai/spec-kit/structured" },
-    { name = "speckit-task-graph", virtual = "/home/dzack/Dropbox/repos/ai/spec-kit/workflows" },
-    { name = "usage-limits", editable = "/home/dzack/Dropbox/repos/usage-limits" },
-    { name = "user-emulator", editable = "/home/dzack/Dropbox/repos/user-emulator" },
-    { name = "workspace-scripts", editable = "/home/dzack/Dropbox/repos/ai/scripts" },
+    { name = "ai-review-ci", editable = "/home/dzack/.local/share/production-python/sources/ai-review-ci" },
+    { name = "automated-reviews", extras = ["webapp-testing"], editable = "/home/dzack/.local/share/production-python/sources/automated-reviews" },
+    { name = "book-finder", editable = "/home/dzack/.local/share/production-python/sources/zotero-library/lib/book_finder" },
+    { name = "cas-leaf-contracts", virtual = "/home/dzack/.local/share/production-python/sources/lean-cas-dsl-leaf-contracts" },
+    { name = "chatgpt-web-export", editable = "/home/dzack/.local/share/production-python/sources/agent-conversations" },
+    { name = "extract-unresolved-issues", editable = "/home/dzack/.local/share/production-python/sources/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues" },
+    { name = "flowmark", editable = "/home/dzack/.local/share/production-python/sources/flowmark" },
+    { name = "github-summary", editable = "/home/dzack/.local/share/production-python/sources/github-summary" },
+    { name = "itree", editable = "/home/dzack/.local/share/production-python/sources/itree" },
+    { name = "mathematical-research-workflow", virtual = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/extensions/mathematical-research" },
+    { name = "mathread", editable = "/home/dzack/.local/share/production-python/sources/mathread" },
+    { name = "nbdsl-kernel", extras = ["test"], editable = "/home/dzack/.local/share/production-python/sources/lean-jupyter-kernel/nbdsl_kernel" },
+    { name = "opencode-workspace", virtual = "/home/dzack/.local/share/production-python/sources/ai/opencode" },
+    { name = "openmath-status", editable = "/home/dzack/.local/share/production-python/sources/openmath-status" },
+    { name = "pdfbucket", editable = "/home/dzack/.local/share/production-python/sources/math-pdf-reader" },
+    { name = "project-management-dashboard", editable = "/home/dzack/.local/share/production-python/sources/project-management" },
+    { name = "qualc", editable = "/home/dzack/.local/share/production-python/sources/new-qual-site" },
+    { name = "sage-inventory", editable = "/home/dzack/.local/share/production-python/sources/lean-sage-port/tools/inventory" },
+    { name = "skill-cli", editable = "/home/dzack/.local/share/production-python/sources/ai/opencode/scripts/skill" },
+    { name = "specify-cli", extras = ["test"], editable = "/home/dzack/.local/share/production-python/sources/spec-kit" },
+    { name = "speckit-structured", editable = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/structured" },
+    { name = "speckit-task-graph", virtual = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/workflows" },
+    { name = "usage-limits", editable = "/home/dzack/.local/share/production-python/sources/usage-limits" },
+    { name = "user-emulator", editable = "/home/dzack/.local/share/production-python/sources/user-emulator" },
+    { name = "workspace-scripts", editable = "/home/dzack/.local/share/production-python/sources/ai/scripts" },
 ]
 
 [[package]]
@@ -48,7 +48,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/33/75/36ee89db39bb3620d
 [[package]]
 name = "ai-review-ci"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/ai-review-ci" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/ai-review-ci" }
 dependencies = [
     { name = "ast-grep-cli" },
     { name = "automated-reviews", extra = ["webapp-testing"] },
@@ -406,7 +406,7 @@ wheels = [
 [[package]]
 name = "automated-reviews"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/automated-reviews" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/automated-reviews" }
 dependencies = [
     { name = "pydantic" },
 ]
@@ -502,7 +502,7 @@ wheels = [
 [[package]]
 name = "book-finder"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/zotero-library/lib/book_finder" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/zotero-library/lib/book_finder" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "libgen-api-enhanced" },
@@ -635,7 +635,7 @@ wheels = [
 [[package]]
 name = "cas-leaf-contracts"
 version = "0.2.0"
-source = { virtual = "/home/dzack/Dropbox/repos/lean-cas-dsl-leaf-contracts" }
+source = { virtual = "/home/dzack/.local/share/production-python/sources/lean-cas-dsl-leaf-contracts" }
 dependencies = [
     { name = "pydantic" },
 ]
@@ -811,7 +811,7 @@ wheels = [
 [[package]]
 name = "chatgpt-web-export"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/agent-conversations" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/agent-conversations" }
 dependencies = [
     { name = "cyclopts" },
     { name = "psycopg" },
@@ -1211,7 +1211,7 @@ wheels = [
 [[package]]
 name = "extract-unresolved-issues"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues" }
 dependencies = [
     { name = "cyclopts" },
     { name = "pydantic" },
@@ -1336,7 +1336,7 @@ wheels = [
 
 [[package]]
 name = "flowmark"
-source = { editable = "/home/dzack/Dropbox/repos/flowmark" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/flowmark" }
 dependencies = [
     { name = "pathspec" },
     { name = "platformdirs" },
@@ -1458,7 +1458,7 @@ wheels = [
 [[package]]
 name = "github-summary"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/github-summary" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/github-summary" }
 dependencies = [
     { name = "cyclopts" },
     { name = "pydantic" },
@@ -1874,7 +1874,7 @@ wheels = [
 [[package]]
 name = "itree"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/itree" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/itree" }
 dependencies = [
     { name = "cyclopts" },
     { name = "markdown-it-py", extra = ["linkify"] },
@@ -2600,7 +2600,7 @@ wheels = [
 [[package]]
 name = "mathematical-research-workflow"
 version = "0.1.5"
-source = { virtual = "/home/dzack/Dropbox/repos/ai/spec-kit/extensions/mathematical-research" }
+source = { virtual = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/extensions/mathematical-research" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pyyaml" },
@@ -2615,7 +2615,7 @@ requires-dist = [
 [[package]]
 name = "mathread"
 version = "1.0.0"
-source = { editable = "/home/dzack/Dropbox/repos/mathread" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/mathread" }
 dependencies = [
     { name = "cyclopts" },
     { name = "fastapi" },
@@ -2988,7 +2988,7 @@ wheels = [
 [[package]]
 name = "nbdsl-kernel"
 version = "1.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/lean-jupyter-kernel/nbdsl_kernel" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/lean-jupyter-kernel/nbdsl_kernel" }
 dependencies = [
     { name = "ipykernel" },
     { name = "psutil" },
@@ -3154,7 +3154,7 @@ wheels = [
 [[package]]
 name = "opencode-workspace"
 version = "0.1.0"
-source = { virtual = "/home/dzack/Dropbox/repos/ai/opencode" }
+source = { virtual = "/home/dzack/.local/share/production-python/sources/ai/opencode" }
 dependencies = [
     { name = "httpx" },
     { name = "jinja2" },
@@ -3179,7 +3179,7 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "rich" },
     { name = "tiktoken" },
-    { name = "workspace-scripts", editable = "../../../../Dropbox/repos/ai/scripts" },
+    { name = "workspace-scripts", editable = "../sources/ai/scripts" },
 ]
 
 [package.metadata.requires-dev]
@@ -3188,7 +3188,7 @@ dev = [{ name = "pytest" }]
 [[package]]
 name = "openmath-status"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/openmath-status" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/openmath-status" }
 dependencies = [
     { name = "cyclopts" },
     { name = "filelock" },
@@ -3496,7 +3496,7 @@ wheels = [
 [[package]]
 name = "pdfbucket"
 version = "1.0.0"
-source = { editable = "/home/dzack/Dropbox/repos/math-pdf-reader" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/math-pdf-reader" }
 dependencies = [
     { name = "cyclopts" },
     { name = "google-genai" },
@@ -3739,31 +3739,31 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ai-review-ci", editable = "/home/dzack/Dropbox/repos/ai-review-ci" },
-    { name = "automated-reviews", extras = ["webapp-testing"], editable = "/home/dzack/Dropbox/repos/automated-reviews" },
-    { name = "book-finder", editable = "/home/dzack/Dropbox/repos/zotero-library/lib/book_finder" },
-    { name = "cas-leaf-contracts", virtual = "/home/dzack/Dropbox/repos/lean-cas-dsl-leaf-contracts" },
-    { name = "chatgpt-web-export", editable = "/home/dzack/Dropbox/repos/agent-conversations" },
-    { name = "extract-unresolved-issues", editable = "/home/dzack/Dropbox/repos/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues" },
-    { name = "flowmark", editable = "/home/dzack/Dropbox/repos/flowmark" },
-    { name = "github-summary", editable = "/home/dzack/Dropbox/repos/github-summary" },
-    { name = "itree", editable = "/home/dzack/Dropbox/repos/itree" },
-    { name = "mathematical-research-workflow", virtual = "/home/dzack/Dropbox/repos/ai/spec-kit/extensions/mathematical-research" },
-    { name = "mathread", editable = "/home/dzack/Dropbox/repos/mathread" },
-    { name = "nbdsl-kernel", extras = ["test"], editable = "/home/dzack/Dropbox/repos/lean-jupyter-kernel/nbdsl_kernel" },
-    { name = "opencode-workspace", virtual = "/home/dzack/Dropbox/repos/ai/opencode" },
-    { name = "openmath-status", editable = "/home/dzack/Dropbox/repos/openmath-status" },
-    { name = "pdfbucket", editable = "/home/dzack/Dropbox/repos/math-pdf-reader" },
-    { name = "project-management-dashboard", editable = "/home/dzack/Dropbox/repos/project-management" },
-    { name = "qualc", editable = "/home/dzack/Dropbox/repos/new-qual-site" },
-    { name = "sage-inventory", editable = "/home/dzack/Dropbox/repos/lean-sage-port/tools/inventory" },
-    { name = "skill-cli", editable = "/home/dzack/Dropbox/repos/ai/opencode/scripts/skill" },
-    { name = "specify-cli", extras = ["test"], editable = "/home/dzack/Dropbox/repos/spec-kit" },
-    { name = "speckit-structured", editable = "/home/dzack/Dropbox/repos/ai/spec-kit/structured" },
-    { name = "speckit-task-graph", virtual = "/home/dzack/Dropbox/repos/ai/spec-kit/workflows" },
-    { name = "usage-limits", editable = "/home/dzack/Dropbox/repos/usage-limits" },
-    { name = "user-emulator", editable = "/home/dzack/Dropbox/repos/user-emulator" },
-    { name = "workspace-scripts", editable = "/home/dzack/Dropbox/repos/ai/scripts" },
+    { name = "ai-review-ci", editable = "/home/dzack/.local/share/production-python/sources/ai-review-ci" },
+    { name = "automated-reviews", extras = ["webapp-testing"], editable = "/home/dzack/.local/share/production-python/sources/automated-reviews" },
+    { name = "book-finder", editable = "/home/dzack/.local/share/production-python/sources/zotero-library/lib/book_finder" },
+    { name = "cas-leaf-contracts", virtual = "/home/dzack/.local/share/production-python/sources/lean-cas-dsl-leaf-contracts" },
+    { name = "chatgpt-web-export", editable = "/home/dzack/.local/share/production-python/sources/agent-conversations" },
+    { name = "extract-unresolved-issues", editable = "/home/dzack/.local/share/production-python/sources/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues" },
+    { name = "flowmark", editable = "/home/dzack/.local/share/production-python/sources/flowmark" },
+    { name = "github-summary", editable = "/home/dzack/.local/share/production-python/sources/github-summary" },
+    { name = "itree", editable = "/home/dzack/.local/share/production-python/sources/itree" },
+    { name = "mathematical-research-workflow", virtual = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/extensions/mathematical-research" },
+    { name = "mathread", editable = "/home/dzack/.local/share/production-python/sources/mathread" },
+    { name = "nbdsl-kernel", extras = ["test"], editable = "/home/dzack/.local/share/production-python/sources/lean-jupyter-kernel/nbdsl_kernel" },
+    { name = "opencode-workspace", virtual = "/home/dzack/.local/share/production-python/sources/ai/opencode" },
+    { name = "openmath-status", editable = "/home/dzack/.local/share/production-python/sources/openmath-status" },
+    { name = "pdfbucket", editable = "/home/dzack/.local/share/production-python/sources/math-pdf-reader" },
+    { name = "project-management-dashboard", editable = "/home/dzack/.local/share/production-python/sources/project-management" },
+    { name = "qualc", editable = "/home/dzack/.local/share/production-python/sources/new-qual-site" },
+    { name = "sage-inventory", editable = "/home/dzack/.local/share/production-python/sources/lean-sage-port/tools/inventory" },
+    { name = "skill-cli", editable = "/home/dzack/.local/share/production-python/sources/ai/opencode/scripts/skill" },
+    { name = "specify-cli", extras = ["test"], editable = "/home/dzack/.local/share/production-python/sources/spec-kit" },
+    { name = "speckit-structured", editable = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/structured" },
+    { name = "speckit-task-graph", virtual = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/workflows" },
+    { name = "usage-limits", editable = "/home/dzack/.local/share/production-python/sources/usage-limits" },
+    { name = "user-emulator", editable = "/home/dzack/.local/share/production-python/sources/user-emulator" },
+    { name = "workspace-scripts", editable = "/home/dzack/.local/share/production-python/sources/ai/scripts" },
 ]
 
 [package.metadata.requires-dev]
@@ -3815,7 +3815,7 @@ dev = [
 [[package]]
 name = "project-management-dashboard"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/project-management" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/project-management" }
 dependencies = [
     { name = "fastapi" },
     { name = "playwright" },
@@ -4772,7 +4772,7 @@ wheels = [
 [[package]]
 name = "qualc"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/new-qual-site" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/new-qual-site" }
 dependencies = [
     { name = "httpx" },
     { name = "pagefind", extra = ["bin"] },
@@ -5198,7 +5198,7 @@ wheels = [
 [[package]]
 name = "sage-inventory"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/lean-sage-port/tools/inventory" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/lean-sage-port/tools/inventory" }
 dependencies = [
     { name = "cyclopts" },
     { name = "cython" },
@@ -5329,7 +5329,7 @@ wheels = [
 [[package]]
 name = "skill-cli"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/ai/opencode/scripts/skill" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/ai/opencode/scripts/skill" }
 dependencies = [
     { name = "cyclopts" },
     { name = "pydantic" },
@@ -5377,7 +5377,7 @@ wheels = [
 [[package]]
 name = "specify-cli"
 version = "1.4.4"
-source = { editable = "/home/dzack/Dropbox/repos/spec-kit" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/spec-kit" }
 dependencies = [
     { name = "click" },
     { name = "json5" },
@@ -5423,7 +5423,7 @@ provides-extras = ["test"]
 [[package]]
 name = "speckit-structured"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/ai/spec-kit/structured" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/structured" }
 dependencies = [
     { name = "psycopg", extra = ["binary"] },
 ]
@@ -5437,7 +5437,7 @@ test = [{ name = "pytest", specifier = ">=9.0" }]
 [[package]]
 name = "speckit-task-graph"
 version = "0.1.0"
-source = { virtual = "/home/dzack/Dropbox/repos/ai/spec-kit/workflows" }
+source = { virtual = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/workflows" }
 dependencies = [
     { name = "itree" },
 ]
@@ -6007,7 +6007,7 @@ socks = [
 [[package]]
 name = "usage-limits"
 version = "1.0.3"
-source = { editable = "/home/dzack/Dropbox/repos/usage-limits" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/usage-limits" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "browser-cookie3" },
@@ -6052,7 +6052,7 @@ dev = [
 [[package]]
 name = "user-emulator"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/user-emulator" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/user-emulator" }
 dependencies = [
     { name = "fastembed" },
     { name = "jinja2" },
@@ -6267,7 +6267,7 @@ wheels = [
 [[package]]
 name = "workspace-scripts"
 version = "0.1.0"
-source = { editable = "/home/dzack/Dropbox/repos/ai/scripts" }
+source = { editable = "/home/dzack/.local/share/production-python/sources/ai/scripts" }
 dependencies = [
     { name = "pydantic" },
     { name = "usage-limits" },

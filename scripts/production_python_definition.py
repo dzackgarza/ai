@@ -3,8 +3,9 @@
 
 The members file names one member for each line: PATH, or PATH after
 OWNER/REPO#N[,OWNER/REPO#N] for a member that is installed and not yet
-selected. PATH is relative to ~/Dropbox/repos. With --list the program
-prints what the other scripts read about each member, as JSON.
+selected. PATH is relative to ~/.local/share/production-python/sources, which
+production-python --sources writes. With --list the program prints what the
+other scripts read about each member, as JSON.
 """
 
 import json
@@ -83,7 +84,7 @@ def main(arguments):
     listing = "--list" in arguments
     files = [argument for argument in arguments if argument != "--list"]
     file = Path(files[0]) if files else REPO / "production-python/members"
-    checkouts = Path.home() / "Dropbox/repos"
+    checkouts = Path.home() / ".local/share/production-python/sources"
     members = [describe(checkouts, path, selected) for path, selected in read_members(file)]
     sys.stdout.write(json.dumps(members, indent=1) + "\n" if listing else definition(members))
 

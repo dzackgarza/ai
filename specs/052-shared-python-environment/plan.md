@@ -105,7 +105,7 @@ justfile                            # install, test-production-python, call site
 ## Design notes that the contracts do not hold
 
 - **Members file at unit U01.** `ai/scripts`, `ai/spec-kit/structured`, `ai/spec-kit/workflows`, `ai/opencode/scripts/skill`, `ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues`, `ai/spec-kit/extensions/mathematical-research` are selected: one line `PATH` each. `ai/opencode` has the line `ai/opencode after dzackgarza/dotfiles#14`. Each member of another repository has the line `PATH after dzackgarza/ai#234`.
-- **Generator.** `scripts/production_python_definition.py` reads `production-python/members` and each member's `pyproject.toml`, and prints the definition ([research.md](research.md), R1): an editable path source for a member that is a package, a `package = false` path source for a virtual member. It fails with `MEMBER: no pyproject.toml` when a checkout is absent. Output for the same input is byte-identical.
+- **Generator.** `scripts/production_python_definition.py` reads `production-python/members` and each member's `pyproject.toml`, and prints the definition ([research.md](research.md), R1): an editable path source for a member that is a package, a `package = false` path source for a virtual member. Each path lies under `~/.local/share/production-python/sources`, which `scripts/production-python --sources` writes: links to `~/Dropbox/repos` on bahamut, and on rack clones of the published branches that `production-python/repositories` names (R23). It fails with `MEMBER: no pyproject.toml` when a checkout is absent. Output for the same input is byte-identical.
 - **First lock.** Unit U01 makes the first lock with the generator and `uv lock`, the two commands of the lock job. From unit U07 the lock job is the only writer (FR-017).
 - **Linked commands.** Provisioning reads the `[project.scripts]` table of each selected member and links `HOST_ENV/bin/NAME` to `~/.local/bin/NAME`. The old `uv tool` installations placed links of the same names there, so a link replaces a link. The uv tool of a member that is not selected stays, and so does its `uv tool install` line: `_install-specify-cli` (`justfile` 844) and `sync_engine` (`scripts/production-sync` 46) are unchanged in version 1.
 - **Lines of this repository that change, unit U05.** `justfile` 840 and 848 and `sync_structured` in `scripts/production-sync` (line 64) run their `uv tool install` of skill-cli and of speckit-structured only on a machine without a member list ([research.md](research.md), R17). `scripts/tests/test_production_sync.py` asserts that installation today (lines 129 to 147) in a home without a member list; those cases stay, and U05 adds the cases with a member list.
@@ -144,7 +144,7 @@ Acceptance: `just test-production-python`
 ## Milestone v1.3: one published lock at the newest versions, installed on both hosts
 
 Deliverable: the lock job on rack publishes an upgraded lock after a validation that passed; bahamut and rack install the same lock; rack has the launcher and HOST_ENV.
-Inspect: on rack after the push: `just install`, `just -g production-python` (it names a member checkout that Dropbox has not delivered there, and changes nothing until each is present; [research.md](research.md), R11), `just -g production-python-retire`, then [quickstart.md](quickstart.md) step 9 on both hosts, and SC-012.
+Inspect: on rack after the push: `just install`, `just -g production-python` (it clones the members' repositories first, and names one that it cannot fetch; [research.md](research.md), R23), `just -g production-python-retire`, then [quickstart.md](quickstart.md) step 9 on both hosts, and SC-012.
 Acceptance: `just test-production-python`
 
 | Unit | Content | Requirements | Needs | Budget |
@@ -173,7 +173,7 @@ Nothing that runs today breaks at any step:
 - The retirement of milestone v1.2 moves the `.venv` of those six, where one exists, and the uv tools skill-cli and speckit-structured, after U05 has stopped their reinstallation and provisioning has linked their commands from HOST_ENV. `opencode/.venv` stays, because `ai/opencode` is not selected.
 - `scripts/production-sync` provisions only a machine that was provisioned by hand, so rack changes first at the inspection of milestone v1.3.
 - The uv tools and the `.venv` of every other member stay until version 2.
-- A machine without a member list keeps installing skill-cli and speckit-structured as today ([research.md](research.md), R17), so the commands of rack stay current while rack waits for its checkouts.
+- A machine without a member list keeps installing skill-cli and speckit-structured as today ([research.md](research.md), R17), so the commands of rack stay current until its first provisioning.
 
 ## Complexity Tracking
 

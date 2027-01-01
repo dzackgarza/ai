@@ -7,9 +7,10 @@ usage: production-python-lock
 
 The lock job of the shared environment of the host projects, and the only
 writer of its lock. In its own clone of this repository at origin/main it
-regenerates the definition, locks at the newest versions in a copy beside the
-candidate environment (the lock holds paths relative to its directory), builds
-and validates that environment, and commits and pushes production-python/pyproject.toml
+writes the sources of the members (production-python --sources), regenerates
+the definition, locks at the newest versions in a copy beside the candidate
+environment (the lock holds paths relative to its directory), builds and
+validates that environment, and commits and pushes production-python/pyproject.toml
 and production-python/uv.lock. The commit and the push carry SPECKIT_TRIVIAL=1,
 which the Git guard of this repository asks of direct work. Its last line is
 "production-python-lock: published COMMIT" or "production-python-lock: no change".
@@ -46,6 +47,7 @@ leave_the_clone_at_the_published_commit() {
 }
 trap leave_the_clone_at_the_published_commit EXIT
 
+scripts/production-python --sources
 python3 scripts/production_python_definition.py > production-python/pyproject.toml
 mkdir -p "$copy_of_the_definition"
 install -m 644 production-python/pyproject.toml production-python/uv.lock "$copy_of_the_definition/"

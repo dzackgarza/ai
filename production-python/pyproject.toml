@@ -111,31 +111,31 @@ override-dependencies = [
 ]
 
 [tool.uv.sources]
-ai-review-ci = { path = "/home/dzack/Dropbox/repos/ai-review-ci", editable = true }
-automated-reviews = { path = "/home/dzack/Dropbox/repos/automated-reviews", editable = true }
-book-finder = { path = "/home/dzack/Dropbox/repos/zotero-library/lib/book_finder", editable = true }
-cas-leaf-contracts = { path = "/home/dzack/Dropbox/repos/lean-cas-dsl-leaf-contracts", package = false }
-chatgpt-web-export = { path = "/home/dzack/Dropbox/repos/agent-conversations", editable = true }
-extract-unresolved-issues = { path = "/home/dzack/Dropbox/repos/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues", editable = true }
-flowmark = { path = "/home/dzack/Dropbox/repos/flowmark", editable = true }
-github-summary = { path = "/home/dzack/Dropbox/repos/github-summary", editable = true }
-itree = { path = "/home/dzack/Dropbox/repos/itree", editable = true }
-mathematical-research-workflow = { path = "/home/dzack/Dropbox/repos/ai/spec-kit/extensions/mathematical-research", package = false }
-mathread = { path = "/home/dzack/Dropbox/repos/mathread", editable = true }
-nbdsl-kernel = { path = "/home/dzack/Dropbox/repos/lean-jupyter-kernel/nbdsl_kernel", editable = true }
-opencode-workspace = { path = "/home/dzack/Dropbox/repos/ai/opencode", package = false }
-openmath-status = { path = "/home/dzack/Dropbox/repos/openmath-status", editable = true }
-pdfbucket = { path = "/home/dzack/Dropbox/repos/math-pdf-reader", editable = true }
-project-management-dashboard = { path = "/home/dzack/Dropbox/repos/project-management", editable = true }
-qualc = { path = "/home/dzack/Dropbox/repos/new-qual-site", editable = true }
-sage-inventory = { path = "/home/dzack/Dropbox/repos/lean-sage-port/tools/inventory", editable = true }
-skill-cli = { path = "/home/dzack/Dropbox/repos/ai/opencode/scripts/skill", editable = true }
-specify-cli = { path = "/home/dzack/Dropbox/repos/spec-kit", editable = true }
-speckit-structured = { path = "/home/dzack/Dropbox/repos/ai/spec-kit/structured", editable = true }
-speckit-task-graph = { path = "/home/dzack/Dropbox/repos/ai/spec-kit/workflows", package = false }
-usage-limits = { path = "/home/dzack/Dropbox/repos/usage-limits", editable = true }
-user-emulator = { path = "/home/dzack/Dropbox/repos/user-emulator", editable = true }
-workspace-scripts = { path = "/home/dzack/Dropbox/repos/ai/scripts", editable = true }
+ai-review-ci = { path = "/home/dzack/.local/share/production-python/sources/ai-review-ci", editable = true }
+automated-reviews = { path = "/home/dzack/.local/share/production-python/sources/automated-reviews", editable = true }
+book-finder = { path = "/home/dzack/.local/share/production-python/sources/zotero-library/lib/book_finder", editable = true }
+cas-leaf-contracts = { path = "/home/dzack/.local/share/production-python/sources/lean-cas-dsl-leaf-contracts", package = false }
+chatgpt-web-export = { path = "/home/dzack/.local/share/production-python/sources/agent-conversations", editable = true }
+extract-unresolved-issues = { path = "/home/dzack/.local/share/production-python/sources/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues", editable = true }
+flowmark = { path = "/home/dzack/.local/share/production-python/sources/flowmark", editable = true }
+github-summary = { path = "/home/dzack/.local/share/production-python/sources/github-summary", editable = true }
+itree = { path = "/home/dzack/.local/share/production-python/sources/itree", editable = true }
+mathematical-research-workflow = { path = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/extensions/mathematical-research", package = false }
+mathread = { path = "/home/dzack/.local/share/production-python/sources/mathread", editable = true }
+nbdsl-kernel = { path = "/home/dzack/.local/share/production-python/sources/lean-jupyter-kernel/nbdsl_kernel", editable = true }
+opencode-workspace = { path = "/home/dzack/.local/share/production-python/sources/ai/opencode", package = false }
+openmath-status = { path = "/home/dzack/.local/share/production-python/sources/openmath-status", editable = true }
+pdfbucket = { path = "/home/dzack/.local/share/production-python/sources/math-pdf-reader", editable = true }
+project-management-dashboard = { path = "/home/dzack/.local/share/production-python/sources/project-management", editable = true }
+qualc = { path = "/home/dzack/.local/share/production-python/sources/new-qual-site", editable = true }
+sage-inventory = { path = "/home/dzack/.local/share/production-python/sources/lean-sage-port/tools/inventory", editable = true }
+skill-cli = { path = "/home/dzack/.local/share/production-python/sources/ai/opencode/scripts/skill", editable = true }
+specify-cli = { path = "/home/dzack/.local/share/production-python/sources/spec-kit", editable = true }
+speckit-structured = { path = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/structured", editable = true }
+speckit-task-graph = { path = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/workflows", package = false }
+usage-limits = { path = "/home/dzack/.local/share/production-python/sources/usage-limits", editable = true }
+user-emulator = { path = "/home/dzack/.local/share/production-python/sources/user-emulator", editable = true }
+workspace-scripts = { path = "/home/dzack/.local/share/production-python/sources/ai/scripts", editable = true }
 
 [tool.production-python]
 generated-by = "scripts/production_python_definition.py"

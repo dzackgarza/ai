@@ -68,6 +68,19 @@ sync_structured() {
         mkdir -p "$(dirname "$stamp")" && echo "$tree" > "$stamp"
 }
 
+on_the_lock_host() {
+    local definition="$1/production-python"
+    [[ -r $definition/lock-host && $(hostname) == "$(cat "$definition/lock-host")" && -x $1/scripts/production-python-lock ]]
+}
+
+write_the_sources_of_the_members() {
+    local repo=$1
+    [[ -x $repo/scripts/production-python ]] || return 0
+    if [[ -r $shared_environment/members ]] || on_the_lock_host "$repo"; then
+        "$repo/scripts/production-python" --sources
+    fi
+}
+
 provision_when_the_record_is_behind() {
     local repo=$1 present
     [[ -r $shared_environment/members && -x $repo/scripts/production-python ]] || return 0
@@ -83,7 +96,7 @@ reload_units_whose_files_changed() {
 
 ask_for_the_lock_job_when_the_lock_is_behind() {
     local repo=$1 definition="$1/production-python" generated
-    [[ -r $definition/lock-host && $(hostname) == "$(cat "$definition/lock-host")" && -x $repo/scripts/production-python-lock ]] || return 0
+    on_the_lock_host "$repo" || return 0
     generated=$(python3 "$repo/scripts/production_python_definition.py") || return 1
     if [[ $generated != "$(cat "$definition/pyproject.toml")" ]] || ! "$repo/scripts/production-python" --lock-check > /dev/null 2>&1; then
         mkdir -p "$shared_environment" && date -u +%FT%TZ > "$shared_environment/lock-requested"
@@ -118,6 +131,7 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
     fi
     reload_units_whose_files_changed
     sync_structured "$repo" || status=1
+    write_the_sources_of_the_members "$repo" || status=1
     provision_when_the_record_is_behind "$repo" || status=1
     ask_for_the_lock_job_when_the_lock_is_behind "$repo" || status=1
     if [ -f "$formal/lakefile.toml" ]; then

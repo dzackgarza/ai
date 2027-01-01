@@ -3,12 +3,13 @@ set -euo pipefail
 
 usage() {
     cat >&2 <<'EOF'
-usage: production-python [--definition DIR] [--environment DIR] [--validate-only] [--hash] [--lock-check]
+usage: production-python [--definition DIR] [--environment DIR] [--validate-only] [--hash] [--lock-check] [--sources]
 
 Installs the published lock into the shared environment of the host projects and
 validates it. After a validation that passed it writes the member list, links the
 commands of the selected members into ~/.local/bin and writes the validation record.
 After a validation that failed it removes that record and leaves the list and the links.
+Before it installs it writes the sources, as --sources does.
 
   --definition DIR   the directory with members, pyproject.toml and uv.lock
                      (default: production-python/ of this repository)
@@ -16,6 +17,13 @@ After a validation that failed it removes that record and leaves the list and th
   --validate-only    install and validate, and write nothing else
   --hash             print the hash that the validation record holds, and do nothing else
   --lock-check       say with the exit status whether the lock fits the definition and its members
+  --sources          write ~/.local/share/production-python/sources, and do nothing else
+
+The definition names each member under that directory. On the host that DIR/lock-host
+names, sources/DIRECTORY is a clone of each repository that DIR/repositories names,
+one for each line as "DIRECTORY URL BRANCH", at the newest commit of BRANCH; a local
+change there is lost. Every other entry is a link to ~/Dropbox/repos/DIRECTORY.
+A repository that cannot be fetched is named, and the status is not zero.
 
 uv reads and writes the lock in a copy of the definition beside the environment
 (ENVIRONMENT.definition), because the lock holds paths relative to its directory.
@@ -25,7 +33,7 @@ EOF
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 state="$HOME/.local/share/production-python"
-definition="$repo/production-python" environment="$state/venv" validate_only=false print_hash=false lock_check=false
+definition="$repo/production-python" environment="$state/venv" validate_only=false print_hash=false lock_check=false sources_only=false
 while (($#)); do
     case $1 in
         --definition) definition=$(cd "$2" && pwd); shift 2 ;;
@@ -33,6 +41,7 @@ while (($#)); do
         --validate-only) validate_only=true; shift ;;
         --hash) print_hash=true; shift ;;
         --lock-check) lock_check=true; shift ;;
+        --sources) sources_only=true; shift ;;
         *) usage ;;
     esac
 done
@@ -47,6 +56,46 @@ if $lock_check; then
     cd "$copy_of_the_definition"
     exec uv lock --check
 fi
+
+sources="$state/sources"
+on_the_lock_host() {
+    [[ -r $definition/lock-host && $(hostname) == "$(cat "$definition/lock-host")" ]]
+}
+link_to_the_checkout() {
+    local directory=$1 entry="$sources/$1"
+    if [[ -e $entry && ! -L $entry ]]; then trash "$entry"; fi
+    ln -sfn "$HOME/Dropbox/repos/$directory" "$entry"
+}
+bring_the_clone_to_the_published_commit() {
+    local clone="$sources/$1" url=$2 branch=$3
+    if [[ -L $clone ]]; then rm "$clone"; fi
+    git init --quiet "$clone" &&
+        git -C "$clone" fetch --quiet --depth 1 "$url" "refs/heads/$branch" &&
+        git -C "$clone" checkout --quiet --force --detach FETCH_HEAD
+}
+write_the_sources() {
+    local directories directory line url branch status=0
+    mkdir -p "$sources"
+    directories=$(awk '$1 && $1 !~ /^#/ { sub("/.*", "", $1); print $1 }' "$definition/members" | sort -u)
+    for directory in $directories; do
+        line=""
+        if on_the_lock_host && [[ -r $definition/repositories ]]; then
+            line=$(awk -v directory="$directory" '$1 == directory { print $2, $3 }' "$definition/repositories")
+        fi
+        if [[ -z $line ]]; then
+            link_to_the_checkout "$directory"
+            continue
+        fi
+        read -r url branch <<<"$line"
+        if ! bring_the_clone_to_the_published_commit "$directory" "$url" "$branch"; then
+            echo "production-python: cannot fetch $directory from $url" >&2
+            status=1
+        fi
+    done
+    return "$status"
+}
+if $sources_only || { ! $print_hash && ! $validate_only; }; then write_the_sources; fi
+if $sources_only; then exit 0; fi
 
 members=$(python3 "$repo/scripts/production_python_definition.py" --list "$definition/members")
 

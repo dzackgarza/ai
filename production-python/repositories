@@ -1,0 +1,17 @@
+agent-conversations git@github.com:dzackgarza/agent-conversations.git main
+ai-review-ci git@github.com:dzackgarza/ai-review-ci.git main
+automated-reviews git@github.com:dzackgarza/automated-reviews.git main
+flowmark git@github.com:dzackgarza/pandoc-flowmark.git main
+github-summary git@github.com:dzackgarza/github-summary.git main
+itree git@github.com:dzackgarza/itree.git main
+lean-cas-dsl-leaf-contracts git@github.com:dzackgarza/lean-cas-dsl-leaf-contracts.git main
+lean-jupyter-kernel git@github.com:dzackgarza/lean-jupyter-kernel.git main
+lean-sage-port git@github.com:dzackgarza/lean-sage-port.git main
+math-pdf-reader git@github.com:dzackgarza/math-pdf-reader.git main
+mathread git@github.com:dzackgarza/mathread.git main
+new-qual-site git@github.com:dzackgarza/new-qual-site.git main
+project-management git@github.com:dzackgarza/project-management.git main
+spec-kit git@github.com:dzackgarza/spec-kit.git dzack
+usage-limits git@github.com:dzackgarza/usage-limits.git main
+user-emulator git@github.com:dzackgarza/user-emulator.git main
+zotero-library git@github.com:dzackgarza/zotero-library.git main

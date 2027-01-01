@@ -22,6 +22,7 @@ GENERATOR = SCRIPTS / "production_python_definition.py"
 UV_BEHIND_A_LAUNCHER = Path.home() / ".local/libexec/uv/uv"
 UV = UV_BEHIND_A_LAUNCHER if UV_BEHIND_A_LAUNCHER.exists() else Path(shutil.which("uv")).resolve()
 THIS_HOST = subprocess.run(["hostname"], check=True, capture_output=True, text=True).stdout.strip()
+GIT_IDENTITY = "[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n"
 PROGRAM = "import sys\n\n\ndef main():\n    print(__file__)\n    sys.exit(0 if '--help' in sys.argv else 3)\n"
 
 
@@ -47,6 +48,7 @@ class Machine(unittest.TestCase):
         self.repos = self.home / "Dropbox/repos"
         self.bin = self.home / ".local/bin"
         self.state = self.home / ".local/share/production-python"
+        self.sources = self.state / "sources"
         self.host = self.state / "venv"
         self.definition = self.home / "production-python"
         self.members = self.definition / "members"
@@ -92,7 +94,11 @@ class Machine(unittest.TestCase):
         (checkout / "pyproject.toml").write_text(text)
         return checkout
 
+    def write_sources(self):
+        return self.run_in(self.home, SCRIPTS / "production-python", "--definition", self.definition, "--sources")
+
     def generate(self, *arguments):
+        self.passed(self.write_sources())
         return self.run_in(self.home, sys.executable, GENERATOR, *arguments, self.members)
 
     def define(self, members=None):
@@ -150,9 +156,9 @@ override-dependencies = [
 ]
 
 [tool.uv.sources]
-alpha = {{ path = "{self.repos}/alpha", editable = true }}
-beta = {{ path = "{self.repos}/deep/beta", editable = true }}
-gamma = {{ path = "{self.repos}/gamma", editable = true }}
+alpha = {{ path = "{self.sources}/alpha", editable = true }}
+beta = {{ path = "{self.sources}/deep/beta", editable = true }}
+gamma = {{ path = "{self.sources}/gamma", editable = true }}
 
 [tool.production-python]
 generated-by = "scripts/production_python_definition.py"
@@ -165,7 +171,7 @@ generated-from = "production-python/members"
         self.member("beta")
         before = (alpha / "pyproject.toml").read_text()
         lock = self.define("alpha\nbeta\n")
-        self.assertIn(f'name = "beta"\nversion = "0"\nsource = {{ editable = "{self.repos}/beta" }}', lock)
+        self.assertIn(f'name = "beta"\nversion = "0"\nsource = {{ editable = "{self.sources}/beta" }}', lock)
         self.assertNotIn("source = { git", lock)
         self.assertEqual((alpha / "pyproject.toml").read_text(), before)
 
@@ -175,11 +181,11 @@ generated-from = "production-python/members"
         self.member("solid")
         lock = self.define("bare\ndeclared\nsolid\n")
         text = (self.definition / "pyproject.toml").read_text()
-        self.assertIn(f'bare = {{ path = "{self.repos}/bare", package = false }}', text)
-        self.assertIn(f'declared = {{ path = "{self.repos}/declared", package = false }}', text)
-        self.assertIn(f'solid = {{ path = "{self.repos}/solid", editable = true }}', text)
-        self.assertIn(f'source = {{ virtual = "{self.repos}/bare" }}', lock)
-        self.assertIn(f'source = {{ virtual = "{self.repos}/declared" }}', lock)
+        self.assertIn(f'bare = {{ path = "{self.sources}/bare", package = false }}', text)
+        self.assertIn(f'declared = {{ path = "{self.sources}/declared", package = false }}', text)
+        self.assertIn(f'solid = {{ path = "{self.sources}/solid", editable = true }}', text)
+        self.assertIn(f'source = {{ virtual = "{self.sources}/bare" }}', lock)
+        self.assertIn(f'source = {{ virtual = "{self.sources}/declared" }}', lock)
 
     def test_a_member_that_waits_for_a_work_unit_is_in_the_definition_and_not_selected(self):
         self.member("alpha", commands=["alpha-tool"])
@@ -231,7 +237,7 @@ class TestLauncher(Machine):
     def assert_served(self, where, *arguments):
         """alpha is installed in the shared environment only, so its import shows which environment runs."""
         result = self.uv(where, *arguments, "python", "-c", "import alpha; print(alpha.__file__)")
-        self.assertEqual(self.passed(result).strip(), str(self.alpha / "src/alpha/__init__.py"))
+        self.assertEqual(Path(self.passed(result).strip()).resolve(), self.alpha / "src/alpha/__init__.py")
 
     def assert_refused(self, result, command, checkout):
         self.assertEqual(result.returncode, 2)
@@ -268,7 +274,8 @@ class TestLauncher(Machine):
 
     def test_run_in_a_selected_checkout_uses_the_shared_environment(self):
         result = self.uv(self.alpha, "run", "python", "-c", "import sys, alpha; print(sys.prefix, alpha.__file__)")
-        self.assertEqual(self.passed(result).split(), [str(self.host), str(self.alpha / "src/alpha/__init__.py")])
+        prefix, module = self.passed(result).split()
+        self.assertEqual((prefix, Path(module).resolve()), (str(self.host), self.alpha / "src/alpha/__init__.py"))
         self.assertFalse((self.alpha / ".venv").exists())
         self.assertEqual(self.packages(), self.before)
 
@@ -400,6 +407,27 @@ class Provisioned(Machine):
     def provision(self, *arguments):
         return self.run_in(self.home, SCRIPTS / "production-python", "--definition", self.definition, *arguments)
 
+    def publish(self, *names, definition=None):
+        """Moves checkouts to origin repositories and names these in the definition, with this host as the lock host.
+
+        Dropbox/repos has no copy of them afterwards, so a member that is found comes from its clone.
+        """
+        definition = definition or self.definition
+        (self.home / ".gitconfig").write_text(GIT_IDENTITY)
+        (self.home / "origins").mkdir()
+        for name in names:
+            origin = self.home / "origins" / name
+            (self.repos / name).rename(origin)
+            self.passed(self.run_in(origin, "git", "init", "--quiet"))
+            self.commit(origin)
+        (definition / "lock-host").write_text(THIS_HOST + "\n")
+        (definition / "repositories").write_text("".join(f"{name} {self.home}/origins/{name} main\n" for name in names))
+        return [self.home / "origins" / name for name in names]
+
+    def commit(self, origin):
+        self.passed(self.run_in(origin, "git", "add", "--all"))
+        self.passed(self.run_in(origin, "git", "commit", "--quiet", "--message", "a commit"))
+
     def machine_state(self):
         files = {path.name: path.read_text() for path in (self.state / "members", self.state / "validated") if path.exists()}
         links = {path.name: str(path.readlink()) for path in self.bin.iterdir() if path.is_symlink()}
@@ -414,8 +442,8 @@ class TestProvisioning(Provisioned):
         self.assertEqual((self.state / "members").read_text(), f"{self.alpha}\n{self.bare}\n")
         self.assertEqual((self.bin / "alpha-tool").readlink(), self.host / "bin/alpha-tool")
         self.assertFalse((self.bin / "beta-tool").exists())
-        self.assertEqual(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip(),
-                         str(self.alpha / "src/alpha/__init__.py"))
+        self.assertEqual(Path(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip()).resolve(),
+                         self.alpha / "src/alpha/__init__.py")
         self.assertEqual((self.state / "validated").read_text(), self.passed(self.provision("--hash")))
 
     def test_the_member_list_holds_real_paths(self):
@@ -510,7 +538,7 @@ class TestProvisioning(Provisioned):
         self.passed(self.provision("--environment", candidate, "--validate-only"))
         self.assertTrue((candidate / "bin/alpha-tool").exists())
         self.assertEqual(sorted(path.name for path in self.state.iterdir()),
-                         ["venv.definition", "venv.next", "venv.next.definition"])
+                         ["sources", "venv.definition", "venv.next", "venv.next.definition"])
         self.assertFalse((self.bin / "alpha-tool").exists())
 
     def test_the_lock_check_follows_the_members(self):
@@ -526,6 +554,52 @@ class TestProvisioning(Provisioned):
         result = self.run_in(self.home, SCRIPTS / "production-python", "--definition", elsewhere)
         self.assertEqual(self.passed(result).splitlines()[-1],
                          f"production-python: {self.host}, 2 members, 1 commands linked")
+
+
+class TestSources(Provisioned):
+    """Where the members come from on the lock host and on every other host."""
+
+    def test_on_another_host_each_entry_is_a_link_to_the_checkout(self):
+        origin, = self.publish("beta")
+        self.passed(self.write_sources())
+        origin.rename(self.beta)
+        self.assertFalse((self.sources / "beta").is_symlink())
+        (self.definition / "lock-host").write_text("another-host\n")
+        self.passed(self.provision())
+        self.assertEqual({entry.name: entry.readlink() for entry in self.sources.iterdir()},
+                         {"alpha": self.alpha, "bare": self.bare, "beta": self.beta})
+        self.assertEqual((self.state / "members").read_text(), f"{self.alpha}\n{self.bare}\n")
+
+    def test_on_the_lock_host_a_named_repository_is_a_clone_and_the_environment_imports_from_it(self):
+        self.publish("alpha")
+        self.passed(self.provision())
+        clone = self.sources / "alpha"
+        self.assertEqual((self.state / "members").read_text(), f"{clone}\n{self.bare}\n")
+        self.assertEqual(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip(),
+                         str(clone / "src/alpha/__init__.py"))
+        self.assertEqual((self.sources / "bare").readlink(), self.bare)
+
+    def test_a_clone_follows_its_branch_and_loses_a_local_change(self):
+        origin, = self.publish("alpha")
+        self.passed(self.write_sources())
+        published, local = origin / "src/alpha/__init__.py", self.sources / "alpha/src/alpha/__init__.py"
+        for text in ("VERSION = 2\n", "VERSION = 3\n"):
+            published.write_text(text)
+            self.commit(origin)
+            local.write_text("left by a person\n")
+            self.passed(self.write_sources())
+            self.assertEqual(local.read_text(), text)
+
+    def test_a_repository_that_cannot_be_fetched_is_named_and_the_others_are_still_fetched(self):
+        alpha, beta = self.publish("alpha", "beta")
+        self.passed(self.write_sources())
+        shutil.rmtree(alpha)
+        (beta / "src/beta/__init__.py").write_text("VERSION = 2\n")
+        self.commit(beta)
+        result = self.write_sources()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"production-python: cannot fetch alpha from {alpha}\n", result.stderr)
+        self.assertEqual((self.sources / "beta/src/beta/__init__.py").read_text(), "VERSION = 2\n")
 
 
 class TestRetirement(Provisioned):
@@ -562,8 +636,8 @@ class TestRetirement(Provisioned):
         listed = self.passed(self.run_in(self.home, UV, "tool", "list"))
         self.assertNotIn("alpha", listed)
         self.assertIn("beta", listed)
-        self.assertEqual(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip(),
-                         str(self.alpha / "src/alpha/__init__.py"))
+        self.assertEqual(Path(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip()).resolve(),
+                         self.alpha / "src/alpha/__init__.py")
         again = self.retire()
         self.assertEqual((again.returncode, again.stdout, again.stderr), (0, "", ""))
 
@@ -617,7 +691,7 @@ class Published(Provisioned):
 
         It has no spec-kit/workflows/formal, so the sync builds no workflow engine.
         """
-        (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
+        (self.home / ".gitconfig").write_text(GIT_IDENTITY)
         for name in ("ai", "openmath-status"):
             origin = self.home / "origin" / name
             origin.mkdir(parents=True)
@@ -694,7 +768,9 @@ class TestInstallAndSync(Published):
     def test_the_sync_installs_the_structured_cli_and_provisions_nothing_without_a_member_list(self):
         checkout = self.published_checkout()
         lock = (checkout / "production-python/uv.lock").read_text()
+        shutil.rmtree(self.sources)
         self.assertEqual(self.sync(), "")
+        self.assertFalse(self.sources.exists())
         self.assertEqual(self.tools(), ["speckit-structured"])
         self.passed(self.run_in(self.home, "speckit", "--help"))
         self.assertFalse((self.state / "members").exists())
@@ -737,7 +813,7 @@ class TestLockJob(Published):
 
     def setUp(self):
         super().setUp()
-        (self.home / ".gitconfig").write_text("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
+        (self.home / ".gitconfig").write_text(GIT_IDENTITY)
         self.work = self.home / "work"
         self.origin = self.home / "origin.git"
         (self.work / "scripts").mkdir(parents=True)
@@ -795,7 +871,7 @@ class TestLockJob(Published):
         self.assertNotEqual(self.git(self.origin, "rev-parse", "main"), self.published)
         self.assertEqual(self.git(self.origin, "show", "--format=", "--name-only", "main"), "production-python/uv.lock")
         lock = self.git(self.origin, "show", "main:production-python/uv.lock")
-        self.assertIn('name = "alpha"\nversion = "0"\nsource = { editable = "' + str(self.alpha) + '" }\ndependencies = [\n    { name = "beta" },', lock)
+        self.assertIn('name = "alpha"\nversion = "0"\nsource = { editable = "' + str(self.sources / "alpha") + '" }\ndependencies = [\n    { name = "beta" },', lock)
         self.assertFalse((self.state / "venv.next").exists())
         self.assertFalse(self.host.exists())
         self.assertEqual(self.passed(self.job()).splitlines()[-1], "production-python-lock: no change")
@@ -818,14 +894,13 @@ class TestLockJob(Published):
         self.passed(self.job())
         self.assertEqual(self.git(self.origin, "show", "--format=", "--name-only", "main").split(),
                          ["production-python/pyproject.toml", "production-python/uv.lock"])
-        self.assertIn(f'gamma = {{ path = "{self.repos}/gamma", editable = true }}',
+        self.assertIn(f'gamma = {{ path = "{self.sources}/gamma", editable = true }}',
                       self.git(self.origin, "show", "main:production-python/pyproject.toml"))
 
     def test_a_conflict_between_two_members_leaves_the_published_lock(self):
-        self.member("other")
-        shutil.copytree(self.repos / "other", self.repos / "other-fork")
-        self.require(self.alpha, "other", sources={"other": {"path": "../other"}})
-        self.require(self.beta, "other", sources={"other": {"path": "../other-fork"}})
+        for checkout in (self.alpha, self.beta):
+            self.member(f"{checkout.name}/other", "other")
+            self.require(checkout, "other", sources={"other": {"path": "other"}})
         result = self.job()
         self.assertNotEqual(result.returncode, 0)
         self.assert_nothing_published()
@@ -883,6 +958,26 @@ class TestLockJob(Published):
         self.assertEqual(result.returncode, 1)
         self.assertIn("bare: no pyproject.toml", result.stderr)
         self.assertFalse(self.asked_for_the_lock_job())
+
+    def test_the_sync_on_the_lock_host_reads_a_new_requirement_from_the_clone(self):
+        origin, = self.publish("alpha")
+        self.published_checkout(THIS_HOST, structured_cli=False)
+        self.sync()
+        self.assertFalse(self.asked_for_the_lock_job())
+        self.require(origin, "beta")
+        self.commit(origin)
+        self.sync()
+        self.assertTrue(self.asked_for_the_lock_job())
+
+    def test_the_job_on_the_lock_host_publishes_a_requirement_that_it_reads_from_the_clone(self):
+        origin, = self.publish("alpha", definition=self.work / "production-python")
+        self.require(origin, "beta")
+        self.commit(origin)
+        self.commit(self.work)
+        self.git(self.work, "push", "--quiet", "origin", "main")
+        self.passed(self.job())
+        lock = self.git(self.origin, "show", "main:production-python/uv.lock")
+        self.assertIn('name = "alpha"\nversion = "0"\nsource = { editable = "' + str(self.sources / "alpha") + '" }\ndependencies = [\n    { name = "beta" },', lock)
 
     def test_the_sync_on_another_host_asks_for_no_job(self):
         self.published_checkout("another-host", structured_cli=False)

@@ -165,3 +165,47 @@ The fourth convergence read the cases and scripts against `opencode/skills/test-
 
 - **Decision**: the provisioning script imports each module in a process of its own and reads the exit status; it has no `try`/`except`. The host of the lock job is the content of `production-python/lock-host`, so the cases run under the real `hostname`. The cases of the two install recipes run the real uv against a throwaway checkout with a copy of the `justfile`. No case asserts on the text of an error message; the lines that a contract fixes stay.
 - **No program is replaced** (unit U16). The cases had replaced `systemctl` and `lake` on PATH. `scripts/production-sync` now asks for the lock job by writing `~/.local/share/production-python/lock-requested`, and the unit `production-python-lock.path` starts the service when that file changes, as `speckit-register-sync.path` does for the register; a case reads the file. The calls for the structured CLI, the provisioning and the request stand outside the block that builds the workflow engine, so a production checkout without `spec-kit/workflows/formal` reaches them and no case needs `lake`. The units of the lock job are linked and enabled in the block of `install` that does the same for the other units of this repository, which no case runs; the recipe `_install-production-python-host` writes only the environment file, and a case reads that file. The one case that needs a real unit, the retirement of a service, uses the real user manager with a unit of its own name (`scripts/tests/test_production_python_service.py`).
+
+## R23. Rack reads the members from Git
+
+Measured on 2027-01-01, bahamut against rack, with the SHA-256 of every file of `git ls-files` in the repository of each member other than this one:
+
+| Repository | Tracked | Missing on rack | Different on rack |
+| --- | --- | --- | --- |
+| agent-conversations | 144 | 0 | 0 |
+| automated-reviews | 114 | 0 | 0 |
+| ai-review-ci | 666 | 0 | 1 |
+| lean-jupyter-kernel | 140 | 0 | 1 |
+| openmath-status | 10377 | 0 | 1 |
+| itree | 136 | 0 | 10 |
+| usage-limits | 196 | 0 | 13 |
+| lean-cas-dsl-leaf-contracts | 132 | 0 | 32 |
+| new-qual-site | 19527 | 3 | 42 |
+| zotero-library | 2872 | 15 | 13 |
+| user-emulator | 49 | 22 | 1 |
+| github-summary | 63 | 31 | 0 |
+| project-management | 106 | 42 | 5 |
+| lean-sage-port | 215 | 90 | 0 |
+| flowmark | 284 | 107 | 1 |
+| math-pdf-reader | 1606 | 256 | 0 |
+| mathread | 943 | 399 | 0 |
+| spec-kit | 1070 | 544 | 0 |
+
+- 1,509 tracked files were missing. The eight repositories with 22 or more missing files have no `.git` on rack. Ten of the fifteen missing files of zotero-library are in `lib/book_finder`.
+- `dropbox status` on rack said "Syncing 909,944 files" at 09:05 UTC and "Syncing 910,690 files" at 09:22 UTC. `dropbox filestatus` said "Dropbox isn't responding!". The last entry of `sync_history.db` is of 2026-12-31 19:48 UTC.
+- `just -g production-python` on rack at 09:16 UTC ended with status 1 in the build of `specify-cli`: "OSError: Readme file does not exist: README.md". `spec-kit/pyproject.toml` names `README.md` as its readme, and the file is one of the 544.
+- `zotero-library/lib/book_finder` is on bahamut in four commits of the branch `main` (8bb1d1dc, 586a4e61, 78ca051e, af831334) that were not pushed. Its publication belongs to dzackgarza/zotero-library#26.
+- The `pyproject.toml` of each member in a repository of `production-python/repositories` was compared on bahamut at 10:04 UTC with the one that GitHub served for the published branch. It is equal but for four members. book_finder is not published. new-qual-site differs in one line of `[project.scripts]`, a table that the lock does not hold. flowmark has the two requirements `pebble>=5.2.3` and `pygls>=3.0.0` on origin and lacks them on bahamut, whose checkout is behind. spec-kit has version 1.4.4 on bahamut and 1.4.9.dev0 on origin.
+- The branch `dzack` of spec-kit, which the checkout on bahamut is on, was deleted on origin on 2026-12-30 at 12:25 UTC, after a merge into `main`, which holds each of its commits. `git ls-remote` finds no such branch. The line `spec-kit ... dzack` of `production-python/repositories` therefore cannot be fetched until it names `main` or the branch is published again.
+- With uv 0.12.5 a lock for a path source is byte-identical whether the path is a link to a directory or a directory, and `uv lock --check` and `uv sync --locked` pass in both cases.
+
+- **Decision**: the definition names each member at `~/.local/share/production-python/sources/PATH`. On rack the entries of that directory are clones of the published branches that `production-python/repositories` names, and only `scripts/production-python --sources` writes them, with a fetch and a forced detached checkout. `ai` and `openmath-status` are links to `~/Dropbox/repos` there, because `scripts/production-sync` keeps those two at `origin/main`. On bahamut every entry is a link to `~/Dropbox/repos`, so the owner's checkouts stay in use, in editable form. One published lock serves both hosts.
+- **Rationale**: dzackgarza/ai#159 states the rule: production runs a published revision in a checkout outside Dropbox that only a deploy step writes.
+- **Correction of R11**: the Dropbox daemon is not the provider of the checkouts on rack. The sentence of R11 that nothing is cloned into the tree still holds, because the clones lie outside `~/Dropbox`. The path of R3 (`/home/dzack/Dropbox/repos/PATH`) is replaced by the path above.
+- **Correction of R18**: the last bullet on R11 there says that `zotero-library/lib/book_finder/pyproject.toml` is in the daemon's queue. It was absent because its commits were not pushed.
+- **Consequences**:
+  - A member whose requirements are not published cannot be provisioned on rack. When its `pyproject.toml` is absent from the branch, the generator names it, and the lock job then publishes nothing.
+  - A host whose checkout differs in a member's requirements or version from the published branch (measured with uv 0.12.5: `uv lock --check` fails after a change of the version alone) fails the lock check until the change is pushed or pulled. Its installed environment stays as it was.
+  - A module of a member is imported from a path under `sources` on both hosts. On bahamut that path resolves to the file in the checkout.
+  - A clone of depth 1 has no tags. flowmark takes its version from Git: measured on 2027-01-01, such a clone gives `0.0.1.dev1` and the checkout on bahamut gives `0.7.1.dev330`. The lock holds no version for it, and no member states a bound on flowmark.
+- **Alternatives considered**: wait for the daemon (it did not answer, and its queue grew between the two readings); a clone of every member on bahamut too (an edit in the owner's checkout would reach HOST_ENV only after a push).
