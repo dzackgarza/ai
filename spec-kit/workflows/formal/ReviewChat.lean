@@ -1,4 +1,4 @@
-import ReviewClients
+import ReviewMaterial
 import ReviewChanges
 import ReviewQueue
 
@@ -230,17 +230,14 @@ def material (host : ReviewClients.Host) (places : Places) (folder : System.File
   IO.FS.writeFile (folder / "earlier-findings.json") ((Json.arr owed.toArray).pretty ++ "\n")
   let mut prompt := "\n\n".intercalate
     ((← (prompts subject).mapM fun (name : String) => written (places.library / name) places.installer).map rstrip)
-  let script ← written (places.library / "material.sh") places.installer
   if filed.length < reviewers then
     let parent := (folder.parent.getD folder).toString
-    let done ← ReviewClients.call ["/bin/bash", "-e"] folder [("HOME", parent), ("PATH", "/usr/bin:/bin"),
-      ("LANG", "C.UTF-8"), ("GH_CONFIG_DIR", (host.home / ".config" / "gh").toString), ("GH_PROMPT_DISABLED", "1"),
-      ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_TERMINAL_PROMPT", "0")] script 900
-    if done.late then ReviewClients.fail "The evidence took too long."
-    if done.code != 0 then
-      throw (s!"Could not prepare {text (get subject "repository")} for request {number}. "
+    let env := [("HOME", parent), ("PATH", "/usr/bin:/bin"), ("LANG", "C.UTF-8"),
+      ("GH_CONFIG_DIR", (host.home / ".config" / "gh").toString), ("GH_PROMPT_DISABLED", "1"),
+      ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_TERMINAL_PROMPT", "0")]
+    let .ok revision ← (ReviewMaterial.prepare folder env entry).toBaseIO
+      | throw (s!"Could not prepare {text (get subject "repository")} for request {number}. "
         ++ "Check the reader's GitHub access and the filed revision.")
-    let revision := (← IO.FS.readFile (folder / "evidence" / "revision")).trimAscii.toString
     prompt := s!"Published repository snapshot {revision}.\n\n{prompt}"
   return (s!"Request {number}, SHA-256 {← Orchestrator.sha256 source}.\n\n{prompt}", filed)
 

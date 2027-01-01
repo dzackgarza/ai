@@ -246,10 +246,12 @@ def found : Json := Json.mkObj [("request", toJson (7 : Nat)), ("reviews", Json.
   ("reviewer", Json.mkObj [("model", "b"), ("started", "s"), ("ended", "e"), ("transcript", "t"), ("prompt", "p")])]]
 #guard ReviewRequest.note "No quota.\nTry later.\n" == "No quota. Try later. The review needs another reading."
 
-/-! The list that material.sh gives the reviewer holds the names that the workflow uses. -/
+def rules := ReviewMaterial.rules
 
-def rules : Json :=
-  (Json.parse ((((include_str "../clerk/material.sh").splitOn "rules='").getD 1 "").splitOn "'\n").head!).toOption.getD .null
+#guard ReviewMaterial.issue "https://github.com/dzackgarza/ai/issues/100#comment" ==
+  some "dzackgarza/ai/issues/100"
+#guard ReviewMaterial.issue "https://github.com/dzackgarza/../issues/1" == none
+#guard ReviewMaterial.classify false "" "git-commit-execute,git-push-execute" == .correction
 
 def stepNames : List String :=
   (Stage.planningSteps ++ Stage.validatingSteps).map fun name => (name.splitOn "git-commit-").getLast!

@@ -61,9 +61,9 @@ the read are of one file. The time limit of a client is `timeout` with the
 signal KILL on a program that leads its own session, and a lock is
 `IO.FS.Handle.tryLock`.
 
-One shell program of the review host remains: `clerk/material.sh` (98 lines)
-fetches the filed revision and sorts the commits of a contribution with `jq`.
-A guard compares its list of names with `Stage`.
+[ReviewMaterial.lean](ReviewMaterial.lean) fetches the filed revision and classifies
+the changed paths for the reader. The planning steps come from `Stage`.
+The proofs cover the merge subject, generated paths and the feature boundary.
 
 Consequences:
 

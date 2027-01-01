@@ -297,7 +297,7 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.org
 
 /-- A register with one large filed text and one filed review, and a published repository. -/
 def published : String := exports ++ "mkdir files entries review library second
-for name in policies.md workflow-output.md material.sh; do install -m 600 \"$CLERK/$name\" library/; done
+for name in policies.md workflow-output.md; do install -m 600 \"$CLERK/$name\" library/; done
 { printf 'PLACES\\n$(touch UNAUTHORIZED)\\n'; awk 'BEGIN { for (i = 0; i < 32000; i++) print \"work\" }'; } > work
 digest=$(sha256sum work | cut -d' ' -f1)
 install -m 600 work \"files/$digest\"
@@ -378,7 +378,7 @@ def material (w : World) : Check Unit := do
     must "the revision of the result is evidence" ((← read (second / "evidence" / "revision")).trimAscii.toString == head)
     must "the patch holds the contribution" (mentions (← read (second / "contribution.patch")) "+uncommitted change")
     must "no commit of others is listed" ((← read (second / "others.txt")) == "")
-  let rules := (Json.parse (((((← read (root / "library" / "material.sh")).splitOn "rules='").getD 1 "").splitOn "'\n").headD "")).toOption.getD .null
+  let rules := ReviewMaterial.rules
   let generated := ((rules.getObjValD "generated").getArr?.toOption.getD #[]).toList.map fun path => path.getStr?.toOption.getD ""
   must "the list names generated files" !generated.isEmpty
   for path in generated do
@@ -386,7 +386,7 @@ def material (w : World) : Check Unit := do
 
 /-- The commits of a run with a planning step, a unit, an edited record, a commit by hand and a merge. -/
 def history : String := exports ++ "mkdir library entries files review
-for name in contribution.md workflow-output.md material.sh; do install -m 600 \"$CLERK/$name\" library/; done
+for name in contribution.md workflow-output.md; do install -m 600 \"$CLERK/$name\" library/; done
 git init -q -b main published
 cd published
 feature=specs/001-a
