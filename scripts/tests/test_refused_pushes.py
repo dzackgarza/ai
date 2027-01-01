@@ -124,12 +124,13 @@ class RefusedPushTest(TaskFixture):
 
     def refuse_unnormalized_lint(self):
         hook = self.workspace / ".git/hooks/pre-push"
+        hook.rename(hook.with_name("pre-push-stage"))
         hook.write_text(
-            hook.read_text().replace(
-                "exec python3",
-                'git show HEAD:lint/a.txt 2>/dev/null | grep -q unnormalized && exit 1\nexec python3',
-            )
+            '#!/bin/sh\n'
+            'git show HEAD:lint/a.txt 2>/dev/null | grep -q unnormalized && exit 1\n'
+            'exec "$0-stage" "$@"\n'
         )
+        hook.chmod(0o755)
 
     def advance_remote(self, path="remote.txt", text="another checkout\n"):
         upstream = Path(self.workspace.parent / "upstream")
