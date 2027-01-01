@@ -204,6 +204,7 @@ class OrchestratorPermissionTest(unittest.TestCase):
             home = root / "home"
             config_dir = home / ".config" / "opencode"
             (config_dir / "agents").mkdir(parents=True)
+            shutil.copy(REPOSITORY / "opencode/agents/plan.md", config_dir / "agents/plan.md")
             shutil.copy(
                 REPOSITORY / "opencode/agents/orchestrator.md",
                 config_dir / "agents/orchestrator.md",
@@ -400,6 +401,56 @@ class OrchestratorPermissionTest(unittest.TestCase):
                     )
                     time.sleep(0.1)
                 self.assertTrue(reachable, "fixture server did not start")
+
+                plan = project / "specs/001-reading/plan.md"
+                plan.parent.mkdir(parents=True)
+                written = run_agent(
+                    "plan", [], [("write", {"path": str(plan), "content": "# Read a paper\n"})],
+                    "write the feature plan",
+                )
+                assert_completed(written, "write")
+                self.assertEqual(plan.read_text(), "# Read a paper\n")
+                edited = run_agent(
+                    "plan", [],
+                    [("edit", {"path": str(plan), "oldString": "Read a paper",
+                               "newString": "Reopen a paper"})],
+                    "revise the feature plan",
+                )
+                assert_completed(edited, "edit")
+                self.assertEqual(plan.read_text(), "# Reopen a paper\n")
+                source = project / "reader.py"
+                refused = run_agent(
+                    "plan", [], [("write", {"path": str(source), "content": "pass\n"})],
+                    "implementation during planning",
+                )
+                assert_refused(refused, "write")
+                self.assertFalse(source.exists())
+                refused = run_agent(
+                    "plan", [],
+                    [("edit", {"path": str(sentinel), "oldString": "original",
+                               "newString": "changed"})],
+                    "edit outside the feature plan",
+                )
+                assert_refused(refused, "edit")
+                self.assertEqual(sentinel.read_text(), SENTINEL)
+                refused = run_agent(
+                    "plan", [], [("shell", {"command": "printf changed > reader.py"})],
+                    "shell write during planning",
+                )
+                assert_refused(refused, "shell")
+                self.assertFalse(source.exists())
+                refused = run_agent(
+                    "plan", [],
+                    [("subagent", {"agent": "general", "description": "Implement",
+                                   "prompt": "Write reader.py."})],
+                    "implementation handoff during planning",
+                )
+                assert_refused(refused, "subagent")
+                inspected = run_agent(
+                    "plan", [], [("shell", {"command": "git status --porcelain"})],
+                    "inspect work during planning",
+                )
+                assert_completed(inspected, "shell")
 
                 cycle_start = run_agent(
                     "orchestrator",
