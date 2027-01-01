@@ -1,5 +1,6 @@
 """Exercise the repository's agent entry points on a clean checkout and on the host."""
 
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -52,7 +53,13 @@ class AgentInputs(unittest.TestCase):
 
     def test_repository_skill_triggers(self):
         vault = OPENCODE / "skills"
-        paths = [p for p in vault.glob("*/SKILL.md") if p.resolve().is_relative_to(ROOT)]
+        files = subprocess.check_output(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*/SKILL.md"],
+            cwd=ROOT,
+            text=True,
+        )
+        owned = {ROOT / name for name in files.split("\0") if name}
+        paths = [p for p in vault.glob("*/SKILL.md") if p.resolve() in owned]
         self.assertTrue(paths, "no repository skills discovered")
         for path in sorted(paths):
             with self.subTest(skill=path.parent.name):
