@@ -309,13 +309,40 @@ def runName : Schema := .text "run" fun value => !value.isEmpty && value.all fun
 def fileName : String → Bool := fun value =>
   !value.isEmpty && !value.startsWith "." && value.all fun (c : Char) => c.isAlphanum || "._-".contains c
 
-def subjectForm : Schema := .record "subject" true [
+/-- What a reader is given: the commits up to a revision, or the files of the form. A contribution is its commits, so
+files do not stand for it. -/
+def readable (subject : Json) : Bool :=
+  (get subject "revision").getStr?.toOption.isSome
+    || (!(get subject "phase" == .str "contribution") && !(entries (get subject "files")).isEmpty)
+
+/-- No request for a contribution is readable without the revision that holds its commits. -/
+theorem contribution_names_revision (subject : Json) (holds : readable subject = true)
+    (contribution : (get subject "phase" == .str "contribution") = true) :
+    (get subject "revision").getStr?.toOption.isSome = true := by
+  simpa [readable, contribution] using holds
+
+def unreadable : String := "The request names nothing that a reader can read: no revision, and no file in place of one. "
+  ++ "A contribution is read from its commits. Commit the work of the run through the workflow, then request the review."
+
+def subjectForm : Schema := .refine (.record "subject" true [
   need "phase" (among ["contribution", "design", "spec", "plan", "analysis", "decomposition", "definition", "statement", "result", "delivery", "causal"]),
   need "repository" ownRepository, need "runs" (.list runName), need "unit" stated, need "revision" (.optional revision),
   need "commits" (.optional (.list revision)), need "authority" (.list stated), need "policies" (.list stated),
-  need "request" (.optional sha), need "files" (.map sha), need "withheld" (.list stated)]
+  need "request" (.optional sha), need "files" (.map sha), need "withheld" (.list stated)])
+  fun subject => if readable subject then none else some unreadable
 
 def requestForm : Schema := .record "request" true [need "subject" subjectForm, need "files" (.map string)]
+
+/-- What the clerk saw of the commits of a request. -/
+def factsForm : Schema := .record "facts" true [need "base" revision, need "commits" (.list revision),
+  need "others" (.list revision), need "writers" (.list string)]
+
+/-- A request as the clerk files it. The facts are absent only where the request names no revision, and then its
+files are what is read. -/
+def requestEntry : Schema := .refine (.record "request entry" true [need "form" (among ["request"]),
+  need "subject" subjectForm, need "facts" (.optional factsForm), need "earlier" (.list (.integer 1))])
+  fun entry => if get entry "facts" == .null && get (get entry "subject") "revision" != .null
+    then some "The request names a revision, and the entry holds no facts of its commits." else none
 
 def reviewerForm : Schema := .record "reviewer" true [need "model" stated, need "started" stated, need "ended" stated,
   need "transcript" sha, need "prompt" sha]
@@ -656,8 +683,10 @@ def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
       discard <| done "chmod" ["644", place.toString]
   let facts ← observed desk subject
   let earlier := precedingFor register subject
-  append desk register [("form", .str "request"), ("subject", subject), ("facts", facts),
+  let body := [("form", Json.str "request"), ("subject", subject), ("facts", facts),
     ("earlier", .arr (earlier.map (get · "number")).toArray)]
+  discard <| IO.ofExcept (check requestEntry (Json.mkObj body))
+  append desk register body
 
 /-- Two reviewers whose hours overlap are not known to be independent. -/
 def apart (one other : Json) : Bool :=

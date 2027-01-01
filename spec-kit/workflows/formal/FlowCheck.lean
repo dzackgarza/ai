@@ -141,6 +141,7 @@ def queue (w : World) : Check Unit := do
   let ask := fun (number : Nat) (unit : String) =>
     IO.FS.writeFile (place / "entries" / (ReviewQueue.padded number ++ ".json")) (json% {
       "form": "request", "number": $number, "filed": "2026-12-31T00:00:00Z",
+      "facts": {"base": "b", "commits": ["c"], "others": [], "writers": []},
       "subject": {"repository": "o/r", "phase": "contribution", "runs": ["run"], "unit": $unit, "policies": []}}).compress
   let service : ReviewQueue.Service := { entries := place / "entries", after := 0, reader := reader.toString }
   let finish := fun (state : ReviewQueue.State) => do

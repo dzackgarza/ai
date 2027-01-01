@@ -44,7 +44,7 @@ def decisions(entries: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
             "repository": entry["subject"]["repository"],
             "unit": entry["subject"]["unit"],
             "runs": entry["subject"]["runs"],
-            "commits": {*(entry["facts"]["commits"] or ()), *(entry["subject"]["commits"] or ())},
+            "commits": {*((entry["facts"] or {}).get("commits") or ()), *(entry["subject"]["commits"] or ())},
             "revision": entry["subject"]["revision"],
             "state": _state(outcomes.get(entry["number"], [])),
         }

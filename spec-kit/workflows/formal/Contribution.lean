@@ -258,6 +258,15 @@ def subject (run : String) : IO Json := do
     ("authority", stated), ("policies", .arr #[]), ("request", digest),
     ("files", Json.mkObj []), ("withheld", toJson (if digest == .null then [] else ["request.md"]))]
 
+/-- The contribution of a run is its commits. A run without a commit has none that a reviewer can read. -/
+def contribution (run : String) : IO Json := do
+  let asked ← subject run
+  if get asked "revision" == .null then
+    refused (s!"No commit names run {run} in its Spec-Kit-Run trailer, so the run has no contribution to review. "
+      ++ "Select tasks_appended and commit the work in execute, or record with speckit-flow block why the run "
+      ++ "delivers no commit.")
+  return asked
+
 def settled (asked : Json) : List Json := ["phase", "repository", "runs", "unit", "request"].map (get asked)
 
 /-- A correction can come from another run. Both readers must see the new evidence. -/
@@ -454,7 +463,7 @@ def report (run : String) (entry answer : Json) : Json :=
 def review (run : String) : IO Json := do
   let phase ← phaseOf run
   if let some kind := documents.find? (·.phase == phase) then return ← reviewDocuments run kind
-  let asked ← subject run
+  let asked ← contribution run
   if let some (entry, answer) ← standing asked then return report run entry answer
   Clerk.obtain (Json.mkObj [("subject", asked), ("files", Json.mkObj [])]) s!"speckit-flow review {run}"
   match ← standing asked with
@@ -463,7 +472,7 @@ def review (run : String) : IO Json := do
 
 /-- What `aligned` needs. No other result of the gate needs anything. -/
 def require (run : String) : IO Unit := do
-  let asked ← subject run
+  let asked ← contribution run
   let some (entry, answer) ← standing asked
     | refused (s!"The register has no review of the present contribution. Request it with speckit-flow review {run}. "
         ++ "tasks_appended and block need no review.")

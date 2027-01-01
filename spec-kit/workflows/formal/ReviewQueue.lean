@@ -104,10 +104,15 @@ def seconds (stamp : String) : Option Nat := do
   let ofEraDays := ofEra * 365 + ofEra / 4 - ofEra / 100 + ofYear
   return (era * 146097 + ofEraDays - 719468) * 86400 + h * 3600 + min * 60 + s
 
+/-- Whether a request gives a reader anything: the facts of its commits, or files. A request with neither is never
+    read, so it takes no place in the queue. -/
+def given (entry : Json) : Bool :=
+  get entry "facts" != .null || !(entries (get (get entry "subject") "files")).isEmpty
+
 /-- The entry of the register as the queue reads it. -/
 def Register.read (register : Register) (entry : Json) : Register :=
   let number := (get entry "number").getNat?.toOption.getD 0
-  if get entry "form" == .str "request" then
+  if get entry "form" == .str "request" && given entry then
     let subject := get entry "subject"
     let work := (Json.arr (["repository", "phase", "runs", "unit"].map (get subject ·)).toArray).compress
     { register with requests := register.requests ++ [⟨number, work, truthy (get subject "policies")⟩] }

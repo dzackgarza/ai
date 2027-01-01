@@ -38,7 +38,12 @@ entry with GnuPG. The public key is fixed in
 environment variable or file selects another key or register.
 
 - A **request** names the repository, the runs, the revision and what is judged.
-  The clerk reads the commits from GitHub. The same subject is filed once, so an
+  The clerk reads the commits from GitHub. A request names what its reader is given:
+  a contribution names the revision that holds its commits, and a request without a
+  revision carries its documents as files. The clerk refuses a request with neither,
+  and it checks the entry that it files against the form of a request. Request 1176
+  was filed before this check for a run without a commit. The queue does not read it,
+  and the index counts no commit for it. The same subject is filed once, so an
   adverse review is not removed by a second request. One case is filed again: a
   review that is adverse although its answer names nothing against the work, with
   the verdict `aligned`, no holding finding, no earlier finding called open and no

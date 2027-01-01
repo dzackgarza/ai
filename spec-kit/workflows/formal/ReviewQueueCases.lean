@@ -77,16 +77,27 @@ theorem at_most_two_readings_run_at_the_same_time :
     and unit are the same work. A review without a reviewer is a reading without an answer. -/
 def filed : Register := [
   json% {"form": "request", "number": 1, "filed": "2026-12-31T00:00:00Z",
+    "facts": {"base": "b", "commits": ["c"], "others": [], "writers": []},
     "subject": {"repository": "o/r", "phase": "contribution", "runs": ["run"], "unit": "T001", "policies": []}},
   json% {"form": "request", "number": 2, "filed": "2026-12-31T00:00:00Z",
+    "facts": {"base": "b", "commits": ["c"], "others": [], "writers": []},
     "subject": {"repository": "o/r", "phase": "contribution", "runs": ["run"], "unit": "T001", "policies": []}},
   json% {"form": "request", "number": 3, "filed": "2026-12-31T00:00:00Z",
+    "facts": {"base": "b", "commits": ["c"], "others": [], "writers": []},
     "subject": {"repository": "o/r", "phase": "contribution", "runs": ["run"], "unit": "T002", "policies": ["fidelity"]}},
   json% {"form": "review", "number": 4, "request": 2, "filed": "2026-12-31T00:00:00Z", "reviewer": {"model": "one"}},
   json% {"form": "review", "number": 5, "request": 2, "filed": "2026-12-31T00:01:00Z", "unfinished": "No quota."},
   json% {"form": "assignment", "number": 6}].foldl Register.read {}
 
 #guard filed.requests.map (·.number) == [1, 2, 3]
+
+/-! A request that gives a reader neither facts of commits nor files is never read. One with files is. -/
+#guard (Register.read {} (json% {"form": "request", "number": 1, "filed": "2026-12-31T00:00:00Z", "facts": null,
+  "subject": {"repository": "o/r", "phase": "contribution", "runs": ["run"], "unit": "T001", "policies": [],
+    "files": {}}})).requests.isEmpty
+#guard ((Register.read {} (json% {"form": "request", "number": 1, "filed": "2026-12-31T00:00:00Z", "facts": null,
+  "subject": {"repository": "o/r", "phase": "result", "runs": ["run"], "unit": "T001", "policies": ["fidelity"],
+    "files": {"result.md": "d"}}})).requests.map (·.number)) == [1]
 #guard (filed.requests.map (·.frozen)) == [false, false, true]
 #guard (filed.requests[0]?.map (·.work)) == (filed.requests[1]?.map (·.work))
 #guard (filed.requests[1]?.map (·.work)) != (filed.requests[2]?.map (·.work))

@@ -160,6 +160,14 @@ def test_undecided_or_adverse_request_holds_the_successors(project, file_entry, 
     _assert_waits(project, state, _request(file_entry, [commit], *outcomes))
 
 
+def test_a_request_without_facts_covers_no_commit(project, file_entry):
+    project.deliver()
+    asked = {"phase": "contribution", "repository": REPO.lower(), "unit": "example/project#1", "runs": [RUN],
+             "revision": None, "commits": None}
+    _review(file_entry, file_entry(form="request", subject=asked, facts=None), "aligned", "aligned")
+    _assert_waits(project, "no request", None)
+
+
 def test_two_aligned_reviews_admit_the_successors(project, file_entry):
     _request(file_entry, [project.deliver()], "aligned", None, "aligned")
     assert project.ready() == SUCCESSORS
@@ -182,6 +190,7 @@ def test_the_holder_matches_the_request_with_and_without_its_prefix(project, fil
 
 
 def test_the_latest_request_decides(project, file_entry):
+    """The tenth entry and later ones follow the ninth by number, not by text."""
     commit = project.deliver()
     _request(file_entry, [commit], "aligned", "aligned")
     assert project.ready() == SUCCESSORS
@@ -189,7 +198,6 @@ def test_the_latest_request_decides(project, file_entry):
     _assert_waits(project, "pending", pending)
     _review(file_entry, pending, "aligned", "adverse")
     _assert_waits(project, "adverse", pending)
-    # The tenth entry and later ones follow the ninth by number, not by text.
     for _ in range(3):
         latest = _request(file_entry, [commit], "aligned", "aligned")
     assert latest > 10
