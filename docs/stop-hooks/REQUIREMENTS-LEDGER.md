@@ -48,6 +48,21 @@ changes the applicable transition.
 
 ## Counterexamples and open obligations
 
+### A proposed referral with an unreadable record
+
+This is a controlled failure, with no claim of a user outage. At
+`6b7f0539`, create a fresh isolated state directory, set both
+`XDG_STATE_HOME` and `TMPDIR` to it and put the text `invalid` in
+`ai/stop/forms.sqlite` there. Send `{"session_id":"bad"}` to the built
+`stop hooks/unfinished-work.json --ask`. The process exited successfully
+with empty output. The host received no denial even though the controller
+could not establish permission to ask. At `bb1e5f36` the same input returned
+a denial but told the agent to recover private records. REQ-002 and REQ-007
+apply together. The host needs a denial and the agent needs a task it can
+perform without that input. The operator owns storage recovery.
+
+### Limits of the decisions and proofs
+
 1. At revision `efd0d09e`, StopCheck.rewording required equality of the whole prompt after an ignored question. Returning the same instruction forever satisfied no_skipped_question. A pending question and a changing intervention are separate requirements.
 2. An agent can acknowledge an order, perform an unrelated operation and give internally consistent, false classifications on reassessment. The acceptance owner must still reject an unfinished product. No theorem here establishes semantic honesty, eventual cooperation or convergence of arbitrary sequences of accepted answers.
 3. A local Claude Code 2.1.358 run with a scripted responder supplied an initial report of failure and then only completion claims. The host delivered seven numbered corrections and ended the run with an open demand. This is one observation, not a portable retry budget. Host interruption, state-store failure, concurrent writes and retention across a change of human turn need separate trace-level evidence. No end-to-end liveness theorem covers them.

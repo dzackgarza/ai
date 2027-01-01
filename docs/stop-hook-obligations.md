@@ -215,7 +215,7 @@ has a second obligation, to change the intervention on each miss.
 
 | Observation | Decision | What persists |
 | --- | --- | --- |
-| No attempt after an order | Give a numbered correction. First direct the agent to act, then isolate a prerequisite, then require a different approach. | The order and the original observation boundary |
+| No attempt after an order | First direct the agent to act, then isolate a prerequisite, then require a different approach. Keep the count private. | The order and the original observation boundary |
 | A completed operation, even one that failed | Ask which ordered actions remain. | The entire order becomes the new inventory |
 | A current question goes unanswered or receives malformed input | Give corrective guidance and the current submission command. | The question, earlier answers and all admitted work |
 | A late answer arrives for an obsolete command | Reject it. | The current exchange, including its intervention number |

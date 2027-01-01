@@ -30,8 +30,9 @@ and recognized question tools. It does not interpret the exit status as
 a verdict. Reassessment can rediscover work after a failed operation.
 
 The first correction requests immediate compliance. The second isolates
-the first step. Later corrections ask the agent to change approach and
-carry a strictly increasing number. The wording can recur. The intervention
+the first step. Later corrections alternate between a change of approach
+and a concrete step toward the same goal. The count stays private.
+The wording can recur after an intervening instruction. The intervention
 state cannot recur during consecutive recorded misses. A receipt at a final
 instruction calls for the actual result or the authorized question.
 
