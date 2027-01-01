@@ -399,6 +399,22 @@ Standard comparison questions:
 
 ## Instrumentation Standards
 
+When a trace is available, locate the user's failing action in the raw
+capture. Check clock units and the running build before joining events
+across processes. Follow a request or item identifier from the last
+correct value to the first wrong one. Compare a successful run at the
+same boundary. Keep the query or event coordinates with the observation.
+
+For example, a save may appear to stall in the UI. Did the write start
+late, finish late, or finish promptly with no refresh? Compare dispatch,
+completion and the next visible read. Pick the probe that separates the
+remaining causes. A long frame alone cannot identify the responsible code.
+
+Before attributing a difference to source, check the loaded binary,
+configuration, data store and background worker. If a fresh process works,
+capture what differs in the failing process and reproduce the transition
+that created that state. Preserve the original evidence before any reset.
+
 Use instrumentation that increases observable information instead of reducing it.
 
 For multi-layer systems, log every boundary in one run:

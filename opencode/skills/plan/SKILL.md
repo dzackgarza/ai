@@ -76,6 +76,9 @@ story level and leave concrete source types to the implementation plan.
   Link every feature and its acceptance check to that journey. When
   the means are open, identify what observation would change the choice.
   If fixes keep failing, test their shared assumption first.
+  When a proposed solution hides the problem, name the operation in
+  the user's terms. Search for the same operation in adjacent fields.
+  Test the analogy against the original input and say where it breaks.
 - **Research.** Look for a whole solution, then reusable parts. Cite the
   alternatives, their fit, the ownership and dependencies avoided, and
   the smallest gap left to build. For a UI collect and inspect premium iOS
@@ -84,6 +87,9 @@ story level and leave concrete source types to the implementation plan.
   by the effect they produce. For transitions, inspect the sequence of
   states before attributing behaviour to a reference app.
   Compare unresolved alternatives on the same task and inputs.
+  For a consequential choice, keep the rejected option, decisive
+  observation and evidence link with the decision. Reopen it if that
+  observation changes.
 - **Order.** After modelling, establish module boundaries and the smallest
   architecture and UI skeleton. Connect current data and deliver the happy
   path first. Draft the demonstration before listing the tasks it needs.
@@ -99,6 +105,9 @@ story level and leave concrete source types to the implementation plan.
   check for lost obligations by tracing the original scope forward to
   demonstrations. Choose a starting state that would expose a missing
   feature even if the default behaviour looks plausible.
+
+The [practitioner source map](references/practitioner-sources.md) links
+the original skills to the local procedures for particular decisions.
 
 ## Mandatory pre-implementation modeling gate
 

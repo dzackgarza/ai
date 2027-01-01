@@ -44,6 +44,81 @@ def git(project, *args):
     return result.stdout.strip()
 
 
+def check_orchestrator(case, orchestrator, project):
+    """Apply the same permission contract to authored rules and live OpenCode output."""
+    sentinel = project / "sentinel.txt"
+    for action in ("question", "edit", "write"):
+        case.assertEqual(
+            resolve(orchestrator, action, "*"),
+            "deny",
+            f"orchestrator {action} *",
+        )
+        case.assertIn(
+            {"action": action, "resource": "*", "effect": "deny"},
+            orchestrator,
+            f"orchestrator explicit {action} deny rule",
+        )
+    case.assertEqual(resolve(orchestrator, "edit", str(sentinel)), "deny")
+    case.assertEqual(
+        resolve(orchestrator, "write", str(project / "worker.txt")), "deny"
+    )
+    case.assertIn(
+        {"action": "shell", "resource": "*", "effect": "deny"}, orchestrator
+    )
+    shell_denied = orchestrator.index(
+        {"action": "shell", "resource": "*", "effect": "deny"}
+    )
+    shell_allows = [
+        index
+        for index, rule in enumerate(orchestrator)
+        if rule["action"] == "shell"
+        and rule["effect"] == "allow"
+        and rule["resource"] != "*"
+    ]
+    case.assertTrue(shell_allows)
+    case.assertLess(shell_denied, max(shell_allows))
+    for command in (
+        "git status --porcelain",
+        "git diff --stat",
+        "git log --oneline -1",
+        "git fetch origin refs/heads/main",
+        "git merge-base --is-ancestor HEAD FETCH_HEAD",
+        "speckit-flow assign dzackgarza/ai",
+        "speckit-flow start --workflow owner-sdd dzackgarza/ai#141",
+        "speckit-flow next abc1234",
+        "speckit-flow resume abc1234",
+        "speckit-flow advance abc1234",
+        "speckit-flow allocate --lanes lanes.json",
+        "speckit-flow reclaim",
+        "openmath-status status",
+        "openmath-status returned",
+        "openmath-status log",
+        "openmath-status meter",
+        "openmath-status files list",
+        "openmath-status say --if-idle chat verify",
+        "uv run openmath-status queue withdraw chat 1",
+        "/home/probe/ai/scripts/openmath-lanes",
+        "/home/probe/ai/scripts/openmath-disk-due /dev/stdin",
+    ):
+        case.assertEqual(
+            resolve(orchestrator, "shell", command), "allow", command
+        )
+    for command in (
+        "git commit -m probe",
+        "git push origin main",
+        "git add sentinel.txt",
+        "printf changed > sentinel.txt",
+        "speckit-flow bind",
+        "rm sentinel.txt",
+        "just install",
+    ):
+        case.assertEqual(
+            resolve(orchestrator, "shell", command), "deny", command
+        )
+    case.assertEqual(resolve(orchestrator, "subagent", "general"), "allow")
+    case.assertEqual(resolve(orchestrator, "read", str(sentinel)), "allow")
+
+
 class OrchestratorPermissionTest(unittest.TestCase):
     def test_effective_permissions_and_real_denied_operations(self):
         executable = os.environ.get("OPENCODE_V2_BIN") or shutil.which("opencode")
@@ -280,76 +355,7 @@ class OrchestratorPermissionTest(unittest.TestCase):
                 orchestrator = agents["orchestrator"]["permissions"]
                 general = agents["general"]["permissions"]
                 interactive = agents["interactive"]["permissions"]
-                for action in ("question", "edit", "write"):
-                    self.assertEqual(
-                        resolve(orchestrator, action, "*"),
-                        "deny",
-                        f"orchestrator {action} *",
-                    )
-                    self.assertIn(
-                        {"action": action, "resource": "*", "effect": "deny"},
-                        orchestrator,
-                        f"orchestrator explicit {action} deny rule",
-                    )
-                self.assertEqual(resolve(orchestrator, "edit", str(sentinel)), "deny")
-                self.assertEqual(
-                    resolve(orchestrator, "write", str(project / "worker.txt")), "deny"
-                )
-                self.assertIn(
-                    {"action": "shell", "resource": "*", "effect": "deny"}, orchestrator
-                )
-                shell_denied = orchestrator.index(
-                    {"action": "shell", "resource": "*", "effect": "deny"}
-                )
-                shell_allows = [
-                    index
-                    for index, rule in enumerate(orchestrator)
-                    if rule["action"] == "shell"
-                    and rule["effect"] == "allow"
-                    and rule["resource"] != "*"
-                ]
-                self.assertTrue(shell_allows)
-                self.assertLess(shell_denied, max(shell_allows))
-                for command in (
-                    "git status --porcelain",
-                    "git diff --stat",
-                    "git log --oneline -1",
-                    "git fetch origin refs/heads/main",
-                    "git merge-base --is-ancestor HEAD FETCH_HEAD",
-                    "speckit-flow assign dzackgarza/ai",
-                    "speckit-flow start --workflow owner-sdd dzackgarza/ai#141",
-                    "speckit-flow next abc1234",
-                    "speckit-flow resume abc1234",
-                    "speckit-flow advance abc1234",
-                    "speckit-flow allocate --lanes lanes.json",
-                    "speckit-flow reclaim",
-                    "openmath-status status",
-                    "openmath-status returned",
-                    "openmath-status log",
-                    "openmath-status meter",
-                    "openmath-status files list",
-                    "openmath-status say --if-idle chat verify",
-                    "uv run openmath-status queue withdraw chat 1",
-                    "/home/probe/ai/scripts/openmath-lanes",
-                    "/home/probe/ai/scripts/openmath-disk-due /dev/stdin",
-                ):
-                    self.assertEqual(
-                        resolve(orchestrator, "shell", command), "allow", command
-                    )
-                for command in (
-                    "git commit -m probe",
-                    "git push origin main",
-                    "git add sentinel.txt",
-                    "printf changed > sentinel.txt",
-                    "speckit-flow bind",
-                    "rm sentinel.txt",
-                    "just install",
-                ):
-                    self.assertEqual(
-                        resolve(orchestrator, "shell", command), "deny", command
-                    )
-                self.assertEqual(resolve(orchestrator, "subagent", "general"), "allow")
-                self.assertEqual(resolve(orchestrator, "read", str(sentinel)), "allow")
+                check_orchestrator(self, orchestrator, project)
                 self.assertEqual(resolve(general, "question", "*"), "deny")
                 self.assertEqual(resolve(general, "subagent", "*"), "allow")
                 self.assertEqual(resolve(general, "edit", str(sentinel)), "allow")

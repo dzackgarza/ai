@@ -61,14 +61,16 @@ decompose  →  research  →  build  →  verdict
 
 ### 1. Decompose
 
-Break the user’s idea into **2-5 independent feasibility questions**. Each question is
-one spike. Present them as a table with Given/When/Then framing:
+Identify the unresolved feasibility questions that could change the
+decision. A single question can be enough. Use Given/When/Then framing.
+These examples illustrate questions only. Ground priorities in the real
+journey and any numeric target in a cited measurement or requirement.
 
 | # | Spike | Validates (Given/When/Then) | Risk |
 | --- | --- | --- | --- |
-| 001 | websocket-streaming | Given a WS connection, when LLM streams tokens, then client receives chunks < 100ms | High |
-| 002a | pdf-parse-pdfjs | Given a multi-page PDF, when parsed with pdfjs, then structured text is extractable | Medium |
-| 002b | pdf-parse-camelot | Given a multi-page PDF, when parsed with camelot, then structured text is extractable | Medium |
+| 001 | websocket-streaming | Given an open connection, when a reply streams, can the client display a partial reply before generation finishes? | Output may be buffered |
+| 002a | existing-reader | Given a paper from the library, when the reader extracts a passage, does it preserve reading order? | Columns may interleave |
+| 002b | alternative-reader | Given the same paper and passage, does the alternative preserve reading order? | Columns may interleave |
 
 **Spike types:**
 
@@ -84,14 +86,14 @@ X”.
 **Order by risk.** The spike most likely to kill the idea runs first.
 No point prototyping the easy parts if the hard part doesn’t work.
 
-**Skip decomposition** only if the user already knows exactly what they want to spike
-and says so. Then take their idea as a single spike.
+Keep one decisive question intact when splitting it would lose the
+interaction that matters.
 
 ### 2. Align (for multi-spike ideas)
 
-Present the spike table.
-Ask: “Build all in this order, or adjust?”
-Let the user drop, reorder, or re-frame before you write any code.
+Use the table to choose the first experiment that could change the
+decision. Work within the authorized scope. For planning alone, use
+existing evidence and describe any unresolved experiment in the plan.
 
 ### 3. Research (per spike, before building)
 
@@ -134,10 +136,10 @@ spikes/
 ├── 001-websocket-streaming/
 │   ├── README.md
 │   └── main.py
-├── 002a-pdf-parse-pdfjs/
+├── 002a-existing-reader/
 │   ├── README.md
 │   └── parse.js
-└── 002b-pdf-parse-camelot/
+└── 002b-alternative-reader/
     ├── README.md
     └── parse.py
 ```
@@ -155,13 +157,13 @@ Default choices, in order of preference:
 
 4. A unit test that exercises the question with recognizable assertions
 
-**Depth over speed.** Never declare “it works” after one happy-path run.
-Test edge cases. Follow surprising findings.
-The verdict is only trustworthy when the investigation was honest.
+Start with the actual user's input. Try the closest case that could
+disprove the claim. Follow surprises that change feasibility. Keep
+unobserved edge cases out of scope unless the contract requires them.
 
 **Avoid** unless the spike specifically requires it: complex package management, build
 tools/bundlers, Docker, env files, config systems.
-Hardcode everything — it’s a spike.
+Keep configuration minimal and use the project's normal secret handling.
 
 **Building one spike** — a typical tool sequence:
 
@@ -173,18 +175,9 @@ terminal("cd spikes/001-websocket-streaming && python3 main.py")
 # Observe output, iterate.
 ```
 
-**Parallel comparison spikes (002a / 002b) — delegate.** When two approaches can run in
-parallel and both need real engineering (not 10-line prototypes), fan out with
-`delegate_task`:
-
-```
-delegate_task(tasks=[
-    {"goal": "Build 002a-pdf-parse-pdfjs: ...", "toolsets": ["terminal", "file", "web"]},
-    {"goal": "Build 002b-pdf-parse-camelot: ...", "toolsets": ["terminal", "file", "web"]},
-])
-```
-
-Each subagent returns its own verdict; you write the head-to-head.
+For comparisons, share the same inputs and success criteria across
+variants. Keep their outputs separate. When delegation is authorized,
+check the resulting artifacts yourself before selecting an approach.
 
 ### 5. Verdict
 
@@ -213,21 +206,39 @@ This is a successful spike.
 
 ## Comparison spikes
 
-When two approaches answer the same question (002a / 002b), build them **back to back**,
-then do a head-to-head comparison at the end:
+When two approaches answer the same question, inspect their outputs
+against the same source material before choosing.
 
 ```markdown
-## Head-to-head: pdfjs vs camelot
+## Reading order on the same passage
 
-| Dimension | pdfjs (002a) | camelot (002b) |
-|-----------|--------------|----------------|
-| Extraction quality | 9/10 structured | 7/10 table-only |
-| Setup complexity | npm install, 1 line | uv add ghostscript |
-| Perf on 100-page PDF | 3s | 18s |
-| Handles rotated text | no | yes |
+| Evidence | Existing reader (002a) | Alternative (002b) |
+| --- | --- | --- |
+| Input and expected order | <page and passage> | <same passage> |
+| Extracted order | <output link> | <output link> |
+| Additional dependencies | <observed> | <observed> |
 
-**Winner:** pdfjs for our use case. Camelot if we need table-first extraction later.
+Decision and supporting observation — <what settled the question or remains unknown>
 ```
+
+### When speed decides the comparison
+
+Write the decision and the claim the measurement could support. Inspect
+the timer and counters. Does the timed region include the work through
+the event the user cares about? For an export, read back the result,
+check its contents and count failures separately. Timing a successful
+enqueue answers a different question.
+
+Compare realistic builds, inputs, concurrency and cache states. Alternate
+the order across trials to expose warmup and machine load. Report the
+spread and the conditions with the result. Profile separately to locate
+the limiting resource. Check that implied throughput is possible given
+the bytes moved and the measured resource capacity.
+
+If a small operation improves, rerun the whole journey. If the end result
+is indistinguishable or outputs differ, withhold the speed claim. Keep a
+record of what the experiment ruled out so the next trial tests a
+different cause.
 
 ## Frontier mode (picking what to spike next)
 
@@ -244,8 +255,8 @@ directories and look for:
 
 - **Alternative approaches** — different angles for PARTIAL or INVALIDATED spikes
 
-Propose 2-4 candidates as Given/When/Then.
-Let the user pick.
+Rank remaining candidates by the decision each would change. Ask for
+a choice only where the user needs to resolve a tradeoff.
 
 ## Output
 
@@ -256,8 +267,7 @@ Let the user pick.
 
 - `README.md` per spike captures question, approach, results, verdict
 
-- Keep the code throwaway — a spike that takes 2 days to “clean up for production” was a
-  bad spike
+- Carry the evidence and decision into the plan. Keep experimental code separate.
 
 ## Attribution
 

@@ -1,8 +1,13 @@
 ---
 name: procedure-enforcement
-description: "Use when designing, reviewing or repairing a workflow, state machine or orchestration procedure that agents execute over a long horizon."
+description: "Use when auditing repository rules for mechanical enforcement or designing, reviewing or repairing agent workflows and state machines."
 ---
 # Procedure enforcement
+
+For a repository instruction audit or a recurring violation, use
+[Audit repository rules for deterministic enforcement](references/repository-rules.md).
+Use the workflow guidance below when the order of actions itself needs
+enforcement.
 
 A procedure that agents run over a long horizon is a machine that the runtime
 enforces. It is not text that the agent reads. This skill gives the design
@@ -171,6 +176,26 @@ At a contract between two parties, the laws give this design:
   exact extent that it covers and what is in progress. The remainder stays a
   visible open obligation that a static report lists. An implementer that must
   choose between "complete" and nothing will claim "complete".
+
+### When a model guards an implementation
+
+Start with a forbidden observable outcome. Walk the corresponding
+transition in the implementation and in the model. Link guards and
+effects to their source. A read and a later write with a possible
+interleaving must remain separate steps in the model. Include a legal
+path that reaches the state of interest so an unreachable guard cannot
+make the claim pass vacuously.
+
+For example, model two workers claiming the same pending job. If both
+can read pending before either writes, can both start the job? Check a
+deliberately broken variant in isolation. Show the failing sequence and
+the guard that excludes it in the real system. State which actors,
+inputs and bounds the result covers.
+
+After a change, compare transitions again. A stale model needs repair
+and a rerun. A counterexample in a faithful model is a finding about the
+implementation. Preserve it. If the correspondence is uncertain, resolve
+that gap before relying on the proof.
 
 ## Repair procedure
 

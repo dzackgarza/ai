@@ -287,31 +287,9 @@ description: Use when [specific triggering conditions and symptoms]
 ---
 ```
 
-- Only `name` and `description` fields allowed
-
-- `name`: lowercase letters, numbers, hyphens only (no spaces, underscores, special
-  chars)
-
-- `description`: Must start with “Use when...”, max 1024 characters total
-
-- NEVER summarize workflow in description
-
-- Description is the ONLY trigger mechanism—include specific symptoms, errors,
-  situations
-
-**Validate YAML frontmatter before committing:**
-
-Since `SKILL.md` is a Markdown file with a YAML header, you must extract only the
-metadata block for validation:
-
-```bash
-# Use yq (mikefarah/yq, the Go version) — ensures correct yq is used
-yq --front-matter=extract '.' SKILL.md > /dev/null 2>&1 && echo "YAML valid"
-```
-
-Note: `--front-matter=extract` only checks that the YAML block parses.
-It will not reject files missing frontmatter entirely; pair with
-`head -1 SKILL.md | grep -q '^---$'` if that matters.
+Name the task that distinguishes this skill from its nearest alternative.
+Keep the procedure in the body. The [repository checks](../../../../scripts/tests/test_agent_inputs.py)
+enforce the header format for skill entry points.
 
 **To query a specific frontmatter field:**
 
@@ -438,6 +416,25 @@ Judge the action trajectory, not the sophistication of the final explanation. If
 feedback keeps removing subjective gates or waivers, invalidate the control architecture
 instead of adding another local clause.
 
+### Evaluating an imported practice
+
+Identify the decision the local skill currently misses. Try a case that
+needs the practice and a nearby case where applying it would hurt.
+Compare the same task with and without the candidate instruction. Keep
+the inputs and available tools fixed. Judge the artifact against the
+original goal before revealing which version produced it.
+
+If both versions succeed for the same reason, omit the extra instruction.
+If the gain comes from a changed tool or an example that gives away the
+answer, isolate that difference and repeat on an unseen case. Retain the
+smallest useful rule at the point where the decision is made.
+
+For a project verification skill, derive launch and drive steps from
+the real project. Group checks by user action. Include the entry point,
+what proves success and what might fool the check. Exercise the steps
+from a fresh start before publishing. Revisit the affected action when
+its route, state or identifiers change.
+
 ## Skill Creation Checklist
 
 - [ ] Loaded `creating-skills` and `writing-for-agent-audiences` before editing
@@ -457,7 +454,6 @@ instead of adding another local clause.
 
 - [ ] Under 500 lines
 
-- [ ] YAML frontmatter valid (tested with `yq --front-matter=extract`)
 
 - [ ] Tested with pressure scenarios
 

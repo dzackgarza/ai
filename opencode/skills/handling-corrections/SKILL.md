@@ -36,6 +36,18 @@ and fix what let it in; its provenance is not a question to put to the owner. Do
 commission a look-back audit for other constraints the owner "really" meant: no agent
 holds the owner's full discussion history.
 
+For a rule that keeps failing, use the
+[enforcement audit](../procedure-enforcement/references/repository-rules.md)
+on the affected path. Trace the shortest path a fresh contributor could
+take to repeat the mistake. Inspect the nearest example, default and live
+entry point. Correct a misleading example at its owner.
+
+When maintaining guidance, separate a stable decision from transient
+state. Verify it against current sources, reconcile contradictory advice
+and keep one owner for the rule. Keep an explanation only where choosing
+correctly still needs judgment. Do not turn a single incident into a
+general user preference.
+
 ## Corrections are forward edits
 
 The next edit moves forward from the current state. Reverting is wrong in three ways:

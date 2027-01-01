@@ -94,6 +94,18 @@ leave attribution open.
 
 ## Step 4 — Self-review checklist
 
+Trace changed contracts beyond the diff. Start from a changed field,
+event or return value. Follow its producers and consumers, including
+configuration, persisted records and generated bindings where relevant.
+For each plausible break, identify an actual entry point, the input
+that reaches it and the first observable consequence.
+
+Try to disprove each finding. Check whether an earlier guard rules it
+out, whether the same failure exists on the base revision and whether
+it affects a supported journey. Give a reviewer the shortest reproducer
+or decisive source path. Separate confirmed regressions, pre-existing
+issues and open questions. Repeated reports of one mechanism count once.
+
 Quick scan before dispatching the reviewer:
 
 - [ ] No hardcoded secrets, API keys, or credentials

@@ -17,6 +17,11 @@ metadata:
 ---
 # Test-Driven Development (TDD)
 
+> [!IMPORTANT]
+> Apply the [[policy-index/SKILL#policy-registry|Bridge-Burning Policies]]
+> to production code and tests. [[test-guidelines/SKILL|Test guidelines]]
+> govern what counts as proof.
+
 ## Overview
 
 Write the test first.
@@ -349,6 +354,19 @@ If you catch yourself doing any of these, delete the code and restart with TDD:
 Start over with TDD.**
 
 ## Verification Checklist
+
+For a user journey, identify the real entry point, starting state,
+action, visible result and the most plausible misleading success. Where
+the result must survive a boundary, inspect it on the receiving side.
+For example, a newly created record can appear immediately under a local
+identifier. If the story promises a saved record, read it through the
+normal retrieval path and check identity and content there.
+
+When the route changes, replay the documented steps on the current build.
+If the harness misses an action that works manually, repair the harness
+and replay it. If the user's action fails too, keep the failing example
+and investigate the product. An unavailable environment leaves the claim
+unverified. Never lower the expectation to match the current failure.
 
 Before marking work complete:
 

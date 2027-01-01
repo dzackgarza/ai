@@ -1,6 +1,6 @@
 ---
 name: design
-description: "Use when building or judging a screen-based UI: pages, dashboards, slides, components. Owns render-and-inspect verification."
+description: "Use when building, rendering or evaluating a screen, dashboard, slide deck, page or UI component."
 ---
 # Design Skill
 
@@ -100,6 +100,27 @@ already located the problem. Never fix a visual you have not looked at.
 Load [[responsive-design/SKILL|responsive-design]] for multi-viewport checks and
 [[test-guidelines/SKILL|test-guidelines]] for the mandatory GUI screenshot-suite
 obligation.
+
+### Compare a real interaction
+
+For parity work, capture the original and proposed views with the same
+data, viewport, font scale, theme and scroll position. Compare the first
+point of divergence. If text wraps earlier, inspect the actual font and
+available width before adjusting individual rows. Preserve intentional
+platform differences. Avoid cutting off content to match a crop.
+
+When the journey includes motion, drive it at the user's pace. Reverse
+or repeat the action while the view is moving. Does it follow the latest
+input? Check focus, selection, hit targets and the final screen together.
+For example, dismiss a sheet as it opens and return to the list. Verify
+that the prior selection still receives input and no invisible overlay
+intercepts it. Where reduced motion applies, check that the outcome and
+feedback survive without the transition.
+
+Use the rendered content to judge optical alignment, especially asymmetric
+icons and nested corners. Borrow the reference's explanation for a detail
+only when there is evidence for it. A timing constant in a sample is no
+acceptance criterion.
 
 ## Core Identity
 

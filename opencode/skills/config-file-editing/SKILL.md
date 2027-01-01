@@ -1,6 +1,6 @@
 ---
 name: config-file-editing
-description: "Use when editing a JSON or YAML file. Edit with jq, yq, or Python, never by hand."
+description: "Use when editing JSON or YAML configuration files."
 ---
 # Config File Editing
 
