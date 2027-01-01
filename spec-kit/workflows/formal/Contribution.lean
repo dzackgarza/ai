@@ -1,3 +1,4 @@
+import Planning
 import Judged
 import RegisterDesk
 import SpeckitBase
@@ -247,6 +248,8 @@ def documentsAsked (run phase : String) : IO Asked := do
   let repository := Stage.remoteSlug (← if shared then Design.git #["-C", ← library, "remote", "get-url", "--push", "origin"]
     else Stage.git ["remote", "get-url", "--push", remote])
   let files ← filesOf run phase claim.feature
+  if phase == "plan" && claim.workflow == "owner-sdd" then
+    discard <| Planning.inspect run files ["check"]
   let owner ← if phase == "decomposition" then dividedBy run else pure run
   let request := Stage.runs / owner / "request.md"
   let divided ← if owner == run then pure "" else (locator ·.identity) <$> (Stage.stateOf owner >>= Stage.runContext owner)

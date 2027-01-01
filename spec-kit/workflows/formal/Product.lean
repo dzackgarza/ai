@@ -522,7 +522,7 @@ def inherited (request : String) (repair : Bool) (entries : List Json) : List Js
 private def numbered (items : List String) : String :=
   "\n".intercalate ((items.zipIdx 1).map fun (s, i) => s!"{i}. {s}")
 
-private partial def template : Schema → Json
+partial def template : Schema → Json
   | .integer n => toJson n
   | .literal values => .str (" | ".intercalate (values.map Wire.text))
   | .list s => .arr #[template s]
@@ -559,7 +559,7 @@ def Question.ask (r : Record) : Question → String
     "\n\nState the product. paragraph: three to five sentences that its user would agree with, about what the product is for them. model: the things that the user works with, in the user's words, and how they relate. places: for each line, where in that model the user does it. excludes: what the product is not. failure: what makes it a failure for its user.\n" ++
     "The product is the lines together. If the paragraph needs an idea that no line has, the idea is yours and not the user's."
   | .precedent =>
-    "Which products or conventions does the user already know for this kind of work? For each one, say what the user expects because of it. Include the existing product and the owner's other tools."
+    "Which products or conventions does the user know? Include the existing product and the owner's tools. For a UI, collect and inspect reference images from premium iOS apps that serve the same journey before choosing a model. In known, cite the app, screen and image link. In expects, explain the convention the image shows and how it serves this user. Carry these references into planning."
   | .models =>
     r.listed ++
     "\n\nGive two to four whole models of the product: different answers to how the user's things are organized and reached, not different controls. Put the simplest conventional model first. For each model: a name, the model in two sentences, the numbers of the lines that it serves badly, and its cost for the user."

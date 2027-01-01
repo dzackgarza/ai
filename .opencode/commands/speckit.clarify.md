@@ -85,9 +85,7 @@ Execution steps:
    - Accessibility or localization notes
 
    Non-Functional Quality Attributes:
-   - Performance (latency, throughput targets)
-   - Scalability (horizontal/vertical, limits)
-   - Reliability & availability (uptime, recovery expectations)
+   - Only stated constraints and observed failures on actual journeys. Omit unsupported latency, throughput, scale and reliability targets from questions and findings.
    - Observability (logging, metrics, tracing signals)
    - Security & privacy (authN/Z, data protection, threat assumptions)
    - Compliance / regulatory constraints (if any)

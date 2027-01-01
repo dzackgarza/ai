@@ -62,6 +62,33 @@ A valid plan must:
   prescribing the implementation diff (see Plan Tier and the Plan Tree);
 - stay current as execution proceeds.
 
+## Software planning decisions
+
+Use the [planning tree](../../../spec-kit/workflows/README.md#software-planning-decisions)
+at the selected tier. In an owner-sdd plan gate start with
+`speckit-flow planning show RUN_ID` and file each answer against the
+feature documents, including for a retained plan. Outside a run use
+the same questions in the existing plan. Keep roadmap decisions at
+story level and leave concrete source types to the implementation plan.
+
+- **Journeys.** Start with the user's real inputs. Describe the trigger,
+  steps, friction, intended experience and visible result of each story.
+  Link every feature and its acceptance check to that journey.
+- **Research.** Look for a whole solution, then reusable parts. Cite the
+  alternatives, their fit, the ownership and dependencies avoided, and
+  the smallest gap left to build. For a UI collect and inspect premium iOS
+  reference images of comparable journeys. Keep source links, screens,
+  observations and the decisions they inform.
+- **Order.** After modelling, establish module boundaries and the smallest
+  architecture and UI skeleton. Connect current data and deliver the happy
+  path first. A blocker on that path is immediate. Leave tuning and rare
+  cases for later. A defect in an unused path can stay out of scope absent
+  a real effect on this user, a contract or an explicit request.
+- **Final audit.** Trace each obligation back to evidence. Check empirical
+  targets against cited measurements or published figures under comparable
+  conditions. Keep owner mandates distinct. Replace inventions with
+  observable behaviour or purge them from all downstream work.
+
 ## Mandatory pre-implementation modeling gate
 
 Before drafting any implementation-adjacent plan, the planner must first produce a
@@ -72,6 +99,8 @@ pre-implementation modeling plan for the target slice. Use:
 
 This pre-pass is a required sequencing gate, not optional style guidance. It must:
 
+- inspect actual records and their source schemas, cite the source, and map field
+  types, identifiers, nullability and units to the domain before any code is written;
 - define the slice’s bounded contexts and the exact language terms used in that context;
 - enumerate valid/invalid examples, lifecycle transitions, and invariants;
 - model the domain as a compact typed algebra (bounded primitives, product types,
@@ -312,6 +341,12 @@ supplies the work-decomposition body that fills the `<Work decomposition>` slot.
 - Known damaged or superseded artifacts:
 - Assumptions already verified:
 - Unknowns that still block planning:
+
+## Journeys and prior art
+
+[For software, connect each feature to its story, real inputs and outcome.
+Link research, reuse decisions, UI images where applicable and the source
+of each constraint. Identify the remaining code and state to own.]
 
 ## Execution Graph
 - Stacked prerequisites:

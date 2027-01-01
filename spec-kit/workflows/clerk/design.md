@@ -22,6 +22,11 @@ as one defect among many or one field, is a requirement of the specification. A
 design that does not mention it is not held for that. It is held when its model
 leaves no place for the item.
 
+For an interface, inspect the cited reference images from premium iOS
+apps with the same journey. Check the proposed choices against the
+visible hierarchy, steps and feedback in those images. A product name
+alone gives no visual evidence.
+
 Then read the design and write the `assessment` from these questions:
 
 - What is this product, in two sentences that its user would agree with? When

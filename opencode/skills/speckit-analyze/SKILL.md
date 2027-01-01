@@ -132,6 +132,14 @@ Run this pass first, on the specification alone.
 
 The pass covers the behaviour that the feature defines. The absence of a runtime timing limit, a timeout, a retry rule, a performance or scale target, or a hardening requirement is not a finding when the request states none (runbook, Constitution defaults, *Order of development*). Report a missing decision only when two implementers who read the specification could build results that a user or a test can tell apart. A platform service that the feature uses as it is (the system trash, the file manager, the locale formats of the operating system, the tokens of a component library) needs its name in the specification, not its content.
 
+Trace each feature and task back to its story and source. Flag unsupported
+requirements, including numbers copied from examples. Verify that each
+proposed target cites a measurement or publication under comparable
+conditions. Report tuning or hypothetical errors that delay the actual
+journey. Check that the plan models real inputs and assigns responsibilities
+before code. A UI plan needs inspected premium iOS reference images from
+comparable flows and the decisions they informed.
+
 #### A. Duplication Detection
 
 - Identify near-duplicate requirements

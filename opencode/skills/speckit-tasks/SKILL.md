@@ -109,7 +109,7 @@ user-story phases below apply to software assignments.
    - Phase 2: Foundational tasks (blocking prerequisites for all user stories)
    - Phase 3+: One phase per user story (in priority order from spec.md)
    - Each phase includes: story goal, independent test criteria, tests (if requested), implementation tasks
-   - Final Phase: Polish & cross-cutting concerns. A task for a runtime timing limit, a timeout, a retry, performance, scale or hardening exists only for a requirement that the specification states, and it goes here, after each user story (runbook, Constitution defaults, *Order of development*)
+   - Final Phase: Only supported tuning, hardening and rare cases that remain after the real journeys work.
    - All tasks must follow the strict checklist format (see Task Generation Rules below)
    - Clear file paths for each task
    - For `owner-sdd`, let the workflow derive the dependency graph from these records
@@ -169,6 +169,15 @@ Context for task generation: $ARGUMENTS
 The tasks.md should be immediately executable - each task must be specific enough that an LLM can complete it without additional context.
 
 ## Task Generation Rules
+
+Use the [planning decisions](../../../spec-kit/workflows/README.md#software-planning-decisions).
+Before any coding task, verify actual source types, module responsibilities
+and ownership in the plan. Return a missing decision to planning. Link
+each task to the story it serves directly or through its consumer. Start
+with the minimal architecture and UI skeleton, then the happy path on
+real data. Fix blockers found there immediately. Keep justified tuning
+and rare cases last. Omit speculative work. Recheck every added acceptance
+condition against its source and cite the evidence for numeric targets.
 
 **Canonical structured plan (`specs/<feature>/plan.json`).** For `owner-sdd` and all new
 or migrated features, write `specs/<feature>/plan.json` conforming to
@@ -282,7 +291,7 @@ Every task MUST strictly follow this format:
 - **Phase 3+**: User Stories in priority order (P1, P2, P3...)
   - Within each story: Tests (if requested) → Models → Services → Endpoints → Integration
   - Each phase should be a complete, independently testable increment
-- **Final Phase**: Polish & Cross-Cutting Concerns, with each stated timing, performance and hardening task
+- **Final Phase**: Remaining justified work, with cited evidence for each performance target.
 
 ## Done When
 

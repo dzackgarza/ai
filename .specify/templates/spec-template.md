@@ -15,7 +15,9 @@
   Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
   you should still have a viable MVP (Minimum Viable Product) that delivers value.
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
+  Start with the real user, current input, trigger, steps, friction and desired experience.
+  P1 covers the normal journey and what blocks it today. Put justified rare cases
+  and tuning after it. Each feature must serve a story or a binding contract.
   Think of each story as a standalone slice of functionality that can be:
   - Developed independently
   - Tested independently
@@ -70,13 +72,9 @@
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
-
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
+[Which failures occur with current data or affect a required contract?
+Show the evidence and the impact on the journey. Defer justified rare
+cases. Leave purely hypothetical errors out of the requirements.]
 
 ## Requirements *(mandatory)*
 
@@ -107,8 +105,9 @@
 
 <!--
   ACTION REQUIRED: Define success criteria that a user or a test can observe.
-  They must be technology-agnostic. Give a number for time, volume or rate
-  only when the request gives that number.
+  Link each outcome to a real journey. Cite the measurement or publication
+  and applicable conditions for any proposed numeric limit. Identify owner
+  constraints as such. Omit unsupported targets.
 -->
 
 ### Measurable Outcomes
@@ -119,13 +118,6 @@
 
 ## Assumptions
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
--->
-
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+[Explain any necessary delegated decision and its basis. Cite actual
+constraints and dependencies. Remove unsupported assumptions instead
+of promoting them into requirements.]

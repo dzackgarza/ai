@@ -546,8 +546,57 @@ def limit (w : World) : Check Unit := do
   must "a program in time gives its output and its status"
     (!quick.late && quick.code == 7 && quick.out == "given\n" && quick.err == "problem\n")
 
+def planEvidence (w : World) : Check Unit := do
+  let run := "ace"
+  let feature := "specs/001-library"
+  IO.FS.createDirAll (w.runs run)
+  IO.FS.createDirAll (w.workspace / feature)
+  IO.FS.writeFile (w.runs run / "state.json")
+    (json% {"workflow_id":"owner-sdd","inputs":{"feature_directory":$feature}}).compress
+  let plan := w.workspace / feature / "plan.md"
+  let body := "Read saved papers. Reuse Reader for imports. Journal list.png groups by issue. " ++
+    "Import owns DOI strings. Show list, then open a paper from the current library. Tune later."
+  IO.FS.writeFile plan body
+  let answer := fun (entry : Json) => ReviewClients.call [w.flow, "planning", "answer", run]
+    w.workspace [] entry.compress 30
+  let journeys := fun (surface : String) => json% {"journeys":{"surface":$surface,"stories":[
+    {"name":"Read saved papers","input":"current library","steps":"Show list","outcome":"open a paper"}]}}
+  let reuse := json% {"reuse":[{"source":"Reader","decision":"Reuse Reader for imports"}]}
+  let model := json% {"model":{"sourceTypes":"DOI strings","ownership":"Import owns DOI strings","skeleton":"Show list"}}
+  let first := json% {"feature":"open a paper","story":1,"need":"normal journey","reason":"current library"}
+  let later := json% {"feature":"Tune","story":1,"need":"tuning","reason":"Tune later"}
+  let audit := json% {"audit":[{"claim":"open a paper","kind":"behaviour","citation":"Read saved papers"}]}
+  must "a title alone is not a journey" ((← answer (json% {"journeys":{
+    "surface":"ui","stories":[{"name":"Read saved papers"}]}})).code != 0)
+  must "the run accepts the story" ((← answer (journeys "ui")).code == 0)
+  must "the UI route asks for image evidence" (mentions (← answer reuse).out "screenshots")
+  must "the model cannot bypass UI research" ((← answer model).code != 0)
+  must "an absent screenshot cannot ground a choice" ((← answer (json% {"images":[
+    {"app":"Journal","image":"missing.png","lesson":"groups by issue","story":1}]})).code != 0)
+  must "a reference supports the journey" ((← answer (json% {"images":[
+    {"app":"Journal","image":"list.png","lesson":"groups by issue","story":1}]})).code == 0)
+  must "the design precedes task order" ((← answer model).code == 0)
+  must "no polish before the real path" ((← answer (json% {"order":[$later,$first]})).code != 0)
+  must "the first path can precede later work" ((← answer (json% {"order":[$first,$later]})).code == 0)
+  must "a published number needs comparable conditions" ((← answer (json% {"audit":[
+    {"claim":"Tune","kind":"publication","citation":"Journal"}]})).code != 0)
+  must "reject a figure without a citation" ((← answer (json% {"audit":[
+    {"claim":"Tune","kind":"measurement","citation":"absent report","conditions":"current library"}]})).code != 0)
+  must "a supported plan can go to review" ((← answer audit).code == 0 &&
+    (← w.run ["planning","check",run]).exitCode == 0)
+  IO.FS.writeFile plan (body ++ " A new target.")
+  must "editing the plan reopens its audit" ((← w.run ["planning","check",run]).exitCode != 0)
+  must "a fresh audit covers the changed plan" ((← answer audit).code == 0)
+  IO.FS.writeFile plan (body.replace "list.png" "revised.png")
+  must "changing the screenshot reopens the image question"
+    (mentions (← w.run ["planning","show",run]).stdout "screenshots")
+  must "revising the journey drops dependent answers"
+    ((← w.run ["planning","revise",run,"journeys"]).exitCode == 0)
+  must "a nonvisual plan goes straight to modelling"
+    ((← answer (journeys "nonvisual")).code == 0 && (← answer reuse).code == 0 && (← answer model).code == 0)
+
 def all : List (String × (World → Check Unit)) :=
-  [("planning", planning), ("resume", resume), ("queue", queue), ("sync", sync), ("reader", reader),
+  [("plan-evidence", planEvidence), ("planning", planning), ("resume", resume), ("queue", queue), ("sync", sync), ("reader", reader),
    ("request", request), ("material", material), ("told", told), ("copy", copy), ("session", session), ("limit", limit)]
 
 def run (root : String) (only : Option String) : IO UInt32 := do

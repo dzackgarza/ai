@@ -1,0 +1,147 @@
+import Product
+import Orchestrator
+
+open Lean
+open OpenMath.Wire
+open OpenMath.Contract (Schema need among)
+
+namespace OpenMath.Planning
+
+inductive Question where
+  | journeys | reuse | images | model | order | audit
+  deriving DecidableEq, Repr, ToJson
+
+def Question.key (q : Question) := text (toJson q)
+
+inductive Fact where
+  | ui
+  | answered (question : Question)
+  deriving DecidableEq, Repr
+
+abbrev Step := Option Question
+
+def ask (q : Question) (next : DecisionTree Fact Step) : DecisionTree Fact Step :=
+  .ask (.answered q) next (.leaf (some q))
+
+def tree : DecisionTree Fact Step :=
+  let design := ask .model (ask .order (ask .audit (.leaf none)))
+  ask .journeys (ask .reuse (.ask .ui (ask .images design) design))
+
+def ordered (p : DecisionTree.Trace Fact Step) : Bool :=
+  let images := if p.lookup .ui == some true then [Question.images] else []
+  let route := [.journeys, .reuse] ++ images ++ [.model, .order, .audit]
+  p.result.all route.contains &&
+    (route.takeWhile (some · != p.result)).all fun q => p.lookup (.answered q) == some true
+
+theorem reachable : tree.unreachable = [] := by decide +kernel
+
+theorem asked_in_order (read : Fact → Bool) : ordered (tree.run read) = true :=
+  (tree.verified_iff ordered).mp (by decide +kernel) read
+
+def Question.prompt : Question → String
+  | .journeys => "Who uses the result, when and why? Record each story with its real starting item, steps, friction and desired experience through the visible outcome. Use the accepted design and actual data. Does any journey involve a graphical interface? Give the stories in order. Later answers use their numbers, starting at 1."
+  | .reuse => "Which parts already exist? Search the owner's tools and repositories, platform facilities, maintained libraries and comparable products. Cite each candidate and its fit, what to reuse or omit, and what remains to own and why. Record sources for relevant observations and measurements."
+  | .images => "Collect and inspect screenshots of comparable flows in premium iOS apps. Cite the app, screen, source and the image URL or relative image path in the research. Which visible detail serves this journey? State what to adopt or avoid and why."
+  | .model => "Before code, inspect actual inputs and schemas. Identify the source and real types, boundaries, module responsibilities and ownership. Describe the smallest architecture and, for UI work, the screen skeleton that supports the first journey."
+  | .order => "List features in delivery order. Link each to a story. Give the happy path and blockers seen with current data priority over tuning or rare cases. Classify by what the evidence shows. A failure on the current journey is a blocker even if it concerns speed or unusual data. Omit speculative chores. Account for every story."
+  | .audit => "Check each requirement and acceptance check against its source. Remove inventions or replace them with supported behaviour across the documents. Cite each remaining obligation and basis. For a behaviour or explicit owner constraint give its source. For a metric give the exact cited measurement or publication and comparable conditions. Use one entry per obligation."
+
+abbrev Answers := List (Question × Json)
+
+def next (answers : Answers) : Step :=
+  tree.eval fun
+    | .ui => get ((answers.lookup .journeys).getD .null) "surface" == .str "ui"
+    | .answered q => (answers.lookup q).isSome
+
+def required (s : Schema) : Schema :=
+  .refine (.list s) fun a => if (rows a).isEmpty then some "Give at least one entry." else none
+
+def immediate := ["prerequisite", "normal journey", "current blocker"]
+
+def Question.schema (q : Question) (documents : List String) (stories : Nat) : Schema :=
+  let excerpt := Schema.text "exact excerpt from the feature documents" fun s =>
+    !blank s && documents.any (within s)
+  let story := Schema.refine (.integer 1) fun n =>
+    if n.getNat?.toOption.any (· ≤ stories) then none else some "Use a listed story number."
+  let image := Schema.refine excerpt fun value =>
+    let s := text value
+    if s.startsWith "https://" || [".png", ".jpg", ".jpeg", ".webp", ".avif", ".heic"].any
+        (fun ext => s.toLower.endsWith ext) then none else some "Cite an image URL or screenshot path."
+  let row := Schema.record q.key true
+  match q with
+  | .journeys => row [need "surface" (among ["ui", "nonvisual"]), need "stories" (required
+      (.record "story" true [need "name" excerpt, need "input" excerpt, need "steps" excerpt, need "outcome" excerpt]))]
+  | .reuse => required (row [need "source" excerpt, need "decision" excerpt])
+  | .images => required (row [need "story" story, need "app" excerpt, need "image" image, need "lesson" excerpt])
+  | .model => row [need "sourceTypes" excerpt, need "ownership" excerpt, need "skeleton" excerpt]
+  | .order => .refine (required (row [need "story" story, need "feature" excerpt,
+      need "need" (among (immediate ++ ["tuning", "rare case"])), need "reason" excerpt])) fun a =>
+    let items := rows a
+    let urgent := fun item => immediate.contains (text (get item "need"))
+    if !(Product.positions stories).all (fun i => items.any (fun item => get item "story" == toJson i)) then
+      some "Each story needs a feature."
+    else if (items.dropWhile urgent).any urgent then
+      some "Finish the immediate journey before long-tail work."
+    else none
+  | .audit => required (.refine (row [need "claim" excerpt,
+      need "kind" (among ["behaviour", "owner constraint", "measurement", "publication"]), need "citation" excerpt,
+      Contract.preset "conditions" (.optional excerpt) .null]) fun item =>
+        if ["measurement", "publication"].contains (text (get item "kind")) && get item "conditions" == .null then
+          some "Give the conditions under which this figure was measured or published."
+        else none)
+
+def accept (documents : List String) (answers : Answers) (entry : Json) : Except String Answers := do
+  let some q := next answers | throw "The audit is complete. Revise the earliest affected answer."
+  let [(key, data)] := entries entry | throw "Supply one answer."
+  unless key == q.key do throw s!"Answer {q.key} first."
+  let stories := rows (get ((answers.lookup .journeys).getD .null) "stories")
+  let value ← Contract.check (q.schema documents stories.length) data
+  return answers ++ [(q, value)]
+
+def prompt (answers : Answers) : String :=
+  match next answers with
+  | none => "Planning is complete. Request independent plan review."
+  | some q =>
+    let stories := rows (get ((answers.lookup .journeys).getD .null) "stories")
+    let names := "\n".intercalate ((stories.zipIdx 1).map fun (s, i) => s!"{i}. {text (get s "name")}")
+    let form := Json.mkObj [(q.key, Product.template (q.schema [] stories.length))]
+    q.prompt ++ "\n" ++ names ++ "\nUse exact excerpts from the spec, plan, research, model or contracts for text fields.\n" ++ form.pretty
+
+def inspect (run : String) (files : List (String × String)) (action : List String) : IO String := do
+  unless Product.valid run do Product.refused "Name the run by its ID."
+  let path := Product.folder run / "planning.json"
+  let saved ← if ← path.pathExists then Orchestrator.load path else pure Json.null
+  let files := files.filter fun (name, _) =>
+    !["tasks.md", "product-design.md"].contains name && !name.startsWith "checklists__"
+  let documents := files.map Prod.snd
+  let planned := files.any fun (name, body) => ["plan.md", "plan.json"].contains name && !blank body
+  let digest ← Orchestrator.sha256 (Json.mkObj (files.map fun (name, body) => (name, .str body))).compress
+  let mut answers : Answers := []
+  let mut kept : List Json := []
+  for entry in rows (get saved "answers") do
+    if let ["revise", key] := action then
+      if (next answers).any (·.key == key) then break
+    if next answers == some .audit && (!planned || get saved "digest" != .str digest) then break
+    match accept documents answers entry with
+    | .error _ => break
+    | .ok fresh =>
+      answers := fresh
+      kept := kept ++ [entry]
+  match action with
+  | ["check"] =>
+    if (next answers).isSome then Product.refused s!"Run speckit-flow planning show {run}.\n{prompt answers}"
+  | ["show"] => pure ()
+  | ["answer"] | ["revise", _] =>
+    if let ["revise", key] := action then
+      unless (next answers).any (·.key == key) do Product.refused "Name a question already reached."
+    else
+      if next answers == some .audit && !planned then Product.refused "Write the plan before its audit."
+      let entry ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
+      answers ← IO.ofExcept (accept documents answers entry)
+      kept := kept ++ [entry]
+    let saved := Json.mkObj [("answers", toJson kept), ("digest", .str digest)]
+    IO.FS.writeFile path (saved.pretty ++ "\n")
+  | _ => Product.refused "Use planning show, answer or revise."
+  return prompt answers
+
+end OpenMath.Planning

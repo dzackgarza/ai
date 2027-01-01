@@ -139,6 +139,15 @@ The tasks.md should be immediately executable - each task must be specific enoug
 
 ## Task Generation Rules
 
+Use the [planning decisions](../../spec-kit/workflows/README.md#software-planning-decisions).
+Before any coding task, verify actual source types, module responsibilities
+and ownership in the plan. Return a missing decision to planning. Link
+each task to the story it serves directly or through its consumer. Start
+with the minimal architecture and UI skeleton, then the happy path on
+real data. Fix blockers found there immediately. Keep justified tuning
+and rare cases last. Omit speculative work. Recheck every added acceptance
+condition against its source and cite the evidence for numeric targets.
+
 **CRITICAL**: Tasks MUST be organized by user story to enable independent implementation and testing.
 
 **Tests are OPTIONAL**: Only generate test tasks if explicitly requested in the feature specification or if user requests TDD approach.

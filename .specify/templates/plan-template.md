@@ -10,6 +10,20 @@
 
 [Extract from feature spec: primary requirement + technical approach from research]
 
+## Journeys and priority
+
+[Map each feature to a story, current input, trigger, steps, friction,
+desired experience and visible result. Name the first usable slice, the
+blockers seen with current data and the evidence for any later work.]
+
+## Prior art and ownership
+
+[Link research on existing solutions and what remains to own. For a UI,
+include inspected images of comparable premium iOS flows, sources and
+the design decisions each informed. Identify the real source schemas,
+field types, module responsibilities and minimal architecture and UI
+skeleton required before building out the normal journey.]
+
 ## Technical Context
 
 <!--
@@ -30,15 +44,19 @@
 
 **Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]
 
-**Performance Goals**: [the goal that the request states, or "Not stated by the request"]
+**Performance Goals**: [Supported targets only, with source and conditions. Omit when absent.]
 
-**Constraints**: [the constraint that the request states, e.g., offline-capable, or "Not stated by the request"]
+**Constraints**: [Cite the owner mandate or binding contract.]
 
-**Scale/Scope**: [the scale that the request states, or "Not stated by the request"]
+**Scale/Scope**: [Actual workload and source, if relevant.]
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+*Check before research and again after the final audit.*
+
+[Verify each requirement and acceptance check. Cite measurements or
+publications for proposed targets and justify applicability. Distinguish
+explicit constraints. Remove unsupported claims and dependent tasks.]
 
 [Gates determined based on constitution file]
 
