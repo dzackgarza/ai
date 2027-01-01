@@ -154,6 +154,11 @@ def no_update : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndS
 
 def delegation : Json := guide (json% {"assignment":{"first":{"bucket":"delegateToAgents","operation":"delegate"},"size":"s"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
+def assignWorker : Json := guide (json% {"assignment":{"first":{"bucket":"delegateToAgents","operation":"delegate"},"size":"s"},"yes":["namedByRequest","selectorAndBoundSet","logsAndBuildOwnerSet"],"no":["privateMessage"],"at":["delegate"]})
+
+#guard act (ready assignWorker) ["actions", "delegation"] == "delegateWork"
+#guard [delegation, assignWorker].all fun r => !mentions r "budget" && !mentions r "usage"
+
 #guard [mount, small, question, delegation].all fun r =>
   sub (first r) ["route"] == "direct" && filled (ready r) && !mentions (ready r) "speckit-flow" &&
     lacks (sub (ready r) ["skills"]) "reading-transcripts"
@@ -162,6 +167,7 @@ def delegation : Json := guide (json% {"assignment":{"first":{"bucket":"delegate
 /-! New evidence changes the next question. -/
 
 #guard holds (sub estimate ["observe", "scope", "inputs"]) "multipleSubsystems"
+#guard !mentions estimate "Tokens"
 #guard sub (first focused_edit) ["route"] == "direct"
 #guard [wide, growth].all fun r => keys (sub r ["observe", "assignment"]) == ["specification"]
 #guard [(estimate, "estimate"), (spec, "specification"), (plan, "plan"), (statement, "approvedStatement")].all

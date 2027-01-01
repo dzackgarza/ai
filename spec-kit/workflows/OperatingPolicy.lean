@@ -414,9 +414,7 @@ def Assignment.destination (a : Assignment) (r : Route) : Destination :=
 
 open Lean in
 def fieldInputs : String → Json
-  | "estimate" => json% { "anyOf": [
-      {"estimate": {"taskTokens": "positiveInteger", "contextTokens": "positiveInteger"}},
-      {"size": $(toJson [Estimation.Size.xs, .s, .m, .l, .xl])}] }
+  | "estimate" => json% {"size": $(toJson [Estimation.Size.xs, .s, .m, .l, .xl])}
   | "mode" => toJson [Mode.preparation, .spike, .mvp, .maintenance, .development, .longTail]
   | "complexity" | "drift" | "ambiguity" => toJson [Rating.low, .moderate, .high]
   | "specification" => toJson [Specification.absent, .partial, .detailed]
@@ -691,12 +689,12 @@ theorem duty_iff (a : Activities) (d : Duty) :
   simp [Activities.duties]
 
 inductive WorkFact where
-  | verified | allLanded | untrackedResolved | overBudget | ownerPaused | authorizedStep
+  | verified | allLanded | untrackedResolved | ownerPaused | authorizedStep
   | eventDue | requiresOwner
   deriving Repr, DecidableEq, Lean.FromJson, Lean.ToJson
 
 inductive NextAction where
-  | conclude | preservePause | decompose | continueWork | causeAndVerify | askOwner | diagnoseBlocker
+  | conclude | preservePause | continueWork | causeAndVerify | askOwner | diagnoseBlocker
   | landFinishedTasks | accountForUntracked
   deriving Repr, DecidableEq, Lean.ToJson
 
@@ -706,10 +704,9 @@ def continuation : DecisionTree WorkFact NextAction :=
       (.ask .untrackedResolved
         (.ask .allLanded (.leaf .conclude) (.leaf .landFinishedTasks))
         (.leaf .accountForUntracked))
-      (.ask .overBudget (.leaf .decompose)
-        (.ask .authorizedStep (.leaf .continueWork)
-          (.ask .eventDue (.leaf .causeAndVerify)
-            (.ask .requiresOwner (.leaf .askOwner) (.leaf .diagnoseBlocker))))))
+      (.ask .authorizedStep (.leaf .continueWork)
+        (.ask .eventDue (.leaf .causeAndVerify)
+          (.ask .requiresOwner (.leaf .askOwner) (.leaf .diagnoseBlocker)))))
 
 theorem completion_iff (read : WorkFact → Bool) :
     continuation.eval read = .conclude ↔
@@ -793,7 +790,7 @@ inductive Fact where
   | markdownScanned | wikiCovered | planningWork | discussionsRead | codeWork
   | designSourcesRead | cliAvailable | alreadyLoaded | memoryRequested
   | durableExpectation | eventStarted | durationExceeded | resultAvailable
-  | eventSucceeded | sharedBudgetSet | selectorAndBoundSet | logsAndBuildOwnerSet
+  | eventSucceeded | selectorAndBoundSet | logsAndBuildOwnerSet
   | savesWork | workOnRemote | routerDecides
   deriving DecidableEq, Lean.FromJson, Lean.ToJson
 
@@ -809,7 +806,7 @@ inductive Action where
   | serializeOnMain | skipHooksAndCi | useHooksAndCi | inspectLoadLogsAndRepair
   | readCompleteEvidence | workflowRunsAcceptance | reuseEvidence | scheduleAtMilestone
   | runFocusedCase | addSelector | pauseOwnBatchAndOffload | pauseOwnBatchAndDefer
-  | runWithinSharedBudget | measureHostPressure | fullScan | measureRepeatAndReuse
+  | measureHostPressure | fullScan | measureRepeatAndReuse
   | recoveryScan | enableSchedule | compareQuietAndScheduled | measureCombinedLoad
   | resumeOriginalThread | recoverTerminalInput | leaveFinishedThread | cleanOutsideHooks
   | trashAndPrune | verifyPush | declareEnvironment | useSageContainer | useSmallImage
@@ -840,7 +837,7 @@ inductive Action where
   | scanMarkdown | readWiki | readIssuesAndDiscussions | readDesignSources | beginWork
   | loadProjectSkill | loadSelectedSkill | reuseContext | useGuidanceOwner
   | causeEvent | diagnoseDelay | monitorEvent | useVerifiedResult | reviseAndRepeat
-  | setSharedBudget | specifyCaseAndBound | assignLogsAndBuild | delegateWithinBudget
+  | specifyCaseAndBound | assignLogsAndBuild | delegateWork
   deriving Lean.ToJson
 
 def tree : Rule → DecisionTree Fact Action
@@ -881,7 +878,7 @@ def tree : Rule → DecisionTree Fact Action
               (.ask .selectorAvailable (.leaf .runFocusedCase) (.leaf .addSelector))))))
   | .heavyJob => .ask .pressureMeasured
       (.ask .persistentFullStalls
-        (.ask .canOffload (.leaf .pauseOwnBatchAndOffload) (.leaf .pauseOwnBatchAndDefer)) (.leaf .runWithinSharedBudget)) (.leaf .measureHostPressure)
+        (.ask .canOffload (.leaf .pauseOwnBatchAndOffload) (.leaf .pauseOwnBatchAndDefer)) (.leaf .perform)) (.leaf .measureHostPressure)
   | .scan => .ask .initialIndex (.leaf .fullScan)
       (.ask .explicitVerification (.leaf .fullScan)
         (.ask .trackingReliable (.leaf .measureRepeatAndReuse) (.leaf .recoveryScan)))
@@ -998,11 +995,9 @@ def tree : Rule → DecisionTree Fact Action
         (.ask .eventSucceeded (.leaf .useVerifiedResult) (.leaf .reviseAndRepeat))
         (.ask .durationExceeded (.leaf .diagnoseDelay) (.leaf .monitorEvent)))
       (.leaf .causeEvent)
-  | .delegation => .ask .sharedBudgetSet
-      (.ask .selectorAndBoundSet
-        (.ask .logsAndBuildOwnerSet (.leaf .delegateWithinBudget) (.leaf .assignLogsAndBuild))
-        (.leaf .specifyCaseAndBound))
-      (.leaf .setSharedBudget)
+  | .delegation => .ask .selectorAndBoundSet
+      (.ask .logsAndBuildOwnerSet (.leaf .delegateWork) (.leaf .assignLogsAndBuild))
+      (.leaf .specifyCaseAndBound)
 
 theorem model_selection (read : Fact → Bool) :
     (tree .model).eval read =
@@ -1494,7 +1489,6 @@ def factQuestion : Fact → String
   | .durationExceeded => "Has the event exceeded its known duration?"
   | .resultAvailable => "Can you inspect the result now?"
   | .eventSucceeded => "Did the result meet the actual requirement?"
-  | .sharedBudgetSet => "Is the shared resource budget set?"
   | .selectorAndBoundSet => "Are the exact case and its bound set?"
   | .logsAndBuildOwnerSet => "Are the log location and the agent responsible for the build known?"
 
@@ -1543,7 +1537,6 @@ def instruction : Action → String
   | .addSelector => "Add a selector for the affected case."
   | .pauseOwnBatchAndOffload => "Pause your restartable batch and use an available remote runner."
   | .pauseOwnBatchAndDefer => "Pause your restartable batch until the host recovers."
-  | .runWithinSharedBudget => "Keep agents and checks within one shared budget per checkout."
   | .measureHostPressure => "Check /proc/pressure/io and /proc/pressure/memory and account for competing jobs."
   | .fullScan => "Run the required full scan."
   | .measureRepeatAndReuse => "Measure a repeat run on unchanged inputs and reuse tracked results."
@@ -1663,10 +1656,9 @@ def instruction : Action → String
   | .monitorEvent => "Wait for and inspect the result."
   | .useVerifiedResult => "Use the verified result."
   | .reviseAndRepeat => "Revise the fix and repeat the event."
-  | .setSharedBudget => "Set one resource budget for all workers in the checkout."
   | .specifyCaseAndBound => "Give the worker the exact case and its bound."
   | .assignLogsAndBuild => "Name the log location and who owns the build."
-  | .delegateWithinBudget => "Delegate within the shared budget and reuse valid evidence."
+  | .delegateWork => "Delegate the identified work and reuse valid evidence."
 
 structure Failure where
   evidence : FailureEvidence
@@ -1756,7 +1748,7 @@ theorem collection_scope (g : Input) (d : Dispatch) (p : Assessment) (actions : 
   exact ⟨by rw [ok], by simpa [Input.collectOnly, List.all_eq_true] using (Bool.and_eq_true_iff.mp h).2⟩
 
 def fieldQuestion : String → String
-  | "estimate" => "Estimate the whole job through verification against one usable context, supply size or describe the scope below. Include discovered work."
+  | "estimate" => "What size or scope describes the whole job through verification? Include discovered work."
   | "mode" => "Is this preparation, a feasibility spike, a minimum product, maintenance, development or a series of milestones?"
   | "continuing" => "Does the assignment span successive deliveries?"
   | "complexity" => "How much interaction is there among components, dependencies, owners and checks?"
@@ -1790,7 +1782,7 @@ def ask (fields : List String) (facts : Questions) (extra : List (String × Json
   let prompt := if extra.isEmpty then "Check the evidence yourself." else
     "Fill the named guide fields from the work record. Answer yes/no questions in those records with booleans."
   let prompt := if fields.isEmpty then prompt else if fields.contains "estimate" then
-      prompt ++ " Supply assignment.estimate, assignment.size or guide.scope. Fill any other assignment fields."
+      prompt ++ " Supply assignment.size or guide.scope. Fill any other assignment fields."
     else prompt ++ " Update assignment."
   let prompt := if facts.isEmpty then prompt else prompt ++ " Put observed fact names in yes or no."
   Json.mkObj (("next", toJson (prompt ++ " Resubmit this step.")) :: extra ++ questions)
@@ -1914,7 +1906,7 @@ def Input.pending (g : Input) (current : List Task) : List (String × Json) := I
     else if g.continuation.isNone && (g.question.isNone || g.assignment.parts.length > 1) then
       pending := ("continuation", json% {
         "question": "Which facts hold for the entire assignment? List true names only. Omitted names mean false.",
-        "inputs": $([WorkFact.verified, .allLanded, .untrackedResolved, .overBudget, .ownerPaused,
+        "inputs": $([WorkFact.verified, .allLanded, .untrackedResolved, .ownerPaused,
           .authorizedStep, .eventDue, .requiresOwner])}) :: pending
   if g.events.contains .report && g.report.isNone then
     pending := ("report", json% {
@@ -1957,7 +1949,6 @@ def questionInstruction : QuestionResult → Bool → String
 def workInstruction : NextAction → String
   | .conclude => "Give the verified outcome."
   | .preservePause => "Preserve the owner's pause."
-  | .decompose => "Return task_too_large to the owning workflow. Use spec-kit/workflows/README.md#task-decomposition."
   | .continueWork => "Take the next authorized step and verify it before concluding."
   | .causeAndVerify => "Cause the pending event and check the actual result."
   | .askOwner => "Ask for the specific decision only the owner can make and name the governing sources."
@@ -2128,7 +2119,7 @@ def taskHints (t : Task) : List String :=
   | _, _, .writeTaskPrompt => ["Start with the prompt in use. Keep required formats and project conventions. See docs/operating-constraints.md#tuning-a-prompt."]
   | _, _, .turnFindingsIntoRules => ["Route preference and change the owning guidance."]
   | _, _, .reviewPullRequest => ["Check the contribution against its governing requirements. Use review with the current findings and evidence."]
-  | _, _, .delegateToAgents => ["Route delegate before sharing the work and its resource budget."]
+  | _, _, .delegateToAgents => ["Route delegate before assigning the work."]
   | _, _, .installOrUpgradeSoftware => ["Route install with the package and privilege facts before installation."]
   | _, _, .diagnoseMalfunction | _, _, .reproduceDefectInTest | _, _, .repairMigrationRegression => [failure]
   | .writing, _, _ | .transfer, _, _ | .writingReview, _, _ | .monograph, _, _ => [prose]

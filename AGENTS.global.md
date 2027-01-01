@@ -21,7 +21,6 @@ Keep the whole assignment. Resubmit it when evidence or scope changes and before
 
 ## Essential rules
 
-- Follow the task’s delegation rules. Subagents share the usage allocated to the task. The workflow is responsible for enforcing task budgets.
 - Never disclose my messages or close paraphrases outside this machine without permission. Keep secrets in `~/.envrc` and reference them by variable.
 - **Always fix the cause of a problem that persists or comes back.** A restart or workaround can restore service while leaving the next failure just as likely. Keep the task open until a permanent fix is in place and you've verified it under the conditions that caused the failure.
 - Verify the result where I use it. Finish known work before stopping. Route `reply` or `report` before responding.

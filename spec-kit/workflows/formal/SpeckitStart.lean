@@ -142,7 +142,6 @@ def byClerk (run : String) : String :=
 def bySession (run : String) : String :=
   s!"At this gate run speckit-flow reviewer {run} {dashes}writer MODEL < PROMPT in the authoritative checkout. "
     ++ "Supply the fixed prompt and evidence paths from Reviewer invocation in ~/ai/spec-kit/workflows/README.md. "
-    ++ s!"Check capacity with speckit-flow reviewer {dashes}availability. The reviewer starts fresh using usage-limits. "
     ++ "Retain the complete independent report. If no reviewer finishes, keep the gate open."
 
 def reviewsOf (run workflow step : String) (taken : Bool) : List (String × Json) :=

@@ -49,7 +49,7 @@ The premises are a checked catalogue, fresh initial state, a completed trace
 and no failure. The proofs cover the declared workflow semantics. The truth
 of observations, external program results and agent judgments remains an input.
 
-For `continuation` and `publication`, omitted facts are false. Establish them before routing. Use `verified` only for the whole assignment with its required acceptance evidence. Check every touched repository for `allLanded` and `untrackedResolved`. A repository with no applicable task or file satisfies that particular condition. Preserve unrelated work. Use `overBudget` for an implementation task past its planned budget, `requiresOwner` for the result of `Report.needed` and `eventDue` for an outstanding event you own. A pause must come from the owner.
+For `continuation` and `publication`, omitted facts are false. Establish them before routing. Use `verified` only for the whole assignment with its required acceptance evidence. Check every touched repository for `allLanded` and `untrackedResolved`. A repository with no applicable task or file satisfies that particular condition. Preserve unrelated work. Use `requiresOwner` for the result of `Report.needed` and `eventDue` for an outstanding event you own. A pause must come from the owner.
 
 ### Guided routing
 
@@ -85,7 +85,7 @@ Return to the original assignment with what you found.
 
 For a size estimate, give `guide.scope` from the returned choices or use
 `assignment.size`. For example, `multipleSubsystems` describes work spanning
-several subsystems. An estimate of context demand can accompany either.
+several subsystems.
 Keep the original estimate and supply [new evidence](task-complexity.md)
 in `guide.observed` as the work changes. The router applies the estimator's
 complexity and drift ratings to the whole assignment.
@@ -280,7 +280,7 @@ budget. If both quantities coincide, the direct estimate alone suffices.
 Include `assignment` to route both endpoints. The example routes the
 lower endpoint directly and the upper endpoint through a workflow.
 
-Include `delegation` only for a worker whose usage is free to the driver.
+The optional `delegation` calculation models supervision overhead alone.
 Count every supervision round and cite the sample behind the acceptance
 fraction. Rejection adds the full direct cost. Divide each expected cost
 numerator by the returned denominator. For the example the expected range
@@ -781,7 +781,7 @@ Limited CPU, memory, and disk are shared across workstreams. During editing, run
 - Use `just test-file FILE [CASE]` (or the repository's existing focused equivalent). Add the missing selector at its owner instead of substituting the full gate. Keep dependency preparation, builds, installs, live-service checks, and corpus scans explicit and separate from test discovery/preloads.
 - Choose each check by its total cost, as [Feedback loops](./feedback-loops.md) explains. A slow scenario that is really required needs its measured cause, explicit bound, and necessary setup in the existing plan. A timeout means inspect retained logs and load, then repair setup or the scenario; it never licenses retries, wider selection, increased timeouts, or a skipped assertion.
 - Run the regression once red and once after the fix. After a failure, read the complete log, trace, and screenshot before choosing the next changed input or diagnostic. Preserve stdout, stderr, exit status, elapsed time, and the exact selector; never pipe away the only failure evidence.
-- Delegate with the exact case/file, process bound, run budget, log path, and build/install ownership. Parent and workers share one build/test resource budget per checkout. Reuse a worker's valid evidence; do not repeat it merely to obtain parent-owned output.
+- Delegate with the exact case/file, process bound, log path, and build/install ownership. Reuse a worker's valid evidence; do not repeat it merely to obtain parent-owned output.
 - The workflow's commit at a task or milestone boundary runs the acceptance that planning assigned to that boundary; you never run it by hand. Do not manually stack hook recipes around Git operations or start a new audit after a push with no relevant change.
 - Evidence remains valid while the tested code, tests, fixtures, configuration, dependencies, and required environment are unchanged. Recheck the affected obligations after a change; a documentation edit, checkbox, formatter change outside the dependency path, new commit ID, or new chat turn does not invalidate unrelated proof. Required delivery/CI checks still run at their specified boundary.
 
@@ -803,7 +803,7 @@ Use `SPECKIT_TRIVIAL=1` for direct commits and pushes. The [native Git guards](.
 
 For prose, apply WRITE001 and [workflow selection](../spec-kit/workflows/README.md#writing-workflow). Start each applicable workflow with `speckit-flow start --workflow WORKFLOW <stable-work-unit-identity>`. Each requires its applicable skills, comparison and independent reading through verified delivery. Mathematical reading covers all mathematics written or changed. Preserve every part of mixed work.
 
-Use `Policy.reviewer` for the independent verdict source. The clerk owns registered reviews. At analysis and decomposition gates the session starts an independent reviewer with `speckit-flow reviewer RUN --writer MODEL < PROMPT`. Both paths consult `usage-limits` on the execution host.
+Use `Policy.reviewer` for the independent verdict source. The clerk owns registered reviews. At analysis and decomposition gates the session starts an independent reviewer with `speckit-flow reviewer RUN --writer MODEL < PROMPT`. The launcher selects an eligible reviewer automatically.
 
 - Start or recover the run with `speckit-flow start <stable-work-unit-identity>`. Execute the author stages and their required skills/hooks in the current agent, then submit their evidence-backed results. Follow every stage of the run's workflow ([owner-sdd](../spec-kit/workflows/owner-sdd.yml); [prose workflow selection](../spec-kit/workflows/README.md#writing-workflow)) through verified delivery, including repair/convergence and independent contribution alignment (my request, repo rules, and my skills' policies — slop, bespoke-software, `frontier-*`, test quality). Never choose or skip stages yourself, work outside the run, or stop merely because code or tests appear done. Use the workflow's explicit blocker state only for genuine blockers: anything the work needs that a task can address (data, an install, a connector, a review, implementation in another of my repositories) is a task in the plan that addresses it, never a blocker or a wait. Planning is the exception: a missing spec, interface or decision, in any of my repositories, is written during planning and never becomes a task ([runbook](../spec-kit/workflows/README.md#autonomous-decisions-and-blockers)). Read the [runbook](../spec-kit/workflows/README.md) when starting or resuming work.
 - **A task that will not land gets decomposed, not shrunk.** When a task unit does not land within its budget, submit `task_too_large`; a fresh planner runs [decompose](../spec-kit/workflows/decompose.yml) and the implementing run waits for it. Never split your own task or change its acceptance. See the [runbook](../spec-kit/workflows/README.md#task-decomposition).
