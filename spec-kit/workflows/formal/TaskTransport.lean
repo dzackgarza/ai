@@ -1,5 +1,6 @@
 import ReviewClients
 import TaskBudget
+import TaskProvider
 import Driver
 
 open Lean OpenMath.Wire OpenMath.ReviewClients
@@ -94,22 +95,30 @@ def Ledger.chat (ledger : Ledger) (host : Host) (model : String) (req : Json) : 
 def serve (host : Host) (ledger : Ledger) (route : Json) (input output : IO.FS.Handle)
     (ready : IO.Ref (Option Json)) (stopped : IO.Ref Bool) : IO Unit := do
   try
+    let client ← IO.ofExcept (Provider.clientOf (str route "client"))
+    let model := str route "model"
     ready.set (some (← IO.ofExcept (Json.parse (← input.getLine))))
     repeat
       let event ← IO.ofExcept (Json.parse (← input.getLine))
-      let answer ← if str route "client" == "opencode" then
-          ledger.chat host (str route "model") (get event "completion")
-        else ledger.charge event
+      let answer ← match entries event with
+        | [("provider",operation)] => IO.ofExcept (Provider.handle client model operation)
+        | [("completion",req)] =>
+          unless client == .opencode do fail "Unexpected local completion"
+          ledger.chat host model req
+        | _ =>
+          if client == .opencode then fail "Expected a local completion"
+          ledger.charge event
       output.putStrLn answer.compress
       output.flush
-      if (← ledger.refusal.get).isSome || !(← ledger.current.get).available ledger.limit then break
+      if (← ledger.refusal.get).isSome || !(← ledger.current.get).listening ledger.limit then break
   finally stopped.set true
 
-def gatewayArgs (host : Host) (route clientPlan : Json) (address : Path) : Json :=
+def gatewayArgs (host : Host) (route clientPlan : Json) (address : Path) : Except String Json := do
+  let client ← Provider.clientOf (str route "client")
+  let provider ← Provider.setup client (← clientPlan.getObjValAs? (List String) "domains")
   let login := Json.mkObj [("path",.str (host.home / str clientPlan "login").toString),
     ("mode",.str "mask"),("extract",get clientPlan "mask"),("onExtractNoMatch",.str "error")]
-  Json.mkObj [("client",get route "client"),("model",get route "model"),("login",login),
-    ("domains",get clientPlan "domains"),("address",.str address.toString)]
+  return Json.mkObj [("provider",provider),("login",login),("address",.str address.toString)]
 
 def sandboxArgs (host : Host) (work address : Path) (route clientPlan native : Json) : IO (List String) := do
   let client := str route "client"
@@ -170,7 +179,7 @@ def attempt (host : Host) (work : Path) (ledger : Ledger) (route : Json) (brief 
   let start ← ledger.current.get
   let clientPlan ← IO.ofExcept (plan (route.setObjVal! "prompt" (.str brief)))
   let address := temp / "api"
-  let opts := gatewayArgs host route clientPlan address
+  let opts ← IO.ofExcept (gatewayArgs host route clientPlan address)
   let gateway ← IO.Process.spawn {
     cmd := "/usr/bin/node", cwd := some temp, stdin := .piped, stdout := .piped, stderr := .null,
     args := #[(host.library / "task_gateway.mjs").toString,opts.compress], inheritEnv := false,

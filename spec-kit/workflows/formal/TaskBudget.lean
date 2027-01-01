@@ -20,6 +20,11 @@ instance : FromJson Meter where
 def Meter.available (s : Meter) (limit : Nat) : Bool :=
   s.pending.isNone && s.generated < limit
 
+/-- The relay must remain available to settle a pending reservation, even
+    while the ledger correctly rules out any further reservation. -/
+def Meter.listening (s : Meter) (limit : Nat) : Bool :=
+  s.pending.isSome || s.available limit
+
 def Meter.reserve (s : Meter) (limit requested : Nat) : Option Meter :=
   if s.available limit then
     let left := limit - s.generated
@@ -49,6 +54,13 @@ theorem reservation_bound {s t : Meter} {limit request : Nat} (ok : s.reserve li
     refine ⟨rfl, _, rfl, ?_⟩
     split <;> simp_all <;> omega
   · contradiction
+
+theorem awaiting_settlement {s t : Meter} {limit request : Nat}
+    (reserved : s.reserve limit request = some t) :
+    t.listening limit = true ∧ t.available limit = false ∧ t.reserve limit request = none := by
+  obtain ⟨_,cap,held,_⟩ := reservation_bound reserved
+  exact ⟨by simp [Meter.listening,held], by simp [Meter.available,held],
+    no_double_reservation t cap limit request held⟩
 
 theorem charged_once {s t : Meter} {used : Nat} (ok : s.settle used = some t) :
     t.pending = none ∧ t.generated = s.generated + used ∧ 0 < used ∧
@@ -80,7 +92,8 @@ theorem confirmed_refusal {s t : Meter} {code : Nat} (ok : s.reject code = some 
 def update (s : Meter) (limit : Nat) (event : Json) : Except String (Meter × Json × Option Nat) := do
   match entries event with
   | [("request",wanted)] =>
-    let some next := s.reserve limit (wanted.getNat?.toOption.getD 0) | throw "Generation unavailable"
+    let requested ← if wanted == .null then pure 0 else wanted.getNat?
+    let some next := s.reserve limit requested | throw "Generation unavailable"
     return (next,toJson next.pending,none)
   | [("generated",used)] =>
     let some next := s.settle (← used.getNat?) | throw "Inconsistent generation count"

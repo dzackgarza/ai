@@ -7,34 +7,24 @@ import { createMitmCA, disposeMitmCASync } from "./node_modules/@anthropic-ai/sa
 import { secureContextFor } from "./node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/mitm-leaf.js"
 import { buildMaskedFileBinds, MaskedFileStore } from "./node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/credential-mask-files.js"
 import { SentinelRegistry } from "./node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/credential-sentinel.js"
+import { fileURLToPath } from "node:url"
 
-const routes = {
-  claude: { hosts: ["api.anthropic.com"], paths: ["/v1/messages"], limit: "max_tokens" },
-  codex: { hosts: ["chatgpt.com"], paths: ["/backend-api/codex/responses"], limit: "max_output_tokens" },
-  agy: {
-    hosts: ["cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com", "www.googleapis.com"],
-    paths: ["/v1internal:generateContent", "/v1internal:streamGenerateContent"],
-    limit: "maxOutputTokens",
-  },
+function standalone({client, model}, operation) {
+  const flow = fileURLToPath(new URL("../formal/.lake/build/bin/flow", import.meta.url))
+  const input = JSON.stringify({client, model, operation}) + "\n"
+  const reply = JSON.parse(execFileSync(flow, ["decide", "task-provider"], {input}))
+  if (!Object.hasOwn(reply, "ok")) throw Error("Provider operation unavailable")
+  return reply.ok
 }
 
-function usage(client, text) {
+function metadata(text) {
   const frames = text.split(/\r?\n/).filter(line => line.startsWith("data:"))
     .map(line => line.slice(5).trim()).filter(value => value && value !== "[DONE]").map(value => JSON.parse(value))
   if (!frames.length) frames.push(JSON.parse(text))
-  const last = frames.at(-1)
-  if (client === "codex") {
-    if (!["response.completed", "response.incomplete"].includes(last.type)) return null
-    return last.response?.usage?.output_tokens
-  }
-  if (client === "claude") {
-    if (last.type === "message") return last.usage?.output_tokens
-    if (last.type !== "message_stop") return null
-    return frames.findLast(f => f.type === "message_delta")?.usage?.output_tokens
-  }
-  const counts = (last.response ?? last).usageMetadata
-  if (!counts || !Number.isSafeInteger(counts.candidatesTokenCount)) return null
-  return counts.candidatesTokenCount + (counts.thoughtsTokenCount ?? 0)
+  return frames.map(({type, usage, usageMetadata, response}) => ({
+    type, usage, usageMetadata,
+    response: response && {usage: response.usage, usageMetadata: response.usageMetadata},
+  }))
 }
 
 function decode(bytes, encoding) {
@@ -44,21 +34,12 @@ function decode(bytes, encoding) {
   throw Error("Unsupported request encoding")
 }
 
-async function relay(req, res, options, registry, control) {
-  const {client, model} = options
-  const route = routes[client]
+async function relay(req, res, hosts, registry, control, decide) {
   const host = req.socket.servername
   const url = new URL(req.url, "https://" + host)
-  const valid = route.hosts.includes(host) && url.origin === "https://" + host && !url.username && !url.password
-  const profile = host === "www.googleapis.com"
-  const generation = !profile && req.method === "POST" && route.paths.includes(url.pathname)
-  const discovery = (client === "codex" && req.method === "GET" &&
-      ["/backend-api/codex/models", "/backend-api/wham/accounts/check"].includes(url.pathname))
-    || (client === "agy" && profile && req.method === "GET" && url.pathname === "/oauth2/v2/userinfo")
-    || (client === "agy" && !profile && req.method === "POST" &&
-        ["/v1internal:loadCodeAssist", "/v1internal:fetchAvailableModels", "/v1internal:fetchAdminControls",
-         "/v1internal:fetchUserInfo", "/v1internal:retrieveUserQuotaSummary"].includes(url.pathname))
-  if (!valid || !(generation || discovery)) return res.writeHead(403).end()
+  if (!hosts.includes(host) || url.origin !== "https://" + host || url.username || url.password) {
+    return res.writeHead(403).end()
+  }
   const chunks = []
   let size = 0
   for await (const part of req) {
@@ -66,6 +47,11 @@ async function relay(req, res, options, registry, control) {
     if (size > 64 << 20) throw Error("Request too large")
     chunks.push(part)
   }
+  const input = req.method === "POST" ? JSON.parse(decode(Buffer.concat(chunks), req.headers["content-encoding"])) : undefined
+  const {status, budget} = await decide({admit: {
+    host, method: req.method, path: url.pathname, model: typeof input?.model === "string" ? input.model : null,
+  }})
+  if (status !== 200) return res.writeHead(status).end()
   const headers = {authorization: req.headers.authorization}
   if (!headers.authorization) return res.writeHead(401).end()
   registry.substituteInHeaders(headers, host, (name, allowed) => name === allowed)
@@ -75,31 +61,30 @@ async function relay(req, res, options, registry, control) {
                      "x-app", "x-stainless-runtime", "x-stainless-lang"]) {
     if (req.headers[key]) headers[key] = req.headers[key]
   }
-  let body
-  if (req.method === "POST") {
-    const input = JSON.parse(decode(Buffer.concat(chunks), req.headers["content-encoding"]))
-    if (generation) {
-      if (input.model !== model && !(client === "agy" && input.model === model + "-high")) {
-        return res.writeHead(400).end()
-      }
-      const target = client === "agy" ? (input.request.generationConfig ??= {}) : input
-      if (client === "agy") target.candidateCount = 1
-      target[route.limit] = await control({request: target[route.limit] ?? null})
-    }
-    body = JSON.stringify(input)
+  if (budget) {
+    const {parent, child, field, fixed} = budget
+    const target = parent ? (input[parent][child] ??= {}) : input
+    if (!target || typeof target !== "object" || Array.isArray(target)) return res.writeHead(400).end()
+    const cap = await control({request: target[field] ?? null})
+    if (!Number.isSafeInteger(cap) || cap < 1) throw Error("No grant")
+    Object.assign(target, fixed, {[field]: cap})
   }
+  const body = JSON.stringify(input)
   const reply = await fetch(url, {method: req.method, headers, body, redirect: "error", signal: AbortSignal.timeout(300000)})
   if (!reply.ok) {
-    if (generation) await control({refused: reply.status})
+    if (budget) await control({refused: reply.status})
     return res.writeHead(reply.status).end()
   }
   const content = await reply.text()
-  if (generation) await control({generated: usage(client, content) ?? null})
+  if (budget) {
+    const generated = await decide({frames: metadata(content)})
+    if (await control({generated}) !== true) throw Error("No usage receipt")
+  }
   res.writeHead(reply.status, {"content-type": reply.headers.get("content-type") ?? "application/json"}).end(content)
 }
 
 async function main(options) {
-  const {client, address, login, domains} = options
+  const {address, login} = options
   const input = createInterface({input: process.stdin})
   input.on("close", () => process.exit(0))
   const replies = input[Symbol.asyncIterator]()
@@ -109,9 +94,13 @@ async function main(options) {
     return JSON.parse(value)
   }
   let tail = Promise.resolve()
-  if (client === "opencode") {
+  const decide = options.provider
+    ? provider => control({provider})
+    : operation => standalone(options, operation)
+  const {local, hosts} = options.provider ?? await decide({domains: options.domains})
+  if (local) {
     const endpoint = createLocalEndpoint((req, res) => {
-      if (req.method !== "POST" || req.url !== "/v1/chat/completions") return res.writeHead(400).end()
+      if (req.method !== local.method || req.url !== local.path) return res.writeHead(400).end()
       tail = tail.then(async () => {
         const chunks = []
         let size = 0
@@ -129,8 +118,6 @@ async function main(options) {
     endpoint.listen(address, () => console.log("{}"))
     return
   }
-  const hosts = routes[client].hosts
-  if (!hosts.every(host => domains.includes(host))) throw Error("Unknown provider")
   const store = new MaskedFileStore()
   const registry = new SentinelRegistry()
   const ca = createMitmCA({})
@@ -148,7 +135,7 @@ async function main(options) {
       callback(null, secureContextFor(ca, name))
     },
   }, (req, res) => {
-    tail = tail.then(() => relay(req, res, options, registry, control)).catch(() => process.exit(1))
+    tail = tail.then(() => relay(req, res, hosts, registry, control, decide)).catch(() => process.exit(1))
   })
   const endpoint = createLocalEndpoint((req, res) => res.writeHead(403).end())
   endpoint.on("connect", (req, socket, head) => {

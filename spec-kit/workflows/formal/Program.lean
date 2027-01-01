@@ -88,6 +88,7 @@ def decisions : List (String × (Json → Except String Json)) :=
   [("socratic", Policy.Socratic.route),
    ("reviewers", Reviewers.plan),
    ("task-client", Worker.plan),
+   ("task-provider", Worker.Provider.decideRequest),
    ("review-answer", fun input => do
      let found ← Clerk.checkAnswer (Wire.rows (Wire.get input "policies")) (Wire.get input "answer")
      Clerk.covers (Wire.rows (Wire.get input "owed")) found

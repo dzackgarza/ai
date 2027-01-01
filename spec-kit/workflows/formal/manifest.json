@@ -1,7 +1,7 @@
 {
   "generated": {
     "spec-kit/workflows/formal/Assurance.md":
-      "974d72ac31e784bd560aec1a964003765d4f985642ac8da87e38de3d47dc0443",
+      "8f553253eb1f9a7b105fdd2c056f9e4a918a0a901b31147748a3ac5fb08681b8",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla":
       "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
@@ -225,7 +225,7 @@
   },
   "sources": {
     "Assurance.lean":
-      "4029be251e36d443ff51d9d531bb2aea719456912ee539f53aa2184d0600f613",
+      "721ed0b7c29326bf8220dc4bceea71c16e5a261ce70e78abcefd812832c9ae77",
     "Author.lean":
       "df818a23403200e8f0f76f237420c8d8e0fdc8d79b96207c84e573bfd41eb365",
     "Breaches.lean":
@@ -479,7 +479,7 @@
     "ProductCases.lean":
       "6a3451152d1d72c8b057e378f1c508855e43a69de11f18cc51a7b2bee08055aa",
     "Program.lean":
-      "f35a69d92f9887046975684bae5b2b81eb9b01b59503d454ad28384f58c93aeb",
+      "e0f5008d5c430e95d6f367fc08ef5dcceb952ee416146f2cfdd6c29db91e661e",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
@@ -587,17 +587,19 @@
     "SystemModel.lean":
       "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
     "TaskBudget.lean":
-      "19973cfbe9fc4b85fa743db30f8bad49a2466746161ca91b6d6831674d1f3414",
+      "bb14362800b423b5f66920ead9f2ed1eb2c91f4edbd139a363dd1e8df7249261",
     "TaskEstimation.lean":
       "5c25e845212b8ff165322807b8bde543d37ef2648af47fd3c1a17c1d0a7cc007",
     "TaskFixture.lean":
       "3eeded4f5ee0fdecfb72c521f843949ba368e888ac819d2b7ac0e4bcb93e9bc4",
     "TaskOrder.lean":
       "9373587d0c4a375dbc4fc08349e4d702d30d049a23f7f51dba8493f19cc76b8e",
+    "TaskProvider.lean":
+      "50899cb1622855641cff4c4d1514abb3713c57991f4ec46438d0f1a73c527198",
     "TaskRouting.lean":
       "a1d8f8769b089d6a599ef055d9b1388308765349fb0be8fa1a405469ec9e1770",
     "TaskTransport.lean":
-      "707bd7c21722ca51f9b31e92b44aaacb5a974a4c5bf29d1b28c324d137e3b043",
+      "99e37527a45a9a3221e8e8fc4f27240592d47ccd6fc2077c4617d493b2434ec2",
     "TaskWorker.lean":
       "fed6af846c5f673efd8efcc879fbe5dc710d14e37ff1c57b6ebe54866fb762c3",
     "Tasks.lean":
@@ -629,7 +631,7 @@
     "check.sh":
       "ee34a1325ecf19172e6d7be2c13f1de58ada33c63044d20e8e71f8005003fa57",
     "lakefile.toml":
-      "a726402fd83bb3e3250d31179c54168226f67884a8b70b1f5fed90d444953cd7",
+      "abcb34998d00e8e71af3c53ebd910dcb3b79870a78ef383796896789f62971d9",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":
