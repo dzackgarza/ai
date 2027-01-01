@@ -180,9 +180,10 @@ class ReclaimTest(unittest.TestCase):
             self.git("worktree", "add", "-q", "--detach", tree)
         run = self.cycle(paused)
         (dirty / "note.txt").write_text("unpublished")
+        idle = time.time() - 2 * 3600
         for tree in (delivered, paused, dirty, opencode):
             for path in (tree, *tree.rglob("*")):
-                os.utime(path, (1, 1))
+                os.utime(path, (idle, idle))
         cleaner = Path(__file__).resolve().parents[1] / "worker-scratch-clean"
         self.command(sys.executable, cleaner)
         self.assertFalse(delivered.exists())
@@ -224,8 +225,9 @@ class ReclaimTest(unittest.TestCase):
         source.write_text("def exampleValue := 1\n")
         result = module.with_name("result.txt")
         result.write_text("retained result")
+        idle = time.time() - 2 * 3600
         for path in (tree, *tree.rglob("*")):
-            os.utime(path, (1, 1))
+            os.utime(path, (idle, idle))
         cleaner = Path(__file__).resolve().parents[1] / "worker-scratch-clean"
         with cache.open("rb"):
             self.command(sys.executable, cleaner)
