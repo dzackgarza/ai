@@ -747,8 +747,7 @@ install:
     ln -snf "{{ repo }}/home-justfile" "{{ home }}/justfile"
     ln -snf "{{ repo }}/scripts/worker-scratch-clean" "{{ home }}/.local/libexec/worker-scratch-clean"
     just --justfile {{ quote(repo / "justfile") }} _install-uv-launcher
-    "{{ home }}/.local/libexec/uv/uv" self update
-    just --justfile {{ quote(repo / "justfile") }} _uv-launcher-options
+    just --justfile {{ quote(repo / "justfile") }} _update-uv
     just --justfile {{ quote(repo / "justfile") }} _install-production-python-host
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
@@ -893,6 +892,11 @@ _install-production-python-host:
     if [[ $(hostname) != "$(cat "{{ justfile_directory() }}/production-python/lock-host")" ]]; then exit 0; fi
     mkdir -p "$HOME/.config/environment.d"
     printf 'PATH=%s/.local/bin:$PATH\n' "$HOME" > "$HOME/.config/environment.d/10-local-bin.conf"
+
+[doc("Update the installed uv and refresh the launcher's option list.")]
+[private]
+_update-uv: && _uv-launcher-options
+    @"{{ home }}/.local/libexec/uv/uv" self update
 
 [doc("Write the options of the real uv that take a value, which the launcher skips together with their value.")]
 [private]
