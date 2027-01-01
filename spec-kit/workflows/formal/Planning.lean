@@ -1,5 +1,5 @@
 import Product
-import Tasks
+import Plan
 import Orchestrator
 
 open Lean
@@ -45,7 +45,7 @@ def Question.prompt : Question → String
   | .images => "Collect and inspect screenshots of comparable flows in premium iOS apps. Cite the app, screen, source and the image URL or relative image path in the research. Which visible detail serves this journey? State what to adopt or avoid and why."
   | .model => "Before code, inspect actual inputs and schemas. Identify the source and real types, boundaries, module responsibilities and ownership. Describe the smallest architecture and, for UI work, the screen skeleton that supports the first journey."
   | .order => "List features in delivery order. Link each to a story. Give the happy path and blockers seen with current data priority over tuning or rare cases. Classify by what the evidence shows. A failure on the current journey is a blocker even if it concerns speed or unusual data. Omit speculative chores. Account for every story."
-  | .audit => "Check each requirement and acceptance check against its source. Remove inventions or replace them with supported behaviour across the documents. Cite each remaining obligation and basis. For a behaviour or explicit owner constraint give its source. For a metric give the exact cited measurement or publication and comparable conditions. Use one entry per obligation."
+  | .audit => "Quote each recorded requirement and scenario result, and each plan statement and acceptance check, as separate claims. Cite each source. Remove unsupported obligations. For a metric give the measured or published figure and comparable conditions."
 
 abbrev Answers := List (Question × Json)
 
@@ -108,13 +108,21 @@ def prompt (answers : Answers) : String :=
     let form := Json.mkObj [(q.key, Product.template (q.schema [] stories.length))]
     q.prompt ++ "\n" ++ names ++ "\nUse exact excerpts from the spec, plan, research, model or contracts for text fields.\n" ++ form.pretty
 
-def inspect (run : String) (files : List (String × String)) (action : List String) : IO String := do
+private def inspectPlan (run : String) (files : List (String × String)) (action : List String)
+    (expected : List String) : IO String := do
   unless Product.valid run do Product.refused "Name the run by its ID."
   let path := Product.folder run / "planning.json"
   let saved ← if ← path.pathExists then Orchestrator.load path else pure Json.null
   let files := files.filter fun (name, _) =>
     !["tasks.md", "product-design.md"].contains name && !name.startsWith "checklists__"
-  let documents := files.map Prod.snd
+  let documents := files.map Prod.snd ++ expected
+  let submit := fun answers entry => do
+    let fresh ← accept documents answers entry
+    if next answers == some .audit then
+      let claims := (rows (get entry "audit")).map fun item => text (get item "claim")
+      for claim in expected do
+        unless claims.contains claim do throw s!"Missing audit claim: {claim}"
+    return fresh
   let planned := files.any fun (name, body) => ["plan.md", "plan.json"].contains name && !blank body
   let digest ← Orchestrator.sha256 (Json.mkObj (files.map fun (name, body) => (name, .str body))).compress
   let mut answers : Answers := []
@@ -123,7 +131,7 @@ def inspect (run : String) (files : List (String × String)) (action : List Stri
     if let ["revise", key] := action then
       if (next answers).any (·.key == key) then break
     if next answers == some .audit && (!planned || get saved "digest" != .str digest) then break
-    match accept documents answers entry with
+    match submit answers entry with
     | .error _ => break
     | .ok fresh =>
       answers := fresh
@@ -138,7 +146,7 @@ def inspect (run : String) (files : List (String × String)) (action : List Stri
     else
       if next answers == some .audit && !planned then Product.refused "Write the plan before its audit."
       let entry ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
-      answers ← IO.ofExcept (accept documents answers entry)
+      answers ← IO.ofExcept (submit answers entry)
       kept := kept ++ [entry]
     let saved := Json.mkObj [("answers", toJson kept), ("digest", .str digest)]
     IO.FS.writeFile path (saved.pretty ++ "\n")
@@ -277,5 +285,21 @@ def inspect (page : Page) (run : String) (files : Files) (action : List String) 
   return "The evidence is complete. Request independent review."
 
 end Evidence
+
+/-- Recheck the same declared obligations at submission, replay and independent review. -/
+def inspect (run : String) (files : List (String × String)) (action : List String)
+    (route : String) : IO String := do
+  unless Product.valid run do Product.refused "Name the run by its ID."
+  let path := Product.folder run / "spec-decisions.json"
+  let mut expected := []
+  if (Evidence.atReview route "spec").isSome || (← path.pathExists) then
+    discard <| Evidence.inspect .spec run files ["check"]
+    let spec ← Orchestrator.load path
+    expected := (rows (get spec "obligations")).map (fun r => text (get r "requirement")) ++
+      (rows (get spec "scenarios")).map (fun r => text (get r "result"))
+  if let some raw := files.lookup "plan.json" then
+    let plan ← IO.ofExcept (Plan.parseText raw)
+    expected := expected ++ plan.requirements.flatMap fun r => [r.statement, r.acceptance]
+  inspectPlan run files action expected
 
 end OpenMath.Planning

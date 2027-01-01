@@ -154,7 +154,7 @@ jobs:
       - uses: ./.github/actions/test-environment
       - name: Run the programs of the review host through their cases
         run: |
-          for case in queue reader request material told copy session limit; do
+          for case in plan-evidence queue reader request material told copy session limit; do
             just test-flow-cases "$case"
           done
   shared-host-repair:

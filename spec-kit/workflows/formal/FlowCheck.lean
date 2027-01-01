@@ -587,6 +587,37 @@ def planEvidence (w : World) : Check Unit := do
     ((← w.run ["planning","revise",run,"journeys"]).exitCode == 0)
   must "a nonvisual plan goes straight to modelling"
     ((← answer (journeys "nonvisual")).code == 0 && (← answer reuse).code == 0 && (← answer model).code == 0)
+  let dir := w.workspace / feature
+  IO.FS.writeFile (dir / "spec.md") "Open a saved paper. Show its first page."
+  let specify := fun (entry : Json) => ReviewClients.call [w.flow, "planning", "spec", "answer", run]
+    w.workspace [] entry.compress 30
+  must "record the requirement" ((← specify (json% {"obligations":[
+    {"source":"saved paper","requirement":"Open a saved paper"}]})).code == 0)
+  must "record the observable result" ((← specify (json% {"scenarios":[
+    {"number":1,"start":"saved paper","action":"Open","result":"Show its first page"}]})).code == 0)
+  IO.FS.writeFile (dir / "plan.json") (json% {"schema_version":"speckit.plan.v1","feature":"001-library",
+    "title":"Library","workflow":"owner-sdd","milestones":[],"units":[],"tasks":[],
+    "requirements":[{"id":"R2","statement":"Resume reading","acceptance":"Restore the last page"}]}).compress
+  must "order the recorded journey" ((← answer (order false)).code == 0)
+  let cite := fun (claim : String) => json% {"claim":$claim,"kind":"behaviour","citation":"Read saved papers"}
+  let opening := cite "Open a saved paper"
+  let opened := cite "Show its first page"
+  let reading := cite "Resume reading"
+  let restored := cite "Restore the last page"
+  let repeated := json% {"audit":[$opening,$opened,$opening,$opened]}
+  must "repetition cannot cover a missing statement" ((← answer repeated).code != 0)
+  must "a shared word cannot cover the acceptance check"
+    ((← answer (json% {"audit":[$opening,$opened,$reading,$(cite "page")]})).code != 0)
+  must "the plan cannot omit the specification result"
+    ((← answer (json% {"audit":[$opening,$reading,$restored]})).code != 0)
+  must "a complete audit passes" ((← answer (json% {"audit":[$opening,$opened,$reading,$restored]})).code == 0 &&
+    (← w.run ["planning","check",run]).exitCode == 0)
+  let path := w.runs run / "planning.json"
+  let record ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+  IO.FS.writeFile path (record.setObjVal! "answers"
+    (toJson ((Wire.rows (record.getObjValD "answers")).dropLast ++ [repeated]))).compress
+  must "replay checks all claims even with an unchanged digest"
+    ((← w.run ["planning","check",run]).exitCode != 0)
 
 def stageEvidence (w : World) : Check Unit := do
   let run := "cab"

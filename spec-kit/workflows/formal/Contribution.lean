@@ -249,7 +249,7 @@ def documentsAsked (run phase : String) : IO Asked := do
     else Stage.git ["remote", "get-url", "--push", remote])
   let files ← filesOf run phase claim.feature
   if phase == "plan" && claim.workflow == "owner-sdd" then
-    discard <| Planning.inspect run files ["check"]
+    discard <| Planning.inspect run files ["check"] (text (Stage.route state))
   if claim.workflow == "owner-sdd" then
     if let some page := Planning.Evidence.atReview (text (Stage.route state)) phase then
       discard <| Planning.Evidence.inspect page run files ["check"]
