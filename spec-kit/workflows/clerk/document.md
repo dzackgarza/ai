@@ -23,6 +23,9 @@ The current directory holds everything that you need:
   that did not finish, as the clerk filed it. An analysis also finds here the
   reviews of the design, the specification and the plan when the last one of them
   was adverse: the author went on with those findings open, and you decide them.
+- `earlier-findings.json`: the holding findings of the reviews in `earlier/`
+  that are not settled: the reviewers of a later request did not both answer
+  that it is settled. It is `[]` when nothing is owed.
 - `changes.diff`: only on a follow-up review, when an earlier review of this
   phase gave an answer. It shows how the documents in `files/` changed since the
   request of the last such review.
@@ -80,9 +83,9 @@ the findings in the order of that effect, the most serious first. Small defects
 hide the serious ones from the author, so give at most three findings that do
 not hold the work, those with the largest effect.
 
-Assess again each holding finding of an earlier review in
-`earlier/`, and answer each one under `earlier` with the `number` of its review
-and its `id`. It is settled when the text of a file in `files/` corrects it or
+Assess again each finding in `earlier-findings.json`, and answer each one
+under `earlier` with the `review` and the `id` that the list gives. An answer
+that leaves one of them out is refused. A finding is settled when the text of a file in `files/` corrects it or
 shows that it was wrong, and `path` names that file. A statement that somebody
 accepted or settled it does not settle it.
 

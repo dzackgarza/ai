@@ -39,7 +39,11 @@ environment variable or file selects another key or register.
 
 - A **request** names the repository, the runs, the revision and what is judged.
   The clerk reads the commits from GitHub. The same subject is filed once, so an
-  adverse review is not removed by a second request.
+  adverse review is not removed by a second request. One case is filed again: a
+  review that is adverse although its answer names nothing against the work, with
+  the verdict `aligned`, no holding finding, no earlier finding called open and no
+  unmet requirement. The clerk filed such reviews until 1 January 2027 when an
+  answer left out an earlier finding, and the author had nothing to correct.
 - A **review** names a request and holds the reviewer's answer. The clerk computes
   the outcome from the answer. A request takes two reviews by two models, because each
   finds what the other misses. A model that the commits credit as a writer is refused.
@@ -47,7 +51,13 @@ environment variable or file selects another key or register.
   reviews whose hours overlap. Neither session receives the other's report.
   One adverse review refuses the work. The review of a later request must show in the
   files that each holding finding of the earlier reviews of the unit is settled, so asking again
-  without a correction does not help.
+  without a correction does not help. A finding is owed until both reviewers of one later
+  request answer that it is settled; after that no reviewer answers it again. The reader
+  hands the reviewer the owed findings as `earlier-findings.json`. An answer that leaves
+  one of them out is not an answer: the reader does not take it and the clerk does not
+  file it, and another model reads the request. An answer that calls a finding open is
+  filed and is adverse. `owed_until_settled` and `complete_answers_each` in
+  [Register.lean](../spec-kit/workflows/formal/Register.lean) state the two rules.
 - A requirement that the reviewer cannot see, such as the result of a hosted run, does not
   refuse the work. The entry lists it under `unverified` with who checks it, and
   `speckit-flow review` prints that list.

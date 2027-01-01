@@ -283,6 +283,7 @@ def standing (asked : Json) : IO (Option (Json × Json)) := do
   for entry in register.reverse do
     if get entry "form" != .str "request" || settled (get entry "subject") != settled asked then continue
     let some answer := Clerk.reviewOf register entry | continue
+    if Clerk.dismissed register entry then return none
     match get (get entry "subject") "revision", get asked "revision" with
     | .null, .null => return some (entry, answer)
     | .str reviewed, .str current =>
@@ -318,6 +319,7 @@ def judgements (directory : System.FilePath) : IO (List Laws.FiledReview) := do
 def standingDocuments (asked : Json) : IO (Option (Json × Json)) := do
   let register ← Clerk.readRegister
   let some entry := Clerk.requestOf register asked | return none
+  if Clerk.dismissed register entry then return none
   return (Clerk.reviewOf register entry).map ((entry, ·))
 
 /-- Copies the accepted review of the definition of this run, as the clerk signed it, to the place where the build

@@ -234,7 +234,7 @@ def final_text(client, model, output):
     raise ValueError
 
 
-def answer(flow, text, policies):
+def answer(flow, text, policies, owed=()):
     if not isinstance(text, str) or not text.strip():
         raise ValueError
     if policies is None:
@@ -243,7 +243,7 @@ def answer(flow, text, policies):
     parsed = json.loads(blocks[-1] if blocks else text)
     if not isinstance(parsed, dict) or not parsed.get("policies" if policies else "requirements"):
         raise ValueError
-    if not decide(flow, "review-answer", {"policies": policies, "answer": parsed}):
+    if not decide(flow, "review-answer", {"policies": policies, "answer": parsed, "owed": list(owed)}):
         raise ValueError
     return parsed
 
@@ -276,7 +276,9 @@ def review(flow, folder, prompt, writers, used, failures, policies=None, *, run=
             result = sandbox(client, folder, argv, body, max(1, budget), extra=extra, run=run)
             if result.returncode:
                 raise ValueError
-            reply = answer(flow, final_text(client, model, result.stdout), policies)
+            handed = Path(folder) / "earlier-findings.json"
+            reply = answer(flow, final_text(client, model, result.stdout), policies,
+                           json.loads(handed.read_text()) if handed.is_file() else ())
             return {"client": client, "model": model, "started": started, "ended": now(), "answer": reply,
                     "prompt": digest(prompt), "transcript": digest(result.stdout)}
         except Unavailable as error:

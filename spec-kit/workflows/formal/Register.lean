@@ -258,8 +258,9 @@ def opened (trust : Trust) (token : Json) : IO Json := temporary fun directory =
   demand (← signed trust path) "The clerk did not sign this entry."
   load path
 
+/-- The newest request for a subject. -/
 def requestOf (register : List Json) (subject : Json) : Option Json :=
-  register.find? fun entry => get entry "form" == .str "request" && get entry "subject" == subject
+  register.reverse.find? fun entry => get entry "form" == .str "request" && get entry "subject" == subject
 
 def reviewsOf (register : List Json) (request : Json) : List Json :=
   register.filter fun entry => get entry "form" == .str "review" && get entry "request" == get request "number"
@@ -432,18 +433,92 @@ def present (desk : Desk) (subject : Json) (path : String) : IO Bool := do
   let git ← mirror desk.home desk.source (text (get subject "repository"))
   return (← ran "git" (git ++ ["cat-file", "-e", s!"{revision}:{path}"])).1 == 0
 
-/-- The holding findings of the earlier reviews of the unit, each by the number of its review and its id. -/
-def held (register : List Json) (asked : Json) : List (Nat × String) :=
-  let requests := rows (get asked "earlier")
-  (register.filter fun entry => get entry "form" == .str "review" && requests.contains (get entry "request")).flatMap
-    fun review => ((rows (get (get review "answer") "findings")).filter fun finding => get finding "holding" == .bool true).map
-      fun finding => (natural (get review "number"), text (get finding "id"))
-
 def unseen (reason : String) : Option Unseen :=
   match reason with
   | "command" => some .command
   | "place" => some .place
   | _ => none
+
+/-- A holding finding of an earlier review: the number of its request, the number of its review, its id and
+    its text. -/
+structure Raised where
+  request : Json
+  review : Nat
+  id : String
+  finding : Json
+
+/-- The holding findings that the reviews of the earlier requests raised. -/
+def raised (register : List Json) (asked : Json) : List Raised :=
+  let requests := rows (get asked "earlier")
+  (register.filter fun entry => get entry "form" == .str "review" && requests.contains (get entry "request")).flatMap
+    fun review => ((rows (get (get review "answer") "findings")).filter fun finding => get finding "holding" == .bool true).map
+      fun finding => ⟨get review "request", natural (get review "number"), text (get finding "id"), finding⟩
+
+/-- What an answer says of one earlier finding. -/
+def saidOf (answer : Json) (review : Nat) (id : String) : List Json :=
+  (rows (get answer "earlier")).filter fun entry => get entry "review" == toJson review && get entry "id" == .str id
+
+/-- The reviewers of a later one of the earlier requests all answered that the finding is settled. One reviewer
+    does not settle it for the next request, and a reviewer that left it out said nothing. -/
+def settledSince (register : List Json) (asked : Json) (found : Raised) : Bool :=
+  (rows (get asked "earlier")).any fun request =>
+    let answers := (register.filter fun entry => get entry "form" == .str "review" && get entry "request" == request
+      && get entry "answer" != .null).map (get · "answer")
+    natural request > natural found.request && answers.length ≥ reviewers
+      && answers.all fun answer => (saidOf answer found.review found.id).any (get · "settled" == .bool true)
+
+/-- The earlier findings that the reviewer of this request answers: the holding findings of the earlier reviews
+    that the reviewers of no later request settled. -/
+def owed (register : List Json) (asked : Json) : List Raised :=
+  (raised register asked).filter fun found => !settledSince register asked found
+
+theorem owed_raised (register : List Json) (asked : Json) (found : Raised) (member : found ∈ owed register asked) :
+    found ∈ raised register asked := (List.mem_filter.mp member).1
+
+/-- A finding stays owed until the reviewers of a later request settle it. -/
+theorem owed_until_settled (register : List Json) (asked : Json) (found : Raised)
+    (member : found ∈ raised register asked) (open_ : settledSince register asked found = false) :
+    found ∈ owed register asked := List.mem_filter.mpr ⟨member, by simp [open_]⟩
+
+def held (register : List Json) (asked : Json) : List (Nat × String) :=
+  (owed register asked).map fun found => (found.review, found.id)
+
+/-- The owed findings that an answer leaves out. An answer that leaves one out is not complete, which differs
+    from an answer that calls the finding open. -/
+def leftOut (owing : List (Nat × String)) (answer : Json) : List (Nat × String) :=
+  owing.filter fun (review, id) => (saidOf answer review id).isEmpty
+
+theorem complete_answers_each (owing : List (Nat × String)) (answer : Json) (complete : leftOut owing answer = [])
+    (review : Nat) (id : String) (member : (review, id) ∈ owing) : (saidOf answer review id).isEmpty = false := by
+  have none := List.filter_eq_nil_iff.mp complete (review, id) member
+  simpa using none
+
+def incomplete (left : List (Nat × String)) : String :=
+  s!"The answer leaves out {left.length} of the findings in earlier-findings.json: "
+    ++ ", ".intercalate (left.map fun (review, id) => s!"{id} of review {review}")
+    ++ ". Answer each one under earlier, with settled true and the path that shows it, or with settled false."
+
+/-- The answer covers the findings that the reader handed to the reviewer. -/
+def covers (handed : List Json) (answer : Json) : Except String Unit :=
+  let left := leftOut (handed.map fun found => (natural (get found "review"), text (get found "id"))) answer
+  if left.isEmpty then .ok () else .error (incomplete left)
+
+/-- The owed findings as the reader hands them to the reviewer. A research request has none. -/
+def forReviewer (register : List Json) (asked : Json) : List Json :=
+  if !(rows (get (get asked "subject") "policies")).isEmpty then []
+  else (owed register asked).map fun found => found.finding.setObjVal! "review" (toJson found.review)
+
+/-- An adverse review whose answer names nothing against the work: the verdict is aligned, no finding holds, no
+    earlier finding is called open and no requirement is unmet. The clerk filed such a review when the answer
+    left out an earlier finding. -/
+def unexplained (review : Json) : Bool :=
+  let answer := get review "answer"
+  get review "outcome" == .str "adverse" && get answer "verdict" == .str "aligned"
+    && (rows (get answer "findings")).all (get · "holding" != .bool true)
+    && (rows (get answer "earlier")).all (get · "settled" == .bool true)
+    && !(rows (get answer "requirements")).isEmpty
+    && (rows (get answer "requirements")).all fun entry => get entry "status" == .str "met"
+      || (get entry "status" == .str "unverified" && (unseen (text (get entry "unseen"))).isSome)
 
 def checkAnswer (policies : List Json) (answer : Json) : Except String Json := do
   if policies.isEmpty then return ← check Forms.contribution.schema answer
@@ -488,10 +563,12 @@ def answered (desk : Desk) (register : List Json) (asked answer : Json) : IO (Js
       remaining := remaining ++ [Json.mkObj [("requirement", get entry "requirement"), ("source", get entry "source"),
         ("check", .str why.checker)]]
     | _, _ => requirements := requirements ++ [.unmet]
+  let owing := held register asked
+  let left := leftOut owing found
+  demand left.isEmpty (incomplete left)
   let mut earlier : List Bool := []
-  for (review, id) in held register asked do
-    let settling := (rows (get found "earlier")).find? fun entry =>
-      get entry "review" == toJson review && get entry "id" == .str id && get entry "settled" == .bool true
+  for (review, id) in owing do
+    let settling := (saidOf found review id).find? fun entry => get entry "settled" == .bool true
     earlier := earlier ++ [← match settling with
       | some entry => present desk subject (text (get entry "path"))
       | none => pure false]
@@ -550,11 +627,20 @@ def precedingFor (register : List Json) (subject : Json) : List Json :=
       || ["repository", "unit", "phase"].all fun key => get (get entry "subject") key == get subject key)
   (judgedAgain (get subject "phase")).flatMap (openIn register subject) ++ same
 
+/-- The reviews of a request do not stand: one of them is adverse without a reason in its answer. The author has
+    nothing to correct, so the same work is read again. -/
+def dismissed (register : List Json) (request : Json) : Bool := (reviewsOf register request).any unexplained
+
+/-- The request that stands for a subject, so that asking again files nothing. None stands when the subject was
+    never asked, and when a review of its newest request is adverse without a reason in its answer. -/
+def stands (register : List Json) (subject : Json) : Option Nat := do
+  let earlier ← requestOf register subject
+  if dismissed register earlier then none else some (natural (get earlier "number"))
+
 def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   let found ← IO.ofExcept (check requestForm form)
   let subject := get found "subject"
-  if let some earlier := requestOf register subject then
-    return natural (get earlier "number")
+  if let some number := stands register subject then return number
   let runs := rows (get subject "runs")
   demand (!runs.isEmpty) "Name the run whose work is reviewed."
   let supplied := entries (get found "files")

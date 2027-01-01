@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "00408f079a58dea527060206f6e0413fca924b3edc3a047fb09dda7ac5f61179",
+      "8ecebc5066c458a2d085bcb32980ada6f957b950cf6b9069df345af95c288ca2",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -445,7 +445,7 @@
     "ProductCases.lean":
       "41f128d4374cb1179ed153f9464207980fe066f38e3945dbd41410b132660d72",
     "Program.lean":
-      "06cd489e6debcd51ec96335ea90c8559a52bf8f18e17713015f7f15de2d079a4",
+      "0887b515675bd56ff44d92756864efcf7ffb924c25b54e2bebfbe82500a8db06",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
@@ -463,9 +463,11 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "1f19cc4501c6a69a757d2d045fc407ef79b2542c6252cfd14b2fd0adc009cfc9",
+      "2427ef7f688ad9d2b4913655657a9e9d7e4b9df1c1e7d154c7b844fe960cd53b",
     "RegisterDesk.lean":
       "22e284ee9bf940e467f8da9b26e26f0c23893ff70d0c66cb13bbe5f9668accca",
+    "RegisterEarlierCases.lean":
+      "13674e776d30508526e37380eb3f63ac52b8de345786c012c37e32dbac7bfcde",
     "Regression.lean":
       "c0c52f6ecc90a04fd0a3576ed9ac89746fdf5b80646818cdc6e35c284081e4cd",
     "Replay.lean":
@@ -553,7 +555,7 @@
     "check.sh":
       "058301d08bf88ac4f5f60d3d95a5bad1806b481ea1c23e701a630d32bf0589a3",
     "lakefile.toml":
-      "feda6eb392f185b08167b430269340b5c33b3815991e0810dfc4003429cdb257",
+      "291f3e32ae6541d78a860272fa2dbd8d1067691675fc3429ea0c59c6cc99ef40",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

@@ -80,6 +80,8 @@ def material(folder, entry, source, register=REGISTER, library=LIBRARY, clerk="c
     if judged is not None:
         texts = [{name: kept(name, digest) for name, digest in files.items()} for files in (judged, subject["files"])]
         (folder / "changes.diff").write_text(reviewers.decide(library / "flow", "changes", texts))
+    owed = reviewers.decide(library / "flow", "earlier-findings", {"asked": entry, "earlier": held}) if held else []
+    (folder / "earlier-findings.json").write_text(json.dumps(owed, indent=2) + "\n")
     if subject["policies"]:
         prompts = ["policies.md", "workflow-output.md"]
     elif subject["phase"] in DOCUMENTS:

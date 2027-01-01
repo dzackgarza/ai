@@ -259,13 +259,16 @@ else:
         self.assertEqual(clerk_fixture.entries(self.place)[2]["earlier"], [1])
         shown = ALIGNED["requirements"][0]["path"]
         settled = [{"review": 2, "id": "F1", "settled": True, "path": shown, "line": 1}]
-        cases = ([], [{**settled[0], "settled": False}], [{**settled[0], "id": "F2"}], [{**settled[0], "path": "absent.txt"}])
+        cases = ([{**settled[0], "settled": False}], [{**settled[0], "path": "absent.txt"}])
         for number, earlier in enumerate(cases):
             with self.subTest(earlier=earlier):
                 self.filed(self.request(request=f"{number + 2}" * 64), 4 + 2 * number)
                 self.filed(self.review(request=4 + 2 * number, answer={**ALIGNED, "earlier": earlier}), 5 + 2 * number)
                 self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "adverse")
-        self.filed(self.review(request=3, answer={**ALIGNED, "earlier": settled}), 12)
+        for earlier in ([], [{**settled[0], "id": "F2"}]):
+            with self.subTest(earlier=earlier):
+                self.refused(self.review(request=3, answer={**ALIGNED, "earlier": earlier}), "F1 of review 2")
+        self.filed(self.review(request=3, answer={**ALIGNED, "earlier": settled}), 8)
         self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "aligned")
 
     def test_a_finding_left_open_in_a_document_comes_to_the_reviewer_of_the_finished_work(self):
@@ -281,12 +284,14 @@ else:
         judged(self.document("spec", "First.\n"), 4, ALIGNED, ALIGNED)
         judged(self.document("design", "Other.\n", runs=["run-7"], unit="dzackgarza/project#7"), 7, held, held)
         judged(self.document("analysis", "First.\n"), 10)
-        judged(self.request(), 11, ALIGNED)
+        judged(self.request(), 11)
         for number in (10, 11):
             self.assertEqual(self.earlier(number), [1])
-        self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "adverse")
+        self.refused(self.review(request=11), "F1 of review 2", "F1 of review 3")
         shown = ALIGNED["requirements"][0]["path"]
         settled = [{"review": number, "id": "F1", "settled": True, "path": shown, "line": 1} for number in (2, 3)]
+        self.filed(self.review(request=11, answer={**ALIGNED, "earlier": [{**entry, "settled": False} for entry in settled]}), 12)
+        self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "adverse")
         judged(self.request(request="1" * 64), 13, {**ALIGNED, "earlier": settled})
         self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "aligned")
 

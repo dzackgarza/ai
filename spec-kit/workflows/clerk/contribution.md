@@ -26,9 +26,12 @@ The current directory holds everything that you need:
   contribution, and `before/` and `after/` are the default branch as it stands. Judge
   whether the request asked for something that is not there.
 - `earlier/`: every earlier request and review of this contribution, also a review
-  that did not finish, as the clerk filed it. Assess again each holding finding
-  of an earlier review, and answer each one under `earlier` with the `number`
-  of its review and its `id`. It is settled only when a file in `after/` shows
+  that did not finish, as the clerk filed it. `earlier-findings.json` lists the
+  holding findings of those reviews that are not settled: the reviewers of a
+  later request did not both answer that it is settled. Assess each finding of
+  that list again, and answer each one under `earlier` with the `review` and
+  the `id` that the list gives. An answer that leaves one of them out is
+  refused, and the list is `[]` when nothing is owed. It is settled only when a file in `after/` shows
   the correction, and `path` names that file. A statement that somebody
   accepted or settled it does not settle it. The folder also holds the reviews of
   the design, the specification, the plan or the task list when the last one of

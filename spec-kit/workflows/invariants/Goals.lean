@@ -251,13 +251,19 @@ def W3_021a : Prop :=
       ∀ answer ∈ answers, ∀ own : Json, (rows (get answer "policies"))[index]? = some own →
         get own "result" = .str "pass"
 
-/-- Each holding finding of an earlier review of the same work is put to the next review, which passes only when it
-settles each of them. -/
+/-- Each holding finding of an earlier review of the same work is put to the next review, and to each later one until
+the reviewers of one later request all answer that it is settled. A review passes only when it settles each finding
+that was put to it. -/
 def L8_02a : Prop :=
   (∀ (register : List Json) (asked entry finding : Json), entry ∈ register → get entry "form" = .str "review" →
     (rows (get asked "earlier")).contains (get entry "request") = true →
       finding ∈ rows (get (get entry "answer") "findings") → get finding "holding" = .bool true →
-        (Clerk.natural (get entry "number"), text (get finding "id")) ∈ Clerk.held register asked) ∧
+        Clerk.settledSince register asked
+            ⟨get entry "request", Clerk.natural (get entry "number"), text (get finding "id"), finding⟩ = false →
+          (Clerk.natural (get entry "number"), text (get finding "id")) ∈ Clerk.held register asked) ∧
+  (∀ (register : List Json) (asked : Json) (found : Clerk.Raised),
+    (∀ request ∈ rows (get asked "earlier"), Clerk.natural request ≤ Clerk.natural found.request) →
+      Clerk.settledSince register asked found = false) ∧
   ∀ answer : Clerk.Answer, Clerk.judge answer = .aligned → ∀ settled ∈ answer.earlier, settled = true
 
 /-- When the newest finished review of the documents of a run refused them, each request for that kind of document is

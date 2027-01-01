@@ -84,8 +84,12 @@ def matchesEpoch (input : Json) : Except String Json := do
 def decisions : List (String × (Json → Except String Json)) :=
   [("socratic", Policy.Socratic.route),
    ("reviewers", Reviewers.plan),
-   ("review-answer", fun input =>
-     Clerk.checkAnswer (Wire.rows (Wire.get input "policies")) (Wire.get input "answer")),
+   ("review-answer", fun input => do
+     let found ← Clerk.checkAnswer (Wire.rows (Wire.get input "policies")) (Wire.get input "answer")
+     Clerk.covers (Wire.rows (Wire.get input "owed")) found
+     return found),
+   ("earlier-findings", fun input => .ok (Json.arr
+     (Clerk.forReviewer (Wire.rows (Wire.get input "earlier")) (Wire.get input "asked")).toArray)),
    ("judged-files", fun input => .ok
      ((ReviewChanges.since (Wire.get input "subject") (Wire.rows (Wire.get input "earlier"))).getD .null)),
    ("changes", fun input => match Wire.rows input with
