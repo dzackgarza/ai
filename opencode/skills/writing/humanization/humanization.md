@@ -1,6 +1,6 @@
 ---
 name: humanizer
-description: "Humanize text: strip AI-isms and add real voice."
+description: "Use when editing prose to remove generic AI phrasing and restore the author's voice."
 version: 2.5.1
 license: MIT
 metadata:

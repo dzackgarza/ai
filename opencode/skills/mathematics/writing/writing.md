@@ -1,6 +1,6 @@
 ---
 name: dzack-mathematical-writing
-description: Use when producing mathematical content, proofs, problem solutions, multi-section reports/notes/specs, LaTeX documents, or formalization targets. Triggers on any mathematical notation, proof structure, typesetting, verification code, or document-scale exposition for an expert reader. Proofs default to Lamport-style structured proofs in every medium (chat, prose, docstrings, LaTeX).
+description: "Use when preparing mathematical solutions, proofs, research notes, LaTeX manuscripts or formalization targets."
 ---
 # Dzack Mathematical Writing
 

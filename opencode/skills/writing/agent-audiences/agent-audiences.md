@@ -1,6 +1,6 @@
 ---
 name: writing-for-agent-audiences
-description: Use when creating, editing, reviewing, or evaluating any prose consumed by AI agents. Mandatory for every edit to a SKILL.md or linked skill resource, and for prompts, instructions, system prompts, subagent tasks, or other agent-facing documentation.
+description: "Use when writing, editing or evaluating instructions, prompts, skills, subagent assignments and other documentation that agents consume."
 ---
 # Writing Documentation for LLMs
 

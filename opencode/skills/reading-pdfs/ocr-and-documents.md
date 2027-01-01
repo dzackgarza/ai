@@ -1,6 +1,6 @@
 ---
 name: ocr-and-documents
-description: "Extract text from PDFs/scans — redirects to high-quality extraction (Mistral OCR, marker-pdf), away from pymupdf garbage."
+description: "Use when extracting high-quality text from scans or PDF documents using OCR or document conversion."
 version: 3.1.0
 license: MIT
 metadata:

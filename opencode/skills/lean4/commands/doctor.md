@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: Diagnostics, cleanup, and migration help
+description: "Use when diagnosing, cleaning up or migrating a Lean workflow installation."
 user_invocable: true
 ---
 # Lean4 Doctor

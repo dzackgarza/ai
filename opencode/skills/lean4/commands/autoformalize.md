@@ -1,6 +1,6 @@
 ---
 name: autoformalize
-description: Autonomous end-to-end formalization from informal sources
+description: "Use when formalizing an informal source in Lean autonomously from start to finish."
 user_invocable: true
 argument-hint: '--source=PATH --claim-select=POLICY --out=PATH [--max-cycles=N] [--commit=auto|never]'
 ---

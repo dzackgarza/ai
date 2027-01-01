@@ -1,6 +1,6 @@
 ---
 name: zotero-metadata-proof
-description: Use when identifying [[zotero/SKILL|Zotero]] metadata for a PDF, deciding whether to import a PDF as a [[zotero/SKILL|Zotero]] item, resolving ISBN/DOI/title-author metadata, or producing proof that a PDF corresponds to a [[zotero/SKILL|Zotero]] candidate record.
+description: "Use when identifying PDF metadata, resolving ISBNs or DOIs, or verifying a candidate Zotero record before import."
 ---
 
 # [[zotero/SKILL|Zotero]] Metadata Proof

@@ -1,6 +1,6 @@
 ---
 name: review
-description: Read-only code review of Lean proofs
+description: "Use when reviewing Lean proofs without editing the source."
 user_invocable: true
 ---
 # Lean4 Review

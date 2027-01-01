@@ -1,6 +1,6 @@
 ---
 name: knowledge-extraction
-description: Use when extracting durable mathematical knowledge from chat logs, transcripts, handwritten notes, markdown scraps, theorem sketches, failed proof attempts, or any noisy/partial mathematical source material. Use for converting raw mathematical discussion into definitions, lemmas, theorems, dependency graphs, proof-gap ledgers, and other research-state artifacts. Do not use for ordinary text summarization or non-mathematical content.
+description: "Use when extracting durable mathematical knowledge from notes, transcripts, failed proofs or theorem sketches."
 ---
 # Knowledge Extraction
 

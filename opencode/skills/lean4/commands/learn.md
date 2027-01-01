@@ -1,6 +1,6 @@
 ---
 name: learn
-description: Interactive teaching and mathlib exploration
+description: "Use when learning Lean interactively or exploring mathlib with guidance."
 user_invocable: true
 argument-hint: '[topic] [--mode=auto|repo|mathlib] [--style=tour|socratic|exercise|game] [--source=PATH]'
 ---

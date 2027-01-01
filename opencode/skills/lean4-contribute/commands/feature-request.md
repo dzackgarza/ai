@@ -1,6 +1,6 @@
 ---
 name: feature-request
-description: Draft a feature request issue for lean4-skills
+description: "Use when drafting a feature request for lean4-skills."
 ---
 # Feature Request
 

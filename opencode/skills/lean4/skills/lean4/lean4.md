@@ -1,6 +1,6 @@
 ---
 name: lean4
-description: "Use when editing .lean files, debugging [[lean4/skills/lean4/lean4|Lean 4]] builds (type mismatch, sorry, failed to synthesize instance, axiom warnings, lake build errors), searching mathlib for lemmas, formalizing mathematics in Lean, or learning [[lean4/skills/lean4/lean4|Lean 4]] concepts. Also trigger when the user asks for help with [[lean4/skills/lean4/lean4|Lean 4]], mathlib, or lakefile. Do NOT trigger for Coq/Rocq, Agda, Isabelle, HOL4, Mizar, Idris, Megalodon, or other non-Lean theorem provers."
+description: "Use when editing Lean 4 files or diagnosing build errors, type mismatches, missing instances, sorry placeholders or unwanted axioms."
 ---
 # [[lean4/skills/lean4/lean4|Lean 4]] Theorem Proving
 

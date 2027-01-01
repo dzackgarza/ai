@@ -1,6 +1,6 @@
 ---
 name: share-insight
-description: Draft a shareable insight from your session as a GitHub issue
+description: "Use when turning a Lean session insight into a shareable GitHub issue."
 ---
 # Share Insight
 

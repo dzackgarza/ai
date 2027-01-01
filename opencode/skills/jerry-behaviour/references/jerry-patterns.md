@@ -1,7 +1,6 @@
 ---
 name: jerry-patterns
-description: Detailed catalog of Jerry-behavior patterns in agent review, with
-  detection signals, examples, and countermeasures.
+description: "Use when identifying and correcting Jerry behavior patterns in agent reviews."
 ---
 # Jerry-Behaviour Pattern Catalog
 

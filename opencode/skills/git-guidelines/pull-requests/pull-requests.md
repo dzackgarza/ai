@@ -1,6 +1,6 @@
 ---
 name: github-pr-workflow
-description: "GitHub PR lifecycle: branch, commit, open, CI, merge."
+description: "Use when preparing, opening, monitoring or merging a GitHub pull request."
 version: 2.0.0
 license: MIT
 metadata:

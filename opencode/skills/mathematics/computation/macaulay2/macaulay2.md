@@ -1,6 +1,6 @@
 ---
 name: macaulay2
-description: Use when writing, debugging, or reviewing Macaulay2 (M2) code — Groebner-based verification scripts, local/Artin-chart computations, syzygy or membership certificates, memory-bound GB jobs, batch M2 --script runs, or M2 output consumed by other tools.
+description: "Use when writing, reviewing or debugging Macaulay2 code for Gröbner bases, local computations, syzygies and related algebra."
 ---
 
 # Macaulay2

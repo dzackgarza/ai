@@ -1,8 +1,6 @@
 ---
 name: git-operational-policy
-description: Use when performing any git or GitHub operation — staging, committing,
-  branching, pushing, PRs, code review, issues, auth, repo management, or deleting
-  files. Consolidated entry point for all git skills.
+description: "Use when staging, committing, branching, pushing, deleting files or managing GitHub repositories, issues and reviews."
 ---
 # Git Guidelines
 

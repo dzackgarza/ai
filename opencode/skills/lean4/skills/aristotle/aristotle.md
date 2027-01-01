@@ -1,6 +1,6 @@
 ---
 name: aristotle
-description: Use when formalizing mathematics, filling sorry placeholders in Lean projects, or proving theorems with automated theorem proving. Use for research-level math verification and formalization tasks.
+description: "Use when using Aristotle to formalize mathematics, fill Lean sorry placeholders or verify proofs with automated theorem proving."
 ---
 # Aristotle: Automated Theorem Proving
 

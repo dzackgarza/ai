@@ -1,6 +1,6 @@
 ---
 name: objects-in-code
-description: Use when writing, reviewing, or testing code that represents mathematical objects — modules, morphisms, categories, functors, rings, posets, products, parents and elements. Hooks the situations where agent priors produce mathematically incoherent code (objects confused with presentations, constructions invented instead of taken from universal properties, values dropped into Python containers) and routes each to the Sage and category-theory literature that settles it.
+description: "Use when writing or testing code for mathematical objects, presentations, morphisms, categories or universal constructions."
 ---
 # Mathematical Objects in Code
 

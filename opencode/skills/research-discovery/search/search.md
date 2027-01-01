@@ -1,6 +1,6 @@
 ---
 name: arxiv
-description: "Search [[research-discovery/search/search|arXiv]] papers by keyword, author, category, or ID."
+description: "Use when searching arXiv by keyword, author, category or identifier."
 version: 1.0.0
 license: MIT
 metadata:

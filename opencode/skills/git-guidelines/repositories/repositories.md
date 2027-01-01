@@ -1,6 +1,6 @@
 ---
 name: github-repo-management
-description: "Clone/create/fork repos; manage remotes, releases."
+description: "Use when creating, cloning or forking repositories or managing remotes and releases."
 version: 2.0.0
 license: MIT
 metadata:

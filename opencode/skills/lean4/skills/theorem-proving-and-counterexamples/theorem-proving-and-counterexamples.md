@@ -1,6 +1,6 @@
 ---
 name: theorem-proving-and-counterexamples
-description: Formalize and solve mathematical problems using ITPs (Lean 4/Mathlib, Coq, Isabelle/HOL), Automated Theorem Provers (Prover9/FOL), SMT solvers (Z3), SAT/Combinatorial solvers (PySAT, MiniZinc), and Specialized CAS (GAP, PARI/GP, Singular/M2). Use when Gemini CLI needs to formalize proofs, find counterexamples, or perform specialized computations across analysis, topology, algebra, and number theory.
+description: "Use when formalizing proofs or seeking counterexamples with proof assistants, theorem provers, SAT or SMT solvers and computer algebra systems."
 ---
 # Theorem Proving and Counterexamples
 

@@ -1,6 +1,6 @@
 ---
 name: mathematical-testing
-description: Use when implementing mathematical algorithms to create failing test suites that enforce mathematical correctness before any implementation work begins — test against owned claims, not generic properties
+description: "Use when designing correctness tests against the mathematical claims of an algorithm before implementing it."
 ---
 # Mathematical Testing
 
