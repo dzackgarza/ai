@@ -595,8 +595,47 @@ def planEvidence (w : World) : Check Unit := do
   must "a nonvisual plan goes straight to modelling"
     ((← answer (journeys "nonvisual")).code == 0 && (← answer reuse).code == 0 && (← answer model).code == 0)
 
+def stageEvidence (w : World) : Check Unit := do
+  let run := "cab"
+  let feature := "specs/001-reader"
+  let dir := w.workspace / feature
+  IO.FS.createDirAll dir
+  IO.FS.createDirAll (w.runs run)
+  IO.FS.writeFile (w.runs run / "state.json")
+    (json% {"workflow_id":"owner-sdd","inputs":{"feature_directory":$feature}}).compress
+  IO.FS.writeFile (w.runs run / "product-design.md") "The reader can reopen a book."
+  IO.FS.writeFile (dir / "spec.md") "Resume reading. Open a saved book. Restore the last page."
+  let tasks := "- [ ] T001 Save the page.\n- [ ] T002 Restore it. Check by reopening."
+  IO.FS.writeFile (dir / "tasks.md") tasks
+  let answer := fun (page : String) (entry : Json) => do
+    let result ← ReviewClients.call [w.flow, "planning", page, "answer", run] w.workspace [] entry.compress
+    pure (result.code == 0)
+  let complete := fun (page : String) => do
+    pure ((← w.run ["planning",page,"check",run]).exitCode == 0)
+  let scenario := json% {"scenarios":[{"number":1,"start":"saved book","action":"Open","result":"Restore the last page"}]}
+  must "a scenario needs its obligation" !(← answer "spec" scenario)
+  must "the accepted design must contain the source" !(← answer "spec"
+    (json% {"obligations":[{"source":"Bookmark","requirement":"Resume reading"}]}))
+  must "record the obligation" (← answer "spec"
+    (json% {"obligations":[{"source":"reopen a book","requirement":"Resume reading"}]}))
+  must "the specification needs the scenario" !(← complete "spec")
+  must "grounded scenario" (← answer "spec" scenario)
+  must "specification ready" (← complete "spec")
+  let group := fun (ids : List String) => json% {"slices":[{"tasks":$ids,"outcome":"Resume reading","order":"Save the page"}]}
+  must "no omitted task" !(← answer "tasks" (group ["T001"]))
+  must "no duplicated task" !(← answer "tasks" (group ["T001","T002","T001"]))
+  must "one outcome can require several tasks" (← answer "tasks" (group ["T001","T002"]))
+  must "require a check" !(← complete "tasks")
+  must "a check names an observable result" (← answer "tasks"
+    (json% {"checks":[{"number":1,"acceptance":"Check by reopening","behaviour":"Restore the last page"}]}))
+  must "tasks ready" (← complete "tasks")
+  IO.FS.writeFile (dir / "tasks.md") (tasks ++ "\n- [ ] T003 Publish.")
+  must "another task reopens coverage" !(← complete "tasks")
+  must "a task edit leaves the specification alone" (← complete "spec")
+
 def all : List (String × (World → Check Unit)) :=
-  [("plan-evidence", planEvidence), ("planning", planning), ("resume", resume), ("queue", queue), ("sync", sync), ("reader", reader),
+  [("stage-evidence", stageEvidence), ("plan-evidence", planEvidence), ("planning", planning), ("resume", resume),
+   ("queue", queue), ("sync", sync), ("reader", reader),
    ("request", request), ("material", material), ("told", told), ("copy", copy), ("session", session), ("limit", limit)]
 
 def run (root : String) (only : Option String) : IO UInt32 := do

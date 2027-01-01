@@ -465,11 +465,18 @@ def dispatch (arguments : List String) : IO Unit := do
       if code != 0 then halt code
       return
   if let "planning" :: rest := arguments then
+    let (page, rest) := match rest with
+      | "spec" :: more => (some Planning.Evidence.Page.spec, more)
+      | "tasks" :: more => (some Planning.Evidence.Page.tasks, more)
+      | _ => (none, rest)
     let action :: run :: extra := rest | usage "planning show RUN | answer RUN | revise RUN QUESTION"
     unless Product.valid run do refused "Name the run by its ID."
     IO.Process.setCurrentDir (System.FilePath.mk (← Stage.git ["rev-parse", "--show-toplevel"]).trimAscii.toString)
     let claim ← Stage.runContext run (← Stage.stateOf run)
     let files ← Contribution.filesOf run "plan" claim.feature
+    if let some stage := page then
+      IO.println (← Planning.Evidence.inspect stage run files (action :: extra))
+      return
     IO.println (← Planning.inspect run files (action :: extra))
     return
   if let "product" :: rest := arguments then

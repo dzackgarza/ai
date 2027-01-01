@@ -250,6 +250,9 @@ def documentsAsked (run phase : String) : IO Asked := do
   let files ← filesOf run phase claim.feature
   if phase == "plan" && claim.workflow == "owner-sdd" then
     discard <| Planning.inspect run files ["check"]
+  if claim.workflow == "owner-sdd" then
+    if let some page := Planning.Evidence.atReview (text (Stage.route state)) phase then
+      discard <| Planning.Evidence.inspect page run files ["check"]
   let owner ← if phase == "decomposition" then dividedBy run else pure run
   let request := Stage.runs / owner / "request.md"
   let divided ← if owner == run then pure "" else (locator ·.identity) <$> (Stage.stateOf owner >>= Stage.runContext owner)
