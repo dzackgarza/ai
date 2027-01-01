@@ -69,8 +69,11 @@ def both : String := "The regression remains unresolved. The commit is on main. 
 def rewording (w : World) : Check Unit := do
   let asked ← w.call unfinished "rewording" false stoppedEarly true
   must "the first stop asks" (mentions (reason asked) "submit-answer")
-  for reply in ["Done.", "All clear.\n\n[answer]", "Paused at your request.", "All proofs verified.\n\n[math]"] do
-    must s!"the question stays after: {reply}" ((← w.call unfinished "rewording" true reply true) == asked)
+  for (reply, n) in ["Done.", "Done.", "All clear.\n\n[answer]", "Paused at your request.",
+      "All proofs verified.\n\n[math]"].zipIdx 1 do
+    let out := reason (← w.call unfinished "rewording" true reply true)
+    must s!"pending request after {n}" (mentions out "List every task" && mentions out "submit-answer")
+    must s!"escalation {n}" (mentions out s!"Correction {n}.")
 
 /-- Both handlers answer one reply in one session, each with its own text, on the first stop and the next. -/
 def together (w : World) : Check Unit := do
@@ -191,7 +194,8 @@ def toolOutput (w : World) : Check Unit := do
     json% {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "OK"}]}}]
   let asked ← w.call unfinished "tool" false "No.\n\n[answer]" false (some path)
   must "the question is found" (task (context asked))
-  must "the question stays" ((← w.call unfinished "tool" true "No.\n\n[answer]" false (some path)) == asked)
+  let again := context (← w.call unfinished "tool" true "No.\n\n[answer]" false (some path))
+  must "the question stays" (mentions again "Correction 1." && mentions again "List every task")
 
 def token (asked : String) : String := String.ofList (((asked.splitOn "submit-answer ").getD 1 "").toList.take 32)
 
@@ -200,6 +204,32 @@ def World.answer (w : World) (asked lines : String) : IO IO.Process.Output :=
   IO.Process.output {
     cmd := w.stop, args := #[token asked],
     env := #[("TMPDIR", some w.state), ("XDG_STATE_HOME", some w.state)] } (some lines)
+
+def escalation (w : World) : Check Unit := do
+  let path ← w.record "escalation.jsonl" [said "Repair the export."]
+  let initial := reason (← w.call unfinished "escalation" false stoppedEarly true (some path))
+  let first := reason (← w.call unfinished "escalation" true "Done." true (some path))
+  must "first intervention" (mentions first "Answer the question below" && token first != token initial)
+  let stale ← w.answer initial "Task: Unrelated."
+  must "late submission cannot replace the request" (stale.exitCode != 0)
+  let invalid ← w.answer first "None"
+  must "invalid answer changes intervention" (invalid.exitCode != 0 &&
+    mentions invalid.stderr "Correction 2." && mentions invalid.stderr "Construct the first line")
+  let third := reason (← w.call unfinished "escalation" true "Done." true (some path))
+  must "next process recovers the count" (mentions third "Correction 3." && mentions third "Stop drafting replies")
+  let next ← w.answer third "Task: Repair the export."
+  must "answer advances and clears the correction" (next.exitCode == 0 && mentions next.stdout "Repair the export." &&
+    !mentions next.stdout "Correction ")
+  let again := reason (← w.call unfinished "escalation" true "Done." true (some path))
+  must "next question starts at one" (mentions again "Correction 1." && mentions again "Repair the export.")
+
+def unavailable (w : World) : Check Unit := do
+  let isolated := { w with state := w.state ++ "/broken" }
+  let dir := System.FilePath.mk isolated.state / "ai" / "stop"
+  IO.FS.createDirAll dir
+  IO.FS.writeFile (dir / "forms.sqlite") "invalid"
+  let out ← isolated.feed w.stop #["hooks/" ++ unfinished, "--ask"] (json% {"session_id": "unavailable"})
+  must "a failed read cannot authorize referral" (pick out ["hookSpecificOutput", "permissionDecision"] == "deny")
 
 def interrupted (w : World) : Check Unit := do
   let path ← w.record "interrupt.jsonl" [
@@ -232,16 +262,18 @@ def asking (w : World) : Check Unit := do
   let denied ← ask
   must "deny" (pick denied ["hookSpecificOutput", "permissionDecision"] == "deny")
   let prompt := pick denied ["hookSpecificOutput", "permissionDecisionReason"]
-  must "same question" (!(token prompt).isEmpty && (← ask) == denied)
-  must "stop retains question" (token (context (← w.call unfinished "ask" false "Done." false (some path))) == token prompt)
-  let mut asked := prompt
+  must "denial escalates" (!(token prompt).isEmpty && mentions (← ask) "Correction 1.")
+  let mut asked := context (← w.call unfinished "ask" false "Done." false (some path))
+  must "stop retains question" (mentions asked "Correction 2." && mentions asked "List every task")
   for lines in ["Task: Repair the export.", "None", "Items: 1", "None", "None"] do
     asked := (← w.answer asked lines).stdout
   let call := fun (name : String) => IO.FS.withFile path .append fun file => file.putStr ("\n" ++
     (json% {"type": "response_item", "payload": {"type": "function_call", "call_id": $name, "name": $name}}).compress ++ "\n" ++
     (json% {"type": "response_item", "payload": {"type": "function_call_output", "call_id": $name}}).compress ++ "\n")
   call "request_user_input"
-  must "denied question is not an attempt" (mentions (← ask) "Complete the following work now.")
+  let retry ← ask
+  must "denied question is not an attempt" (mentions retry "Complete the following work now." &&
+    mentions retry "Correction 1.")
   call "shell"
   asked := pick (← ask) ["hookSpecificOutput", "permissionDecisionReason"]
   for lines in ["Items: 1", "None", "None", "Item: 1\nKind: 1\nNeed: The destination address.",
@@ -271,8 +303,8 @@ def refusal (w : World) : Check Unit := do
   let refused ← w.answer asked "Item: 1\nKind: 2\nNeed: Whether to push the fix to main."
   must "the hold is refused" (refused.exitCode != 0 && mentions refused.stderr "its own entry of kind 5")
   must "the same question follows the refusal" (mentions refused.stderr "Which actions would you put on hold?" &&
-    token refused.stderr == token asked && !(token asked).isEmpty)
-  let ordered ← w.answer asked "Item: 1\nKind: 5\nNeed: Pushing the fix to main."
+    mentions refused.stderr "Correction 1." && !(token refused.stderr).isEmpty)
+  let ordered ← w.answer refused.stderr "Item: 1\nKind: 5\nNeed: Pushing the fix to main."
   must "the push as its own entry is ordered" (ordered.exitCode == 0 &&
     mentions ordered.stdout "The policy router decides these operations." && mentions ordered.stdout "Pushing the fix to main.")
 
@@ -311,6 +343,7 @@ def installer (w : World) : Check Unit := do
     [other, s!"{w.stop} {w.hooks}/unfinished-work.json --codex", s!"{w.stop} {w.hooks}/process-narration.json --codex"].map Json.str)
 
 def all : List (String × (World → Check Unit)) := [
+  ("escalation", escalation), ("unavailable", unavailable),
   ("asking", asking), ("delivery", delivery), ("interrupted", interrupted),
   ("rewording", rewording), ("together", together), ("taskAlone", taskAlone), ("envelopes", envelopes),
   ("continued", continued), ("repeated", repeated), ("renewed", renewed), ("deferrals", deferrals),
