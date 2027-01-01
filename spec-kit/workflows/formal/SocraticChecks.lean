@@ -105,4 +105,50 @@ theorem dispute_orders_the_work (r : Record) (delivered : r.question = .reply)
     simp [Record.surveyed, Record.take, a, b, c, d, e]
   · simp [Record.take, Record.work, Record.obligations]
 
+theorem retry_preserves_obligations (r : Record) :
+    r.retry.question = r.question ∧ r.retry.work = r.work ∧
+    r.retry.misses > r.misses := by
+  exact ⟨rfl, rfl, Nat.lt_succ_self _⟩
+
+theorem replay_missed (events : List Lean.Json) (r : Record) (read : replay events = .ok r) :
+    replay (events ++ [missed]) = .ok r.retry := by
+  unfold replay at *
+  rw [List.foldlM_append, read]
+  rfl
+
+theorem ignored_form_stays_blocked (r : Record) (openQuestion : r.question.form.isSome)
+    (receipt attempted : Bool) :
+    disposition r.retry.question receipt attempted = .repeatPrompt ∧
+    r.retry.misses > r.misses :=
+  ⟨no_skipped_question _ _ _ openQuestion, Nat.lt_succ_self _⟩
+
+theorem retries_do_not_cycle (r : Record) (n : Nat) (positive : 0 < n) :
+    Nat.iterate Record.retry n r ≠ r := by
+  have count : ∀ k (s : Record), (Nat.iterate Record.retry k s).misses = s.misses + k := by
+    intro k
+    induction k with
+    | zero => intro s; rfl
+    | succ k ih =>
+      intro s
+      simp only [Nat.iterate, ih, Record.retry]
+      omega
+  intro same
+  have h := count n r
+  rw [same] at h
+  omega
+
+theorem replay_preserves_demand (events : List Lean.Json) (r : Record)
+    (read : replay events = .ok r) (n : Nat) :
+    ∃ s, replay (events ++ List.replicate n missed) = .ok s ∧
+      s.question = r.question ∧ s.work = r.work ∧ s.misses = r.misses + n := by
+  induction n generalizing events r with
+  | zero => exact ⟨r, by simpa using read, rfl, rfl, rfl⟩
+  | succ n ih =>
+    obtain ⟨s, replayed, question, work, count⟩ := ih _ _ (replay_missed events r read)
+    refine ⟨s, ?_, question, work, ?_⟩
+    · simpa only [List.replicate_succ, List.append_assoc, List.singleton_append] using replayed
+    · change s.misses = r.misses + (n + 1)
+      change s.misses = r.misses + 1 + n at count
+      omega
+
 end Policy.Socratic

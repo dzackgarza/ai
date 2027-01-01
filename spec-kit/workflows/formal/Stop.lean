@@ -108,7 +108,7 @@ def history (row : Json) : IO (List Json) := do
 
 /-- The session token changes on every write. A late writer cannot update a newer question. -/
 def advance (db : FilePath) (row : Json) (r : Record) (events : List Json) : IO String := do
-  let offset ← if r.question == .execute then size (field row "transcript")
+  let offset ← if r.question == .execute && r.misses == 0 then size (field row "transcript")
     else pure ((get row "offset").getNat?.toOption.getD 0)
   let old := sqlString (field row "token")
   let data := sqlString (toJson events).compress
@@ -116,6 +116,9 @@ def advance (db : FilePath) (row : Json) (r : Record) (events : List Json) : IO 
     s!"history={data}, offset={offset} WHERE token={old} RETURNING token")
     | throw (IO.userError stale)
   return render r (field next "token")
+
+def retry (db : FilePath) (row : Json) (r : Record) (events : List Json) : IO String :=
+  advance db row r.retry (events ++ [missed])
 
 def submit (db : FilePath) (token input : String) : IO UInt32 := do
   let [row] ← query db s!"SELECT * FROM exams WHERE token={sqlString token}"
@@ -133,7 +136,7 @@ def submit (db : FilePath) (token input : String) : IO UInt32 := do
   | .error reason =>
     let msg := if reason == "Select each listed number at most once" then
       "Use each listed number at most once." else reason
-    IO.eprintln (msg ++ "\n\n" ++ render r token)
+    IO.eprintln (msg ++ "\n\n" ++ (← retry db row r events))
     return 1
 
 
@@ -260,7 +263,7 @@ def pending (db : FilePath) (rules : Rules) (event : Json) (receipt : Bool) : IO
     discard clear
     return none
   match disposition r.question receipt seen.attempted with
-  | .repeatPrompt => return some (render r token)
+  | .repeatPrompt => return some (← retry db row r events)
   | .reassess =>
     let e := json% {"attempt": {}}
     return some (← advance db row (← IO.ofExcept (r.add e)) (events ++ [e]))
@@ -295,10 +298,10 @@ def gate (db : FilePath) (event : Json) : IO String := do
     discard (query db s!"DELETE FROM exams WHERE token={sqlString token}")
     return ""
   | .execute =>
-    unless seen.attempted do return render r token
+    unless seen.attempted do return ← retry db row r events
     let e := json% {"attempt": {}}
     advance db row (← IO.ofExcept (r.add e)) (events ++ [e])
-  | _ => return render r token
+  | _ => retry db row r events
 
 def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) : IO String := do
   let message := field event "last_assistant_message"
@@ -355,7 +358,8 @@ def run (args : List String) : IO UInt32 := do
   let rules := if unfinished then unfinishedWork else processNarration
   let event ← IO.ofExcept (Json.parse input)
   if unfinished && args.contains "--ask" then
-    let prompt ← try gate db event catch _ => pure ""
+    let prompt ← try gate db event catch _ =>
+      pure "The pending question could not be read. Recover the saved answers and retry before asking the user."
     unless prompt.isEmpty do IO.println (refusal prompt).compress
     return 0
   let prompt ← try feedback db rules event unfinished catch _ => pure rules.prompt
