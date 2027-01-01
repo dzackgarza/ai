@@ -244,7 +244,7 @@ inductive Answer where
   | premortem (reasons : List Reason)
   | assumptions (rows : List Assumption)
   | decision (decision : Decision)
-  /-- Takes back the answer to a question and to each later one. -/
+  /-- Takes back the answer to a question. -/
   | revise (q : Question)
 
 def Record.clear (r : Record) : Question → Record
@@ -276,13 +276,32 @@ def Record.take (r : Record) : Answer → Record
   | .premortem reasons => { r with reasons := reasons }
   | .assumptions rows => { r with assumptions := some rows }
   | .decision decision => { r with decision := some decision }
-  | .revise q => (Question.all.dropWhile (· != q)).foldl Record.clear r
+  | .revise q => r.clear q
 
-/-- A revised question is open again, and so is each answer that was given after it. -/
-theorem revise_reopens (r : Record) (q later : Question)
-    (after : later ∈ Question.all.dropWhile (· != q)) :
-    (r.take (.revise q)).answered later = false := by
-  cases q <;> cases later <;> first | rfl | exact absurd after (by decide)
+/-- A question whose answer was taken back is open again. -/
+theorem revise_reopens (r : Record) (q : Question) : (r.take (.revise q)).answered q = false := by
+  cases q <;> rfl
+
+/-- Taking back one answer leaves each other answer as it was. -/
+theorem revise_keeps (r : Record) (q other : Question) (different : other ≠ q) :
+    (r.take (.revise q)).answered other = r.answered other := by
+  cases q <;> cases other <;> first | rfl | exact absurd rfl different
+
+/-- The recorded answer to a question, in the form in which it was given. -/
+def Record.answerOf (r : Record) : Question → Option Answer
+  | .inventory => r.inventory.map .inventory
+  | .aim => r.aim.map .aim
+  | .situations => if r.situations.isEmpty then none else some (.situations r.situations)
+  | .requirements => if r.lines.isEmpty then none else some (.requirements r.lines)
+  | .dropped => r.dropped.map .dropped
+  | .systems => if r.systems.isEmpty then none else some (.systems r.systems)
+  | .product => r.product.map .product
+  | .precedent => if r.precedent.isEmpty then none else some (.precedent r.precedent)
+  | .models => if r.models.isEmpty then none else some (.models r.models)
+  | .walkthrough => if r.walks.isEmpty then none else some (.walkthrough r.walks)
+  | .premortem => if r.reasons.isEmpty then none else some (.premortem r.reasons)
+  | .assumptions => r.assumptions.map .assumptions
+  | .decision => r.decision.map .decision
 
 def lower (s : String) : String := String.ofList (s.toList.map Char.toLower)
 
@@ -410,13 +429,20 @@ def Question.schema : Question → Schema
   | .assumptions => .record "assumptions" true [need "rows" (table "row" [need "assumption" line, need "question" line])]
   | .decision => .record "decision" true [need "model" number, need "reason" passage, need "accepts" (.list line)]
 
+/-- The question that an answer can be given to now: the one that is due, and each one that has an answer, because a
+    new answer replaces the old one. A question after the due one stays closed, so nothing is answered ahead. -/
+def Record.admits (r : Record) (q : Question) : Bool := r.next == .ask q || r.answered q
+
 def Record.read (r : Record) (entry : Json) : Except String Answer := do
   let [(key, data)] := Wire.entries entry | throw "Supply one answer: an object with the name of the question as its only key."
   if key == "revise" then
     let some q := Question.named (Wire.text data) | throw "Name the question to take back."
     return .revise q
-  let .ask q := r.next | throw "Each question has its answer. To change one, take it back with revise."
-  unless key == q.key do throw s!"The question that is due is {q.key}."
+  let some q := Question.named key | throw "Supply one answer: an object with the name of the question as its only key."
+  unless r.admits q do
+    throw (match r.next with
+      | .ask due => s!"The question that is due is {due.key}."
+      | .done => s!"The question {q.key} is not asked in this run.")
   let values ← Contract.check q.schema data
   let part := fun (name : String) => Wire.get values name
   match q with
@@ -434,10 +460,51 @@ def Record.read (r : Record) (entry : Json) : Except String Answer := do
   | .assumptions => return .assumptions (← fromJson? (part "rows"))
   | .decision => return .decision (← fromJson? values)
 
+/-- Keeps the answer to a later question where it still fits the record, and opens the question again where it does
+    not. -/
+def Record.keep (request : String) (r : Record) (later : Question) : Record :=
+  match r.answerOf later with
+  | some answer => if (r.fits request answer).isSome then r.clear later else r
+  | none => r
+
+/-- After a new answer to a question, each later answer is checked against the record as it is now, in the order of
+    the questions. An answer that a change left standing is not asked for again. -/
+def Record.settle (request : String) (r : Record) (q : Question) : Record :=
+  ((Question.all.dropWhile (· != q)).drop 1).foldl (Record.keep request) r
+
+/-- An answer that is kept fits the record that keeps it. -/
+theorem keep_fits (request : String) (r : Record) (later : Question) (answer : Answer)
+    (kept : r.answerOf later = some answer) (same : r.keep request later = r) (answered : r.answered later = true) :
+    r.fits request answer = none := by
+  by_cases refused : (r.fits request answer).isSome
+  · have cleared : (r.clear later).answered later = false := by cases later <;> rfl
+    have changed : r.keep request later = r.clear later := by simp [Record.keep, kept, refused]
+    rw [← changed, same] at cleared
+    exact absurd answered (by simp [cleared])
+  · simpa using refused
+
+def Answer.question : Answer → Option Question
+  | .inventory _ => some .inventory
+  | .aim _ => some .aim
+  | .situations _ => some .situations
+  | .requirements _ => some .requirements
+  | .dropped _ => some .dropped
+  | .systems _ => some .systems
+  | .product _ => some .product
+  | .precedent _ => some .precedent
+  | .models _ => some .models
+  | .walkthrough _ => some .walkthrough
+  | .premortem _ => some .premortem
+  | .assumptions _ => some .assumptions
+  | .decision _ => some .decision
+  | .revise _ => none
+
 def Record.add (request : String) (r : Record) (entry : Json) : Except String Record := do
   let answer ← r.read entry
   if let some reason := r.fits request answer then throw reason
-  return r.take answer
+  return match answer.question with
+    | some q => (r.take answer).settle request q
+    | none => r.take answer
 
 def replay (request : String) (repair : Bool) (entries : List Json) : Except String Record :=
   entries.foldlM (Record.add request) { repair }
@@ -483,7 +550,7 @@ def Question.ask (r : Record) : Question → String
     "These capabilities of the existing product are the source of no line:\n" ++
     "\n".intercalate (r.uncovered.map fun i => s!"{i}. {((r.entries[i - 1]?).map (·.capability)).getD ""}") ++
     "\n\nThe lines:\n" ++ r.listed ++
-    "\n\nThe owner asked for each of these capabilities once. For each entry give the number of the line that gives the user the same capability, or quote the words of the request that remove it. If neither exists, the entry needs a line: take back the requirements with revise and add it. A purpose that you derived is no reason to remove a capability."
+    "\n\nThe owner asked for each of these capabilities once. For each entry give the number of the line that gives the user the same capability, or quote the words of the request that remove it. If neither exists, the entry needs a line: supply the requirements again with that line. A purpose that you derived is no reason to remove a capability."
   | .systems =>
     r.listed ++
     "\n\nFor each line: which system of the owner holds the things that the line is about today? Read that system now, and give the command, the path or the address where you read it. Then say what this product adds for the user over that system used directly. If it adds nothing, say so."
@@ -502,7 +569,7 @@ def Question.ask (r : Record) : Question → String
   | .premortem =>
     "The owner stopped using the product one week after delivery. Give the three most likely reasons. For each reason, say what in the design answers it, or write \"open\"."
   | .assumptions =>
-    "Which of your answers rests on something that you assumed, and neither read nor took from the request? For each one: if a file, a command or the product can settle it, settle it now and take back the answer that it changes. Give here only what the owner alone can decide, each with the question to ask them. An empty list says that you found none."
+    "Which of your answers rests on something that you assumed, and neither read nor took from the request? For each one: if a file, a command or the product can settle it, settle it now and supply again the answer that it changes. Give here only what the owner alone can decide, each with the question to ask them. An empty list says that you found none."
   | .decision =>
     numbered (r.models.map (·.name)) ++
     "\n\nWhich model does the design take? Give its number, the reason in terms of the lines and the walks, and what the user gives up with this choice."
@@ -517,7 +584,7 @@ def Record.notice (r : Record) : String :=
 def Step.prompt (r : Record) : Step → String
   | .ask q =>
     r.notice ++ q.ask r ++ "\n\nAnswer with this form:\n" ++ (Json.mkObj [(q.key, template q.schema)]).pretty
-  | .done => r.notice ++ "Each question has its answer. To change an answer, take it back with revise and answer again from there."
+  | .done => r.notice ++ "Each question has its answer. To change an answer, supply the new answer to its question. The answers after it stay where they still fit the changed record, and the program asks again for each that does not."
 
 /-- The design document, written from the record. -/
 def Record.document (r : Record) : String :=

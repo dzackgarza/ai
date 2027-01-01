@@ -1026,8 +1026,8 @@ answer.
 | Command | Effect |
 | --- | --- |
 | `speckit-flow product show RUN_ID` | Prints the question that is due and the form of its answer. |
-| `speckit-flow product answer RUN_ID` | Reads one answer as JSON from standard input. It refuses the answer with the reason, or records it and prints the next question. |
-| `speckit-flow product revise RUN_ID QUESTION` | Takes back the answer to that question and to each later one. |
+| `speckit-flow product answer RUN_ID` | Reads one answer as JSON from standard input. It refuses the answer with the reason, or records it and prints the next question. An answer to a question that already has one replaces it. Each later answer stays where it still fits the changed record, and the program asks again for each that does not. |
+| `speckit-flow product revise RUN_ID QUESTION` | Takes back the answer to that question. |
 
 The program writes `product-design.md` in the private native run directory
 from the recorded answers. It leaves out the quoted words of the request,
@@ -1064,8 +1064,11 @@ These theorems hold for every record. A question is asked only when each earlier
 one is settled (`asked_in_order`). An entry of the existing product leaves the
 design only with a line or a reason (`nothing_dropped_silently`,
 `dropped_accounts`). Each line has its system and its place
-(`systems_cover`, `product_places`). A revised question is open again, with
-each later one (`revise_reopens`).
+(`systems_cover`, `product_places`). A question whose answer is taken back is
+open again, and each other answer stays (`revise_reopens`, `revise_keeps`). A
+later answer that stays after a change fits the changed record (`keep_fits`).
+In the first real runs, four revisions of one design each gave all 13 answers
+again, and the last two changed one answer by a few characters.
 [ProductCases.lean](formal/ProductCases.lean) holds one design from its first
 answer to its last, and the answers that the program refuses.
 

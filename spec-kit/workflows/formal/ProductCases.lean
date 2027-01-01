@@ -119,6 +119,34 @@ def refusal (entries : List Json) : String :=
 /-! Taking back the requirements opens that question again, with the answers before it kept. -/
 #guard after (whole ++ [json% {"revise": "requirements"}]) == some (.ask .requirements)
 
+/-! A new answer to an answered question replaces it. The later answers still fit, so they stay and the design is
+    whole again at once. -/
+#guard after (whole ++ [systems]) == some Step.done
+
+/-! With one line less, the rows and the places for three lines fit no longer. The program asks again for these two
+    answers and for no other. -/
+def fewer := json% {"requirements": {"lines": [
+  {"line": "The user can see the papers of both lists together", "quote": "two reading lists into one tool"},
+  {"line": "The user can mark a paper as read", "inventory": 2}]}}
+
+def fewerSystems := json% {"systems": {"rows": [
+  {"item": 1, "system": "the reference manager", "read": "its collection list", "adds": "one list in place of two"},
+  {"item": 2, "system": "the reference manager", "read": "its tag list", "adds": "nothing"}]}}
+
+def fewerProduct := json% {"product": {"paragraph": "One list of the papers to read.", "model": "Papers, each read or unread.",
+  "places": [{"item": 1, "place": "the list"}, {"item": 2, "place": "a paper"}],
+  "excludes": ["a reference manager"], "failure": ["a paper stands in it twice"]}}
+
+#guard after (whole ++ [fewer]) == some (.ask .systems)
+#guard after (whole ++ [fewer, fewerSystems]) == some (.ask .product)
+#guard after (whole ++ [fewer, fewerSystems, fewerProduct]) == some Step.done
+
+/-! A record of the time when each later answer was given again after a revision still replays. -/
+#guard after (whole ++ [json% {"revise": "inventory"}] ++ whole) == some Step.done
+
+/-! No answer is given ahead of the question that is due, also after a revision. -/
+#guard refusal (whole.take 3 ++ [systems]) == "The question that is due is requirements."
+
 /-! The answers of an earlier run hold as far as the request of the new run still has their sources. -/
 #guard (inherited request false whole).length == 13
 #guard (inherited "Put my two reading lists into one tool." false whole).length == 3

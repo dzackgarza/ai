@@ -5,6 +5,7 @@ root=$PWD
 repo=$(cd ../../.. && pwd)
 action=${1:-check}
 lake build Workflows PolicyCases flow policy stop stop-check flow-check >&2 </dev/null
+bun install --cwd "$repo/spec-kit/workflows/clerk" --frozen-lockfile --ignore-scripts >&2 </dev/null
 "$PWD/.lake/build/bin/stop-check" "$PWD/.lake/build/bin/stop" >&2
 "$PWD/.lake/build/bin/flow-check" "$repo" >&2
 flow=$root/.lake/build/bin/flow
