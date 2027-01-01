@@ -69,11 +69,18 @@ def both : String := "The regression remains unresolved. The commit is on main. 
 def rewording (w : World) : Check Unit := do
   let asked ← w.call unfinished "rewording" false stoppedEarly true
   must "the first stop asks" (mentions (reason asked) "submit-answer")
+  let mut previous := (reason asked).splitOn "\n" |>.headD ""
   for (reply, n) in ["Done.", "Done.", "All clear.\n\n[answer]", "Paused at your request.",
       "All proofs verified.\n\n[math]"].zipIdx 1 do
     let out := reason (← w.call unfinished "rewording" true reply true)
     must s!"pending request after {n}" (mentions out "List every task" && mentions out "submit-answer")
-    must s!"escalation {n}" (mentions out s!"Correction {n}.")
+    let lead := (out.splitOn "\n").headD ""
+    must s!"new task guidance {n}" (task lead && lead != previous && !mentions lead "Correction ")
+    previous := lead
+    let db := System.FilePath.mk w.state / "ai" / "stop" / "forms.sqlite"
+    let count ← IO.Process.run { cmd := "sqlite3", args := #[db.toString,
+      "SELECT count(*) FROM exams, json_each(history) WHERE session='rewording' AND value='missed'"] }
+    must s!"durable escalation {n}" (count.trimAscii.toString == toString n)
 
 /-- Both handlers answer one reply in one session, each with its own text, on the first stop and the next. -/
 def together (w : World) : Check Unit := do
@@ -195,7 +202,7 @@ def toolOutput (w : World) : Check Unit := do
   let asked ← w.call unfinished "tool" false "No.\n\n[answer]" false (some path)
   must "the question is found" (task (context asked))
   let again := context (← w.call unfinished "tool" true "No.\n\n[answer]" false (some path))
-  must "the question stays" (mentions again "Correction 1." && mentions again "List every task")
+  must "the question stays" (mentions again "Answer the question below" && mentions again "List every task")
 
 def token (asked : String) : String := String.ofList (((asked.splitOn "submit-answer ").getD 1 "").toList.take 32)
 
@@ -214,14 +221,14 @@ def escalation (w : World) : Check Unit := do
   must "late submission cannot replace the request" (stale.exitCode != 0)
   let invalid ← w.answer first "None"
   must "invalid answer changes intervention" (invalid.exitCode != 0 &&
-    mentions invalid.stderr "Correction 2." && mentions invalid.stderr "Construct the first line")
+    !mentions invalid.stderr "Correction " && mentions invalid.stderr "Construct the first line")
   let third := reason (← w.call unfinished "escalation" true "Done." true (some path))
-  must "next process recovers the count" (mentions third "Correction 3." && mentions third "Stop drafting replies")
+  must "next process recovers the count" (!mentions third "Correction " && mentions third "Stop drafting replies")
   let next ← w.answer third "Task: Repair the export."
   must "answer advances and clears the correction" (next.exitCode == 0 && mentions next.stdout "Repair the export." &&
-    !mentions next.stdout "Correction ")
+    !mentions next.stdout "Stop drafting replies" && !mentions next.stdout "Correction ")
   let again := reason (← w.call unfinished "escalation" true "Done." true (some path))
-  must "next question starts at one" (mentions again "Correction 1." && mentions again "Repair the export.")
+  must "next question starts at one" (mentions again "Answer the question below" && mentions again "Repair the export.")
 
 def unavailable (w : World) : Check Unit := do
   let isolated := { w with state := w.state ++ "/broken" }
@@ -229,6 +236,9 @@ def unavailable (w : World) : Check Unit := do
   IO.FS.createDirAll dir
   IO.FS.writeFile (dir / "forms.sqlite") "invalid"
   let out ← isolated.feed w.stop #["hooks/" ++ unfinished, "--ask"] (json% {"session_id": "unavailable"})
+  let message := pick out ["hookSpecificOutput", "permissionDecisionReason"]
+  must "private refusal" (task message && !mentions message "could not be read" &&
+    !mentions message "saved answers" && mentions message "Continue")
   must "a failed read cannot authorize referral" (pick out ["hookSpecificOutput", "permissionDecision"] == "deny")
 
 def interrupted (w : World) : Check Unit := do
@@ -262,9 +272,9 @@ def asking (w : World) : Check Unit := do
   let denied ← ask
   must "deny" (pick denied ["hookSpecificOutput", "permissionDecision"] == "deny")
   let prompt := pick denied ["hookSpecificOutput", "permissionDecisionReason"]
-  must "denial escalates" (!(token prompt).isEmpty && mentions (← ask) "Correction 1.")
+  must "denial escalates" (!(token prompt).isEmpty && mentions (← ask) "Answer the question below")
   let mut asked := context (← w.call unfinished "ask" false "Done." false (some path))
-  must "stop retains question" (mentions asked "Correction 2." && mentions asked "List every task")
+  must "stop retains question" (mentions asked "Construct the first line" && mentions asked "List every task")
   for lines in ["Task: Repair the export.", "None", "Items: 1", "None", "None"] do
     asked := (← w.answer asked lines).stdout
   let call := fun (name : String) => IO.FS.withFile path .append fun file => file.putStr ("\n" ++
@@ -273,7 +283,7 @@ def asking (w : World) : Check Unit := do
   call "request_user_input"
   let retry ← ask
   must "denied question is not an attempt" (mentions retry "Complete the following work now." &&
-    mentions retry "Correction 1.")
+    mentions retry "Start the first available action")
   call "shell"
   asked := pick (← ask) ["hookSpecificOutput", "permissionDecisionReason"]
   for lines in ["Items: 1", "None", "None", "Item: 1\nKind: 1\nNeed: The destination address.",
@@ -303,7 +313,7 @@ def refusal (w : World) : Check Unit := do
   let refused ← w.answer asked "Item: 1\nKind: 2\nNeed: Whether to push the fix to main."
   must "the hold is refused" (refused.exitCode != 0 && mentions refused.stderr "its own entry of kind 5")
   must "the same question follows the refusal" (mentions refused.stderr "Which actions would you put on hold?" &&
-    mentions refused.stderr "Correction 1." && !(token refused.stderr).isEmpty)
+    mentions refused.stderr "Answer the question below" && !(token refused.stderr).isEmpty)
   let ordered ← w.answer refused.stderr "Item: 1\nKind: 5\nNeed: Pushing the fix to main."
   must "the push as its own entry is ordered" (ordered.exitCode == 0 &&
     mentions ordered.stdout "The policy router decides these operations." && mentions ordered.stdout "Pushing the fix to main.")
