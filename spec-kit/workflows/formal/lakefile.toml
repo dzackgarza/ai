@@ -127,6 +127,11 @@ leanOptions = { warningAsError = true }
 weakLeanArgs = ["-s65536"]
 
 [[lean_lib]]
+name = "TestFixtures"
+roots = ["PlanningCases", "ReviewFixture", "TaskFixture"]
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
 name = "PolicyCases"
 srcDir = ".."
 roots = ["OperatingPolicy", "PolicyCases"]

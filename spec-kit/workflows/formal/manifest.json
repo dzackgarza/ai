@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "86e27161758957a2b256a798b80f3b5ac34e0e44c018681cd25826d8967e9aa1",
+      "4fc6d0425c906fada4be30fdbc5e016e25e138f4a379eab77c88eadf50d0df25",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -381,9 +381,9 @@
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
     "FlowCheck.lean":
-      "ad62798261785f031f8de56f1d1d14ad4f2eadcd75aa6b14eb3f9c7daeceb1c9",
+      "6c4eb9dcd1bfb29d68ccbd9a6e739b6bedd70265fbfc77a06ab2c86aa09ceee6",
     "FlowFixture.lean":
-      "e7d619d0c124ed9b63541dde466ecc00992f4dc819355e02a0b1e618b3124008",
+      "8dbf8a45880880e10196df38e6d7007d4b70bb18493a624276faf6b848630bf3",
     "FlowProof.lean":
       "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Forms.lean":
@@ -471,7 +471,9 @@
     "PlanStore.lean":
       "ee1cb22d4c5fb675b6cc33bd1acd0040f0debbed0d18ee26e3e647db548e5e0c",
     "Planning.lean":
-      "5cadfbc2caf04e9ad98e23875887926747fc84a50609c82bae8e206d8ccc8d78",
+      "df2a636ef8687c847f03240fc1ddb2e3a5d5d319dcc53009fa84da6d2a9071d7",
+    "PlanningCases.lean":
+      "ff29f3a636a522548c6da302d2fb653f7254d75764046321194cd3140fe63b7f",
     "Product.lean":
       "b5285e6704f373ea21f4dc4d7e939417515a119ad03a749315cda515e573fd31",
     "ProductCases.lean":
@@ -524,6 +526,8 @@
       "309c0c674e2ba0b8d1e3cb2d5df7a5ca9b23907b8e3e3838b2611ef1c545327f",
     "ReviewClients.lean":
       "515dc06dbff1117e50c7bb56ea3c01b7a57edd664af92979782f748181883e00",
+    "ReviewFixture.lean":
+      "f6ef23ad0b625561a2b527b586ea4dc79f5c1d4f3c420f5ce5c86462e373b9ab",
     "ReviewHostCases.lean":
       "609bced6bfe7547d9f6f6969b27518ffb442415c41db9762545da023d9ecd8a8",
     "ReviewMaterial.lean":
@@ -549,7 +553,7 @@
     "SpeckitLanes.lean":
       "b66957c77f6885c10d7602f5622de7eea784d99f1ca4c88e569bf25564cd8710",
     "SpeckitMain.lean":
-      "1fac7950b70c3002600a22d9a4a51e5e73c0873acca8293e5603eaaf315bd243",
+      "d5cca600ef4b65cba89edbbcf6627fa84bac0b5535c1dc863dd979d378ee0975",
     "SpeckitOrder.lean":
       "102a2174d895353fe5324a38ad76d9de2bcbc81588852c5666fc543d15c997ef",
     "SpeckitStart.lean":
@@ -586,6 +590,8 @@
       "19973cfbe9fc4b85fa743db30f8bad49a2466746161ca91b6d6831674d1f3414",
     "TaskEstimation.lean":
       "5c25e845212b8ff165322807b8bde543d37ef2648af47fd3c1a17c1d0a7cc007",
+    "TaskFixture.lean":
+      "c9fe8be21465c1954acae8ac054d7cab5028191164df5e4f95a8b92731e17caa",
     "TaskOrder.lean":
       "9373587d0c4a375dbc4fc08349e4d702d30d049a23f7f51dba8493f19cc76b8e",
     "TaskRouting.lean":
@@ -611,7 +617,7 @@
     "check.sh":
       "ee34a1325ecf19172e6d7be2c13f1de58ada33c63044d20e8e71f8005003fa57",
     "lakefile.toml":
-      "b44e12158b7f79da82db82b4f6e5fee59f916ed9abd0dcdb801186b2a5255d39",
+      "b053631fe07458c512584f21f62b052a48ffc73b1f5ffa871f03e6d312da1731",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

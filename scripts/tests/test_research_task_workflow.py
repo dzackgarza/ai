@@ -11,61 +11,7 @@ import unittest
 import yaml
 
 import clerk_fixture
-
-
-def fixture_commission(
-    *,
-    investigation_run,
-    issue,
-    workflow,
-    checkout,
-    route,
-    feature=None,
-    tasks=(),
-    delivery,
-):
-    slug = issue.split("#", 1)[0]
-    review_run = "deadbeef" if investigation_run != "deadbeef" else "beefdead"
-    evidence = [f"{feature or issue} fixture causal evidence"]
-    conclusion = {
-        "kind": "narrative",
-        "premise": f"The {workflow} repair for {issue} is owned by its declared workflow",
-        "conclusion": f"Commission {workflow} for {issue}",
-    }
-    owner = {"kind": "workflow", "locator": f"{feature}/tasks.md" if feature else issue}
-    commission = {
-        "issue": issue,
-        "assignment": {"issue": issue, "feature": feature, "tasks": list(tasks)},
-        "admission": {
-            "kind": "accepted-independent-assessment",
-            "investigation_run": investigation_run,
-            "review_run": review_run,
-            "review_workflow": "review",
-            "review_status": "completed",
-            "request_sha256": "0" * 64,
-            "conclusion": conclusion,
-            "owner": owner,
-            "evidence": evidence,
-        },
-        "conclusion": conclusion,
-        "owner": owner,
-        "evidence": evidence,
-        "repository": slug,
-        "checkout": str(checkout),
-        "repair_workflow": workflow,
-        "route": route,
-        "delivery": delivery,
-        "original_operation": {
-            "operation": ["speckit-flow", "assign", slug],
-            "expected_evidence": [f"{issue} assignment"],
-        },
-        "red_regression": None,
-        "enforcement": "pending",
-    }
-    sha256 = hashlib.sha256(
-        json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
-    return {"commission": commission, "sha256": sha256}
+from task_fixture import fixture_commission
 
 
 class ResearchTaskWorkflowTest(unittest.TestCase):

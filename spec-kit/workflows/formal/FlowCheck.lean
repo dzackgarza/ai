@@ -1,6 +1,7 @@
 import Investigation
 import ReviewQueue
 import ReviewRequest
+import PlanningCases
 
 /-! The workflow program as an agent runs it: a checkout, a commission and a run on disk. Each case
     runs the built program. What the recorded observations select has theorems in `Intake`; these
@@ -546,6 +547,7 @@ def limit (w : World) : Check Unit := do
   must "a program in time gives its output and its status"
     (!quick.late && quick.code == 7 && quick.out == "given\n" && quick.err == "problem\n")
 
+open Planning.Cases in
 def planEvidence (w : World) : Check Unit := do
   let run := "ace"
   let feature := "specs/001-library"
@@ -554,19 +556,10 @@ def planEvidence (w : World) : Check Unit := do
   IO.FS.writeFile (w.runs run / "state.json")
     (json% {"workflow_id":"owner-sdd","inputs":{"feature_directory":$feature}}).compress
   let plan := w.workspace / feature / "design.json"
-  let body := "Read saved papers. Reuse Reader for imports. Journal list.png groups by issue. " ++
-    "Import owns DOI strings. Show list, then open a paper from the current library. Tune later."
   let write := fun (content : String) => IO.FS.writeFile plan (json% {"decisions":[$content]}).compress
   write body
   let answer := fun (entry : Json) => ReviewClients.call [w.flow, "planning", "answer", run]
     w.workspace [] entry.compress 30
-  let journeys := fun (surface : String) => json% {"journeys":{"surface":$surface,"stories":[
-    {"name":"Read saved papers","input":"current library","steps":"Show list","outcome":"open a paper"}]}}
-  let reuse := json% {"reuse":[{"source":"Reader","decision":"Reuse Reader for imports"}]}
-  let model := json% {"model":{"sourceTypes":"DOI strings","ownership":"Import owns DOI strings","skeleton":"Show list"}}
-  let first := json% {"feature":"open a paper","story":1,"need":"normal journey","reason":"current library"}
-  let later := json% {"feature":"Tune","story":1,"need":"tuning","reason":"Tune later"}
-  let audit := json% {"audit":[{"claim":"open a paper","kind":"behaviour","citation":"Read saved papers"}]}
   must "a title alone is not a journey" ((← answer (json% {"journeys":{
     "surface":"ui","stories":[{"name":"Read saved papers"}]}})).code != 0)
   must "the run accepts the story" ((← answer (journeys "ui")).code == 0)
@@ -577,8 +570,8 @@ def planEvidence (w : World) : Check Unit := do
   must "a reference supports the journey" ((← answer (json% {"images":[
     {"app":"Journal","image":"list.png","lesson":"groups by issue","story":1}]})).code == 0)
   must "the design precedes task order" ((← answer model).code == 0)
-  must "no polish before the real path" ((← answer (json% {"order":[$later,$first]})).code != 0)
-  must "the first path can precede later work" ((← answer (json% {"order":[$first,$later]})).code == 0)
+  must "no polish before the real path" ((← answer (order true)).code != 0)
+  must "the first path can precede later work" ((← answer (order false)).code == 0)
   must "a published number needs comparable conditions" ((← answer (json% {"audit":[
     {"claim":"Tune","kind":"publication","citation":"Journal"}]})).code != 0)
   must "reject a figure without a citation" ((← answer (json% {"audit":[
@@ -595,6 +588,43 @@ def planEvidence (w : World) : Check Unit := do
     ((← w.run ["planning","revise",run,"journeys"]).exitCode == 0)
   must "a nonvisual plan goes straight to modelling"
     ((← answer (journeys "nonvisual")).code == 0 && (← answer reuse).code == 0 && (← answer model).code == 0)
+  let dir := w.workspace / feature
+  IO.FS.writeFile (dir / "spec.json") (json% {"schema_version":"speckit.spec.v1","feature":"001-library",
+    "title":"Library","requirements":[{"id":"R1","statement":"Open a saved paper","acceptance":"Show its first page"}]}).compress
+  let specify := fun (entry : Json) => ReviewClients.call [w.flow, "planning", "spec", "answer", run]
+    w.workspace [] entry.compress 30
+  must "record the requirement" ((← specify (json% {"obligations":[
+    {"source":"saved paper","requirement":"Open a saved paper"}]})).code == 0)
+  must "record the observable result" ((← specify (json% {"scenarios":[
+    {"number":1,"start":"saved paper","action":"Open","result":"Show its first page"}]})).code == 0)
+  IO.FS.writeFile (dir / "plan.json") (json% {"schema_version":"speckit.plan.v1","feature":"001-library",
+    "title":"Library","workflow":"owner-sdd",
+    "milestones":[{"id":"v1","title":"Reading","deliverable":"Reader","inspect":"Open book",
+      "acceptance_cmd":"just reader","budget_hours":4}],
+    "units":[{"id":"1","milestone_id":"v1","task_ids":["T001"],"paths":["reader"],"budget_hours":2}],
+    "tasks":[{"id":"T001","description":"Resume reading","prerequisites":[],"requirements":["R2"],
+      "acceptance":"Restore the last page","expected_evidence":"Last page displayed"}],
+    "requirements":[{"id":"R2","statement":"Resume reading","acceptance":"Restore the last page"}]}).compress
+  must "order the recorded journey" ((← answer (order false)).code == 0)
+  let cite := fun (claim : String) => json% {"claim":$claim,"kind":"behaviour","citation":"Read saved papers"}
+  let opening := cite "Open a saved paper"
+  let opened := cite "Show its first page"
+  let reading := cite "Resume reading"
+  let restored := cite "Restore the last page"
+  let repeated := json% {"audit":[$opening,$opened,$opening,$opened]}
+  must "repetition cannot cover a missing statement" ((← answer repeated).code != 0)
+  must "a shared word cannot cover the acceptance check"
+    ((← answer (json% {"audit":[$opening,$opened,$reading,$(cite "page")]})).code != 0)
+  must "the plan cannot omit the specification result"
+    ((← answer (json% {"audit":[$opening,$reading,$restored]})).code != 0)
+  must "a complete audit passes" ((← answer (json% {"audit":[$opening,$opened,$reading,$restored]})).code == 0 &&
+    (← w.run ["planning","check",run]).exitCode == 0)
+  let path := w.runs run / "planning.json"
+  let record ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+  IO.FS.writeFile path (record.setObjVal! "answers"
+    (toJson ((Wire.rows (record.getObjValD "answers")).dropLast ++ [repeated]))).compress
+  must "replay checks all claims even with an unchanged digest"
+    ((← w.run ["planning","check",run]).exitCode != 0)
 
 def stageEvidence (w : World) : Check Unit := do
   let run := "cab"
