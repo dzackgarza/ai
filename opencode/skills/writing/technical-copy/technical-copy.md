@@ -1,6 +1,6 @@
 ---
 name: technical-copy
-description: Use when writing any copy this system ships or shows — status reports, handoffs, commit bodies, PR descriptions, issue text, docstrings, README and site descriptions, UI strings, error and fallback messages, subagent prompts, or a summary of numbers. Hooks the copy patterns corrected here repeatedly (word salad, buried lede, stat prose, narration, agreement, prose that contradicts the code) and routes each to its style authority.
+description: "Use when writing technical copy, status reports, handoffs, commit messages, pull requests, issues, docstrings or README text."
 ---
 # Technical Copy
 

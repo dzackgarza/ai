@@ -1,6 +1,6 @@
 ---
 name: skill-content-authoring
-description: Use when writing, editing, reviewing, or verifying any SKILL.md body or linked skill resource. Mandatory for every skill-content edit after the creating-skills router; encode executable behavior and constraints while preserving load-bearing audience models in behavioral-authoring guidance.
+description: "Use when writing, reviewing or validating a skill body or its linked resources."
 ---
 # Creating Skills
 

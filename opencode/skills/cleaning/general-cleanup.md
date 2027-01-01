@@ -1,6 +1,6 @@
 ---
 name: general-cleanup
-description: Universal cleanup and organization skill for any file type. Provides file-type-agnostic workflows for organizing, deduplicating, and cleaning up files, directories, and repositories safely.
+description: "Use when organizing, deduplicating or cleaning files across formats and directories."
 ---
 # General Cleanup
 

@@ -1,6 +1,6 @@
 ---
 name: draft
-description: Draft Lean declaration skeletons from informal claims
+description: "Use when drafting Lean declarations from informal mathematical claims."
 user_invocable: true
 argument-hint: '[topic] [--mode=skeleton|attempt] [--source=PATH] [--output=chat|scratch|file]'
 ---

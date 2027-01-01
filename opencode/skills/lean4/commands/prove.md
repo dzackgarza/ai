@@ -1,6 +1,6 @@
 ---
 name: prove
-description: Guided cycle-by-cycle theorem proving with explicit checkpoints
+description: "Use when proving a Lean theorem interactively with a checkpoint after each cycle."
 user_invocable: true
 argument-hint: '[scope] [--planning=ask|on|off] [--deep=never|stuck|ask] [--commit=ask|auto|never]'
 ---

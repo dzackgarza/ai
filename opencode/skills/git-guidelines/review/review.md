@@ -1,6 +1,6 @@
 ---
 name: github-code-review
-description: "Review PRs: diffs, inline comments via gh or REST."
+description: "Use when reviewing a GitHub pull request, examining its diff or preparing inline feedback."
 version: 2.0.0
 license: MIT
 metadata:

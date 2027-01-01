@@ -1,6 +1,6 @@
 ---
 name: autoprove
-description: Autonomous multi-cycle theorem proving with explicit stop budgets
+description: "Use when running autonomous Lean theorem proving with explicit stopping limits."
 user_invocable: true
 argument-hint: '[scope] [--max-cycles=N] [--max-total-runtime=DURATION] [--commit=auto|never] [--deep=never|stuck]'
 ---

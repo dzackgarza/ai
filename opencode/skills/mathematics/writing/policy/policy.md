@@ -1,6 +1,6 @@
 ---
 name: mathematical-writing-policy
-description: Use when writing, editing, or reviewing reader-facing mathematical prose in any repository (exposition, definitions, theorems, examples, remarks, resource annotations, docs books, wikis, papers), or when a contribution, commit, or review cites a writing-policy code such as PR-30, DEF-26, SYM-1, or STANCE-05.
+description: "Use when writing, editing or reviewing mathematical exposition, definitions, theorems, examples and remarks for readers."
 ---
 
 # Mathematical writing policy

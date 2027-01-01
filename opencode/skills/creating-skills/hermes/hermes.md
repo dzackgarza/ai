@@ -1,6 +1,6 @@
 ---
 name: hermes-agent-skill-authoring
-description: "Author in-repo SKILL.md: frontmatter, validator, structure."
+description: "Use when authoring an in-repository Hermes skill or checking its frontmatter and structure."
 version: 1.0.0
 license: MIT
 metadata:

@@ -1,6 +1,6 @@
 ---
 name: zotero-pdf-extraction-attachments
-description: Use when auditing, extracting, attaching, or verifying PDF-to-markdown/MinerU artifacts for [[zotero/SKILL|Zotero]] items, especially when checking whether PDFs have markdown children or attaching existing extraction output back to [[zotero/SKILL|Zotero]].
+description: "Use when auditing, extracting, attaching or verifying PDF and MinerU Markdown artifacts for Zotero items."
 ---
 
 # [[zotero/SKILL|Zotero]] PDF Extraction Attachments

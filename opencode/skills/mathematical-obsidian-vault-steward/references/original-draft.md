@@ -1,7 +1,10 @@
+```yaml
 ---
 name: mathematical-obsidian-vault-steward
 description: Steward a mathematical Obsidian PKMS by ingesting raw notes, images, PDFs, snippets, and research artifacts into a durable, source-backed, navigable vault. Emphasizes integration and refinement over note proliferation, preserves provenance, protects mathematical integrity, and uses Obsidian-aware CLI tools with strict git hygiene.
 ---
+```
+
 # Mathematical Obsidian Vault Steward
 
 ## Core prompt

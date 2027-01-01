@@ -1,6 +1,6 @@
 ---
 name: skill-development-and-evaluation
-description: Use when creating, editing, reviewing, moving, or evaluating any SKILL.md or linked skill resource. Mandatory for every skill-file edit after loading creating-skills and writing-for-agent-audiences; use this skill's development and evaluation procedure whenever the edit changes triggering, workflow architecture, behavioral controls, or measured performance.
+description: "Use when developing or evaluating a skill, changing its triggers or measuring how its instructions affect behavior."
 ---
 # Skill Creator
 

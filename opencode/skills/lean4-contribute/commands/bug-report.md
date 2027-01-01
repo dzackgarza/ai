@@ -1,6 +1,6 @@
 ---
 name: bug-report
-description: Draft a bug report issue for lean4-skills
+description: "Use when drafting a bug report for lean4-skills."
 ---
 # Bug Report
 

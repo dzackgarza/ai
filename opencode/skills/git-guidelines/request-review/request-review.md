@@ -1,6 +1,6 @@
 ---
 name: requesting-code-review
-description: "Pre-commit review: security scan, quality gates, auto-fix."
+description: "Use when requesting a code review or evaluating quality and security before a commit."
 version: 2.1.0
 license: MIT
 metadata:

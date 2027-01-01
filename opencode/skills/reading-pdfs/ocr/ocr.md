@@ -1,10 +1,6 @@
 ---
 name: pdf-ocr-reading
-description: Use when reading a loose / non-library PDF — converts to markdown via
-  MinerU (primary) or Mistral OCR (fallback) with local caching. The parent
-  reading-pdfs skill checks Zotero first; this leaf runs only after the PDF is
-  confirmed not in the library. For any Zotero library item, use the zotero skill's
-  extraction loop instead.
+description: "Use when converting a PDF confirmed outside the Zotero library to cached Markdown with MinerU or Mistral OCR."
 metadata:
   author: dzack
   version: 0.2.1

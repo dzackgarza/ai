@@ -1,8 +1,6 @@
 ---
 name: code-patterns-general
-description: Use when writing, reviewing, or refactoring code, looking for style guides
-  and system coding conventions, and deciding naming, function shape, module boundaries,
-  error handling, code style, or language-specific implementation patterns.
+description: "Use when choosing names, function boundaries, error handling or style conventions while writing or reviewing code."
 ---
 # Code Patterns and Style
 

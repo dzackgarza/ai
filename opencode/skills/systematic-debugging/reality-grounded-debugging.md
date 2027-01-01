@@ -1,6 +1,6 @@
 ---
 name: reality-grounded-debugging
-description: Use when debugging, exploring unfamiliar repositories/APIs, handling build/test failures, or after any failed probe/fix where the agent may be reasoning from priors instead of observed data.
+description: "Use when debugging a failing build, test or probe or investigating unfamiliar repositories, APIs and failed fixes."
 ---
 
 # Reality-Grounded Debugging

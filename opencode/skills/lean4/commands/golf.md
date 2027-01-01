@@ -1,6 +1,6 @@
 ---
 name: golf
-description: Improve Lean proofs for directness, clarity, performance, and brevity
+description: "Use when simplifying Lean proofs for clarity, directness, brevity or performance."
 user_invocable: true
 ---
 # Lean4 Golf

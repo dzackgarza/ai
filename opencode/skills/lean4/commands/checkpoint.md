@@ -1,6 +1,6 @@
 ---
 name: checkpoint
-description: Save progress with a safe commit checkpoint
+description: "Use when saving verified Lean progress at a commit checkpoint."
 user_invocable: true
 ---
 # Lean4 Checkpoint

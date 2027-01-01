@@ -13,9 +13,12 @@ OPENCODE = ROOT / "opencode"
 
 
 class AgentInputs(unittest.TestCase):
-    def frontmatter(self, path):
+    def frontmatter(self, path, *, resource=False):
         with path.open(encoding="utf-8") as stream:
-            self.assertEqual(stream.readline().rstrip(), "---", f"{path}: missing YAML header")
+            first = stream.readline().rstrip()
+            if resource and first != "---":
+                return None
+            self.assertEqual(first, "---", f"{path}: missing YAML header")
             lines = []
             for line in stream:
                 if line.rstrip() == "---":
@@ -24,6 +27,8 @@ class AgentInputs(unittest.TestCase):
             else:
                 self.fail(f"{path}: unterminated YAML header")
         data = yaml.safe_load("".join(lines))
+        if resource and (not isinstance(data, dict) or "name" not in data):
+            return None
         self.assertIsInstance(data, dict, f"{path}: expected a mapping")
         self.assertIsInstance(data.get("description"), str, f"{path}: supply a description")
         self.assertTrue(data["description"].strip(), f"{path}: empty description")
@@ -54,18 +59,24 @@ class AgentInputs(unittest.TestCase):
     def test_repository_skill_triggers(self):
         vault = OPENCODE / "skills"
         files = subprocess.check_output(
-            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*/SKILL.md"],
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+             "opencode/skills/*.md", "spec-kit/extensions/*/skills/*.md"],
             cwd=ROOT,
             text=True,
         )
-        owned = {ROOT / name for name in files.split("\0") if name}
-        paths = [p for p in vault.glob("*/SKILL.md") if p.resolve() in owned]
-        self.assertTrue(paths, "no repository skills discovered")
+        paths = {ROOT / name for name in files.split("\0") if name}
+        self.assertTrue(any(p.name == "SKILL.md" for p in paths), "no repository skills discovered")
         for path in sorted(paths):
-            with self.subTest(skill=path.parent.name):
-                data = self.frontmatter(path)
-                self.assertEqual(data.get("name"), path.parent.name, "use the directory name")
-                self.assertRegex(data["name"], r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+            with self.subTest(skill=str(path.relative_to(ROOT))):
+                entry = path.name == "SKILL.md"
+                data = self.frontmatter(path, resource=not entry)
+                if data is None:
+                    continue
+                if entry:
+                    self.assertEqual((vault / path.parent.name / "SKILL.md").resolve(), path,
+                                     "restore the vault link to the extension skill")
+                    self.assertEqual(data.get("name"), path.parent.name, "use the directory name")
+                    self.assertRegex(data["name"], r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
                 description = data["description"]
                 self.assertLessEqual(len(description), 160, "shorten the trigger to 160 characters")
                 self.assertRegex(description, r"^Use when \S", "begin with 'Use when' and the task")

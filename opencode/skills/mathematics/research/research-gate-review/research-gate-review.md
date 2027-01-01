@@ -1,6 +1,6 @@
 ---
 name: research-gate-review
-description: "Apply the 6-gate review kernel substantively — read code, find real bugs, avoid procedural checkboxing."
+description: "Use when reviewing mathematical research code for defects using the six review gates."
 version: 1.0.0
 license: MIT
 metadata:

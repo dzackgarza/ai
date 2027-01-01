@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: Leverage mathlib, extract helpers, simplify proof strategies
+description: "Use when refactoring Lean proofs to use mathlib, extract helpers or simplify proof strategies."
 user_invocable: true
 ---
 # Lean4 Refactor

@@ -1,6 +1,6 @@
 ---
 name: formalize
-description: Interactive formalization — drafting plus guided proving
+description: "Use when formalizing mathematical claims in Lean interactively with guided proving."
 user_invocable: true
 argument-hint: '[topic] [--rigor=checked|sketch|axiomatic] [--source=PATH] [--output=chat|scratch|file]'
 ---
