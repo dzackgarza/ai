@@ -66,6 +66,30 @@ Do not negotiate this locally.
 - Do not call code complete because it works once. Inspect the shape after the behavior is
   proven and simplify names, functions, and module boundaries before handoff.
 
+## Check the cost to a caller
+
+Trace one real call from input to result. Count the decisions a reader
+has to reconstruct, including mutable state outside the call. If every
+caller repeats the same interpretation, move that decision to its owner.
+If an extra layer only passes the answer through, try the direct call.
+
+- At a boundary, decode external values once. When swapping two IDs
+  would compile and change the result, distinguish their domain types.
+  In TypeScript, narrow unknown input and handle each variant explicitly.
+  Keep fields with the variant in which they exist.
+- For a retryable write, test the point after the effect succeeds and
+  before acknowledgement. Use the destination's receipt or stable key
+  to recover the result. A local flag alone cannot resolve that gap.
+- For independent writers, isolate their outputs before introducing a
+  shared lock. For shared state, keep the read and conditional update
+  together under the store's concurrency guarantee.
+- In a Go service with several entry points, trace startup and shutdown
+  together. Share resource construction where lifetimes match. Stop
+  dependents before closing the resources they use.
+- In a React view, trace requests and renders before optimizing. Start
+  independent reads together when safe. Keep dependent reads ordered.
+  Derive values from current inputs when a second copy can drift.
+
 ## Reference Files
 
 Read only the relevant reference:

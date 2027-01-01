@@ -438,6 +438,25 @@ Judge the action trajectory, not the sophistication of the final explanation. If
 feedback keeps removing subjective gates or waivers, invalidate the control architecture
 instead of adding another local clause.
 
+### Evaluating an imported practice
+
+Identify the decision the local skill currently misses. Try a case that
+needs the practice and a nearby case where applying it would hurt.
+Compare the same task with and without the candidate instruction. Keep
+the inputs and available tools fixed. Judge the artifact against the
+original goal before revealing which version produced it.
+
+If both versions succeed for the same reason, omit the extra instruction.
+If the gain comes from a changed tool or an example that gives away the
+answer, isolate that difference and repeat on an unseen case. Retain the
+smallest useful rule at the point where the decision is made.
+
+For a project verification skill, derive launch and drive steps from
+the real project. Group checks by user action. Include the entry point,
+what proves success and what might fool the check. Exercise the steps
+from a fresh start before publishing. Revisit the affected action when
+its route, state or identifiers change.
+
 ## Skill Creation Checklist
 
 - [ ] Loaded `creating-skills` and `writing-for-agent-audiences` before editing
