@@ -122,6 +122,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.register = register
         definitions, self.programs = clerk_fixture.definitions(register)
         env["SPECKIT_DEFINITIONS"] = str(definitions)
+        env["GIT_ALLOW_PROTOCOL"] = "file"
 
         def flow(*arguments):
             return clerk_fixture.flow(register, self.workspace, env, *arguments)
