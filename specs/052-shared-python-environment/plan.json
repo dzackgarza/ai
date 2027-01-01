@@ -209,7 +209,7 @@
       "id": "v1.12",
       "title": "The checkouts follow their published branches",
       "deliverable": "A member checkout under ~/Dropbox/repos is brought forward to its published branch at each pass of the sync, a checkout that cannot follow is named, and the members are the projects whose source is published.",
-      "inspect": "On bahamut: scripts/production-python --sources prints one line for each checkout that cannot follow its branch; git -C ~/Dropbox/repos/flowmark status -sb shows no commit behind origin/main.",
+      "inspect": "On bahamut: scripts/production-python --sources prints one line for each checkout that cannot follow its branch; git -C ~/Dropbox/repos/flowmark status -sb shows no commit behind origin/main. On rack: du -sh ~/.local/share/production-python/sources/new-qual-site/.git stays near the size of the files of one commit after a new commit of its branch.",
       "acceptance_cmd": "just test-production-python",
       "budget_hours": 4
     }
@@ -509,7 +509,8 @@
       ],
       "budget_hours": 4,
       "task_ids": [
-        "T019"
+        "T019",
+        "T020"
       ]
     }
   ],
@@ -775,6 +776,20 @@
       ],
       "description": "The hosts agree on each member only while a checkout under `~/Dropbox/repos` is at its published branch, and nothing keeps it there. Convergence finding, measured on bahamut on 2027-01-01 after a fetch of each repository (research.md, R23): the checkout of flowmark is 17 commits behind `origin/main`, which adds the requirements `pebble>=5.2.3` and `pygls>=3.0.0`; the checkout of spec-kit is on the branch `dzack`, which was merged into `main` and deleted on origin on 2026-12-30, and has version 1.4.4 where `main` has 1.4.9.dev0; six more checkouts are behind without a change of their requirements; `zotero-library/lib/book_finder` is in four commits that the push check of zotero-library refuses, so it is not published. The lock that rack makes from the published branches would not fit bahamut, and rack cannot read spec-kit or book_finder at all. (1) `production-python/repositories` names `main` for spec-kit. (2) `zotero-library/lib/book_finder` leaves `production-python/members`, and the line of zotero-library leaves `production-python/repositories`: a project whose source is not published cannot be a member on rack. Its line returns with dzackgarza/zotero-library#26, as the line of coordinator returns with dzackgarza/coordinator#25 (research.md, R18). (3) `scripts/production-python --sources` brings forward a checkout that it links to and that `production-python/repositories` names: it fetches BRANCH from URL into `refs/remotes/origin/BRANCH` of the checkout and merges it with `--ff-only` when the checkout is on BRANCH. A checkout that is on another branch, that has commits of its own beside new ones of the branch, or whose local changes stand in the way of the merge stays as it is and is named in one line on standard error with that cause; the status stays zero, because the lock check decides whether the host can install. This is what `scripts/production-sync` does for this repository and for openmath-status, and what research.md R11 left out while no requirement needed it. (4) On bahamut the checkout of spec-kit is switched to `main` and brought to `origin/main` (its tree is clean, and the tip of `dzack` is an ancestor of `origin/main`), and `scripts/production-python --sources` brings flowmark and the other checkouts forward. Then `production-python/pyproject.toml` and `production-python/uv.lock` are regenerated: `uv lock` without `--upgrade`, in the copy beside the environment. (5) The cases use real Git repositories and replace no program. They cover, on a host that is not the lock host: a linked checkout behind its branch is brought forward; one on another branch, one with a commit of its own beside a new commit of the branch, and one with a local change in a file that the new commit changes each stay as they are and are named; a linked checkout that `repositories` does not name is not fetched. The file of the cases keeps a margin under the limit of 60 seconds of `just test-production-python`: measure the duration before and after, and where the new cases bring it above 50 seconds, remove repeated work from the fixtures (the two `uv` calls of `Machine.setUp` give the same answer for every case) without removing a case or an assertion. (6) Correct spec.md (FR-002: book_finder left the list, with its cause; the terms SOURCES and Member checkout; the assumption about bahamut's checkouts), research.md (a new entry R24 with the measurement and the decision, which corrects R11 and R23), data-model.md, contracts/recipes.md, quickstart.md and the entry of the shared host environment in `docs/operating-constraints.md`.",
       "acceptance": "```console\n$ just test-production-python\n$ grep -c -F 'spec-kit git@github.com:dzackgarza/spec-kit.git main' production-python/repositories\n1\n$ test -z \"$(grep -n -F -e book_finder -e book-finder production-python/members production-python/repositories production-python/pyproject.toml)\"\n$ git -C /home/dzack/Dropbox/repos/spec-kit symbolic-ref --short HEAD\nmain\n$ scripts/production-python --sources\n...\n$ scripts/production-python --lock-check\n```",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+    },
+    {
+      "id": "T020",
+      "prerequisites": [
+        "T019"
+      ],
+      "requirements": [
+        "FR-002",
+        "FR-006",
+        "FR-017"
+      ],
+      "description": "A clone on the lock host takes the files of a whole commit again at each new commit of its branch. Convergence finding, measured on rack on 2027-01-01: `bring_the_clone_to_the_published_commit` fetches with `--depth 1`, and GitHub answers a shallow fetch of a new commit with every file of that commit and not with the difference. After two commits of its branch the clone of new-qual-site held four packs of 353 MB each (10:20 to 10:47 UTC; `.git` 1.4 GB on a disk with 2.5 GB free), and the clone of math-pdf-reader two packs of 16 MB. Measured again on bahamut against dzackgarza/math-pdf-reader: a shallow clone of 15.9 MB grows to 47.6 MB at the next commit; a fetch without `--depth` in that shallow clone takes 899 commits and grows to 76 MB, because a merge brings history from outside the shallow boundary; a clone with `--filter=blob:none` holds 1.1 MB of history, 17.4 MB with the files of one commit, and grows by 72 KB at the next commit. (1) On the lock host the clone of a repository is made with `git clone --filter=blob:none --single-branch --branch BRANCH --no-checkout URL` and is brought to the published commit with a fetch from `origin` and a detached checkout of `origin/BRANCH`. A pass with an unchanged branch downloads nothing. (2) A directory under SOURCES that is a clone of another kind (a shallow clone of the earlier form, another URL, another branch) goes to the trash and is cloned anew. A link is replaced as before. (3) A clone or a fetch that fails is still `production-python: cannot fetch DIRECTORY from URL` and status 1. (4) Cases with real Git on the lock host prove that the clone follows a second commit of the published branch, that it is a partial clone (`remote.origin.promisor` is `true`, `.git/shallow` does not exist), and that a shallow clone of the earlier form is replaced by one. (5) research.md R25 holds the measurement; contracts/recipes.md and data-model.md say what a clone is. The task changes no package of the lock.",
+      "acceptance": "```console\n$ just test-production-python\n$ grep -q -F -e '--filter=blob:none' scripts/production-python\n$ test -z \"$(grep -n -F -e '--depth' scripts/production-python)\"\n$ scripts/production-python --lock-check\n```",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
   ]
