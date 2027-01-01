@@ -174,7 +174,6 @@ class TaskFixture(unittest.TestCase):
             "GIT_SSH_COMMAND": str(transport),
             "SPECIFY_INIT_DIR": str(self.workspace),
             "PATH": f"{programs}:{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
-            "SPECKIT_DB": f"sqlite:///{self.register.parent}/index.db",
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
             "GIT_COMMITTER_NAME": "fixture",

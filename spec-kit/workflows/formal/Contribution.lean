@@ -211,9 +211,10 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
 
 /-- The review that a gate asks for: documents at a gate of documents, the contribution at any other gate where the
 clerk has the work reviewed, and none at any other gate. A gate inside a loop carries the name of the loop and a
-count. -/
+count. A step that commits or pushes for a gate asks for what the gate asks for, because a push after a later commit
+needs the review of the present contribution. -/
 def asksFor (gate : String) : Option String :=
-  let parts := gate.splitOn ":"
+  let parts := (gate.splitOn ":").map Stage.suffix
   ((parts.findSome? kindAt).map (·.phase)).orElse fun _ =>
     if parts.any (Table.clerkReviews.flatMap (·.2)).contains then some "contribution" else none
 
@@ -223,6 +224,8 @@ def asksFor (gate : String) : Option String :=
 #guard asksFor "independent-review" == some "contribution"
 #guard asksFor "design-specification-loop:proposed-design:1" == none
 #guard asksFor "execute" == none
+#guard asksFor "git-push-audit-contribution" == some "contribution"
+#guard asksFor "git-push-execute" == none
 
 /-- The review that the pending gate of the run asks for. At a gate that asks for none, nothing is filed. -/
 def phaseOf (run : String) : IO String := do

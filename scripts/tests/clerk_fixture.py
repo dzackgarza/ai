@@ -45,8 +45,11 @@ for model in ["fixture/one", "fixture/two"]:
 ATTENDANT = """#!/usr/bin/env python3
 import pathlib, sys
 sys.path.insert(0, HERE)
-import clerk_fixture
-clerk_fixture.prepare(pathlib.Path(__file__).parent, pathlib.Path.cwd(), sys.argv[1])
+import clerk_fixture, intake_fixture
+if sys.argv[2:] == ["design"]:
+    intake_fixture.design_product(pathlib.Path.cwd(), sys.argv[1])
+else:
+    clerk_fixture.prepare(pathlib.Path(__file__).parent, pathlib.Path.cwd(), sys.argv[1])
 """
 
 
@@ -79,7 +82,8 @@ def definitions(place):
 
 
 def establish(place):
-    """Make the register under `place` and return the environment that selects it."""
+    """Make the register under `place` and return the environment that selects it, with an index of runs of its own.
+    Without one, each workflow command of a test reads the shared index of the owner's hosts."""
     place = Path(place)
     for name in ("register/entries", "register/files", "home/.gnupg", "github/dzackgarza"):
         (place / name).mkdir(parents=True)
@@ -96,7 +100,7 @@ def establish(place):
     reviewer = place / "reviewer"
     reviewer.write_text(REVIEWER.replace("BINARY", repr(str(BINARY))))
     reviewer.chmod(0o755)
-    return {"CLERK_FIXTURE": str(place)}
+    return {"CLERK_FIXTURE": str(place), "SPECKIT_DB": f"sqlite:///{place}/index.db"}
 
 
 def answer(place, **wanted):
