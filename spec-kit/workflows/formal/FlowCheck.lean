@@ -1,5 +1,6 @@
 import Investigation
 import ReviewQueue
+import ReviewRequest
 
 /-! The workflow program as an agent runs it: a checkout, a commission and a run on disk. Each case
     runs the built program. What the recorded observations select has theorems in `Intake`; these
@@ -216,8 +217,338 @@ def sync (w : World) : Check Unit := do
   must s!"the checkout and the verified copy hold the build of the present sources, not '{done.stdout}'"
     (done.stdout == "second second")
 
+def me : IO String := do
+  return (← IO.Process.output { cmd := "id", args := #["-un"] }).stdout.trimAscii.toString
+
+def refusal {α : Type} (found : Except String α) : String :=
+  match found with
+  | .error reason => reason
+  | .ok _ => ""
+
+/-- Run a script of a case. A commit hook names the index of the checkout that it checks, and a case
+    that inherited it would write that index. -/
+def bash (script : String) (cwd : System.FilePath) (env : Array (String × Option String) := #[]) : IO Bool := do
+  let done ← IO.Process.output {
+    cmd := "bash", args := #["-c", "unset $(git rev-parse --local-env-vars)\n" ++ script], cwd := some cwd
+    env := #[("GIT_INDEX_FILE", none), ("GIT_DIR", none), ("GIT_WORK_TREE", none)] ++ env }
+  unless done.exitCode == 0 do IO.eprintln done.stderr
+  return done.exitCode == 0
+
+/-- The reader takes the text of a file only when the opened file is a plain one of the owner alone and
+    the name holds that file itself. -/
+def reader (w : World) : Check Unit := do
+  let place := w.workspace / "texts"
+  IO.FS.createDirAll place
+  must "the files of the case are made" (← bash ("umask 077; printf 'one\\n' > own; printf 'two\\n' > second; "
+    ++ "printf x > open; chmod 664 open; ln -s own link; mkdir folder") place)
+  let owner ← me
+  let take := fun (names : List String) (owner : String) =>
+    (ReviewChat.writtenAll (names.map fun (name : String) => place / name) owner).run
+  must "a file of the owner alone is taken" ((← take ["own"] owner).toOption == some ["one\n"])
+  must "several files come in their order" ((← take ["second", "own"] owner).toOption == some ["two\n", "one\n"])
+  must "a file that the group can write is refused"
+    (mentions (refusal (← take ["own", "open"] owner)) "open is not a file of")
+  must "a link is no file" (mentions (refusal (← take ["link"] owner)) "There is no file link of")
+  must "a missing name is no file" (mentions (refusal (← take ["absent"] owner)) "There is no file absent of")
+  must "a folder is no file" (mentions (refusal (← take ["folder"] owner)) "folder is not a file of")
+  must "the file of another account is refused"
+    (mentions (refusal (← take ["own"] "root")) "own is not a file of root alone.")
+
+/-- The request program files the reviews that the register lacks, files the reason of a refused
+    reading, and starts no second reading of a request. -/
+def request (w : World) : Check Unit := do
+  let place := w.workspace / "desk"
+  IO.FS.createDirAll (place / "entries")
+  let put := fun (number : Nat) (entry : Json) =>
+    IO.FS.writeFile (place / "entries" / (ReviewQueue.padded number ++ ".json")) entry.compress
+  put 1 (json% {"form": "request", "number": 1})
+  put 2 (json% {"form": "review", "request": 1, "reviewer": {"model": "a"}})
+  let filed ← IO.mkRef ([] : List Json)
+  let desk := fun (ok : Bool) => ({
+    entries := place / "entries", home := place
+    file := fun entry _ => do
+      filed.modify (· ++ [entry])
+      pure true
+    read := fun number found => do
+      IO.FS.writeFile found (json% {"request": $number,
+        "reviews": [{"model": "a", "answer": "one"}, {"model": "b", "answer": "two"}]}).compress
+      IO.FS.writeFile (found.toString ++ ".problem") "No quota.\nTry later.\n"
+      pure ok } : ReviewRequest.Desk)
+  must "a complete reading ends well" ((← ReviewRequest.run (desk true) 1) == 0)
+  let first ← filed.get
+  must "the review that the register lacks is filed alone"
+    (first.map (fun entry => (entry.getObjValD "reviewer").getObjValD "model") == [Json.str "b"])
+  must "it is filed for its request" (first.all fun entry => entry.getObjValD "request" == toJson (1 : Nat))
+  filed.set []
+  must "a refused reading ends badly" ((← ReviewRequest.run (desk false) 1) == 1)
+  let second ← filed.get
+  must "a refused reading files its reviews and then its reason" (second.length == 2
+    && field (second.getLast?.getD .null) "unfinished" == "No quota. Try later. The review needs another reading.")
+  must "an entry that is no request is not read" ((← ReviewRequest.run (desk true) 2) == 1)
+  let held ← IO.FS.Handle.mk (place / "reviews" / "1.lock") .write
+  must "the lock is free after a reading" (← held.tryLock)
+  must "a reading that is running is not started again" ((← ReviewRequest.run (desk true) 1) == 3)
+  held.unlock
+
+def exports : String := "set -euo pipefail
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.org
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.org
+"
+
+/-- A register with one large filed text and one filed review, and a published repository. -/
+def published : String := exports ++ "mkdir files entries review library second
+for name in policies.md workflow-output.md material.sh; do install -m 600 \"$CLERK/$name\" library/; done
+{ printf 'PLACES\\n$(touch UNAUTHORIZED)\\n'; awk 'BEGIN { for (i = 0; i < 32000; i++) print \"work\" }'; } > work
+digest=$(sha256sum work | cut -d' ' -f1)
+install -m 600 work \"files/$digest\"
+printf '%s' '{\"form\":\"review\",\"request\":50,\"reviewer\":{\"model\":\"moonshotai/kimi-k3.1-pro\"}}' > entries/000001.json
+chmod 600 entries/000001.json
+git init -q -b main published
+cd published
+echo 'published rule' > rule.txt
+echo 'candidate instructions' > AGENTS.md
+ln -s rule.txt link
+git add .
+git commit -qm rule
+git rev-parse HEAD > ../revision
+echo 'uncommitted change' > rule.txt
+cd ..
+printf '[url \"file://%s/published\"]\\n    insteadOf = https://github.com/dzackgarza/fixture\\n' \"$PWD\" > .gitconfig
+cp .gitconfig second/.gitconfig
+printf %s \"$digest\" > digest
+"
+
+def later : String := exports ++ "cd published
+git commit -qam 'Update rule'
+git rev-parse HEAD > ../head
+echo 'later commit' > rule.txt
+git commit -qam 'Unrelated later work'
+"
+
+/-- Large filed work is read as data in a folder of the reading, and the published source comes from
+    the filed revision. -/
+def material (w : World) : Check Unit := do
+  let root := (← IO.FS.realPath w.workspace) / "register"
+  IO.FS.createDirAll root
+  let clerk := w.root ++ "/spec-kit/workflows/clerk"
+  must "the register of the case is made" (← bash published root #[("CLERK", some clerk)])
+  let owner ← me
+  let read := fun (path : System.FilePath) => do
+    match ← (IO.FS.readFile path).toBaseIO with
+    | .ok found => pure found
+    | .error _ => pure "(absent)"
+  let digest ← read (root / "digest")
+  let revision := (← read (root / "revision")).trimAscii.toString
+  let work ← read (root / "work")
+  let host : ReviewClients.Host := { home := root, library := root / "library" }
+  let places : ReviewChat.Places := { register := root, library := root / "library", clerk := owner, installer := owner }
+  let subject := json% {"files": {"work.md": $digest}, "policies": ["P1"], "authority": [], "phase": "causal",
+    "repository": "dzackgarza/fixture"}
+  let entry := json% {"number": 50, "form": "request", "subject": $subject, "earlier": []}
+  let folder := root / "review"
+  match ← (ReviewChat.material host places folder entry entry.compress).run with
+  | .error reason => must s!"the material is prepared: {reason}" false
+  | .ok (prompt, filed) =>
+    must "the filed review is counted" (filed == ["moonshotai/kimi-k3.1-pro"])
+    must "the filed text is in the folder" ((← read (folder / "files" / "work.md")) == work)
+    must "the filed text is not in the prompt" (!mentions prompt "UNAUTHORIZED" && prompt.length < work.length)
+    must "no filed text ran" !(← (folder / "UNAUTHORIZED").pathExists)
+    must "the subject is data" ((Json.parse (← read (folder / "subject.json"))).toOption == some subject)
+    must "the published source is there" ((← read (folder / "before" / "rule.txt")) == "published rule\n")
+    must "the source after is the filed revision" ((← read (folder / "after" / "rule.txt")) == "published rule\n")
+    must "the prompt names the revision" (mentions prompt revision)
+    must "the revision is evidence" ((← read (folder / "evidence" / "revision")).trimAscii.toString == revision)
+    must "a link of the candidate is gone" !(← (folder / "before" / "link").pathExists)
+    must "the instructions of the candidate are no instructions"
+      (!(← (folder / "before" / "AGENTS.md").pathExists)
+        && (← read (folder / "before" / "AGENTS.md.candidate")) == "candidate instructions\n")
+  must "the later commits are made" (← bash later root)
+  let head := (← read (root / "head")).trimAscii.toString
+  let result := json% {"files": {"work.md": $digest}, "policies": ["P1"], "authority": [], "phase": "result",
+    "repository": "dzackgarza/fixture", "revision": $head, "commits": [$head]}
+  let asked := json% {"number": 50, "form": "request", "subject": $result, "earlier": [],
+    "facts": {"base": $revision, "commits": [$head], "others": []}}
+  let second := root / "second" / "review"
+  IO.FS.createDirAll second
+  match ← (ReviewChat.material host places second asked asked.compress).run with
+  | .error reason => must s!"the material of the result is prepared: {reason}" false
+  | .ok _ =>
+    must "the base is the source before" ((← read (second / "before" / "rule.txt")) == "published rule\n")
+    must "the filed revision is the source after" ((← read (second / "after" / "rule.txt")) == "uncommitted change\n")
+    must "the revision of the result is evidence" ((← read (second / "evidence" / "revision")).trimAscii.toString == head)
+    must "the patch holds the contribution" (mentions (← read (second / "contribution.patch")) "+uncommitted change")
+    must "no commit of others is listed" ((← read (second / "others.txt")) == "")
+  let rules := (Json.parse (((((← read (root / "library" / "material.sh")).splitOn "rules='").getD 1 "").splitOn "'\n").headD "")).toOption.getD .null
+  let generated := ((rules.getObjValD "generated").getArr?.toOption.getD #[]).toList.map fun path => path.getStr?.toOption.getD ""
+  must "the list names generated files" !generated.isEmpty
+  for path in generated do
+    must s!"the generated file {path} is there" (← (System.FilePath.mk w.root / path).pathExists)
+
+/-- The commits of a run with a planning step, a unit, an edited record, a commit by hand and a merge. -/
+def history : String := exports ++ "mkdir library entries files review
+for name in contribution.md workflow-output.md material.sh; do install -m 600 \"$CLERK/$name\" library/; done
+git init -q -b main published
+cd published
+feature=specs/001-a
+put() { mkdir -p \"$(dirname \"$1\")\"; printf -- \"$2\" > \"$1\"; }
+commit() {
+  git add .
+  if [ -n \"$2\" ]; then git commit -qm \"$1\" -m \"Spec-Kit-Run: run-1
+Spec-Kit-Step: $2\"; else git commit -qm \"$1\"; fi
+  git rev-parse HEAD > \"../$3\"
+}
+put $feature/tasks.md '- [ ] T1\\n'; put src/a.py '1\\n'; commit Plan '' base
+put $feature/plan.md 'p\\n'; put specs/002-b/plan.md 'p\\n'; put src/a.py '2\\n'
+commit Repair git-commit-repair-artifacts repair
+put $feature/tasks.md '- [x] T1\\n'; put src/a.py '3\\n'; put records/timing/one.jsonl '{}\\n'
+commit Deliver git-commit-execute unit
+put records/timing/one.jsonl '{1}\\n'; commit 'Edit a record' git-commit-execute edited
+put records/timing/two.jsonl '{}\\n'; commit 'By hand' '' unattributed
+git switch -q -c remote \"$(cat ../base)\"
+put specs/002-b/plan.md 'q\\n'; commit 'Work of others' '' outside
+git switch -q main
+git merge -q -X ours -m 'Merge remote main' remote
+git rev-parse HEAD > ../merge
+cd ..
+printf '[url \"file://%s/published\"]\\n    insteadOf = https://github.com/dzackgarza/fixture\\n' \"$PWD\" > .gitconfig
+"
+
+/-- The reviewer is told what the workflow itself wrote in each commit of the contribution. -/
+def told (w : World) : Check Unit := do
+  let root := (← IO.FS.realPath w.workspace) / "register"
+  IO.FS.createDirAll root
+  must "the history of the case is made" (← bash history root #[("CLERK", some (w.root ++ "/spec-kit/workflows/clerk"))])
+  let owner ← me
+  let name := fun (file : String) => do pure (← IO.FS.readFile (root / file)).trimAscii.toString
+  let base ← name "base"
+  let repair ← name "repair"
+  let unit ← name "unit"
+  let edited ← name "edited"
+  let unattributed ← name "unattributed"
+  let outside ← name "outside"
+  let merge ← name "merge"
+  let host : ReviewClients.Host := { home := root, library := root / "library" }
+  let places : ReviewChat.Places := { register := root, library := root / "library", clerk := owner, installer := owner }
+  let entry := json% {"number": 7, "form": "request", "earlier": [],
+    "subject": {"files": {}, "policies": [], "authority": [], "phase": "contribution", "revision": $merge,
+      "repository": "dzackgarza/fixture", "unit": "specs/001-a:T1"},
+    "facts": {"base": $base, "commits": [$repair, $unit, $edited, $unattributed], "others": [$merge, $outside]}}
+  match ← (ReviewChat.material host places (root / "review") entry entry.compress).run with
+  | .error reason => must s!"the material is prepared: {reason}" false
+  | .ok (prompt, _) =>
+    for part in ["# What the workflow itself writes", "The following are not findings against the author",
+        "It is a finding when such a commit also"] do
+      must s!"the prompt says: {part}" (mentions prompt part)
+    let output := (Json.parse (← IO.FS.readFile (root / "review" / "workflow-output.json"))).toOption.getD .null
+    let row := fun (commit kind : String) (workflow feature other : List String) => json% {
+      "commit": $commit, "kind": $kind, "workflow_paths": $workflow, "feature_paths": $feature, "other_paths": $other}
+    let listed := ((output.getObjValD "commits").getArr?.toOption.getD #[]).toList.map fun found =>
+      row (field found "commit") (field found "kind")
+        (((found.getObjValD "workflow_paths").getArr?.toOption.getD #[]).toList.map fun path => path.getStr?.toOption.getD "")
+        (((found.getObjValD "feature_paths").getArr?.toOption.getD #[]).toList.map fun path => path.getStr?.toOption.getD "")
+        (((found.getObjValD "other_paths").getArr?.toOption.getD #[]).toList.map fun path => path.getStr?.toOption.getD "")
+    must "each commit is named with its kind and its paths" (listed == [
+      row repair "planning" [] ["specs/001-a/plan.md"] ["specs/002-b/plan.md", "src/a.py"],
+      row unit "unit" ["records/timing/one.jsonl", "specs/001-a/tasks.md"] [] ["src/a.py"],
+      row edited "unit" [] [] ["records/timing/one.jsonl"],
+      row unattributed "other" [] [] ["records/timing/two.jsonl"],
+      row merge "merge" [] [] []])
+
+def runtime (w : World) : IO ReviewClients.Host := do
+  return { home := ← ReviewClients.home, library := w.root ++ "/spec-kit/workflows/clerk" }
+
+/-- A client can build in its own copy, and the original stays as it was. Each start has a new home. -/
+def copy (w : World) : Check Unit := do
+  let root ← IO.FS.realPath w.workspace
+  let work := root / "work tree"
+  must "the work of the case is made" (← bash ("mkdir -p 'work tree/src'; echo private > outside; "
+    ++ "echo 'current source' > 'work tree/src/input'; ln -s ../outside 'work tree/outside-link'; "
+    ++ "echo withheld > 'work tree/request.md'") root)
+  let probe := "cat src/input
+test ! -e request.md
+test ! -e outside-link
+test ! -e \"$1\"
+test ! -e \"$2\"
+test ! -e new-file
+echo edit > src/input
+tr a-z A-Z < src/input > new-file
+cat new-file
+test ! -e \"$HOME/previous\"
+touch \"$HOME/previous\"
+echo \"$HOME\"
+pwd
+"
+  let host ← runtime w
+  for _ in [1, 2] do
+    match ← (ReviewClients.sandbox host "opencode" work
+        ["/bin/sh", "-ec", probe, "review", work.toString, (root / "outside").toString] "" 30).run with
+    | .error problem => must s!"the client starts: {problem.reason} {problem.detail}" false
+    | .ok done =>
+      must s!"the client works in its copy: {done.err}" (done.code == 0)
+      match done.out.splitOn "\n" with
+      | [source, built, home, place, ""] =>
+        must "the client reads the source" (source == "current source")
+        must "the client builds" (built == "EDIT")
+        must "the home of the client is gone" !(← System.FilePath.pathExists home)
+        must "the copy of the client is gone" !(← System.FilePath.pathExists place)
+      | _ => must "the client prints four lines" false
+      must "the original source is unchanged" ((← IO.FS.readFile (work / "src" / "input")) == "current source\n")
+      must "the original has no built file" !(← (work / "new-file").pathExists)
+
+/-- A session reviewer reads the current edits and the evidence of its own run, and nothing of another
+    run, of the environment file or of the history. -/
+def session (w : World) : Check Unit := do
+  let work := (← IO.FS.realPath w.workspace) / "session"
+  IO.FS.createDirAll work
+  must "the checkout of the case is made" (← bash (exports ++ "git init -q
+echo .specify/workflows/runs/assigned/ > .gitignore
+echo staged > tracked
+touch deleted
+git add tracked deleted
+rm deleted
+echo current > tracked
+echo private > .envrc
+echo untracked > 'new source'
+for run in assigned other; do
+  mkdir -p .specify/workflows/runs/$run
+  echo $run > .specify/workflows/runs/$run/evidence
+  echo private > .specify/workflows/runs/$run/request.md
+done
+git add -f .specify/workflows/runs/other/evidence
+") work)
+  let probe := "cat tracked 'new source' .specify/workflows/runs/assigned/evidence
+test ! -e .specify/workflows/runs/assigned/request.md
+test ! -e .specify/workflows/runs/other
+test ! -e .envrc
+test ! -e deleted
+test ! -e .git
+cat
+"
+  match ← (ReviewClients.sandbox (← runtime w) "opencode" work ["/bin/sh", "-ec", probe] "prompt\n" 30
+      (run := some "assigned")).run with
+  | .error problem => must s!"the client starts: {problem.reason} {problem.detail}" false
+  | .ok done =>
+    must s!"the client reads the session: {done.err}" (done.code == 0)
+    must "the client sees the current edits, its evidence and the prompt"
+      (done.out == "current\nuntracked\nassigned\nprompt\n")
+
+/-- At its time limit a program ends with every process that it started, and the caller goes on. -/
+def limit (w : World) : Check Unit := do
+  let done ← ReviewClients.call ["/bin/sh", "-c", "sleep 300 & echo $!; sleep 300"] w.workspace
+    [("PATH", "/usr/bin:/bin")] "" 1
+  must "the program is late" done.late
+  let child := done.out.trimAscii.toString
+  must "the program named its child" (child.toNat?.isSome)
+  IO.sleep 200
+  must "the child of the program is gone" !(← System.FilePath.pathExists s!"/proc/{child}")
+  let quick ← ReviewClients.call ["/bin/sh", "-c", "cat; echo problem >&2; exit 7"] w.workspace
+    [("PATH", "/usr/bin:/bin")] "given\n" 30
+  must "a program in time gives its output and its status"
+    (!quick.late && quick.code == 7 && quick.out == "given\n" && quick.err == "problem\n")
+
 def all : List (String × (World → Check Unit)) :=
-  [("planning", planning), ("resume", resume), ("queue", queue), ("sync", sync)]
+  [("planning", planning), ("resume", resume), ("queue", queue), ("sync", sync), ("reader", reader),
+   ("request", request), ("material", material), ("told", told), ("copy", copy), ("session", session), ("limit", limit)]
 
 def run (root : String) (only : Option String) : IO UInt32 := do
   let chosen := all.filter fun c => only.all (· == c.1)

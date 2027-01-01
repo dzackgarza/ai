@@ -25,8 +25,6 @@ printf '%s\n' "$base" > evidence/base
 printf '%s\n' "$revision" > evidence/revision
 candidate archive "$base" | tar -x -C before
 field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
-# What the native workflow staged and committed itself. formal/Stage.lean owns these names
-# (planningSteps, validatingSteps, timing, mergeCommit), and test_reviewers.py compares them.
 rules='{
   "planning_steps": ["specify", "revise-spec", "plan", "plan-repair", "checklist", "tasks", "repair-artifacts",
     "specification-corrections", "analysis-corrections", "write-tasks"],
