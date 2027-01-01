@@ -84,10 +84,6 @@ jobs:
               test_research_task_workflow.ResearchTaskWorkflowTest.test_mathematical_proof_requires_completed_statement_workflow
               test_review_register
               test_check_workflow_release.WorkflowReleaseTest.test_commit_prepares_a_changed_source_but_refuses_the_stale_index
-              test_reviewers.ReviewerTests.test_large_filed_work_is_read_as_data_in_a_private_folder
-              test_reviewers.ReviewerTests.test_a_follow_up_review_of_documents_gets_the_change_since_the_last_answered_review
-              test_reviewers.ReviewerTests.test_reviewer_can_build_in_a_private_copy_and_leave_the_original_untouched
-              test_reviewers.ReviewerTests.test_session_has_current_edits_and_its_own_gate_evidence
               test_research_premises
               test_statement_handoff
               test_systemic_investigation
@@ -144,6 +140,21 @@ jobs:
       - name: Run the smallest cases that can refute the claim
         working-directory: scripts/tests
         run: python3 run_cases.py ${{ matrix.targets }}
+  review-host:
+    name: the review host reads filed work as data in a private copy
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'targets'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/test-environment
+      - name: Run the programs of the review host through their cases
+        run: |
+          for case in queue reader request material told copy session limit; do
+            just test-flow-cases "$case"
+          done
   shared-host-repair:
     name: cleanup and installation act through their recipes
     if: github.event_name != 'workflow_dispatch' || inputs.suite != 'targets'

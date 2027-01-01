@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import ReviewQueue
 import ReviewChanges
+import ReviewRequest
 import Socratic
 import Reviewers
 import Collect
@@ -205,6 +206,10 @@ def run : List String → IO UInt32
   | "design" :: arguments => OpenMath.Design.main arguments
   | "product" :: arguments => OpenMath.Product.main arguments
   | "review-queue" :: arguments => OpenMath.ReviewQueue.main arguments
+  | "review-request" :: arguments => OpenMath.ReviewRequest.main arguments
+  | "review-chat" :: arguments => OpenMath.ReviewChat.main arguments
+  | ["reviewers"] => do
+    OpenMath.ReviewClients.session ((← IO.appPath).parent.getD ".") "" "" []
   | "coordinate" :: arguments => OpenMath.Coordinate.main arguments
   | "install" :: arguments => OpenMath.Install.main arguments
   | "review" :: arguments => OpenMath.Review.main arguments

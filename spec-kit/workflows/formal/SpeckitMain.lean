@@ -4,6 +4,7 @@ import Intake
 import Contribution
 import Supervised
 import Observe
+import ReviewClients
 
 open Lean
 open OpenMath.Wire
@@ -502,11 +503,7 @@ def dispatch (arguments : List String) : IO Unit := do
       if get state "status" != .str "paused" || !steps.contains (stepName (text (get gate "step_id"))) then
         refused "This run is not waiting for a session reviewer. Use the command of its gate."
       place := occurrence gate
-    let program := (← definitions) / "clerk" / "reviewers.py"
-    let child ← IO.Process.spawn {
-      cmd := "/usr/bin/python3"
-      args := #["-I", program.toString, (← IO.appPath).toString, run, place] ++ (args.every "writer").toArray }
-    halt (← child.wait)
+    halt (← ReviewClients.session ((← definitions) / "clerk") run place (args.every "writer"))
   if command == "publish-review" then
     Contribution.publishDefinition (args.position 0)
     return

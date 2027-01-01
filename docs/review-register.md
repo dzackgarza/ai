@@ -130,6 +130,7 @@ Rerun the installer after rotating it. The reader uses its own login to
 fetch source and issues for a filed request, including private repositories.
 
 `review-request` calls the root-owned `/usr/local/bin/review-chat NUMBER` as the reader.
+Both are launchers of `/usr/local/lib/clerk/flow`. The programs are `ReviewRequest.lean` and `ReviewChat.lean`.
 The number is the only input. The program verifies each filed file against its digest and
 prepares the request, evidence and earlier reviews. Each model starts in a fresh,
 writable copy inside [Anthropic Sandbox Runtime](https://github.com/anthropics/sandbox-runtime).

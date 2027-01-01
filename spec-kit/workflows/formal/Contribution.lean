@@ -2,6 +2,7 @@ import Judged
 import RegisterDesk
 import SpeckitBase
 import Design
+import Table
 
 open Lean
 open OpenMath.Wire
@@ -208,10 +209,28 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
     refused s!"Run {run} has no product-design.md and no document of a feature. Write the document first."
   return found
 
-/-- The review that the pending gate of the run asks for. -/
+/-- The review that a gate asks for: documents at a gate of documents, the contribution at any other gate where the
+clerk has the work reviewed, and none at any other gate. A gate inside a loop carries the name of the loop and a
+count. -/
+def asksFor (gate : String) : Option String :=
+  let parts := gate.splitOn ":"
+  ((parts.findSome? kindAt).map (·.phase)).orElse fun _ =>
+    if parts.any (Table.clerkReviews.flatMap (·.2)).contains then some "contribution" else none
+
+#guard asksFor "design-specification-loop:review-product-design:1" == some "design"
+#guard asksFor "analyze" == some "analysis"
+#guard asksFor "audit-contribution" == some "contribution"
+#guard asksFor "independent-review" == some "contribution"
+#guard asksFor "design-specification-loop:proposed-design:1" == none
+#guard asksFor "execute" == none
+
+/-- The review that the pending gate of the run asks for. At a gate that asks for none, nothing is filed. -/
 def phaseOf (run : String) : IO String := do
   let gate := text (get (← Stage.stateOf run) "current_step_id")
-  return (((gate.splitOn ":").findSome? kindAt).map (·.phase)).getD "contribution"
+  let some phase := asksFor gate
+    | refused (s!"Run {run} waits at {gate}. That gate asks for no review, so nothing is filed. "
+        ++ s!"speckit-flow next {run} shows what the gate asks.")
+  return phase
 
 structure Asked where
   subject : Json

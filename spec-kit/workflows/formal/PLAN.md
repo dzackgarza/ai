@@ -36,23 +36,34 @@ related checks are grouped; the effect share is an estimate from reading.
 | Total | 14116 | 325 | 13 | 109 | 203 | |
 
 The table does not hold the programs of the review host in [clerk](../clerk).
-The queue is ported: [ReviewQueue.lean](ReviewQueue.lean) is `flow review-queue`,
-and `clerk/review-queue` is a two-line launcher of it that the service starts,
-its cases are theorems in [ReviewQueueCases.lean](ReviewQueueCases.lean), and
-`flow-check` runs it on a register on disk. The change listing of a follow-up review is the decisions `judged-files` and
-`changes` ([ReviewChanges.lean](ReviewChanges.lean)), which `review-chat`
-asks. Three programs remain, read on
-1 January 2027: `reviewers.py` (327 lines), `review-chat` (166) and the shell
-program `review-request` (42). They choose the reviewer models and build the
-folder that a reviewer reads, and their cases are Python cases in
-`scripts/tests/test_reviewers.py`. The result above covers them too: they move
-into `flow` and `clerk`, and their cases become theorems. Their port needs
-three things that the Lean library does not give: an open that follows no link
-and reads the owner of the file that it opened, a lock on a file, and a time
-limit that ends the whole process group of a client. Bind these from C first. Do
-not put a separate command in their place: a check of the owner in one command
-and the read in another leave a gap that the present programs do not have.
-Until then nothing is added to them.
+They are ported. [ReviewQueue.lean](ReviewQueue.lean) is `flow review-queue`.
+[ReviewRequest.lean](ReviewRequest.lean) is `flow review-request`, which the
+queue starts for one request. [ReviewChat.lean](ReviewChat.lean) is
+`flow review-chat`, the reader of one request.
+[ReviewClients.lean](ReviewClients.lean) starts the clients of a reading;
+`speckit-flow reviewer` calls it, and `flow reviewers` prints the capacity
+of the host. The change listing of a follow-up review is
+[ReviewChanges.lean](ReviewChanges.lean). The files `clerk/review-queue`,
+`clerk/review-request` and `clerk/review-chat` are launchers of `flow`,
+because the rules of sudo on the host name their installed paths. The two that
+write files set the file mode mask first, and the programs refuse to start
+without it. The cases are theorems and guards in
+[ReviewQueueCases.lean](ReviewQueueCases.lean),
+[ReviewChangesCases.lean](ReviewChangesCases.lean) and
+[ReviewHostCases.lean](ReviewHostCases.lean). `just test-flow-cases` runs the
+programs on a register, a published repository and the Sandbox Runtime on disk.
+
+The Lean library reads neither the owner nor the mode of a file. The reader
+therefore has one Bash process open every name and keep it open. `stat` reads
+the facts of the open files through `/proc/self/fd`, and `cat` reads the
+same open files. `ReviewChat.judge` decides on those facts, so the check and
+the read are of one file. The time limit of a client is `timeout` with the
+signal KILL on a program that leads its own session, and a lock is
+`IO.FS.Handle.tryLock`.
+
+One shell program of the review host remains: `clerk/material.sh` (98 lines)
+fetches the filed revision and sorts the commits of a contribution with `jq`.
+A guard compares its list of names with `Stage`.
 
 Consequences:
 
