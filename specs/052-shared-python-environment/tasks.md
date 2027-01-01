@@ -244,7 +244,7 @@ Acceptance: just test-production-python
 Paths: .github/actions/test-environment/action.yml
 Budget: 1h
 Agent: standard
-- [ ] T016 id = "T016"
+- [x] T016 id = "T016"
     order = 15
     prerequisites = ["T010"]
     requirements = ["FR-019"]
@@ -252,5 +252,23 @@ Agent: standard
     goals = []
     description = "The setup of the hosted runner, `.github/actions/test-environment/action.yml`, installs `graphql-core==3.2.6` with pip, while the recipes of `justfile` use the bound `graphql-core>=3.2.6,<3.3` since T010 (convergence finding: the daily hosted run and the recipes test with different versions, 3.2.6 against 3.2.15 today). The action installs the same bound. The reason and the condition that removes the bound are in the `doc` attribute of `_prepare-test`."
     acceptance = "```console\n$ test -z \"$(grep -n -F 'graphql-core==' .github/actions/test-environment/action.yml justfile)\"\n$ grep -c -F 'graphql-core>=3.2.6,<3.3' .github/actions/test-environment/action.yml\n<n>\n```"
+
+## Milestone v1.10: The cases replace no program
+Deliverable: The cases of the shared environment run every program for real, and production-sync asks for the lock job through a file that a systemd path unit watches.
+Inspect: Read scripts/tests/test_production_python.py for a program on PATH that a case wrote; on rack after just install: systemctl --user status production-python-lock.path.
+Acceptance: just test-production-python
+
+### Unit U16: T017
+Paths: scripts/production-sync, justfile, dotfiles/systemd/production-python-lock.path, scripts/tests/test_production_python.py, specs/052-shared-python-environment/research.md, specs/052-shared-python-environment/data-model.md, specs/052-shared-python-environment/contracts/recipes.md
+Budget: 3h
+Agent: standard
+- [ ] T017 id = "T017"
+    order = 16
+    prerequisites = ["T015", "T016"]
+    requirements = ["FR-015", "FR-017"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Remove the last stand-in programs from the cases of this feature (`opencode/skills/test-guidelines/SKILL.md` forbids them; convergence finding: the cases replace `systemctl` and `lake` on PATH). (1) `scripts/production-sync` asks for the lock job by writing the file `~/.local/share/production-python/lock-requested`, and the new unit `dotfiles/systemd/production-python-lock.path` starts `production-python-lock.service` when that file changes, as `speckit-register-sync.path` does for the register; the script calls no `systemctl start`. (2) The calls of `sync_structured`, of the provisioning and of the request for the lock job stand outside the block that builds the workflow engine, each behind its own condition, so that a production checkout without `spec-kit/workflows/formal` reaches them and the cases need no `lake`. (3) The recipe `_install-production-python-host` writes only `~/.config/environment.d/10-local-bin.conf`; the block of `install` that links and enables the units of this repository links the service, the timer and the path unit of the lock job and enables the timer and the path unit, on the host that `production-python/lock-host` names. The cases then run every program for real: they assert the request file and the environment file. Update research.md R22, data-model.md and contracts/recipes.md."
+    acceptance = "```console\n$ just test-production-python\n$ just test-file scripts/tests/test_production_sync.py\n$ test -z \"$(grep -n -E 'stubs|systemctl-calls' scripts/tests/test_production_python.py)\"\n```"
 
 <!-- itree-task-document:v1:end -->
