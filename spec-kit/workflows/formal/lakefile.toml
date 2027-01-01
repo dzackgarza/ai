@@ -159,6 +159,11 @@ name = "flow-fixture"
 root = "FlowFixture"
 
 [[lean_exe]]
+name = "native-cases"
+root = "NativeCases"
+leanOptions = { warningAsError = true }
+
+[[lean_exe]]
 name = "policy"
 srcDir = ".."
 root = "OperatingPolicy"
