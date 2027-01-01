@@ -548,7 +548,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
       if tasks.isSome || !featureNamed (feature.getD "") then
         refused ("The waiting run has no task list. Name only the new feature directory that receives it: "
           ++ s!"{dashes}feature specs/NAME, without {dashes}tasks.")
-      let path := (feature.getD "") ++ "/tasks.md"
+      let path := (feature.getD "") ++ "/plan.json"
       if (← System.FilePath.pathExists path) || (← shownAt (← here) path).isSome then
         refused s!"{path} exists. The decomposition of a run without a task list creates a new task list."
     | some unit =>

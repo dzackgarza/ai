@@ -31,95 +31,53 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "")
   if feature.isEmpty || scope.isEmpty || !(refusable ++ ["owner-sdd", "decompose"]).contains workflow then return
   if !featureNamed feature then refused s!"Invalid owning feature {feature}"
   let cwd ← here
-  if workflow == "owner-sdd" then
-    if let some raw ← shownAt cwd s!"{feature}/plan.json" then
-      let binding := get inputs "structured_binding"
-      let list ← if Reap.has binding "returned" then do
-          let proposed := Orchestrator.strip (← IO.FS.readFile (feature ++ "/plan.json"))
-          unless get binding "returned" == .str (← Orchestrator.sha256 proposed) do
-            refused s!"{feature}/plan.json differs from the leased return"
-          pure proposed
-        else pure raw
-      let plan ← IO.ofExcept (OpenMath.Plan.parseText list)
-      let assigned := scope.splitOn ","
-      let some unit := OpenMath.Plan.unitIdForTasks plan assigned
-        | refused s!"{feature}:{scope} is not an exact committed unit"
-      if binding != .null then
-        if get binding "unit" != .str unit || !(← Stage.leaseCurrent (text (get inputs "native_run")) binding) then
-          refused s!"{feature}:{scope} has no matching active lease"
-        return
-      let slug := (← Stage.originSlug).getD ""
-      let some states ← OpenMath.Plan.queryTaskStates slug plan.feature
-        | refused s!"Cannot read task states for {feature}"
-      if assigned.all (fun tid => states.lookup tid == some true) &&
-          (finishingSteps.contains (stepName step) || assigned.all (Reap.names (get inputs "landed")).contains) then return
-      let some ready ← OpenMath.Plan.queryReadyUnits slug plan.feature
-        | refused s!"Cannot read ready units for {feature}"
-      unless ready.contains assigned do refused s!"{feature}:{scope} is not ready"
-      return
-  let some committed ← shownAt cwd s!"{feature}/tasks.md"
-    | refused s!"{feature} has no committed task list. Reconcile the assigned plan."
-  let mut listing := committed
-  let mut tasks := scope.splitOn ","
-  let mut candidate : Option String := none
-  let returned := get inputs "returned"
-  if truthy returned && !(← taskStates listing).any fun (task, _) => tasks.contains task then
-    let working ← IO.FS.readFile ((feature : System.FilePath) / "tasks.md")
-    let proposed := Stage.tick (Orchestrator.strip working) tasks " "
-    let found ← match ← (Stage.returnedUnit (Orchestrator.strip listing) proposed).toBaseIO with
-      | .ok found => pure found
-      | .error problem => refused (toString problem)
-    if (found.lookup "returned").getD .null != returned then
-      refused s!"{feature}/tasks.md changed outside the returned unit {scope}"
-    candidate := some proposed
-    listing := proposed
-  if truthy (get inputs "delivered") then
-    let states ← taskStates listing
-    if tasks.all fun task => states.lookup task == some true then
-      let proposed := Stage.tick (Orchestrator.strip listing) tasks " "
-      candidate := some proposed
-      listing := proposed
-  let boxes ← taskStates listing
-  let landed := Stage.unique (tasks ++ Reap.names (get inputs "landed"))
-  if (landed.any fun task => !tasks.contains task) && landed.all fun task => boxes.lookup task == some true then
-    tasks := (boxes.map (·.1)).filter landed.contains
-  let finishing := !step.isEmpty && (tasks.all fun task => boxes.lookup task == some true)
-    && (finishingSteps.contains (stepName step)
-      || (Reap.has inputs "landed" && (scope.splitOn ",").all (Reap.names (get inputs "landed")).contains))
-  let current := listing
-  let assigned := tasks
-  let proposal := candidate
+  let path := feature ++ "/plan.json"
+  let some committed ← shownAt cwd path | refused s!"Missing committed plan {path}"
+  let binding := get inputs "structured_binding"
+  let listing ← if Reap.has binding "returned" then do
+      let proposed := Orchestrator.strip (← IO.FS.readFile path)
+      unless get binding "returned" == .str (← Orchestrator.sha256 proposed) do
+        refused s!"{path} differs from the leased return"
+      pure proposed
+    else pure committed
+  let plan ← parsed listing
+  unless "specs/" ++ plan.feature == feature do refused s!"Wrong feature in {path}"
+  let assigned := scope.splitOn ","
+  let some unit := OpenMath.Plan.unitIdForTasks plan assigned
+    | refused s!"{feature}:{scope} is not an exact planned unit"
+  if binding != .null then
+    unless get binding "unit" == .str unit && get binding "feature" == .str feature &&
+        get binding "tasks" == toJson assigned && (← Stage.leaseCurrent (text (get inputs "native_run")) binding) do
+      refused s!"{feature}:{scope} has no matching active lease"
+    return
+  let states ← taskStates listing cwd
+  let finishing := assigned.all (fun task => states.lookup task == some true) &&
+    (finishingSteps.contains (stepName step) || assigned.all (Reap.names (get inputs "landed")).contains)
   let work : IO Unit := do
     let reason ← match heldAt, finishing with
       | some revision, true => do
-        discard <| laneHead (← executionOrder feature current (shownAt cwd))
+        discard <| laneHead (← executionOrder feature listing (shownAt cwd) cwd)
         unless ← Stage.ancestor revision "HEAD" do refused s!"The held commit {revision} is missing from HEAD."
-        let read := fun path => Stage.git ["show", revision ++ ":" ++ path]
-        let atLanding ← read s!"{feature}/tasks.md"
-        let states ← taskStates atLanding
-        unless assigned.all (fun task => states.lookup task == some true) do
+        let read := fun name => Stage.git ["show", revision ++ ":" ++ name]
+        let atLanding ← read path
+        let prior ← taskStates atLanding cwd revision
+        unless assigned.all (fun task => prior.lookup task == some true) do
           refused s!"The held commit {revision} did not finish {feature}:{scope}."
-        assignmentError feature assigned atLanding (fun path => some <$> read path) true
-      | _, _ => assignmentError feature assigned current (shownAt cwd) finishing
+        assignmentError feature assigned atLanding (fun name => some <$> read name) true cwd revision
+      | _, _ => assignmentError feature assigned listing (shownAt cwd) finishing cwd
     if !reason.isEmpty then refused reason
     if finishing then return
-    if grouped current then
-      match ← (readyTasks cwd feature proposal).run with
-      | .error fields => refused (text (get (Json.mkObj fields) "reason"))
-      | .ok ready =>
-        if !ready.contains scope then refused s!"Bind exactly one ready committed unit of {quotedList ready}"
-    else if assigned.length != 1 then refused "An ungrouped task list authorizes exactly one task."
-    else
-      let missing ← unmetAfter current boxes (assigned.headD "")
-      if !missing.isEmpty then refused s!"{feature}:{assigned.headD ""} requires {", ".intercalate missing}"
+    match ← (readyTasks cwd feature).run with
+    | .error fields => refused (text (get (Json.mkObj fields) "reason"))
+    | .ok ready =>
+      if !ready.contains scope then refused s!"Bind exactly one ready committed unit of {quotedList ready}"
     if Table.prose.contains workflow then
       let some artifact := (featureUnit (text (get inputs "work_unit"))).bind (·.artifact)
         | refused "An artifact assignment requires its exact path."
-      let plan := (← shownAt cwd s!"{feature}/plan.md").getD ""
-      let some extensions := firstAt extensionsAt plan.toList | refused s!"No artifact extensions in {feature}/plan.md"
-      let artifacts ← match ← (artifactRange cwd current scope extensions).run with
-        | .ok found => pure found
-        | .error fields => refused (text (get (Json.mkObj fields) "reason"))
+      let some declared := (plan.tasks.find? (·.id == scope)).bind (·.artifacts)
+        | refused s!"Missing artifact paths for {scope} in {path}"
+      unless declared.workflow == workflow do refused s!"{scope} uses {declared.workflow}"
+      let artifacts := declared.paths
       let path := ((← indexRoot) : System.FilePath) / ".specify/workflows/bindings.json"
       let records ← if ← path.pathExists then IO.ofExcept (Json.parse (← IO.FS.readFile path)) else pure (Json.mkObj [])
       let (first, correction) ← artifactHead artifacts records feature scope
@@ -159,12 +117,13 @@ def decompositionUnit (parent : String) : IO (Option (String × String)) := do
   let report := directory / s!"too-large-{ids}.md"
   if (Orchestrator.strip (← Driver.readText report)).isEmpty then
     refused s!"Record the failed unit and its evidence in {report} before requesting decomposition."
-  let path := feature ++ "/tasks.md"
+  let path := feature ++ "/plan.json"
   let committed ← shownAt (← here) path
   let working ← if ← Stage.isFile path then pure (some (← IO.FS.readFile path)) else pure none
   if working.isNone || working != committed then
     refused s!"Reconcile the local task list with the committed unit in {path}."
-  requireLocalOrder "decompose" (Json.mkObj [("work_unit", .str s!"{feature}:{ids}")])
+  requireLocalOrder "decompose" (Json.mkObj [("work_unit", .str s!"{feature}:{ids}"),
+    ("structured_binding", bound), ("native_run", .str parent)])
   return some (feature, ids)
 
 def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := do
@@ -215,10 +174,8 @@ def issueHead (repository : String) : IO Json := do
     let err := Orchestrator.strip tree.stderr
     let out := Orchestrator.strip tree.stdout
     invalid (if !err.isEmpty then err else if !out.isEmpty then out else "Unable to read the ordered issue tree")
-  let directory ← IO.FS.createTempDir
-  let request := Json.mkObj [("tree", ← IO.ofExcept (Json.parse tree.stdout)), ("repository", .str repository)]
-  let result ← (Tasks.answer directory request).toBaseIO
-  IO.FS.removeDirAll directory
+  let raw ← IO.ofExcept (Json.parse tree.stdout)
+  let result := (Tasks.issueHead repository raw).mapError IO.userError
   match result with
   | .ok found => return found
   | .error problem =>
@@ -235,7 +192,7 @@ def prerequisiteDisk (unit : String) : Bool :=
 
 def observedOwned (stated : Json) : Owned :=
   { issue := get stated "issue", repository := ".", feature := text (get stated "feature"),
-    taskList := text (get stated "task_list"), order := Reap.names (get stated "order"),
+    taskList := (get stated "plan").compress, order := Reap.names (get stated "order"),
     selected := Stage.filled (text (get stated "selected")) }
 
 def projectReadiness (repository : String) (project : Json) (observed : Json := .null) : IO Json := do

@@ -235,23 +235,14 @@ def runCommissionContext (run : String) (state : Json) : IO Stage.Claim := do
   let tasks := if stated.isEmpty then Stage.unitScope binding else stated
   return { workflow := text (get state "workflow_id"), identity, feature, tasks, run := some run }
 
-def unitTasks (line : String) : Option (List String) :=
-  (Stage.unitHeading line).map fun found => Stage.commas found.2
-
 def featurePaths (feature : String) (tasks : List String) : IO (List String) := do
-  let path := Stage.normal feature ++ "/tasks.md"
+  let path := Stage.normal feature ++ "/plan.json"
   if !(← Stage.isFile path) then return []
-  let mut units : List (List String × List String) := []
-  for line in Stage.lines (← IO.FS.readFile path) do
-    if let some named := unitTasks line then
-      units := units ++ [(named, [])]
-    else if line.startsWith "Paths:" then
-      if let some (named, paths) := units.getLast? then
-        if paths.isEmpty then
-          units := units.dropLast ++ [(named, (Stage.commas ((Stage.after "Paths:" line).getD "")).filter (· != ""))]
-  if !tasks.isEmpty then
-    if let some found := units.find? fun unit => Stage.sameSet unit.1 tasks then return found.2
-  return (units.head?.map (·.2)).getD []
+  let plan ← OpenMath.Plan.loadFile path
+  if tasks.isEmpty then return (plan.units.head?.map (·.paths)).getD []
+  let some unit := plan.units.find? fun u => u.task_ids == tasks
+    | refused s!"{feature} has no exact unit for {", ".intercalate tasks}"
+  return unit.paths
 
 def occurrence (gate : Json) : String :=
   "/".intercalate (((rows (get gate "scope_path")).map Driver.said) ++ [text (get gate "step_id")])

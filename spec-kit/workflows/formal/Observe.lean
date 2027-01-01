@@ -51,7 +51,7 @@ def kept (path : String) : IO Kept := do
 def features (claim : Claim) : IO (List String) := do
   if let some feature := claim.feature then return [normal feature]
   let lists ← git ["ls-tree", "-r", "--name-only", "HEAD", "--", "specs"]
-  let paths := (lists.splitOn "\n").filter fun p => p.endsWith "/plan.json" || p.endsWith "/tasks.md"
+  let paths := (lists.splitOn "\n").filter fun p => planPath p
   (unique (paths.map parentOf)).filterMapM fun feature => do
     return if (← derivedIssue "" (some feature)) == some claim.identity then some feature else none
 
@@ -85,67 +85,7 @@ def published : IO Json := do
     throw (IO.userError s!"{revision} is not on main of the remote, so nothing with it is delivered.")
   return Json.mkObj [("published", .str revision)]
 
-/-- One command of an acceptance, with the lines that the plan shows below it. -/
-structure Demand where
-  command : String
-  expected : List String
-
-/-- A literal here-document at the end of a console prompt, as in `python3 - <<'PY'`. -/
-private def hereEnd (command : String) : Option String := do
-  let [_, tail] := command.splitOn "<<" | none
-  let raw := strip tail
-  let tag := if ["'", "\""].any (fun q => raw.startsWith q && raw.endsWith q) then
-      ((raw.drop 1).dropEnd 1).toString
-    else raw
-  guard (!tag.isEmpty && tag.toList.all (fun c => c.isAlphanum || c == '_'))
-  return tag
-
-/-- A backslash can continue a prompt into a compound command. Let the same shell that
-runs it locate the end of that command, without executing the acceptance during planning. -/
-private def continues (command : String) : IO Bool := do
-  if ((command.toList.reverse.takeWhile (· == '\\')).length % 2) == 1 then return true
-  let parsed ← IO.Process.output {
-    cmd := "bash"
-    args := #["--noprofile", "--norc", "-n", "-c", command]
-    env := #[("LC_ALL", some "C"), ("BASH_ENV", none)] }
-  if parsed.exitCode == 0 then return false
-  if parsed.stderr.contains "unexpected end of file" then return true
-  throw (IO.userError parsed.stderr)
-
-/-- Keep input, including blank lines and literal prompts, in the command that reads it.
-Only the lines after its closing delimiter describe the expected output. -/
-private def consoleBlock (block : String) : IO (List Demand) := do
-  let mut found : List Demand := []
-  let mut pending := none
-  let mut continued := false
-  for line in block.splitOn "\n" do
-    if continued then
-      let last :: earlier := found | throw (IO.userError "Missing console prompt.")
-      if line.startsWith "$ " then throw (IO.userError "A continued command ends before the next prompt.")
-      let whole := last.command ++ "\n" ++ line
-      found := { last with command := whole } :: earlier
-      pending := hereEnd whole
-      continued ← if pending.isSome then pure false else continues whole
-      continue
-    match pending, found with
-    | some tag, last :: earlier =>
-      found := { last with command := last.command ++ "\n" ++ line } :: earlier
-      if line == tag then pending := none
-    | _, _ =>
-      if let some command := after "$ " line then
-        found := ⟨command, []⟩ :: found
-        pending := hereEnd command
-        if command.endsWith "\\" then continued ← continues command
-      else if let last :: earlier := found then
-        found := { last with expected := last.expected ++ [line] } :: earlier
-  if let some tag := pending then throw (IO.userError s!"A console here-document has no closing {tag} line.")
-  if continued then throw (IO.userError "Incomplete continued console command.")
-  return found.reverse
-
-/-- The commands in the `console` blocks of an acceptance, one list for each block. -/
-def demands (acceptance : String) : IO (List (List Demand)) :=
-  ((acceptance.splitOn "```console\n").drop 1).mapM fun rest =>
-    consoleBlock ((rest.splitOn "\n```").headD "")
+abbrev Demand := OpenMath.Plan.Command
 
 /-- A part of a line that the plan shows. -/
 inductive Piece where
@@ -235,18 +175,16 @@ theorem follows_reads {expected printed : List String} (ok : follows expected pr
         obtain ⟨found, among, read⟩ := step ok asked member
         exact ⟨found, by simp [among], read⟩
 
-/-- The acceptance of one task in the text of its list. -/
-def acceptanceOf (list task : String) : Except String String := do
-  if (strip list).startsWith "{" then
-    let plan ← OpenMath.Plan.parseText list
-    let some found := plan.tasks.find? (·.id == task) | throw s!"Unknown planned task {task}"
-    return found.acceptance
-  let _ :: body := (lines list).dropWhile fun line => (boxed line).all (·.id != task)
-    | throw s!"The planned task list does not hold {task}."
-  let own := body.takeWhile fun line => (boxed line).isNone
-  let some value := own.findSome? fun line => after "acceptance = " (strip line)
-    | throw s!"{task} has no acceptance in the planned task list."
-  return text (← Json.parse value)
+/-- Only the plan's explicit check blocks are executable. -/
+def acceptanceOf (plan : Plan.PlanDocument) (task : String) : Except String (List (List Demand)) := do
+  let some found := plan.tasks.find? (·.id == task) | throw s!"Unknown planned task {task}"
+  return found.checks.getD []
+
+theorem prose_inert (p : Plan.PlanDocument) (id : String) (t : Plan.TaskDef)
+    (found : p.tasks.find? (·.id == id) = some t) (noneSet : t.checks = none) :
+    acceptanceOf p id = .ok [] := by
+  simp [acceptanceOf, found, noneSet]
+  rfl
 
 /-- Runs the commands of one block in one shell, as a person would who follows the plan. -/
 def performed (block : List Demand) : IO (List (Nat × List String)) := do
@@ -323,7 +261,7 @@ def plannedList (binding : Json) : IO String := do
   let path := bindingPlan binding
   let committed ← git ["show", "HEAD:" ++ path]
   if !Reap.has binding "returned" then return committed
-  let list := strip (tick (← IO.FS.readFile path) (Reap.names (get binding "tasks")) " ")
+  let list := strip (← IO.FS.readFile path)
   if (← returnedUnit committed list).lookup "returned" != (binding.getObjVal? "returned").toOption then
     throw (IO.userError s!"{path} has changed outside the bound unit. Restore its other lines to HEAD first.")
   return list
@@ -353,19 +291,8 @@ def unfinished (run : String) (state : Json) : IO (Option String) := do
   let claimed ← assignment run state
   let featureDir ← if Reap.has bound "feature" then pure (text (get bound "feature"))
     else parentOf <$> taskList run state none
-  let path := featureDir ++ "/tasks.md"
-  let planShow ← quietly ["show", "HEAD:" ++ featureDir ++ "/plan.json"]
-  let slug := (← originSlug).getD ""
-  let featureSlug := (featureDir.splitOn "/").getLastD featureDir
-  let listed ← if planShow.exitCode == 0 && !slug.isEmpty then do
-      match ← OpenMath.Plan.openTaskIds slug featureSlug planShow.stdout with
-      | some ids => pure ids
-      | none =>
-        pure ((lines (← git ["show", "HEAD:" ++ path])).filterMap fun line =>
-          (Tasks.taskLine line).bind fun found => if found.lead == 0 && found.mark == ' ' then some found.id else none)
-    else
-      pure ((lines (← git ["show", "HEAD:" ++ path])).filterMap fun line =>
-        (Tasks.taskLine line).bind fun found => if found.lead == 0 && found.mark == ' ' then some found.id else none)
+  let path := featureDir ++ "/plan.json"
+  let listed ← pendingIds path (← git ["show", "HEAD:" ++ path])
   let left := remaining listed claimed (Reap.names (get bound "tasks"))
   return if left.isEmpty then none else some (s!"Use task_done: the work of this run in {path} still has the open tasks "
     ++ s!"{", ".intercalate left}. The commit lands this unit, and the gate then returns for the next one.")
@@ -381,14 +308,14 @@ def accepted (run : String) : IO Json := do
       return Json.mkObj [("accepted", .null), ("corrected", corrected), ("reason", .str "the run has no task list; its reviewer judges the work")]
   if let some revision ← releasedRevision run (some binding) then
     return Json.mkObj [("accepted", .null), ("corrected", corrected), ("reason", .str s!"the plan of {revision} released the unit")]
-  let list ← plannedList binding
+  let plan ← IO.ofExcept (Plan.parseText (← plannedList binding))
   let mut seen : List (String × Json) := []
   for task in Reap.names (get binding "tasks") do
-    let blocks ← demands (← IO.ofExcept (acceptanceOf list task))
+    let blocks ← IO.ofExcept (acceptanceOf plan task)
     for block in blocks do
       for (demand, code, printed) in block.zip (← performed block) do
         IO.eprintln s!"$ {demand.command}\n{"\n".intercalate printed}\nexit status {code}"
-        if !demand.met code printed then
+        if !Demand.met demand code printed then
           throw (IO.userError (s!"The acceptance of {task} is not met by `{demand.command}`. The plan shows "
             ++ (if demand.expected.isEmpty then "no output, so the command must succeed" else
               "these lines:\n" ++ "\n".intercalate demand.expected)
@@ -404,7 +331,9 @@ private def fixtureRevision (command : String) : Option Unit := do
   let [before, tail] := command.splitOn "HEAD" | none
   guard (tail.startsWith "\"],")
   let first :: body := lines before | none
-  let tag ← hereEnd first
+  let [_, endTag] := first.splitOn "<<'" | none
+  let tag := (endTag.dropSuffix "'").toString
+  guard (!tag.isEmpty && tag.toList.all (fun c => c.isAlphanum || c == '_'))
   guard (first.endsWith ("python3 - <<'" ++ tag ++ "'"))
   let pin :: earlier := body.reverse | none
   let [result, invocation] := (strip pin).splitOn " = subprocess.run([*" | none
@@ -431,12 +360,9 @@ private def fixtureRevision (command : String) : Option Unit := do
 
 /-- A command cannot read the pending unit at `HEAD`: it is examined before its commit. -/
 def early (list : String) : IO (List String) := do
-  let values ← if (strip list).startsWith "{" then do
-      let doc ← IO.ofExcept (OpenMath.Plan.parseText list)
-      pure (doc.tasks.map fun t => (Json.str t.acceptance).compress)
-    else pure ((lines list).filterMap fun line => after "acceptance = " (strip line))
-  let blocks ← values.mapM fun value => do demands (text (← IO.ofExcept (Json.parse value)))
-  return blocks.flatten.flatten.filterMap fun demand =>
+  let doc ← IO.ofExcept (Plan.parseText list)
+  let checks := doc.tasks.flatMap fun t => (t.checks.getD []).flatten
+  return checks.filterMap fun demand =>
     if demand.command.contains "HEAD" && (fixtureRevision demand.command).isNone then some demand.command else none
 
 /-- The task list that a run has planned, after the checks of `stage validate-tasks`. -/

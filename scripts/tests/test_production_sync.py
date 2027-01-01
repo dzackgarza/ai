@@ -151,29 +151,22 @@ printf 'rev=%s"\\n' "${source##*@}" > "$HOME/tools/specify-cli/uv-receipt.toml"
             f"tool install --force specify-cli --from git+https://github.com/dzackgarza/spec-kit.git@{pin}"
         ])
 
-    def test_structured_install_retries_until_the_installed_command_works(self):
-        structured = self.origin / "spec-kit/structured"
-        structured.mkdir(parents=True)
-        (structured / "pyproject.toml").write_text("")
-        uv = self.home / "bin/uv"
-        uv.write_text("""#!/bin/bash
-set -eu
-test "$*" = "tool install --force $HOME/Dropbox/repos/ai/spec-kit/structured"
-echo install >> "$HOME/installs"
-mkdir -p "$HOME/.local/bin"
-cp "$HOME/command" "$HOME/.local/bin/speckit"
-chmod +x "$HOME/.local/bin/speckit"
-""")
-        uv.chmod(0o755)
-        command = self.home / "command"
-        command.write_text("#!/bin/sh\nexit 1\n")
-        self.publish("first")
+    def test_speckit_tracks_the_verified_native_build(self):
+        entry = self.origin / "scripts/speckit"
+        entry.parent.mkdir()
+        entry.write_bytes((SYNC.parent / "speckit").read_bytes())
+        entry.chmod(0o755)
+        self.publish("#!/bin/sh\nexit 1\n")
         self.assertNotEqual(self.sync().returncode, 0)
-        command.write_text('#!/bin/sh\ntest "$1" = --help\n')
+        link = self.home / ".local/bin/speckit"
+        self.assertFalse(link.exists())
+        self.publish('#!/bin/sh\ntest "$*" = "structured --help"\n')
         for _ in range(2):
             result = self.sync()
             self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.home / "installs").read_text().splitlines(), ["install", "install"])
+            self.assertTrue(link.is_symlink())
+            subprocess.run([link, "--help"], env=self.env, check=True)
+        self.assertEqual(self.builds(), 2)
 
     def test_replacing_an_executable_does_not_leave_a_stale_install(self):
         self.publish("current")

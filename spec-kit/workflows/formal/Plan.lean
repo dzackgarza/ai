@@ -1,5 +1,6 @@
 import Lean.Data.Json
-import Tasks
+import TaskOrder
+import PlanSearch
 
 open Lean
 
@@ -29,6 +30,8 @@ end OpenMath.Stage
 
 namespace OpenMath.Plan
 
+open Wire
+
 structure CrossRepoRef where
   issue : String
   task : String
@@ -44,8 +47,10 @@ instance : FromJson Prereq where
     match j with
     | .str s => .ok (.localTask s)
     | .obj _ => do
+      unless exactFields j ["issue","task"] [] do throw "Invalid prerequisite entry"
       let issue ← j.getObjValAs? String "issue"
       let task ← j.getObjValAs? String "task"
+      unless issueRef issue && taskId task do throw s!"Invalid cross-repo prerequisite {issue}:{task}"
       return .crossRepo ⟨issue, task⟩
     | _ => .error "Prerequisite must be a local task ID string or {\"issue\", \"task\"} object"
 
@@ -76,6 +81,7 @@ structure UnitDef where
   budget_hours : Stage.Hours
   agent_class : String := "standard"
   task_ids : List String
+  focused_preparation : Option String := none
   deriving BEq, Repr
 
 instance : FromJson UnitDef where
@@ -84,19 +90,37 @@ instance : FromJson UnitDef where
     let milestone_id ← j.getObjValAs? String "milestone_id"
     let paths ← j.getObjValAs? (List String) "paths"
     let budget_hours ← j.getObjValAs? Stage.Hours "budget_hours"
-    let agent_class := (j.getObjValAs? String "agent_class").toOption.getD "standard"
+    let agent_class ← if (j.getObjVal? "agent_class").isOk then
+      j.getObjValAs? String "agent_class" else pure "standard"
+    let focused_preparation ← if (j.getObjVal? "focused_preparation").isOk then
+      some <$> j.getObjValAs? String "focused_preparation" else pure none
     let task_ids ← j.getObjValAs? (List String) "task_ids"
-    return { id, milestone_id, paths, budget_hours, agent_class, task_ids }
+    return { id, milestone_id, paths, budget_hours, agent_class, task_ids, focused_preparation }
 
 instance : ToJson UnitDef where
-  toJson u := Json.mkObj [
+  toJson u := Json.mkObj ([
     ("id", .str u.id),
     ("milestone_id", .str u.milestone_id),
     ("paths", toJson u.paths),
     ("budget_hours", toJson u.budget_hours),
     ("agent_class", .str u.agent_class),
     ("task_ids", toJson u.task_ids)
-  ]
+  ] ++ u.focused_preparation.toList.map fun p => ("focused_preparation", .str p))
+
+structure Command where
+  command : String
+  expected : List String
+  deriving BEq, Repr, FromJson, ToJson
+
+structure ArtifactSet where
+  workflow : String
+  paths : List String
+  deriving BEq, Repr, FromJson, ToJson
+
+structure TaskRef where
+  feature : String
+  task : String
+  deriving BEq, Repr, FromJson, ToJson
 
 structure TaskDef where
   id : String
@@ -106,6 +130,8 @@ structure TaskDef where
   acceptance : String
   expected_evidence : String
   token_budget : Option Nat := none
+  checks : Option (List (List Command)) := none
+  artifacts : Option ArtifactSet := none
   deriving BEq, Repr, FromJson, ToJson
 
 structure PlanDocument where
@@ -118,27 +144,71 @@ structure PlanDocument where
   milestones : List Milestone
   units : List UnitDef
   tasks : List TaskDef
+  formalization_search : Option Search := none
+  execution_order : Option (List TaskRef) := none
   deriving BEq, Repr
 
 instance : FromJson PlanDocument where
   fromJson? j := do
+    unless exactFields j ["schema_version","feature","title","workflow","requirements","milestones","units","tasks"]
+        ["issue","formalization_search","execution_order"] do
+      throw "Invalid plan fields. Keep completion and lease state outside the plan"
+    for r in rows (get j "requirements") do
+      unless exactFields r ["id","statement","acceptance"] [] do throw "Invalid requirement fields"
+    for m in rows (get j "milestones") do
+      unless exactFields m ["id","title","deliverable","inspect","acceptance_cmd","budget_hours"] [] do
+        throw "Invalid milestone fields"
+    for u in rows (get j "units") do
+      unless exactFields u ["id","milestone_id","paths","budget_hours","task_ids"]
+          ["agent_class","focused_preparation"] do throw "Invalid unit fields"
+    if (j.getObjVal? "execution_order").isOk then
+      unless (get j "execution_order").getArr?.isOk &&
+          (rows (get j "execution_order")).all (fun t => exactFields t ["feature","task"] []) do
+        throw "Expected execution_order entries with feature and task"
     let schema_version ← j.getObjValAs? String "schema_version"
     let feature ← j.getObjValAs? String "feature"
     let title ← j.getObjValAs? String "title"
-    let issue :=
-      match j.getObjVal? "issue" with
-      | .ok (.str s) => some s
-      | _ => none
+    let issue ← fromJson? (α := Option String) (get j "issue")
+    let formalization_search ← if (j.getObjVal? "formalization_search").isOk then do
+      let raw := get j "formalization_search"
+      unless exactFields raw ["sources", "records"] [] do
+        throw "formalization_search holds exactly the lists sources and records"
+      some <$> fromJson? (α := Search) raw
+    else pure none
+    let execution_order ← fromJson? (α := Option (List TaskRef)) (get j "execution_order")
     let workflow ← j.getObjValAs? String "workflow"
     let requirements ← j.getObjValAs? (List Requirement) "requirements"
     let milestones ← j.getObjValAs? (List Milestone) "milestones"
     let units ← j.getObjValAs? (List UnitDef) "units"
     let tasks ← (← j.getObjValAs? (List Json) "tasks").mapM fun raw => do
+      unless exactFields raw ["id","description","prerequisites","requirements","acceptance","expected_evidence"]
+          ["token_budget","checks","artifacts"] do throw "Invalid task fields"
+      if (raw.getObjVal? "checks").isOk then
+        let blocks := rows (get raw "checks")
+        if blocks.isEmpty || blocks.any (fun block =>
+            (rows block).any (fun d => !exactFields d ["command","expected"] [])) then
+          throw "Expected explicit commands and output in checks"
+      if (raw.getObjVal? "artifacts").isOk && !exactFields (get raw "artifacts") ["workflow","paths"] [] then
+        throw "Expected an artifact workflow and paths"
       let task ← fromJson? (α := TaskDef) raw
       if (raw.getObjVal? "token_budget").isOk && task.token_budget.getD 0 == 0 then
         throw s!"{task.id} requires a positive integer token_budget"
       return task
-    return { schema_version, feature, title, issue, workflow, requirements, milestones, units, tasks }
+    return { schema_version, feature, title, issue, workflow, requirements, milestones, units, tasks, formalization_search, execution_order }
+
+def PlanDocument.search (p : PlanDocument) := p.formalization_search.getD ⟨[], []⟩
+
+def taskJson (t : TaskDef) : Json :=
+  Json.mkObj ((entries (toJson t)).filter fun (_, v) => v != .null)
+
+instance : ToJson PlanDocument where
+  toJson p := Json.mkObj ([
+    ("schema_version", .str p.schema_version), ("feature", .str p.feature), ("title", .str p.title),
+    ("issue", toJson p.issue), ("workflow", .str p.workflow), ("requirements", toJson p.requirements),
+    ("milestones", toJson p.milestones), ("units", toJson p.units),
+    ("tasks", toJson (p.tasks.map taskJson))] ++
+    (p.formalization_search.toList.map fun q => ("formalization_search", toJson q)) ++
+    p.execution_order.toList.map fun order => ("execution_order", toJson order))
 
 def uniqueIds (kind : String) (ids : List String) : Except String Unit := do
   let mut seen : List String := []
@@ -165,6 +235,18 @@ def unitEdges (plan : PlanDocument) : List (String × String) :=
 def validate (plan : PlanDocument) : Except String Unit := do
   unless plan.schema_version == "speckit.plan.v1" do
     throw s!"Unsupported schema_version: {plan.schema_version}"
+  if [plan.title, plan.feature, plan.workflow].contains "" ||
+      [".", ".."].contains plan.feature || plan.feature.contains '/' || plan.feature.contains ':' then
+    throw "Expected a feature directory name, title and workflow"
+  unless plan.issue.all issueRef do throw "Invalid issue reference"
+  if plan.milestones.isEmpty || plan.units.isEmpty || plan.tasks.isEmpty then
+    throw "Plan must define at least one milestone, unit and task"
+  for r in plan.requirements do
+    if [r.id, r.statement, r.acceptance].contains "" then throw "Empty requirement field"
+  for m in plan.milestones do
+    if [m.id, m.title, m.deliverable, m.inspect, m.acceptance_cmd].contains "" then
+      throw "Empty milestone field"
+  plan.search.validate (plan.tasks.map (·.id))
   uniqueIds "requirement" (plan.requirements.map (·.id))
   uniqueIds "milestone" (plan.milestones.map (·.id))
   uniqueIds "unit" (plan.units.map (·.id))
@@ -172,8 +254,21 @@ def validate (plan : PlanDocument) : Except String Unit := do
   let reqIds := plan.requirements.map (·.id)
   let msIds := plan.milestones.map (·.id)
   let taskIds := plan.tasks.map (·.id)
+  if let some order := plan.execution_order then
+    if order.isEmpty || order.eraseDups != order then throw "Expected a nonempty distinct execution_order"
+    for ref in order do
+      if ["", ".", ".."].contains ref.feature || ref.feature.contains '/' || ref.feature.contains ':' ||
+          !taskId ref.task || (ref.feature == plan.feature && !taskIds.contains ref.task) then
+        throw s!"Invalid execution_order member {ref.feature}:{ref.task}"
   let mut assigned : List String := []
   for u in plan.units do
+    if u.id.isEmpty || u.paths.contains "" then throw "Empty unit id or path"
+    unless ["standard","open-standard","open-high","weaker","frontier"].contains u.agent_class do
+      throw s!"Invalid agent_class: {u.agent_class}"
+    if let some prep := u.focused_preparation then
+      unless prep.startsWith "just " && !(prep.contains '\n' || prep.contains '\r') &&
+          ((prep.drop 5).toString.toList.head?.any fun c => !space c && c != '-' && c != '=') do
+        throw "Focused preparation must name a just recipe on one line"
     unless msIds.contains u.milestone_id do
       throw s!"Unit {u.id} references unknown milestone {u.milestone_id}"
     if u.task_ids.isEmpty then
@@ -188,6 +283,17 @@ def validate (plan : PlanDocument) : Except String Unit := do
     unless assigned.contains tid do
       throw s!"Task {tid} is not assigned to any unit"
   for t in plan.tasks do
+    unless taskId t.id do throw s!"Invalid task id: {t.id}"
+    if [t.description, t.acceptance, t.expected_evidence].contains "" then
+      throw s!"Empty task field for {t.id}"
+    for block in t.checks.getD [] do
+      if block.isEmpty || block.any (fun d => d.command.trimAscii.isEmpty || d.command.contains '\x00') then
+        throw s!"Acceptance checks for {t.id} require nonempty commands"
+    if let some a := t.artifacts then
+      if a.workflow.isEmpty || a.paths.isEmpty || a.paths.eraseDups != a.paths ||
+          a.paths.any (fun path => path.isEmpty || path.startsWith "/" ||
+            (path.splitOn "/").any (fun part => ["", ".", "..", ".git"].contains part)) then
+        throw s!"Expected distinct repository-relative artifact paths and a workflow for {t.id}"
     if !reqIds.isEmpty then
       for r in t.requirements do
         unless reqIds.contains r do
@@ -215,35 +321,103 @@ def formatPrereq : Prereq → String
   | .localTask s => s
   | .crossRepo r => s!"{r.issue}:{r.task}"
 
-def renderDot (plan : PlanDocument) : String :=
-  let nodes := plan.tasks.map fun t => s!"  {(Json.str t.id).compress};"
-  let edges := plan.tasks.flatMap fun t =>
-    t.prerequisites.map fun p =>
-      s!"  {(Json.str (formatPrereq p)).compress} -> {(Json.str t.id).compress};"
-  s!"digraph {(Json.str plan.feature).compress} \{\n" ++
-    "\n".intercalate (nodes ++ edges) ++ "\n}\n"
+def UnitDef.binding (u : UnitDef) : Json :=
+  Json.mkObj ([("unit", .str u.id), ("tasks", toJson u.task_ids), ("paths", toJson u.paths)] ++
+    u.focused_preparation.toList.map fun recipe => ("preparation", .str recipe))
 
-def renderMarkdown (plan : PlanDocument) : String :=
-  let header := [
-    "<!-- GENERATED FROM plan.json — DO NOT EDIT -->",
-    "",
-    s!"# {plan.title}" ++ match plan.issue with | some i => s!" ({i})" | none => "",
-    ""
-  ]
-  let body := plan.milestones.flatMap fun m =>
-    let mHead := [
-      s!"## Milestone {m.id}: {m.title}",
-      s!"- **Deliverable:** {m.deliverable}",
-      s!"- **Inspect:** `{m.inspect}`",
-      s!"- **Acceptance:** `{m.acceptance_cmd}`",
-      ""
-    ]
-    let mUnits := (plan.units.filter (·.milestone_id == m.id)).flatMap fun u =>
-      let uHead := [s!"### {u.id} ({", ".intercalate u.task_ids}) — {u.budget_hours}h"]
-      let uTasks := u.task_ids.filterMap fun tid =>
-        (plan.tasks.find? (·.id == tid)).map fun t => s!"- [ ] {t.id} {t.description}"
-      uHead ++ uTasks ++ [""]
-    mHead ++ mUnits
+def PlanDocument.orderedTasks (p : PlanDocument) : List TaskDef :=
+  let index := Std.HashMap.ofList (p.tasks.map fun t => (t.id, t))
+  p.units.flatMap fun u => u.task_ids.filterMap (index[·]?)
+
+def PlanDocument.agentFor (p : PlanDocument) (id : String) : Option String :=
+  (p.units.find? (·.task_ids.contains id)).map (·.agent_class)
+
+def statusOf (states : Json) (id : String) :=
+  (get states id).getObjValAs? String "status" |>.toOption.getD "open"
+
+def renderDot (plan : PlanDocument) (states : Json := .null) : String := Id.run do
+  let mut lines := [s!"digraph {(toJson plan.feature).compress} \{", "  rankdir=LR;",
+    "  node [shape=box, style=filled];"]
+  for t in plan.tasks do
+    let color := match statusOf states t.id with
+      | "completed" => "#c8e6c9"
+      | "in_progress" => "#fff9c4"
+      | "blocked" => "#ffcdd2"
+      | _ => "#eceff1"
+    lines := lines ++ [s!"  \"{t.id}\" [fillcolor=\"{color}\"];"]
+  for t in plan.tasks do
+    for p in t.prerequisites do
+      let src := (toJson (formatPrereq p)).compress
+      if let .crossRepo _ := p then
+        lines := lines ++ [s!"  {src} [shape=ellipse, style=dashed];"]
+      lines := lines ++ [s!"  {src} -> \"{t.id}\";"]
+  return "\n".intercalate (lines ++ ["}", ""])
+
+def renderMermaid (plan : PlanDocument) (states : Json) : String := Id.run do
+  let mut lines := ["flowchart TD"]
+  for t in plan.tasks do
+    let st := statusOf states t.id
+    let mark := if st == "completed" then "done" else st
+    lines := lines ++ [s!"  {t.id}[\"{t.id} ({mark})\"]"]
+  let mut external : List String := []
+  for t in plan.tasks do
+    for p in t.prerequisites do
+      let key := formatPrereq p
+      let mut source := key
+      if let .crossRepo _ := p then
+        source := s!"EXT_{external.idxOf key + 1}"
+        unless external.contains key do
+          external := external ++ [key]
+          lines := lines ++ [s!"  {source}([\"{key.replace "\"" "&quot;"}\"])"]
+      lines := lines ++ [s!"  {source} --> {t.id}"]
+  return "\n".intercalate lines ++ "\n"
+
+def taskLines (states : Json) (t : TaskDef) : List String :=
+  let status := statusOf states t.id
+  let commit := field (get states t.id) "commit"
+  let source := if commit.isEmpty then "" else s!" ({commit})"
+  let deps := t.prerequisites.map formatPrereq
+  [s!"#### {t.id} · {status}{source}", "", t.description, "", s!"Acceptance: {t.acceptance}",
+    s!"Evidence: {t.expected_evidence}", s!"Requirements: {", ".intercalate t.requirements}"] ++
+    (if deps.isEmpty then [] else [s!"Requires: {", ".intercalate deps}"]) ++ [""]
+
+def renderMarkdown (plan : PlanDocument) (states : Json := .null) : String := Id.run do
+  let link := match plan.issue with
+    | some i => s!" [{i}](https://github.com/{i.replace "#" "/issues/"})"
+    | none => ""
+  let mut lines := #[s!"# {plan.title}{link}", "<!-- GENERATED FROM plan.json — DO NOT EDIT -->",
+    "", s!"- **Feature:** `{plan.feature}`", s!"- **Workflow:** `{plan.workflow}`", ""]
+  let tasks := Std.HashMap.ofList (plan.tasks.map fun t => (t.id, t))
+  for m in plan.milestones do
+    lines := lines ++ #[s!"## Milestone {m.id}: {m.title}", s!"Deliverable: {m.deliverable}",
+      s!"Inspect: {m.inspect}", s!"Acceptance: {m.acceptance_cmd}", ""]
+    for u in plan.units.filter (·.milestone_id == m.id) do
+      lines := lines.push s!"### Unit {u.id}: {", ".intercalate u.task_ids}"
+      unless u.paths.isEmpty do lines := lines.push s!"Paths: {", ".intercalate u.paths}"
+      lines := lines.push s!"Budget: {u.budget_hours}h"
+      let members := u.task_ids.filterMap (tasks[·]?)
+      for t in members do
+        if let some limit := t.token_budget then
+          let q := if members.length > 1 then s!" ({t.id})" else ""
+          lines := lines.push s!"Token budget{q}: {limit}"
+      if let some prep := u.focused_preparation then
+        lines := lines.push s!"Focused preparation: {prep}"
+      lines := lines.push s!"Agent: {u.agent_class}"
+      for t in members do lines := lines ++ (taskLines states t).toArray
+  return "\n".intercalate lines.toList ++ "\n"
+
+def renderWorkstreams (status : List Json) : String :=
+  let names (xs : List String) := if xs.isEmpty then "-" else ", ".intercalate xs
+  let header := ["<!-- GENERATED FROM workflow database — DO NOT EDIT -->", "", "# Workstreams", "",
+    "| Repo | Feature | Issue | Progress | Ready units | Active runs |",
+    "| --- | --- | --- | --- | --- | --- |"]
+  let body := status.map fun r =>
+    let issue := (get r "issue").getStr?.toOption.getD "-"
+    let active := (rows (get r "active_runs")).map fun run =>
+      s!"{field run "unit_id"} ({field run "holder"})"
+    let progress := s!"{(get r "completed").compress}/{(get r "total").compress}"
+    s!"| `{field r "repo"}` | `{field r "feature"}` | {issue} | {progress} | " ++
+      s!"{names (texts r "ready_units")} | {names active} |"
   "\n".intercalate (header ++ body) ++ "\n"
 
 def loadFile (path : System.FilePath) : IO PlanDocument := do
@@ -259,181 +433,7 @@ def parseText (raw : String) : Except String PlanDocument := do
   validate plan
   return plan
 
-/-- The ready units of a feature. With a holder, the list includes the units that rest on that holder's own
-deliveries, which the store admits for it before their review is accepted. -/
-def queryReadyUnits (repo feature : String) (holder : Option String := none) : IO (Option (List (List String))) := do
-  let out ← (IO.Process.output {
-    cmd := "speckit",
-    args := #["ready", "--repo", repo, "--feature", feature] ++ (holder.map fun name => #["--holder", name]).getD #[]
-  }).toBaseIO
-  match out with
-  | .error _ => return none
-  | .ok proc =>
-    if proc.exitCode != 0 then return none
-    match Json.parse proc.stdout with
-    | .ok (.arr items) =>
-      let units := items.toList.filterMap fun item =>
-        (item.getObjValAs? (List String) "task_ids").toOption
-      return some units
-    | _ => return none
-
-def queryTaskStates (repo feature : String) : IO (Option (List (String × Bool))) := do
-  let out ← (IO.Process.output {
-    cmd := "speckit",
-    args := #["task-states", repo, feature]
-  }).toBaseIO
-  match out with
-  | .error _ => return none
-  | .ok proc =>
-    if proc.exitCode != 0 then return none
-    match Json.parse proc.stdout with
-    | .ok (.obj map) =>
-      let pairs := map.toList.map fun (tid, val) =>
-        (tid, (val.getObjValAs? String "status").toOption == some "completed")
-      return some pairs
-    | _ => return none
-
-def syncVerdict (repo runId subjectSha model outcome reportRef : String) (commits : List String) : IO Unit := do
-  if commits.isEmpty || subjectSha.isEmpty then return ()
-  let mapped := if outcome == "aligned" then "accepted" else "needs_changes"
-  let result ← (IO.Process.output {
-    cmd := "speckit",
-    args := #["verdict", runId, "--native-repo", repo, "--subject-sha", subjectSha, "--model", model,
-      "--outcome", mapped, "--report-ref", reportRef, "--signed-by", "clerk",
-      "--reviewed-commits", ",".intercalate commits]
-  }).toBaseIO
-  match result with
-  | .error problem => IO.eprintln s!"{reportRef} is signed but workflow indexing failed: {problem}"
-  | .ok proc =>
-    unless proc.exitCode == 0 do
-      IO.eprintln s!"{reportRef} is signed but workflow indexing failed: {proc.stderr}"
-
-def openTaskIds (repo feature planJson : String) : IO (Option (List String)) := do
-  match parseText planJson with
-  | .error _ => return none
-  | .ok plan =>
-    match ← queryTaskStates repo feature with
-    | none => throw (IO.userError s!"Cannot read task states for {repo}/{feature}")
-    | some states =>
-      return some ((plan.tasks.map (·.id)).filter fun tid => states.lookup tid != some true)
-
 def unitIdForTasks (plan : PlanDocument) (taskIds : List String) : Option String :=
   (plan.units.find? fun u => u.task_ids == taskIds).map (·.id)
-
-def bindUnitInStore (repo feature unitId holder : String) (binding : Option Json := none) : IO (Option String) := do
-  if repo.isEmpty || feature.isEmpty || unitId.isEmpty then return none
-  let out ← (IO.Process.output {
-    cmd := "speckit",
-    args := #["bind", repo, feature, unitId, "--holder", holder] ++
-      (match binding with | some record => #["--binding", record.compress] | none => #[])
-  }).toBaseIO
-  match out with
-  | .error _ => return none
-  | .ok proc =>
-    if proc.exitCode != 0 then return none
-    match Json.parse proc.stdout with
-    | .ok j => return (j.getObjValAs? String "run_id").toOption
-    | _ => return none
-
-def completeRunInStore (workflowRunId sha : String) : IO Unit := do
-  if workflowRunId.isEmpty || sha.isEmpty then return ()
-  let proc ← IO.Process.output { cmd := "speckit", args := #["complete", workflowRunId, "--sha", sha] }
-  unless proc.exitCode == 0 do
-    throw (IO.userError s!"Cannot complete lease {workflowRunId}: {proc.stderr}")
-
-def queryActiveRuns (repo : String) : IO (List Json) := do
-  if repo.isEmpty then return []
-  let out ← (IO.Process.output {
-    cmd := "speckit",
-    args := #["status", "--repo", repo]
-  }).toBaseIO
-  match out with
-  | .error _ => return []
-  | .ok proc =>
-    if proc.exitCode != 0 then return []
-    match Json.parse proc.stdout with
-    | .ok (.arr features) =>
-      return features.toList.flatMap fun feat =>
-        match feat.getObjVal? "active_runs" with
-        | .ok (.arr runs) =>
-          let fname := (feat.getObjValAs? String "feature").toOption.getD ""
-          runs.toList.map fun r =>
-            Json.mkObj [
-              ("run_id", (r.getObjVal? "run_id").toOption.getD .null),
-              ("workflow", .str "owner-sdd"),
-              ("work_unit", .str s!"specs/{fname}"),
-              ("feature", .str s!"specs/{fname}"),
-              ("unit", (r.getObjVal? "unit_id").toOption.getD .null),
-              ("holder", (r.getObjVal? "holder").toOption.getD .null),
-              ("binding", (r.getObjVal? "binding").toOption.getD .null),
-              ("status", .str "running"),
-              ("state", .str "active"),
-              ("source", .str "workflow.runs")
-            ]
-        | _ => []
-    | _ => return []
-
-def planJsonToGraphJson (repo feature path planJson : String) (holder : Option String := none) : IO (Option Json) := do
-  match parseText planJson with
-  | .error _ => return none
-  | .ok plan =>
-    let some offered ← queryReadyUnits repo feature holder
-      | throw (IO.userError s!"Cannot read ready units for {repo}/{feature}")
-    let some unfinished ← openTaskIds repo feature planJson
-      | throw (IO.userError s!"Cannot read tasks for {repo}/{feature}")
-    let mut ready : List Json := []
-    let mut waiting : List String := []
-    for u in plan.units do
-      if offered.contains u.task_ids then
-        ready := ready ++ [Json.mkObj [
-          ("unit", .str u.id), ("tasks", toJson u.task_ids), ("paths", toJson u.paths)]]
-      else if u.task_ids.any unfinished.contains then
-        waiting := waiting ++ [s!"{path} unit {u.id} is leased or has unmet prerequisites"]
-    let byIssue := match plan.issue, ready.head? with
-      | some iss, some first =>
-        Json.mkObj [(iss.toLower, first.mergeObj (Json.mkObj [("feature", .str s!"specs/{plan.feature}")]))]
-      | _, _ => Json.mkObj []
-    return some (Json.mkObj [
-      ("ready", .arr ready.toArray),
-      ("waiting", toJson waiting),
-      ("ready_by_issue", byIssue)
-    ])
-
-def main (args : List String) : IO UInt32 := do
-  match args with
-  | ["validate", path] =>
-    match ← (loadFile path).toBaseIO with
-    | .ok plan =>
-      let summary := Json.mkObj [
-        ("valid", .bool true),
-        ("feature", .str plan.feature),
-        ("milestones", toJson plan.milestones.length),
-        ("units", toJson plan.units.length),
-        ("tasks", toJson plan.tasks.length)
-      ]
-      IO.println summary.compress
-      return 0
-    | .error err =>
-      IO.eprintln err
-      return 1
-  | ["render", path] =>
-    match ← (loadFile path).toBaseIO with
-    | .ok plan =>
-      IO.print (renderMarkdown plan)
-      return 0
-    | .error err =>
-      IO.eprintln err
-      return 1
-  | ["render", "--dot", path] =>
-    match ← (loadFile path).toBaseIO with
-    | .ok plan =>
-      IO.print (renderDot plan)
-      return 0
-    | .error err =>
-      IO.eprintln err
-      return 1
-  | _ =>
-    IO.eprintln "usage: flow plan validate PATH | flow plan render [--dot] PATH"
-    return 2
 
 end OpenMath.Plan

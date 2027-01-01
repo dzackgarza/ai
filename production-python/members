@@ -3,7 +3,6 @@
 agent-conversations after dzackgarza/ai#234
 ai/opencode after dzackgarza/dotfiles#14
 ai/scripts
-ai/spec-kit/structured
 ai/spec-kit/workflows
 ai/opencode/scripts/skill
 ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues

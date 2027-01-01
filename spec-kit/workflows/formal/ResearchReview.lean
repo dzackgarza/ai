@@ -8,7 +8,7 @@ open OpenMath.Wire
 namespace OpenMath.Review
 
 open OpenMath.Proof (refused)
-open OpenMath.Speckit (taskStates normalizeTasks assignmentError fed planChangesIn planRefusal)
+open OpenMath.Speckit (taskStates parsed assignmentError fed planChangesIn planRefusal)
 open OpenMath.Orchestrator (strip fileDigest sha256)
 
 def phases : List String := ["design", "spec", "plan", "statement", "result", "delivery", "causal"]
@@ -182,19 +182,17 @@ def tasksOf (bound : Json) : List String := (rows (get bound "tasks")).map text
 def planCheck (bound : Json) (revision : Option String) (completed : Bool) : IO String := do
   let feature := text (get bound "feature")
   let plan := text (get bound "plan_revision")
-  let path := feature ++ "/tasks.md"
+  let path := feature ++ "/plan.json"
   if !(← passes ["merge-base", "--is-ancestor", plan, ← head]) then return "Approved plan is not in this checkout"
-  for name in ["spec.md", "plan.md"] do
-    discard <| git ["cat-file", "-e", s!"{plan}:{feature}/{name}"]
   let original ← blob plan path
-  let states ← taskStates original
+  let states ← taskStates original "." plan
   if !(tasksOf bound).all fun task => states.lookup task == some false then
     return "Assigned tasks are not open in the approved planning revision"
   let read := fun (name : String) => match revision with
     | some found => blob found name
     | none => IO.FS.readFile name
   let current ← read path
-  if normalizeTasks original != normalizeTasks current then
+  if (← parsed original) != (← parsed current) then
     return "Task text or execution order changed; obtain actual planning correction or refreshed approval"
   let separator := String.ofList ['-', '-']
   let found ← planChangesIn (fun paths => do
@@ -207,10 +205,10 @@ def planCheck (bound : Json) (revision : Option String) (completed : Bool) : IO 
       feature original
     if !untracked.isEmpty then
       return s!"Untracked planning artifact changes require the planning owner: {", ".intercalate untracked}"
-  let now ← taskStates current
+  let now ← taskStates current "." (revision.getD "HEAD")
   if (tasksOf bound).any fun task => now.lookup task != some completed then
-    return "Assigned task checkbox is not in the required state"
-  assignmentError feature (tasksOf bound) current (fun name => do return some (← read name)) completed
+    return "Assigned task has the wrong completion status"
+  assignmentError feature (tasksOf bound) current (fun name => do return some (← read name)) completed "." (revision.getD "HEAD")
 
 def copy (source target : String) : IO Unit := do
   IO.FS.writeBinFile target (← IO.FS.readBinFile source)
@@ -633,19 +631,25 @@ def published (directory : String) : IO Unit := do
   | .error problem => emit (unverified [] (toString problem))
 
 def checkCompletion (run : String) (bound candidate publication : Json) : IO Json := do
-  let path := text (get bound "feature") ++ "/tasks.md"
-  let completion ← commit (strip (← IO.FS.readFile ((← runPath run) ++ "/completion.txt")))
-  let changed := (← git ["diff", "--name-only", completion ++ "^", completion, String.ofList ['-', '-']]).splitOn "\n"
-  demand (changed.filter (· != "") == [path]) "Completion commit must change only the owning task checklist"
+  let feature := text (get bound "feature")
+  let path := feature ++ "/plan.json"
+  let receipt ← IO.ofExcept (Json.parse (← IO.FS.readFile ((← runPath run) ++ "/completion.json")))
+  let completion ← commit (← IO.ofExcept (receipt.getObjValAs? String "commit"))
+  let ids := tasksOf bound
   let before ← blob (completion ++ "^") path
   let after ← blob completion path
-  let ids := tasksOf bound
-  let earlier ← taskStates before
+  let plan ← parsed after
+  let some unit := Plan.unitIdForTasks plan ids | refused "Completion requires one exact planned unit"
+  let [delivery] ← Plan.executions "." (completion ++ "^.." ++ completion)
+    | refused "Completion requires one execution receipt"
+  demand (delivery.sha == completion && delivery.run == run && delivery.feature == feature &&
+    delivery.tasks == ids && delivery.unit == unit) "The delivery receipt belongs to another assignment"
+  let earlier ← taskStates before "." (completion ++ "^")
   demand (ids.all fun task => earlier.lookup task == some false) "Completion did not start with assigned open tasks"
-  let later ← taskStates after
-  demand (normalizeTasks before == normalizeTasks after && (ids.all fun task => later.lookup task == some true)
+  let later ← taskStates after "." completion
+  demand ((← parsed before) == plan && (ids.all fun task => later.lookup task == some true)
     && earlier.all fun (task, done) => ids.contains task || later.lookup task == some done)
-    "Completion changed more than the assigned checkboxes"
+    "Completion changed the plan or other tasks"
   let remote ← remoteResult candidate publication
   demand (← passes ["merge-base", "--is-ancestor", completion, remote]) "Task completion is not published"
   demand ((← planCheck bound (some remote) true).isEmpty) "Published task authority or completion is incorrect"

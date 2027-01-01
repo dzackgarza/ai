@@ -827,7 +827,6 @@ install:
     just --justfile {{ repo }}/justfile _update-shell-rc
     just --justfile {{ repo }}/justfile _install-skill-cli
     just --justfile {{ repo }}/justfile _install-specify-cli
-    just --justfile {{ repo }}/justfile _install-speckit-structured
     just --justfile {{ repo }}/justfile install-speckit-flow
     just --justfile {{ repo }}/justfile install-plugins
 
@@ -853,14 +852,6 @@ _install-skill-cli:
 [private]
 _install-specify-cli:
     uv tool install --force specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@{{ specify_cli_release }}"
-
-[private]
-_install-speckit-structured:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [[ ! -r $HOME/.local/share/production-python/members ]]; then
-        uv tool install --force "{{ justfile_directory() }}/spec-kit/structured"
-    fi
 
 [doc("Put the uv launcher first on PATH. The real uv moves to ~/.local/libexec/uv once (specs/052-shared-python-environment/contracts/launcher.md).")]
 [private]
@@ -913,6 +904,8 @@ install-speckit-flow:
     (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow flow-fixture)
     "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows verify "{{ justfile_directory() }}"
     mkdir -p "{{ home }}/.local/bin"
+    "{{ repo }}/scripts/speckit" --help >/dev/null
+    ln -snf "{{ repo }}/scripts/speckit" "{{ home }}/.local/bin/speckit"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     if [ "$(hostname)" = bahamut ] || [ "$(hostname)" = racknerd-dd7c4e1 ]; then
         "{{ home }}/.local/bin/speckit-flow" check-review-host
@@ -1181,7 +1174,7 @@ check-orchestrator-model:
 [doc("Build the test environment of this repository. graphql_core stays below 3.3: graphql-core 3.3 refuses the schema that GitHub publishes and scripts/tests/github_api.py serves (Interface field Node.id is not deprecated, so implementation field Project.id must not be deprecated). Remove the bound when scripts/tests/github/schema.graphql passes that validation.")]
 _prepare-test:
     @test -x .venv/bin/python || uv venv --clear --python 3.14 .venv
-    @uv pip install --python .venv/bin/python pytest pyyaml "{{ graphql_core }}" "pydantic>=2" tomlkit ./spec-kit/structured
+    @uv pip install --python .venv/bin/python pytest pyyaml "{{ graphql_core }}" "pydantic>=2" tomlkit
     @cd spec-kit/workflows/formal && lake build --quiet flow flow-fixture
 
 [doc("Run the tests of the shared Python environment of the host projects, or one exact case.")]
@@ -1190,7 +1183,7 @@ test-production-python case="":
 
 [doc("Run one Python test file or exact pytest case in the prepared environment.")]
 test-file file case="":
-    @PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/tests:$PWD/spec-kit/structured/src" ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}} --timeout "${AI_REVIEW_CI_LOCAL_BUDGET:-60}"
+    @PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/tests" ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}} --timeout "${AI_REVIEW_CI_LOCAL_BUDGET:-60}"
 
 rack_test_modules := "rack_home_clean test_orchestrator_permissions test_production_python_service test_searxng_measure test_systemic_operational"
 

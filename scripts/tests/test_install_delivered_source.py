@@ -520,7 +520,6 @@ steps:
                             "_update-shell-rc",
                             "_install-skill-cli",
                             "_install-specify-cli",
-                            "_install-speckit-structured",
                             "install-speckit-flow",
                             "install-plugins",
                         )

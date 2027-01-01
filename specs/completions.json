@@ -1,0 +1,141 @@
+{
+  "schema_version": "speckit.completions.v1",
+  "plan_revision": "b390f90a6ce5fdffc1336fe3585255f23184b896",
+  "features": {
+    "000-feedback-loop": {
+      "T001": "b0e7d87faaf97fa2fdeaf410c7f2ae790e39425c",
+      "T004": "e5168745077b892ca6998dc117a5b8a380ce7a38",
+      "T005": "220994e1258c9b403a1c37223549f7b3316908a0",
+      "T009": "f96ac637cea385b345126d083df2e128e1ceefb6",
+      "T010": "f96ac637cea385b345126d083df2e128e1ceefb6",
+      "T011": "e15cf72920afefd23d30584f90f8db799badc9b1",
+      "T012": "d062c12384a2e604d356157e280a2ddbe89e9071"
+    },
+    "001-writing-workflow": {
+      "T003": "402fc03c217c5e8e91c23aa2c0d52a60f8cb3635",
+      "T004": "402fc03c217c5e8e91c23aa2c0d52a60f8cb3635",
+      "T007": "402fc03c217c5e8e91c23aa2c0d52a60f8cb3635",
+      "T008": "402fc03c217c5e8e91c23aa2c0d52a60f8cb3635"
+    },
+    "002-task-bound-commits": {
+      "T001": "deacf79c55517319c2dd03d1c99ccbf5bf5c40a1",
+      "T002": "deacf79c55517319c2dd03d1c99ccbf5bf5c40a1",
+      "T003": "deacf79c55517319c2dd03d1c99ccbf5bf5c40a1",
+      "T004": "deacf79c55517319c2dd03d1c99ccbf5bf5c40a1",
+      "T007": "f3ee2f975af6d80b8972b8b5236b6798fd0b55e8",
+      "T008": "8876e8fa99a8dce778adbe5cd92c3d6bbfd6c13a"
+    },
+    "003-source-first-proof-discovery": {
+      "T001": "d2c621e0a36a60453f0e9ff5d82c12847804dee2",
+      "T002": "776a61b3f2ab4388359ba730592dcd7c7a65ffaa",
+      "T003": "d98199c2c632d71b1fc93055d641da64669ea5d0"
+    },
+    "004-resumable-agent-loops": {
+      "T001": "066b53e073083c212aebe0806166a39799be7098"
+    },
+    "005-pr-feedback-canonical-skill": {
+      "T001": "9b916e2dfb77a8b18fa9f53550704fc86f931b4e",
+      "T002": "9b916e2dfb77a8b18fa9f53550704fc86f931b4e",
+      "T003": "a04749cd134f107f4e2176ee565f5f466d2e007f",
+      "T004": "bdefec881de5daf03b5c4176abb8febbbe38534f"
+    },
+    "007-native-state-ownership-guidance": {
+      "T001": "0d1c59fee39b9b2054c157273d0d3264ff8f3fcf",
+      "T002": "3b89384a2ee52e568fa7bfe9e08f50a35f750567"
+    },
+    "008-parity-source-first-routing": {
+      "T001": "a63b1279c9d4f552d497ed2030ddf63e9450ea49",
+      "T002": "6dba98913cfeb922affc41b689651d1fda53dda6"
+    },
+    "009-source-disposition-budgets": {
+      "T001": "4a34449e801b8aa7beea004c82c89bb7546c783b",
+      "T002": "1c12418f5168e901b76bf192947f486b7ba17196"
+    },
+    "011-config-drift-permission-retirement": {
+      "T001": "57dfec36d35cec0b8ebcebc2d0bba39df92d9954",
+      "T003": "19438253547f60c3337392799c8c4201ea1d14c8"
+    },
+    "012-microagent-stack-consolidation": {
+      "T001": "1fdfd61342cd3a43cc571d4857d03aa1a10457e5"
+    },
+    "013-persistent-mcp-reduction": {
+      "T001": "fcdec32440e72933f43c757ba6354b9930ba6b16",
+      "T002": "7552d29cc5ff3e31ba05888868b02fc47387ad35"
+    },
+    "014-reinvention-audit-removal": {
+      "T001": "6db30fa6f85a5d796c4ee95c61c4b99bd1fd39e8",
+      "T002": "eee066c40ff4e9e2e3242158f27c50c5850f9908",
+      "T003": "7168dd5798a6cb650a43499243b6c894b86f963a",
+      "T004": "62ac9ca0dcf4e78d37fd8def165757188edb2203"
+    },
+    "015-searxng-deployment-resilience": {
+      "T001": "d6370a69ca3be0d89a2ef5e430978c1436620215",
+      "T002": "3ad370981e3f375a7a8335ea5598458cb2b648e3"
+    },
+    "016-openmath-allocator": {
+      "T001": "07a9161548d3ce2a1bb30ba095b5af86af834464",
+      "T002": "15fb47aa84fdf16d15e51e34ce291ab60bfeef97",
+      "T003": "9efd6be25ec4adecf81c8a8b9ce9abf71496acf1",
+      "T004": "e232fce774ec0a323dba68414583e58d85575964",
+      "T005": "e232fce774ec0a323dba68414583e58d85575964"
+    },
+    "049-systemic-issue-investigation": {
+      "T001": "c6b331b224b26a3fd23010220552a842c1479bce",
+      "T002": "cdb7135d77b5c58ca69b762ce941fccf7397d84b",
+      "T003": "00c62e30761d9b0a0e8d2b5483b93cf4c3fc57b3",
+      "T004": "c2a9eec643b49d9159bc5b6c2deb9a60d900bfc1",
+      "T005": "8218c4fc6e3e1d338a50ba51b081f2543b9cc88c",
+      "T006": "c4b1c069b6f7f776ebb8e935318f8109a947b4e7",
+      "T007": "fb489243f70caccf60399695d9bae2b40cdaf878",
+      "T008": "523f05dd84dcb5d2bb450ed59dc40efcdd545fb0"
+    },
+    "050-role-workspaces-and-budgets": {
+      "T003": "78d40a487308b0fcd8c64aeeff6fa13c62a5267c",
+      "T008": "cf78a0c1ce70cb3ee7bc6a1c8ccf20085570d752",
+      "T010": "1242850ebe7097cbf01ca1eec88ad2cfd7b5a610",
+      "T011": "ca142615b38ae05593fcaf46bd38aea40c0c3dc5",
+      "T012": "b5c055dc7d5282526b5de0d81741139c476eca8a",
+      "T013": "386bdd04db95f98b56451fc06402b00b84a132ed",
+      "T014": "c486382d0e96112f4f56bc78c1c663b7e94620c2",
+      "T015": "64e9fbd0cc815df7b41b62d66e5e7f41788fea40"
+    },
+    "051-workflow-invariants": {
+      "T001": "052f99da203a2430917d041cee733c0ae95ada19",
+      "T002": "0eda3d72cbf5d38025caa4286f03fcff8b2e94ba",
+      "T003": "4a47c91c01a53e7f4355e0389509f15f1ce0564b",
+      "T004": "d039cbd37114ff1edd78c4e2850e090588f4fcc5",
+      "T005": "ac324d78315c5a03f6613526c0af3be5197cfab1",
+      "T006": "b5345beaa30ea8f2e19c9f860a760607422f6fac",
+      "T007": "3d86eaa188cbfc013ab119733fd0e372e762d38a",
+      "T008": "193fecbc3c41fdf0f8c62ec417c8d205a86b1ee7",
+      "T009": "6f0cfba18fd9b6b864a2ee6d60f15dfb968d9e3e",
+      "T010": "662a279fd8eb4fa59d863b18a5dee8aa1c758d27",
+      "T011": "a14cc16bc751aa53d4a2bcda1055acfff91ddbe3",
+      "T012": "3949942ee095400f196daf278d01d69eabcd65e8",
+      "T013": "1e914bfff5446658c80cfcf380bbee027d2ecd78",
+      "T014": "d49bd571d5400785c4eb7ecb3cded7269fc680a6",
+      "T015": "9fd55eba49af1c390e9e0c38421f2e7b625364da",
+      "T016": "5a393e3a631233afb172ddf9dd3674891412316d",
+      "T017": "0af220152a239702663c77386bf4d05b9d7a6c89",
+      "T018": "5e9690616f3a25365f28d5744fee7db1258c1f63",
+      "T019": "d4fe5d86356b31fccfb72e653671ae64966d785f",
+      "T020": "586e485e8fffc6f5a61a3c97a1852f99a3d19ff1",
+      "T021": "d40be737a70797bad851b926de219063daac2fb1",
+      "T022": "be2d3c00e0e0d8c1a5b65733f79716bb5dd6d026",
+      "T023": "ec674659841d77e1fcc77950107eb9137287d2d6",
+      "T024": "fbc7021a68a93f1aae94f9ee486327d27d14d96e",
+      "T025": "bc328e7a061769026d82bc7dbff21a7bc4b8386b",
+      "T026": "d92af66683a7a9f5bffd4ef0b9a06b67630b59cd",
+      "T027": "a08a00b4b7d362fc085ecc65a83983b0d00e15bc",
+      "T028": "a67d117f076009259d4a79e889f1997714e881fa",
+      "T029": "4eea712b16d454bdd15fa1359bea98c6cede0b7d",
+      "T030": "dade5ba62d33f097ffeab68de367c12e839bf8a2",
+      "T031": "e4af821d1c53e7dae991010a76fe8bda3d74a829",
+      "T032": "37d1d10844966795bd1f870cfd61ab541fa1ce58",
+      "T033": "0fad52e553d0961b0a07cc700318a066f5864029",
+      "T034": "452ea8848707e9a1f248e0357266ccc970ef249a",
+      "T035": "cc771ea1a16505788e4b8fe7816a49c19401ea17",
+      "T040": "c05f4387a657134f0f8c5eedb2cf8737c9bfc0ef"
+    }
+  }
+}

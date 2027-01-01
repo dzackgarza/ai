@@ -22,10 +22,8 @@ def set (fields : List (String × String)) (key value : String) : List (String �
   if (fields.lookup key).isSome then fields.map fun (name, old) => (name, if name == key then value else old)
   else fields ++ [(key, value)]
 
-def flushIds (source : String) (open_ : Bool) : List String :=
-  (source.splitOn "\n").filterMap fun line =>
-    (Tasks.taskLine line).bind fun found =>
-      if found.lead == 0 && (!open_ || found.mark == ' ') then some found.id else none
+def plannedIds (raw : String) : IO (List String) := do
+  return (← IO.ofExcept (OpenMath.Plan.parseText raw)).orderedTasks.map (·.id)
 
 def completion (listed mine owned : List String) : String :=
   if (listed.filter fun task => mine.contains task && !owned.contains task).isEmpty then "executed" else "task_done"
@@ -89,11 +87,11 @@ def consumeDecomposition (run chosen result : String) (saved : Json) (initial : 
   if truthy (get saved "task_ids") && result == "decomposed" then
     let bound ← loadJson bindingPath
     let owned := Reap.names (← needed bound "tasks")
-    let path := s!"{text (← needed saved "feature_directory")}/tasks.md"
+    let path := s!"{text (← needed saved "feature_directory")}/plan.json"
     let before ← Proof.capture "." "git" ["show", s!"{text (← needed bound "base_sha")}:{path}"]
     let after ← Proof.capture "." "git" ["show", s!"HEAD:{path}"]
-    let old := flushIds before false
-    let current := flushIds after false
+    let old ← plannedIds before
+    let current ← plannedIds after
     let replaced := current.filter fun task => !old.contains task
     if replaced.isEmpty || owned.any current.contains then
       refused "The reviewed replacement units have not replaced the bound tasks."
@@ -272,7 +270,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         let finished ← if releasing || !paths.isEmpty then pure false else Stage.returnedUnchanged run native
         let (feature, owned) ← if releasing || finished then do
             let path ← if ← Stage.isFile bindingPath then
-                pure (text (← needed (← loadJson bindingPath) "feature") ++ "/tasks.md")
+                pure (text (← needed (← loadJson bindingPath) "feature") ++ "/plan.json")
               else Stage.taskList run native none
             pure (Stage.parentOf path, ([] : List String))
           else do
@@ -283,15 +281,8 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
             let bound ← loadJson bindingPath
             pure (text (← needed bound "feature"), Reap.names (← needed bound "tasks"))
         let mine := (text (get saved "task_ids")).splitOn ","
-        let planOut ← IO.Process.output { cmd := "git", args := #["show", s!"HEAD:{feature}/plan.json"] }
-        let slug := (← Stage.originSlug).getD ""
-        let featureSlug := (feature.splitOn "/").getLastD feature
-        let openIds ← if planOut.exitCode == 0 && !slug.isEmpty then do
-            match ← OpenMath.Plan.openTaskIds slug featureSlug planOut.stdout with
-            | some ids => pure ids
-            | none => pure (flushIds (← Proof.capture "." "git" ["show", s!"HEAD:{feature}/tasks.md"]) true)
-          else
-            pure (flushIds (← Proof.capture "." "git" ["show", s!"HEAD:{feature}/tasks.md"]) true)
+        let path := feature ++ "/plan.json"
+        let openIds ← Stage.pendingIds path (← Proof.capture "." "git" ["show", s!"HEAD:{path}"])
         let expected := completion openIds mine owned
         if result != expected then refused s!"Use {expected}: this run owns only {text (get saved "task_ids")}."
       if let some event := release then Stage.recordRelease run event
@@ -394,10 +385,9 @@ def answer (name : String) (data : Json) : IO Json := do
     requireLocalOrder (field "workflow") (get data "inputs") (field "step")
     return .null
   | "assignment-error" =>
-    return .str (← assignmentError (field "feature") (Reap.names (get data "tasks")) (field "current")
-      (fun path => pure (match get (get data "documents") path with
-        | .str found => some found
-        | _ => none)) (truthy (get data "completed")))
+    return .str (← assignmentError (field "feature") (Reap.names (get data "tasks")) (get data "current").compress
+      (fun path => pure (((get data "documents").getObjVal? path).toOption.map (·.compress)))
+      (truthy (get data "completed")))
   | "correction-exact" =>
     return .bool (correctionExact (get data "commission") (field "workflow") (field "unit") (field "predecessor"))
   | "artifact-head" => do
@@ -429,9 +419,7 @@ def answer (name : String) (data : Json) : IO Json := do
   | other => refused s!"Unknown reading {other}"
 
 def checkoutAssignment (feature : String) : IO (List String) := do
-  let proc ← IO.Process.output { cmd := "speckit", args := #["next", feature] }
-  if proc.exitCode != 0 then refused proc.stderr
-  let work ← IO.ofExcept (Json.parse proc.stdout)
+  let work ← Plan.nextWork feature
   if truthy (get work "shallow") then refused "Full history is required to select a unit."
   let [plan] := rows (get work "features") | refused "Select exactly one feature."
   if get plan "workflow" != .str "owner-sdd" then
@@ -460,8 +448,7 @@ def dispatch (arguments : List String) : IO Unit := do
     if targets.isEmpty || targets.head?.any (·.startsWith "specs/") then
       if let some root := (← IO.getEnv "SPECIFY_INIT_DIR").bind Stage.filled then
         IO.Process.setCurrentDir (← IO.FS.realPath root)
-      let child ← IO.Process.spawn { cmd := "speckit", args := arguments.toArray }
-      let code ← child.wait
+      let code ← Structured.run arguments
       if code != 0 then halt code
       return
   if let "planning" :: rest := arguments then

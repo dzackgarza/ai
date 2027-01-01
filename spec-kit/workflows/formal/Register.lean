@@ -2,7 +2,7 @@ import Contract
 import Orchestrator
 import Forms
 import Tasks
-import Plan
+import PlanClient
 
 /-! The register of requests, reviews and assignments. The clerk is a user of its own on the review host. It alone
 holds the signing key and writes the register. Every other user hands in a form through the clerk's
@@ -762,25 +762,22 @@ def assignment (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
     return natural (get earlier "number")
   let (body, author) ← authorityOf desk (field "repository") (field "role") (field "authority")
   if !tasks.isEmpty then
-    demand (field "role" == "planner" || (body.splitOn plan).length > 1)
-      s!"{field "authority"} does not name the plan revision {plan}. Publish the acceptance of this revision there first."
+    if field "role" != "planner" then
+      let some decision := OpenMath.Plan.approval body
+        | refused s!"{field "authority"} requires a complete speckit.approval.v1 JSON decision"
+      demand (decision.decision == "accept" && decision.plan_revision == plan && decision.domain == field "domain")
+        s!"{field "authority"} must approve the assigned domain and revision {plan}"
     let git ← mirror desk.home desk.source (field "repository")
     fetched git (field "repository") plan
-    let featureSlug := ((field "feature").splitOn "/").getLastD (field "feature")
-    let (planCode, planStdout, _) ← ran "git" (git ++ ["show", s!"{plan}:{field "feature"}/plan.json"])
-    if planCode == 0 then
-      let parsedPlan ← IO.ofExcept ((OpenMath.Plan.parseText planStdout).mapError IO.userError)
-      let knownIds := parsedPlan.tasks.map (·.id)
-      let missing := tasks.filter fun task => !knownIds.contains task
-      demand missing.isEmpty s!"{", ".intercalate missing} is not a task of {field "feature"}/plan.json at {plan}."
-      if let some states ← OpenMath.Plan.queryTaskStates (field "repository") featureSlug then
-        let closed := tasks.filter fun task => states.lookup task == some true
-        demand closed.isEmpty s!"{", ".intercalate closed} is already completed in workflow.task_states."
-    else
-      let listing ← done "git" (git ++ ["show", s!"{plan}:{field "feature"}/tasks.md"])
-      let boxes ← IO.ofExcept ((Tasks.boxes listing).mapError IO.userError)
-      let closed := tasks.filter fun task => boxes.lookup task != some false
-      demand closed.isEmpty s!"{", ".intercalate closed} is not an open task of {field "feature"}/tasks.md at {plan}."
+    let raw ← done "git" (git ++ ["show", s!"{plan}:{field "feature"}/plan.json"])
+    let p ← IO.ofExcept (OpenMath.Plan.parseText raw)
+    demand (s!"specs/{p.feature}" == field "feature") "The selected plan belongs to another feature"
+    let missing := tasks.filter fun task => !p.tasks.any (·.id == task)
+    demand missing.isEmpty s!"Unknown tasks in {field "feature"}/plan.json at {plan}: {", ".intercalate missing}"
+    let some states ← OpenMath.Plan.queryTaskStates (field "repository") p.feature
+      | refused s!"Cannot read the workflow records for {field "feature"}"
+    let closed := tasks.filter fun task => states.lookup task != some false
+    demand closed.isEmpty s!"{", ".intercalate closed} must be open in workflow.task_states."
   append desk register [("form", .str "assignment"), ("binding", binding),
     ("accepted", author.mergeObj (Json.mkObj [("digest", .str (← sha256 body))]))]
 

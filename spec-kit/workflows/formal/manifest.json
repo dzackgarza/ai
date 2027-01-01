@@ -393,7 +393,7 @@
     "Hourly.lean":
       "fc83a6120d728efb819caacc89b7ded7b070745ec20bce6a0cdb7f8123c3f4a0",
     "Install.lean":
-      "c88186969a6c25722df36e5360b1b733217a33dc3bb2f160fa48f577559d578a",
+      "74d3168d5bca08280570886b397c353188fe74488e5606d037728a65c11c7c0b",
     "Intake.lean":
       "26a682b1f9be2f0c4e4edb32c484900c8f2280318f929380234277747484fdb4",
     "Investigation.lean":
@@ -421,7 +421,7 @@
     "Obligations.lean":
       "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
     "Observe.lean":
-      "32cff3dfb81f86e32a13ef4bb5c9000c1ba39b7d2c0652f5f6c3db6f3bc7e140",
+      "61dcce97c41886e0ffa8d137c748255e1bd6189237861614cc7e2bc50999e393",
     "Observed.lean":
       "672082ab769c5d085064df46c7bf86c80d925d79725e01b2b8b999f0000b53d8",
     "Occurrence.lean":
@@ -439,7 +439,25 @@
     "Paths.lean":
       "85e78f4033a3afc58128baba55c43e785c47b03164a2ba2004420ed3a8cedec6",
     "Plan.lean":
-      "307ee787fa6e75e1f0df8e8656f7ae69a36bb5ddadc5cc2c883efd73fa0ea2b3",
+      "90b78670f7e612110138a53e96097c80045d8b999303a8e7bbc0f7c2762c3bac",
+    "PlanCheckout.lean":
+      "f4ce6eac991938417b259276c16a1f7b167dde673638f100305607915b879f8f",
+    "PlanClient.lean":
+      "47687baac2078112bf96944fa1d201dc8fd52d995583cd27555c78c80f5693c7",
+    "PlanDatabase.lean":
+      "7ff4e33b0c37e827cf198b2600dd2fee8ea0d46e6dc6d06fb543bd0330ea5381",
+    "PlanGit.lean":
+      "30aedc03c2dbee839d2b7dfbc40143969880df2c2b7bc537231760369b6e17a6",
+    "PlanIndex.lean":
+      "7ae142c7e7b78481ffe0b40c5edc62850c0d0695c33daaf09de29693d0f6b280",
+    "PlanRefresh.lean":
+      "a00212723c2d03a552e25c7588fb4c787e0cecabe3b4c58fc4371f72a818aabd",
+    "PlanReviews.lean":
+      "364a11dea1c34e14f7e83080f4c5723adfd6268d4d2e9361057e5a5ed59e0193",
+    "PlanSearch.lean":
+      "e8c97b951fdd109e7da223a78d7365052c29949d88d3c9651d5eb1a7aba19497",
+    "PlanStore.lean":
+      "28effac4042e7a1890893f3d37df84bbe032c60e175b827bbc95b0d2f970db2b",
     "Planning.lean":
       "02effb5c3405b415611e5cf947a79f5015dc029518634b3864ef90fb5c5ed498",
     "Product.lean":
@@ -447,7 +465,7 @@
     "ProductCases.lean":
       "6a3451152d1d72c8b057e378f1c508855e43a69de11f18cc51a7b2bee08055aa",
     "Program.lean":
-      "dc4c2417c853058785797da9e87383bc8dfe4bfcbe6a55ac1f1b6f7b76c3e088",
+      "0207eb23a98dfb93bbeed5f56da06df9e8edb65f89f39c2b4413a49df40da8f0",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
@@ -465,7 +483,7 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "f633224a7c6197b757650e9f8b4add4db8c82551f88407acf4e7d77e83c8bec6",
+      "eca9bfadae5804698711919ade4670882c4c0078d5410b76d3ef68398cd79680",
     "RegisterDesk.lean":
       "22e284ee9bf940e467f8da9b26e26f0c23893ff70d0c66cb13bbe5f9668accca",
     "RegisterEarlierCases.lean":
@@ -479,7 +497,7 @@
     "Research.lean":
       "bcbe1bece58342cf376157712481fedbd17ea5c33f107caf6e63b7db60bfb089",
     "ResearchReview.lean":
-      "a4c77634c6c8efbab5f732b03fcc641d43993e5ef0477056842c315eecfba59e",
+      "eca712a7f7a4b77dc0dd950e37ecfc3bb920d55a2cd746b90980a9e65f6b2c59",
     "Returns.lean":
       "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
     "ReviewChanges.lean":
@@ -509,19 +527,19 @@
     "SocraticChecks.lean":
       "b5aa48cc6e95d99a709ff7988ca70be6b81d3bdd6fc99926e08d2624259770bd",
     "SpeckitAllocate.lean":
-      "264da903b799a773daad8c7eb687200f1150891d5da1bd13e5d77066dfe06925",
+      "5998ce85e2048a60702c2520912beaf376769438c86f64f865a82c7c69656437",
     "SpeckitBase.lean":
-      "05fe02d236685f749dfec653ae6e9d7695c059e7043af0aeb0792232a815f124",
+      "755e52d585f1984e9874dbf7a592ece5ebe84b05997878f6ae4c5d3ad4749864",
     "SpeckitLanes.lean":
       "0f31e7259b59ef60cbe0ddd728e3f94f45dfb2acf52c9fb6fe7b5964ed7ed2d5",
     "SpeckitMain.lean":
-      "cd0434e0ae640e07508085af5df0c053966158e6c35e8f1cc20ab05364b35094",
+      "186d2c6818b0b5ed7cda46448f98a59eff9623522e08f16cbb9118a85d9af071",
     "SpeckitOrder.lean":
-      "21becdc84c7ea25702da49667ae0082a5bd42c26edcf947ebe6867574852244d",
+      "102a2174d895353fe5324a38ad76d9de2bcbc81588852c5666fc543d15c997ef",
     "SpeckitStart.lean":
-      "541e1446e5c143c6acecf8ba13bdf7ab56b66f1c60f4be06caaac188775c058a",
+      "18895623e7c8c2485aec6669471347503ad7feab019c854f6f407d56a507d596",
     "Stage.lean":
-      "a8ebef60f4b978a2e8beaf50f2c8f96e7eda45cf6f5f09e319a8e0c73fbbce36",
+      "98c326eae4d3ee06c84c96dc681808f773e544625e713bc489475ce9cbe4f2e5",
     "Stop.lean":
       "527e40e46987d39681447c6a87d28beb1160b1d4c78f51681a6e29a5a5dc35ba",
     "StopCases.lean":
@@ -536,6 +554,8 @@
       "147708285aae2578d4f2007932c35a47d2249e158a8056b0948032fe85939d68",
     "StopTurns.lean":
       "f87ae237c5d4a6ecb4ffbe258b53cce10f4b79ccbb722db60a795e0bdf049ab0",
+    "Structured.lean":
+      "a0624aead6292a83ab471ebdeffd39e31f00cd640de41bd31ae712ee82126e8e",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
@@ -548,12 +568,12 @@
       "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
     "TaskEstimation.lean":
       "5c25e845212b8ff165322807b8bde543d37ef2648af47fd3c1a17c1d0a7cc007",
+    "TaskOrder.lean":
+      "9373587d0c4a375dbc4fc08349e4d702d30d049a23f7f51dba8493f19cc76b8e",
     "TaskRouting.lean":
       "a1d8f8769b089d6a599ef055d9b1388308765349fb0be8fa1a405469ec9e1770",
     "Tasks.lean":
-      "6eb85d2e4383c4111bcf854ac8f34f1f6595680fcce29f598a8f299d6442f8f7",
-    "TestStructuredLifecycle.lean":
-      "e837cca055a2d9e4bd74616518f4f015164389c2bb74b7ef2d2308309e464948",
+      "da99de39d5c613cef35310d72f1aa71e7ba2f1cf023713e6e7880c8430dd7eb9",
     "Turn.lean":
       "e2da137dbb2bd817ff49a2494e5a93b44ead50c540b559692c1d70d5dc58f6d7",
     "TurnProof.lean":
@@ -569,7 +589,7 @@
     "check.sh":
       "ee34a1325ecf19172e6d7be2c13f1de58ada33c63044d20e8e71f8005003fa57",
     "lakefile.toml":
-      "09c04d640d8044310e9d6030e3b442c6e381ba3cd252747629bb6e0ed300c302",
+      "867fac5bbd82c28fcdfab74bfde35ca38cb062169ae00c5555ad6f2a235f5649",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

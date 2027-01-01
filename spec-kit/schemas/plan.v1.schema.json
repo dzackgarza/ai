@@ -28,7 +28,10 @@
       "minLength": 1
     },
     "issue": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "pattern": "^[^/\\s#]+/[^/\\s#]+#[1-9][0-9]*$"
     },
     "workflow": {
@@ -40,11 +43,24 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "statement", "acceptance"],
+        "required": [
+          "id",
+          "statement",
+          "acceptance"
+        ],
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "statement": { "type": "string", "minLength": 1 },
-          "acceptance": { "type": "string", "minLength": 1 }
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acceptance": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -54,14 +70,39 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "title", "deliverable", "inspect", "acceptance_cmd", "budget_hours"],
+        "required": [
+          "id",
+          "title",
+          "deliverable",
+          "inspect",
+          "acceptance_cmd",
+          "budget_hours"
+        ],
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "title": { "type": "string", "minLength": 1 },
-          "deliverable": { "type": "string", "minLength": 1 },
-          "inspect": { "type": "string", "minLength": 1 },
-          "acceptance_cmd": { "type": "string", "minLength": 1 },
-          "budget_hours": { "type": "number", "exclusiveMinimum": 0 }
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deliverable": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inspect": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acceptance_cmd": {
+            "type": "string",
+            "minLength": 1
+          },
+          "budget_hours": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
         }
       }
     },
@@ -71,24 +112,54 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "milestone_id", "paths", "budget_hours", "task_ids"],
+        "required": [
+          "id",
+          "milestone_id",
+          "paths",
+          "budget_hours",
+          "task_ids"
+        ],
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "milestone_id": { "type": "string", "minLength": 1 },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "milestone_id": {
+            "type": "string",
+            "minLength": 1
+          },
           "paths": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1 }
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           },
-          "budget_hours": { "type": "number", "exclusiveMinimum": 0 },
-          "focused_preparation": { "type": "string", "pattern": "^just [^\\s=-][^\\r\\n]*$" },
+          "budget_hours": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "focused_preparation": {
+            "type": "string",
+            "pattern": "^just [^\\s=-][^\\r\\n]*$"
+          },
           "agent_class": {
-            "enum": ["standard", "open-standard", "open-high", "weaker", "frontier"],
+            "enum": [
+              "standard",
+              "open-standard",
+              "open-high",
+              "weaker",
+              "frontier"
+            ],
             "default": "standard"
           },
           "task_ids": {
             "type": "array",
             "minItems": 1,
-            "items": { "type": "string", "pattern": "^T[0-9]+[a-z]?$" }
+            "items": {
+              "type": "string",
+              "pattern": "^T[0-9]+[a-z]?$"
+            }
           }
         }
       }
@@ -108,24 +179,42 @@
           "expected_evidence"
         ],
         "properties": {
-          "id": { "type": "string", "pattern": "^T[0-9]+[a-z]?$" },
-          "description": { "type": "string", "minLength": 1 },
-          "token_budget": { "type": "integer", "minimum": 1 },
+          "id": {
+            "type": "string",
+            "pattern": "^T[0-9]+[a-z]?$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token_budget": {
+            "type": "integer",
+            "minimum": 1
+          },
           "prerequisites": {
             "type": "array",
             "items": {
               "oneOf": [
-                { "type": "string", "pattern": "^T[0-9]+[a-z]?$" },
+                {
+                  "type": "string",
+                  "pattern": "^T[0-9]+[a-z]?$"
+                },
                 {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["issue", "task"],
+                  "required": [
+                    "issue",
+                    "task"
+                  ],
                   "properties": {
                     "issue": {
                       "type": "string",
                       "pattern": "^[^/\\s#]+/[^/\\s#]+#[1-9][0-9]*$"
                     },
-                    "task": { "type": "string", "pattern": "^T[0-9]+[a-z]?$" }
+                    "task": {
+                      "type": "string",
+                      "pattern": "^T[0-9]+[a-z]?$"
+                    }
                   }
                 }
               ]
@@ -133,17 +222,81 @@
           },
           "requirements": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1 }
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           },
-          "acceptance": { "type": "string", "minLength": 1 },
-          "expected_evidence": { "type": "string", "minLength": 1 }
+          "acceptance": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected_evidence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "command",
+                  "expected"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "expected": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "minItems": 1
+            },
+            "minItems": 1,
+            "description": "Ordered shell blocks. Each block has a fresh process and the commands in it share a shell. An empty expected list requires exit status zero."
+          },
+          "artifacts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "workflow",
+              "paths"
+            ],
+            "properties": {
+              "workflow": {
+                "type": "string",
+                "minLength": 1
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
         }
       }
     },
     "formalization_search": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sources", "records"],
+      "required": [
+        "sources",
+        "records"
+      ],
       "description": "What existing formalizations were searched for the plan's Lean tasks and what was found. `speckit validate` and `speckit bind` refuse an open task of a unit with a .lean path that no record names.",
       "properties": {
         "sources": {
@@ -151,18 +304,52 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "repository", "revision", "license", "toolchain", "use", "compiles"],
+            "required": [
+              "id",
+              "repository",
+              "revision",
+              "license",
+              "toolchain",
+              "use",
+              "compiles"
+            ],
             "properties": {
-              "id": {"type": "string", "minLength": 1},
-              "repository": {"type": "string", "minLength": 1},
-              "revision": {"type": "string", "minLength": 1},
-              "license": {"type": "string", "minLength": 1},
-              "toolchain": {"type": "string", "minLength": 1},
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "repository": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "license": {
+                "type": "string",
+                "minLength": 1
+              },
+              "toolchain": {
+                "type": "string",
+                "minLength": 1
+              },
               "use": {
-                "enum": ["mathlib", "require", "port"],
+                "enum": [
+                  "mathlib",
+                  "require",
+                  "port"
+                ],
                 "description": "mathlib: in the pinned Mathlib; require: a package on the plan's toolchain; port: copy the proof with its citation"
               },
-              "compiles": {"enum": ["yes", "no", "unknown"], "description": "Whether it was built with the plan's Mathlib"}
+              "compiles": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "unknown"
+                ],
+                "description": "Whether it was built with the plan's Mathlib"
+              }
             }
           }
         },
@@ -171,14 +358,49 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["tasks", "searched_on", "sources", "queries", "result", "matches"],
+            "required": [
+              "tasks",
+              "searched_on",
+              "sources",
+              "queries",
+              "result",
+              "matches"
+            ],
             "properties": {
-              "tasks": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^T[0-9]+[a-z]?$"}},
-              "searched_on": {"type": "string", "format": "date"},
-              "sources": {"type": "array", "items": {"type": "string", "minLength": 1}},
-              "queries": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "tasks": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^T[0-9]+[a-z]?$"
+                }
+              },
+              "searched_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "queries": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
               "result": {
-                "enum": ["found", "partial", "none", "recorded", "internal"],
+                "enum": [
+                  "found",
+                  "partial",
+                  "none",
+                  "recorded",
+                  "internal"
+                ],
                 "description": "found, partial: the statement was read and compared; none: the searched sources do not state it; recorded: the repository already names the existing result, and the note says where; internal: no published result can answer the task, and the note says why"
               },
               "matches": {
@@ -186,20 +408,62 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["source", "path", "declaration"],
+                  "required": [
+                    "source",
+                    "path",
+                    "declaration"
+                  ],
                   "properties": {
-                    "source": {"type": "string", "minLength": 1},
-                    "path": {"type": "string", "minLength": 1},
-                    "declaration": {"type": "string", "minLength": 1},
-                    "differences": {"type": "string", "minLength": 1}
+                    "source": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "declaration": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "differences": {
+                      "type": "string",
+                      "minLength": 1
+                    }
                   }
                 }
               },
-              "note": {"type": "string"}
+              "note": {
+                "type": "string"
+              }
             }
           }
         }
       }
+    },
+    "execution_order": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feature",
+          "task"
+        ],
+        "properties": {
+          "feature": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task": {
+            "type": "string",
+            "pattern": "^T[0-9]+[a-z]?$"
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "An ordered list of feature and task identifiers across plans in the same repository."
     }
   }
 }

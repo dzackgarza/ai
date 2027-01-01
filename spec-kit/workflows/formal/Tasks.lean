@@ -1,6 +1,7 @@
 import Std.Data.HashMap
 import Std.Data.HashSet
 import Ordered
+import PlanCheckout
 import Wire
 
 open Lean
@@ -8,45 +9,6 @@ open Lean
 namespace OpenMath.Tasks
 
 open Wire
-
-def wordy (c : Char) : Bool := c.isAlphanum || c == '_' || c.toNat > 127
-
-structure TaskLine where
-  lead : Nat
-  mark : Char
-  id : String
-
-def bounded (rest : List Char) : Bool := rest.head?.all fun c => !wordy c
-
-def taskLabel (chars : List Char) : Option String :=
-  match chars with
-  | 'T' :: more =>
-    let digits := more.takeWhile Char.isDigit
-    if digits.isEmpty then none else
-    match more.drop digits.length with
-    | letter :: beyond =>
-      if letter.isLower && bounded beyond then some (String.ofList ('T' :: digits ++ [letter]))
-      else if bounded (letter :: beyond) then some (String.ofList ('T' :: digits))
-      else none
-    | [] => some (String.ofList ('T' :: digits))
-  | _ => none
-
-def taskLine (line : String) : Option TaskLine :=
-  let chars := line.toList
-  let lead := (chars.takeWhile fun c => c == ' ' || c == '\t').length
-  match chars.drop lead with
-  | '-' :: ' ' :: '[' :: mark :: ']' :: ' ' :: rest =>
-    if !(mark == ' ' || mark == 'x' || mark == 'X') then none
-    else (taskLabel (rest.dropWhile (· == '*'))).map fun id => { lead, mark, id }
-  | _ => none
-
-def boxes (listing : String) : Except String (List (String × Bool)) := do
-  let mut states : List (String × Bool) := []
-  for line in listing.splitOn "\n" do
-    if let some found := taskLine line then
-      if (states.lookup found.id).isSome then throw s!"Duplicate task identity {found.id}"
-      states := states ++ [(found.id, found.mark != ' ')]
-  return states
 
 structure Ref where
   task : String
@@ -62,21 +24,7 @@ structure Task where
   apart : Bool
   body : Json
 
-/-- The first word after `Agent: ` in a line of an approved plan: `frontier`,
-`weaker`, `open-standard` or `open-high`. -/
-def agentNamed (line : String) : Option String :=
-  match line.splitOn "Agent: " with
-  | _ :: rest :: _ =>
-    let name := String.ofList (rest.toList.takeWhile fun c => c.isAlpha || c == '-')
-    if name.isEmpty then none else some name
-  | _ => none
-
-/-- The planner marks a task `open-standard` or `open-high` when its record
-holds the finished statement and the check of it, so that an open agent can
-write it with no knowledge of its neighbours. -/
 def openAgent (name : String) : Bool := name == "open-standard" || name == "open-high"
-
-def standsApart (line : String) : Bool := (agentNamed line).any openAgent
 
 structure Group where
   name : String
@@ -85,8 +33,8 @@ structure Group where
 
 structure Document where
   path : String
-  title : String
-  content : Except String (Bool × List Task)
+  issue : Option String
+  tasks : List Task
   units : List Group
 
 structure Record where
@@ -95,37 +43,28 @@ structure Record where
   task : Task
   group : String
 
-def task (row : Json) : Task where
-  id := text (get row "id")
-  order := (get row "order").getNat?.toOption.getD 0
-  complete := get row "state" == .str "complete"
-  refs := (rows (get row "prerequisites")).map fun ref =>
-    ⟨text (get ref "task"), match get ref "issue" with | .str issue => some issue | _ => none,
-      text (get ref "text")⟩
-  acceptance := text (get row "acceptance")
-  apart := standsApart (text (get row "description"))
-  body := row
+def task (t : Plan.TaskDef) (i : Nat) (complete apart : Bool) : Task where
+  id := t.id
+  order := i
+  complete := complete
+  refs := t.prerequisites.map fun ref => match ref with
+    | .localTask id => ⟨id, none, Plan.formatPrereq ref⟩
+    | .crossRepo dep => ⟨dep.task, some dep.issue.toLower, Plan.formatPrereq ref⟩
+  acceptance := t.acceptance
+  apart := apart
+  body := (Plan.taskJson t).mergeObj (Json.mkObj [("complete", .bool complete)])
 
-def content (path : String) (reading : Json) : Except String (Bool × List Task) :=
-  match get reading "failure" with
-  | .str reason => .error s!"{path} {reason}"
-  | _ => .ok (get reading "wrapped" == .bool true, (rows (get reading "tasks")).map task)
-
-def word (c : Char) : Bool := c.isAlphanum || c == '_'
-
-def slug (name : String) : Bool := name != "" && name.all fun c => word c || c == '.' || c == '-'
-
-def issues (title : String) : List String :=
-  ((title.splitOn "https://github.com/").drop 1).filterMap fun tail =>
-    match tail.splitOn "/" with
-    | owner :: name :: "issues" :: piece :: _ =>
-      let digits := piece.toList.takeWhile Char.isDigit
-      let after := piece.toList.dropWhile Char.isDigit
-      if slug owner && slug name && digits.head? != some '0' && !digits.isEmpty
-          && !((after.head?.map word).getD false) then
-        some s!"{owner.toLower}/{name.toLower}#{String.ofList digits}"
-      else none
-    | _ => none
+def document (path : String) (row : Json) : Except String Document := do
+  let p ← fromJson? (α := Plan.PlanDocument) (get row "plan")
+  Plan.validate p
+  unless (path.splitOn "/").reverse.take 3 == ["plan.json", p.feature, "specs"] do
+    throw s!"{path} does not match plan feature {p.feature}"
+  let done ← row.getObjValAs? (List String) "completed"
+  unless done.all (fun id => p.tasks.any (·.id == id)) do
+    throw s!"Unknown completed task in {path}"
+  let tasks := p.orderedTasks.zipIdx.map fun (t, i) =>
+    task t i (done.contains t.id) ((p.agentFor t.id).any openAgent)
+  return ⟨path, p.issue.map String.toLower, tasks, p.units.map fun u => ⟨u.id, u.task_ids, u.binding⟩⟩
 
 inductive Publication where
   | published
@@ -134,51 +73,6 @@ inductive Publication where
   deriving BEq, DecidableEq, Repr
 
 def home (issue : String) : String := ((issue.splitOn "#").headD "").toLower
-
-def sweep (nodes : List String) (edges : List (String × String)) :
-    Nat → Std.HashSet String → List String → List String
-  | 0, _, out => out
-  | fuel + 1, done, out =>
-    let blocked : Std.HashSet String :=
-      edges.foldl (fun held edge => if done.contains edge.1 then held else held.insert edge.2) {}
-    let next := nodes.filter fun node => !done.contains node && !blocked.contains node
-    if next.isEmpty then out
-    else sweep nodes edges fuel (next.foldl (fun held node => held.insert node) done) (out ++ next)
-
-def arrange (nodes : List String) (edges : List (String × String)) : List String :=
-  sweep nodes edges nodes.length {} []
-
-def ranked (order : List String) (edges : List (String × String)) : Bool :=
-  edges.all fun edge => decide (order.idxOf edge.1 < order.idxOf edge.2)
-
-inductive Path (edges : List (String × String)) : String → String → Prop where
-  | edge {a b : String} : (a, b) ∈ edges → Path edges a b
-  | step {a b c : String} : (a, b) ∈ edges → Path edges b c → Path edges a c
-
-theorem path_rank {order : List String} {edges : List (String × String)} {a b : String}
-    (ok : ranked order edges = true) (path : Path edges a b) : order.idxOf a < order.idxOf b := by
-  have each : ∀ edge ∈ edges, order.idxOf edge.1 < order.idxOf edge.2 := by
-    simpa [ranked] using ok
-  induction path with
-  | edge member => exact each _ member
-  | step member _ rest => exact Nat.lt_trans (each _ member) rest
-
-theorem acyclic {order : List String} {edges : List (String × String)}
-    (ok : ranked order edges = true) (node : String) : ¬ Path edges node node :=
-  fun path => Nat.lt_irrefl _ (path_rank ok path)
-
-def sorted (kind : String) (nodes : List String) (edges : List (String × String)) :
-    Except String Unit :=
-  let order := arrange nodes edges
-  if ranked order edges then .ok ()
-  else .error (s!"{kind} cycle involving "
-    ++ ", ".intercalate (nodes.filter fun node => !order.contains node))
-
-theorem sorted_acyclic {kind : String} {nodes : List String} {edges : List (String × String)}
-    (ok : sorted kind nodes edges = .ok ()) (node : String) : ¬ Path edges node node := by
-  by_cases holds : ranked (arrange nodes edges) edges = true
-  · exact acyclic holds node
-  · simp [sorted, holds] at ok
 
 def ascending (items : List String) : List String :=
   items.eraseDups.mergeSort fun a b => !decide (b < a)
@@ -250,18 +144,13 @@ def validate (target : Option String) (documents : List Document) (repository : 
   let mut index : Std.HashMap String Record := {}
   let mut heads : List (String × Option String) := []
   for document in documents do
-    let (wrapped, tasks) ← document.content
-    unless wrapped && !tasks.isEmpty do
-      throw s!"{document.path} requires itree v1 task records. Return it to planning."
-    match issues document.title with
-    | [] => pure ()
-    | [issue] => owners := place owners issue document.path
-    | _ => throw s!"{document.path} names multiple owning issues"
+    let tasks := document.tasks
+    if let some issue := document.issue then owners := place owners issue document.path
     let head ← Ordered.laneHead (tasks.map fun task =>
       ⟨s!"{document.path}:{task.id}", task.complete, task.apart⟩)
     heads := heads ++ [(document.path, head)]
     unless document.units.flatMap (·.tasks) == tasks.map (·.id) do
-      throw s!"{document.path} unit membership differs from the itree records"
+      throw s!"{document.path} unit membership differs from the plan"
     for unit in document.units do
       let members := tasks.filter fun task => unit.tasks.contains task.id
       if members.any fun task => some task.complete != members.head?.map (·.complete) then
@@ -365,50 +254,23 @@ def dot (graph : Graph) : String :=
     ((graph.nodes.map fun node => s!"  {name node};")
       ++ graph.edges.map fun (a, b) => s!"  {name a} -> {name b};") ++ "\n}\n"
 
-def legacyId (line : String) : Option String :=
-  match line.toList with
-  | '-' :: ' ' :: '[' :: mark :: ']' :: ' ' :: rest =>
-    match rest.dropWhile (· == '*') with
-    | 'T' :: tail =>
-      let digits := tail.takeWhile Char.isDigit
-      let id := "T" ++ String.ofList digits
-      if digits.isEmpty || !(mark == ' ' || mark == 'x' || mark == 'X') then none
-      else match tail.dropWhile Char.isDigit with
-        | [] => some id
-        | c :: next =>
-          if c.isLower then
-            if (next.head?.map word).getD false then none else some (id.push c)
-          else if word c then none
-          else some id
-    | _ => none
-  | _ => none
-
-def legacy (source : String) : List String := ((source.splitOn "\n").filterMap legacyId).eraseDups
-
-def box (line : String) : Option (String × Bool) :=
-  (legacyId line).map fun id => (id, ['x', 'X'].contains ((line.toList.drop 3).headD ' '))
-
 structure Listing where
-  issues : List String
-  boxes : List (String × Bool)
+  issue : Option String
+  states : List (String × Bool)
 
-def listing (source : String) : Listing :=
-  let lines := source.splitOn "\n"
-  ⟨issues (lines.headD ""), lines.filterMap box⟩
+def names (issue : String) (list : Listing) : Bool := list.issue == some issue.toLower
 
-def names (issue : String) (list : Listing) : Bool := list.issues.contains issue.toLower
-
-def boxed (list : Listing) (task : String) : Option Bool := list.boxes.lookup task
+def stateOf (list : Listing) (task : String) : Option Bool := list.states.lookup task
 
 def publication (lists : List Listing) (issue task : String) : Publication :=
-  match (lists.filter (names issue)).findSome? (boxed · task) with
+  match (lists.filter (names issue)).findSome? (stateOf · task) with
   | some true => .published
   | some false => .«open»
   | none => .absent
 
 theorem publication_published {lists : List Listing} {issue task : String}
     (ok : publication lists issue task = .published) :
-    ∃ list ∈ lists, names issue list = true ∧ boxed list task = some true := by
+    ∃ list ∈ lists, names issue list = true ∧ stateOf list task = some true := by
   unfold publication at ok
   split at ok
   · rename_i found
@@ -418,22 +280,21 @@ theorem publication_published {lists : List Listing} {issue task : String}
   · cases ok
   · cases ok
 
-def fields := ["state", "requirements", "evidence", "goals", "description", "acceptance"]
+def fields := ["complete", "requirements", "expected_evidence", "description", "acceptance", "token_budget", "checks", "artifacts"]
 
 structure Split where
   target : String
   before : List Task
-  legacy : List String
   after : List Task
   replaced : List String
   reviewed : List String
 
 namespace Split
 
-def known (s : Split) : List String := s.before.map (·.id) ++ s.legacy
+def known (s : Split) : List String := s.before.map (·.id)
 
 def previous (s : Split) : List String :=
-  if s.before.isEmpty then s.legacy else s.before.map (·.id)
+  s.known
 
 def added (s : Split) : List Task := s.after.filter fun task => !s.known.contains task.id
 
@@ -473,7 +334,7 @@ def checks (s : Split) : List (Bool × String) :=
   [(missing.isEmpty, s!"{s.target} at HEAD has no {list missing}."),
    (kept.isEmpty, s!"{s.target} still holds the replaced {list kept}."),
    (!s.added.isEmpty, s!"{s.target} holds no replacement subtask."),
-   (unreviewed.isEmpty, s!"{list unreviewed} are not in the reviewed decomposition.md."),
+   (unreviewed.isEmpty, s!"{list unreviewed} are not in the reviewed decomposition.json."),
    (lost.isEmpty, s!"{s.target} lost the unreplaced {list lost}."),
    (s.changed.isNone, s.changed.getD ""),
    (s.replaced.eraseDups.length == s.replaced.length, "Replacement requires one nonempty ordered unit."),
@@ -516,35 +377,35 @@ theorem reviewed_only {s : Split} (ok : refusal s.checks = none) {task : Task}
     (member : task ∈ s.added) : s.reviewed.contains task.id = true := by
   have held := accepted ok (check := (((s.added.map (·.id)).filter fun id =>
     !s.reviewed.contains id).isEmpty,
-    s!"{", ".intercalate ((s.added.map (·.id)).filter fun id => !s.reviewed.contains id)} are not in the reviewed decomposition.md.")) (by simp [checks])
+    s!"{", ".intercalate ((s.added.map (·.id)).filter fun id => !s.reviewed.contains id)} are not in the reviewed decomposition.json.")) (by simp [checks])
   simp only [List.isEmpty_iff, List.filter_eq_nil_iff, List.mem_map, Bool.not_eq_true,
     Bool.not_eq_false', forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at held
   simpa using held task member
 
 end Split
 
-def replacement (target : String) (documents : List Document) (baseText : String)
-    (base : Except String (Bool × List Task)) (replaced reviewed : List String) :
+def replacement (target : String) (documents : List Document) (base : Option Document)
+    (replaced reviewed : List String) :
     Except String Json := do
   let texts (items : List String) := Json.arr (items.map Json.str).toArray
   let some document := documents.find? (·.path == target)
     | throw s!"The approved split does not change {target}."
   if replaced.isEmpty then
-    unless blank baseText do
+    if base.isSome then
       throw s!"{target} exists; the decomposition of a whole work unit creates a new task list."
-    let created := (← document.content).2
+    let created := document.tasks
     let unreviewed := (created.map (·.id)).filter fun id => !reviewed.contains id
     if created.isEmpty || !unreviewed.isEmpty || created.any (·.complete) then
-      throw s!"{target} must hold only unfinished subtasks of the reviewed decomposition.md; unreviewed: {if unreviewed.isEmpty then "none" else ", ".intercalate unreviewed}."
+      throw s!"{target} must hold only unfinished subtasks of the reviewed decomposition.json; unreviewed: {if unreviewed.isEmpty then "none" else ", ".intercalate unreviewed}."
     return Json.mkObj [("replaces", texts []), ("replacements", texts (created.map (·.id)))]
-  let before := (← base).2
+  let some prior := base | throw s!"No committed plan for {target}."
   let split : Split :=
-    ⟨target, before, if before.isEmpty then legacy baseText else [], (← document.content).2,
+    ⟨target, prior.tasks, document.tasks,
       replaced, reviewed⟩
   refuse split.checks
-  let owner := (issues ((baseText.splitOn "\n").headD "")).head?
+  let owner := prior.issue
   for other in documents do
-    for task in (← other.content).2 do
+    for task in other.tasks do
       for ref in task.refs do
         let bound := match ref.issue with
           | none => other.path == target
@@ -555,22 +416,32 @@ def replacement (target : String) (documents : List Document) (baseText : String
 
 partial def preorder (repository : String) (closed : Option String) (issue : Json) :
     Except String (List (String × Bool)) := do
-  let url := text (get issue "url")
-  let live := get issue "live" == .bool true
-  let .str owner := get issue "repository"
-    | throw s!"cannot read repository from html_url {url}"
-  if owner.toLower != repository.toLower || get issue "pull" == .bool true then return []
+  let row := get issue "issue"
+  let url ← row.getObjValAs? String "html_url"
+  let ["https:", "", "github.com", org, repo, kind, number] := url.splitOn "/"
+    | throw s!"Invalid GitHub issue URL {url}"
+  let owner := org ++ "/" ++ repo
+  unless ["issues", "pull"].contains kind && Plan.issueRef (owner ++ "#" ++ number) do
+    throw s!"Invalid GitHub issue URL {url}"
+  if owner.toLower != repository.toLower || kind == "pull" || get row "pull_request" != .null then return []
+  let state ← row.getObjValAs? String "state"
+  unless ["open", "closed"].contains state do throw s!"Unknown issue state for {url}"
+  let live := state == "open"
+  let title := (← row.getObjValAs? String "title").toLower
+  let grouping := ["ledger:", "roadmap:", "phase:", "backlog"].any (title.startsWith ·) ||
+    (title.startsWith "milestone:" && title.length > 10)
+  let children ← issue.getObjValAs? (List Json) "children"
   if let some parent := closed then
     if live then throw s!"{parent} is closed above unfinished {url}"
-  if get issue "grouping" == .bool true then
-    return (← (rows (get issue "children")).mapM
+  if grouping then
+    return (← children.mapM
       (preorder repository (if live then closed else some url))).flatten
-  unless (rows (get issue "children")).isEmpty do
+  unless children.isEmpty do
     throw s!"Work unit {url} contains child issues"
   return [(url, !live)]
 
 /-- The first unfinished unit. An issue may close at any time (declined, absorbed, already done),
-so a closed unit after an open one is no defect of the tree, unlike a checked task in a task list. -/
+so a closed unit after an open one is no defect of the tree. -/
 def issueHead (repository : String) (tree : Json) : Except String Json := do
   match ← Ordered.orderedHead ((← preorder repository none tree).filter fun unit => !unit.2) with
   | some url => return Json.str url
@@ -607,14 +478,19 @@ def mirror (repository : String) : IO String := do
   match (System.FilePath.mk path).parent with
   | some parent => IO.FS.createDirAll parent
   | none => pure ()
-  discard <| git "." ["clone", "-q", "--bare", "--single-branch", "--filter=blob:none",
+  discard <| git "." ["clone", "-q", "--bare", "--single-branch",
     s!"https://github.com/{repository}.git", path]
   return path
 
 def listsAt (path commit : String) : IO (List Listing) := do
-  let paths := ((← git path ["ls-tree", "-r", "--name-only", commit, "--", "specs"]).splitOn "\n").filter
-    fun name => match name.splitOn "/" with | ["specs", _, "tasks.md"] => true | _ => false
-  paths.mapM fun name => return listing (← git path ["cat-file", "blob", s!"{commit}:{name}"])
+  let files ← git path ["ls-tree", "-r", "--name-only", commit, "--", "specs"]
+  let features := (files.splitOn "\n").filterMap fun name => match name.splitOn "/" with
+    | ["specs", feature, "plan.json"] => some feature
+    | _ => none
+  let plans ← features.mapM (Plan.document path commit)
+  let (receipts, _) ← Plan.receipts path commit plans
+  return plans.map fun p =>
+    ⟨p.issue.map String.toLower, p.tasks.map fun t => (t.id, receipts.contains (p.feature,t.id))⟩
 
 def pinned : String := "refs/speckit/published"
 
@@ -637,10 +513,9 @@ def listsOf (repository : String) : IO (List Listing) := do
     listsAt path commit.trimAscii.toString
 
 def wanted (repository : String) (documents : List Document) : List (String × String) :=
-  (documents.flatMap fun document => match document.content with
-    | .ok (_, tasks) => (tasks.filter (!·.complete)).flatMap fun task => task.refs.filterMap fun ref =>
-      ref.issue.bind fun issue => if away repository issue then some (issue, ref.task) else none
-    | .error _ => []).eraseDups
+  (documents.flatMap fun document => (document.tasks.filter (!·.complete)).flatMap fun task =>
+    task.refs.filterMap fun ref =>
+      ref.issue.bind fun issue => if away repository issue then some (issue, ref.task) else none).eraseDups
 
 def published (repository : String) (documents : List Document) : IO (List (String × Publication)) := do
   let refs := wanted repository documents
@@ -651,42 +526,23 @@ def published (repository : String) (documents : List Document) : IO (List (Stri
       table := table ++ [(s!"{issue}:{task}", publication lists issue task)]
   return table
 
-def read (directory : System.FilePath) (sources : List (String × Json)) (tree : Option Json) :
-    IO Json := do
-  let workflows := ((← IO.appPath).parent >>= (·.parent) >>= (·.parent) >>= (·.parent)
-    >>= (·.parent)).getD "."
-  let request := directory / "request.json"
-  IO.FS.writeFile request (Json.mkObj (
-    [("sources", Json.mkObj sources)]
-    ++ (tree.toList.map fun value => ("tree", value)))).compress
-  IO.ofExcept (Json.parse (← run "uv" #["run", "--locked", "--project", workflows.toString,
-    "python", (workflows / "itree_records.py").toString, request.toString]))
+def gather (documents : Json) : Except String (List Document) := do
+  let _ ← documents.getObj?
+  (entries documents).mapM fun (path, row) => document path row
 
-def group (row : Json) : Group :=
-  ⟨text (get row "unit"), (rows (get row "tasks")).map text, row⟩
-
-def gather (readings documents : Json) : List Document :=
-  (entries documents).map fun (path, document) =>
-    let source := text (get document "source")
-    ⟨path, (source.splitOn "\n").headD "", content path (get (get readings "documents") path),
-      (rows (get document "units")).map group⟩
-
-def answer (directory : System.FilePath) (data : Json) : IO Json := do
-  let sources (documents : Json) := (entries documents).map fun (path, document) =>
-    (path, if get document "plan" == .null then get document "source" else document)
+def answer (data : Json) : IO Json := do
   if let .ok tree := data.getObjVal? "tree" then
-    let readings ← read directory [] (some tree)
-    return ← IO.ofExcept (issueHead (text (get data "repository")) (get readings "tree"))
+    return ← IO.ofExcept (issueHead (text (get data "repository")) tree)
   if let .ok request := data.getObjVal? "replacement" then
-    let target := text (get request "target")
-    let baseText := text (get (get request "base") target)
-    let readings ← read directory (("", .str baseText) :: sources (get request "documents")) none
-    return ← IO.ofExcept (replacement target (gather readings (get request "documents")) baseText
-      (content target (get (get readings "documents") "")) ((rows (get request "replaced")).map text)
-      ((rows (get request "reviewed")).map text))
-  let readings ← read directory (sources (get data "documents")) none
+    let target ← IO.ofExcept (request.getObjValAs? String "target")
+    let prior := get (get request "base") target
+    let base ← if prior == .null then pure none else some <$> IO.ofExcept (document target prior)
+    let documents ← IO.ofExcept (gather (get request "documents"))
+    return ← IO.ofExcept (replacement target documents base
+      (← IO.ofExcept (request.getObjValAs? (List String) "replaced"))
+      (← IO.ofExcept (request.getObjValAs? (List String) "reviewed")))
   let target := match get data "target" with | .str path => some path | _ => none
-  let documents := gather readings (get data "documents")
+  let documents ← IO.ofExcept (gather (get data "documents"))
   let repository := match get data "repository" with | .str name => name | _ => ""
   let table ← published repository documents
   let graph ← IO.ofExcept (validate target documents repository table)
@@ -697,16 +553,13 @@ def answer (directory : System.FilePath) (data : Json) : IO Json := do
 
 def main : List String → IO UInt32
   | [] => do
-    let directory ← IO.FS.createTempDir
     try
       let data ← IO.ofExcept (Json.parse (← (← IO.getStdin).getLine))
-      IO.println (← answer directory data).compress
+      IO.println (← answer data).compress
       return 0
     catch error =>
       IO.eprintln error
       return 1
-    finally
-      IO.FS.removeDirAll directory
   | _ => do
     IO.eprintln "usage: flow tasks"
     return 2

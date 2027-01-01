@@ -28,7 +28,7 @@ def installable : List String :=
    "scripts/install-delivered-source",
    "scripts/openmath-cycle-reap", "scripts/openmath-disk-due",
    "scripts/prepare-tree.sh", "scripts/repository-issue-cycle-reap",
-   "scripts/speckit-flow", "scripts/systemic_investigation.py",
+   "scripts/speckit", "scripts/speckit-flow", "scripts/speckit-prerequisites", "scripts/systemic_investigation.py",
    "scripts/tests/test_install_delivered_source.py", "scripts/tests/test_native_conflict_resolution.py",
    "scripts/tests/test_openmath_allocate.py",
    "scripts/tests/test_openmath_cycle_reap.py", "scripts/tests/test_openmath_disk_due.py",
@@ -66,7 +66,7 @@ def installable : List String :=
    "specs/049-systemic-issue-investigation/data-model.md",
    "specs/049-systemic-issue-investigation/debt.md", "specs/049-systemic-issue-investigation/plan.md",
    "specs/049-systemic-issue-investigation/quickstart.md", "specs/049-systemic-issue-investigation/research.md",
-   "specs/049-systemic-issue-investigation/spec.md", "specs/049-systemic-issue-investigation/tasks.md"]
+   "specs/049-systemic-issue-investigation/spec.md", "specs/049-systemic-issue-investigation/plan.json"]
 
 def scopedOnly (changed : List String) : Bool := !changed.isEmpty && changed.all installable.contains
 

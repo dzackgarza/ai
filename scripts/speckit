@@ -1,0 +1,3 @@
+#!/bin/sh
+root=$(/usr/bin/realpath "$0")
+exec "${root%/scripts/*}/spec-kit/workflows/formal/.lake/build/bin/flow" structured "$@"

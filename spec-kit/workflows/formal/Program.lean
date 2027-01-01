@@ -14,6 +14,7 @@ import Reap
 import Driver
 import Stage
 import Plan
+import Structured
 import SpeckitMain
 import Observe
 import Design
@@ -238,7 +239,10 @@ def run : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
-  | "plan" :: arguments => OpenMath.Plan.main arguments
+  | "structured" :: arguments => OpenMath.Structured.run arguments
+  | ["plan", "render", path] => OpenMath.Structured.run ["render", "tasks", path]
+  | ["plan", "render", "--dot", path] => OpenMath.Structured.run ["render", "graph", path]
+  | "plan" :: arguments => OpenMath.Structured.run arguments
   | "orchestrator" :: arguments => OpenMath.Returns.main arguments
   | ["investigation", "seal", run] => OpenMath.Investigation.reported "seal" (do
       OpenMath.Review.assessed run

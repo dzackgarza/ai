@@ -3,7 +3,7 @@ import Tasks
 import UnitLife
 import Publish
 import Owners
-import Plan
+import PlanClient
 
 open Lean
 
@@ -75,21 +75,6 @@ def normalizedIdentity (value : String) : String :=
   | some (path, number) => s!"{path.toLower}#{number}"
   | none => given
 
-def cited (text : String) : Option String :=
-  ((text.splitOn "github.com/").drop 1).findSome? fun tail =>
-    let chars := tail.toList
-    let owner := chars.takeWhile word
-    match chars.drop owner.length with
-    | '/' :: rest =>
-      let name := rest.takeWhile word
-      match after "/issues/" (String.ofList (rest.drop name.length)) with
-      | some more =>
-        let digits := more.toList.takeWhile Char.isDigit
-        if owner.isEmpty || name.isEmpty || digits.isEmpty || digits.head? == some '0' then none
-        else some ((String.ofList owner ++ "/" ++ String.ofList name).toLower ++ "#" ++ String.ofList digits)
-      | none => none
-    | _ => none
-
 def filled (value : String) : Option String := if value.isEmpty then none else some value
 
 def load (path : System.FilePath) : IO (Option Json) := do
@@ -109,9 +94,7 @@ def derivedIssue (identity : String) (feature : Option String) : IO (Option Stri
   let some place := directory | return none
   if ← isFile (place ++ "/plan.json") then
     return (← OpenMath.Plan.loadFile (place ++ "/plan.json")).issue
-  let path : System.FilePath := place ++ "/tasks.md"
-  if !(← isFile path) then return none
-  return cited (String.ofList ((← IO.FS.readFile path).toList.take 4000))
+  return none
 
 def git (arguments : List String) (input : Option String := none) (env : Array (String × Option String) := #[]) :
     IO String := do
@@ -451,111 +434,29 @@ def milestoneFields : List String := ["Deliverable", "Inspect", "Acceptance"]
 
 def bindingFields : List String := ["feature", "base_sha", "returned", "budget", "derived_scope", "workflow_run_id"]
 
-def marker : String := "<!-- itree-task-document:v1:end -->"
-
 def unitHours : Nat := 4
 
 def milestoneHours : Nat := 48
 
-def headed (start line : String) : Option (String × String) := do
-  let rest ← after start line
-  let chars := rest.toList
-  let token := chars.takeWhile (!space ·)
-  match chars.drop token.length with
-  | ' ' :: body =>
-    if token.length ≥ 2 && token.getLast? == some ':' && !body.isEmpty then
-      some (String.ofList token.dropLast, String.ofList body)
-    else none
-  | _ => none
-
-def unitHeading : String → Option (String × String) := headed "### Unit "
-
-def milestoneHeading : String → Option (String × String) := headed "## Milestone "
-
-export Tasks (wordy)
-
-structure Box where
-  mark : Char
-  id : String
-
-def labelled (chars : List Char) : Option (String × List Char) :=
-  match chars with
-  | 'T' :: more =>
-    let digits := more.takeWhile Char.isDigit
-    let tail := more.drop digits.length
-    if digits.isEmpty then none else
-    match tail with
-    | [] => some ("T" ++ String.ofList digits, [])
-    | c :: next =>
-      if c.isLower && next.head?.all (!wordy ·) then some ("T" ++ String.ofList digits ++ c.toString, next)
-      else if !wordy c then some ("T" ++ String.ofList digits, tail)
-      else none
-  | _ => none
-
-def boxed (line : String) : Option Box :=
-  match line.toList with
-  | '-' :: ' ' :: '[' :: mark :: ']' :: ' ' :: rest =>
-    if mark != ' ' && mark != 'x' && mark != 'X' then none
-    else (labelled (rest.dropWhile (· == '*'))).map fun found => ⟨mark, found.1⟩
-  | _ => none
-
-partial def mentioned (chars : List Char) (before : Option Char) (found : List String) : List String :=
-  match chars with
-  | [] => found
-  | c :: rest =>
-    match (if before.all (!wordy ·) then labelled chars else none) with
-    | some (id, tail) => mentioned tail (id.toList.getLast?) (if found.contains id then found else found ++ [id])
-    | none => mentioned rest (some c) found
+def wordy (c : Char) : Bool := c.isAlphanum || c == '_' || c.toNat > 127
 
 structure Planned where
   name : String
   tasks : List String
   paths : List String
   preparation : Option String
-  members : List String
   limits : List (String × Nat) := []
 
 def Planned.json (unit : Planned) : Json :=
   Json.mkObj ([("unit", Json.str unit.name), ("tasks", toJson unit.tasks), ("paths", toJson unit.paths)]
     ++ unit.preparation.toList.map fun recipe => ("preparation", Json.str recipe))
 
-def commas (value : String) : List String := (value.splitOn ",").map strip
-
-def planned (text : String) : Except String (List Planned) := do
-  if (strip text).startsWith "{" then
-    let doc ← OpenMath.Plan.parseText text
-    let limits := doc.tasks.filterMap fun t => t.token_budget.map (t.id, ·)
-    return doc.units.map fun u =>
-      { name := u.id, tasks := u.task_ids, paths := u.paths, preparation := none, members := u.task_ids,
-        limits := limits.filter fun pair => u.task_ids.contains pair.1 }
-  let mut found : List Planned := []
-  for line in lines text do
-    if let some (name, tasks) := unitHeading line then
-      if found.any (·.name == name) then throw s!"Repeated unit {name}"
-      found := found ++ [{ name, tasks := commas tasks, paths := [], preparation := none, members := [] }]
-    else if let some box := boxed line then
-      let some last := found.getLast? | throw s!"{box.id} has no unit heading"
-      found := found.dropLast ++ [{ last with members := last.members ++ [box.id] }]
-    else if let some last := found.getLast? then
-      if line.startsWith "Paths:" && last.paths.isEmpty then
-        let paths := (commas ((after "Paths:" line).getD "")).filter (· != "")
-        found := found.dropLast ++ [{ last with paths }]
-      else if line.startsWith "Focused preparation:" then
-        if last.preparation.isSome then throw "Declare one focused preparation recipe per planned unit."
-        found := found.dropLast ++ [{ last with preparation := some (strip ((after "Focused preparation:" line).getD "")) }]
-      else if line.startsWith "Token budget" then
-        let [label, value] := line.splitOn ":" | throw "Malformed token budget"
-        let some limit := (strip value).toNat? | throw "Expected a positive token budget"
-        let named := last.tasks.filter fun tid =>
-          label == s!"Token budget ({tid})" || label == "Token budget"
-        let [tid] := named | throw s!"Name one task for the token budget in {last.name}"
-        if limit == 0 || (last.limits.lookup tid).isSome then
-          throw s!"Expected one positive token budget for {tid}"
-        found := found.dropLast ++ [{ last with limits := (tid, limit) :: last.limits }]
-  for unit in found do
-    if unit.members != unit.tasks || unit.paths.isEmpty then
-      throw s!"Check paths and task membership in unit {unit.name} {quoted unit.tasks}, found {quoted unit.members}"
-  return found
+def planned (raw : String) : Except String (List Planned) := do
+  let doc ← OpenMath.Plan.parseText raw
+  let limits := doc.tasks.filterMap fun t => t.token_budget.map (t.id, ·)
+  return doc.units.map fun u =>
+    { name := u.id, tasks := u.task_ids, paths := u.paths, preparation := u.focused_preparation,
+      limits := limits.filter fun pair => u.task_ids.contains pair.1 }
 
 def units (text : String) : Except String (List Json) := (planned text).map fun found => found.map Planned.json
 
@@ -574,8 +475,7 @@ def Hours.shown (hours : Hours) : String :=
   let part := String.ofList ((padded.toList.drop (padded.length - hours.exponent)).reverse.dropWhile (· == '0')).reverse
   if part.isEmpty then whole else whole ++ "." ++ part
 
-def budgeted (line : String) : Option Hours := do
-  let rest ← after "Budget: " line
+def trailerHours (rest : String) : Option Hours := do
   if !rest.endsWith "h" then none
   match (String.ofList rest.toList.dropLast).splitOn "." with
   | [whole] => (numbered whole).map fun value => ⟨value, 0⟩
@@ -590,10 +490,6 @@ structure Milestone where
   budgets : List (String × Hours)
   fields : List (String × String)
 
-def assignBudget (budgets : List (String × Hours)) (unit : String) (hours : Hours) : List (String × Hours) :=
-  if budgets.any (·.1 == unit) then budgets.map fun pair => if pair.1 == unit then (unit, hours) else pair
-  else budgets ++ [(unit, hours)]
-
 def capCheck (entry : Milestone) : Bool × String :=
   let sum := total (entry.budgets.map (·.2))
   (sum.within milestoneHours,
@@ -606,53 +502,24 @@ def milestoneChecks (entry : Milestone) : List (Bool × String) :=
    (!entry.budgets.isEmpty, s!"Milestone {entry.id} has no unit.")] ++
   (entry.budgets.map fun (member, hours) =>
     (hours.mantissa != 0 && hours.within unitHours,
-     s!"Unit {member} needs a line `Budget: <hours>h` of at most {unitHours}h of continuous work. " ++
+     s!"Unit {member} requires a positive budget_hours of at most {unitHours}h of continuous work. " ++
        "Divide a larger unit into units that each land alone.")) ++
   [capCheck entry]
 
-def gathered (text : String) : Except String (List Milestone × List String) := do
-  if (strip text).startsWith "{" then
-    let doc ← OpenMath.Plan.parseText text
-    let entries : List Milestone := doc.milestones.map fun m =>
-      { id := m.id, name := m.title,
-        budgets := (doc.units.filter (·.milestone_id == m.id)).map fun u => (u.id, u.budget_hours),
-        fields := [("Deliverable", m.deliverable), ("Inspect", m.inspect), ("Acceptance", m.acceptance_cmd)] }
-    return (entries, [])
-  let mut found : List Milestone := []
-  let mut loose : List String := []
-  let mut unit : Option String := none
-  for line in lines text do
-    if let some (id, name) := milestoneHeading line then
-      if found.any (·.id == id) then throw s!"Repeated milestone {id}"
-      found := found ++ [{ id, name, budgets := [], fields := [] }]
-      unit := none
-    else if let some (name, _) := unitHeading line then
-      unit := some name
-      match found.getLast? with
-      | some last => found := found.dropLast ++ [{ last with budgets := assignBudget last.budgets name ⟨0, 0⟩ }]
-      | none => loose := loose ++ [name]
-    else if let some last := found.getLast? then
-      match unit with
-      | none =>
-        let parts := line.splitOn ":"
-        let name := parts.headD ""
-        let value := strip (":".intercalate (parts.drop 1))
-        if milestoneFields.contains name && !value.isEmpty then
-          found := found.dropLast ++ [{ last with fields := last.fields.filter (·.1 != name) ++ [(name, value)] }]
-      | some name =>
-        if let some hours := budgeted line then
-          found := found.dropLast ++ [{ last with budgets := assignBudget last.budgets name hours }]
-  return (found, loose)
+def gathered (raw : String) : Except String (List Milestone) := do
+  let doc ← OpenMath.Plan.parseText raw
+  return doc.milestones.map fun m =>
+    { id := m.id, name := m.title,
+      budgets := (doc.units.filter (·.milestone_id == m.id)).map fun u => (u.id, u.budget_hours),
+      fields := [("Deliverable", m.deliverable), ("Inspect", m.inspect), ("Acceptance", m.acceptance_cmd)] }
 
 def milestones (text : String) : Except String (List Milestone) :=
   match gathered text with
   | .error reason => .error reason
-  | .ok (found, loose) =>
-    if !found.isEmpty && !loose.isEmpty then
-      .error s!"Units {", ".intercalate loose} are in no milestone. Put each unit below the heading of its milestone."
-    else match refuse (found.flatMap milestoneChecks) with
-      | .error reason => .error reason
-      | .ok _ => .ok found
+  | .ok found =>
+    match refuse (found.flatMap milestoneChecks) with
+    | .error reason => .error reason
+    | .ok _ => .ok found
 
 theorem milestones_bounded {text : String} {found : List Milestone} (ok : milestones text = .ok found)
     {entry : Milestone} (member : entry ∈ found) :
@@ -662,13 +529,11 @@ theorem milestones_bounded {text : String} {found : List Milestone} (ok : milest
   · cases ok
   · split at ok
     · cases ok
-    · split at ok
-      · cases ok
-      · next checked =>
-        cases ok
-        have inside : capCheck entry ∈ found.flatMap milestoneChecks :=
-          List.mem_flatMap.mpr ⟨entry, member, by simp [milestoneChecks]⟩
-        simpa [capCheck] using accepted (refuse_ok checked) inside
+    · next checked =>
+      cases ok
+      have inside : capCheck entry ∈ found.flatMap milestoneChecks :=
+        List.mem_flatMap.mpr ⟨entry, member, by simp [milestoneChecks]⟩
+      simpa [capCheck] using accepted (refuse_ok checked) inside
 
 def unitMilestone (text unit : String) : Except String (Option Milestone) :=
   (milestones text).map fun found => found.find? fun entry => entry.budgets.any (·.1 == unit)
@@ -686,27 +551,12 @@ def workerBinding (record : Json) : Json :=
   if !Reap.has budget "token_limits" then record else
     record.setObjVal! "budget" (Json.mkObj ((entries budget).filter (·.1 != "token_limits")))
 
-def unchecked (text : String) : List String :=
-  unique (((lines text).filterMap boxed).filter (·.mark == ' ') |>.map (·.id))
-
-def checked (text : String) : List String :=
-  unique (((lines text).filterMap boxed).filter (·.mark != ' ') |>.map (·.id))
-
 def revisionText (revision path : String) : IO String := do
   if revision == "worktree" then IO.FS.readFile path else git ["show", revision ++ ":" ++ path]
 
 def checkMilestones (path revision : String) : IO Unit := do
   let text ← revisionText revision path
-  let landed ← if (← git ["ls-tree", "HEAD", "--", path]).isEmpty then pure none
-    else do pure (some (← git ["show", "HEAD:" ++ path]))
-  let declared ← match milestones text with
-    | .ok found => pure found
-    | .error reason => throw (IO.userError s!"{path}: {reason}")
-  let some_units := !(← IO.ofExcept (units text)).isEmpty
-  if declared.isEmpty && some_units && landed.all fun text => (lines text).any fun line => (milestoneHeading line).isSome then
-    let fields := ", ".intercalate (milestoneFields.map fun name => "`" ++ name ++ ": ...`")
-    throw (IO.userError (s!"{path} declares no milestone. Put each unit below a heading " ++
-      "`## Milestone <version>.<n>: <name>` " ++ s!"with the lines {fields}."))
+  discard <| IO.ofExcept ((milestones text).mapError fun reason => s!"{path}: {reason}")
 
 def globbed (pattern : String) : String := if pattern.startsWith ":(" then pattern else ":(glob)" ++ pattern
 
@@ -730,12 +580,9 @@ def parentOf (path : String) : String :=
   let parts := (normal path).splitOn "/"
   if parts.length ≤ 1 then "." else "/".intercalate parts.dropLast
 
-def featurePlan (feature : String) : IO String := do
-  if ← isFile (feature ++ "/plan.json") then return feature ++ "/plan.json"
-  return feature ++ "/tasks.md"
+def featurePlan (feature : String) : IO String := pure (feature ++ "/plan.json")
 
-def bindingPlan (binding : Json) : String :=
-  text (get binding "feature") ++ if Reap.has binding "workflow_run_id" then "/plan.json" else "/tasks.md"
+def bindingPlan (binding : Json) : String := text (get binding "feature") ++ "/plan.json"
 
 def taskList (run : String) (state : Json) (supplied : Option String) : IO String := do
   if !hasTaskList state then
@@ -756,16 +603,14 @@ def taskList (run : String) (state : Json) (supplied : Option String) : IO Strin
   if !(← isFile path) then throw (IO.userError s!"Run {run} has no task list: {path} does not exist.")
   return path
 
-def lowered (source : String) : String :=
-  "\n".intercalate ((source.splitOn "\n").map fun line =>
-    match after "- [X]" line with
-    | some rest => "- [x]" ++ rest
-    | none => line)
-
 def planPath (path : String) : Bool :=
   match path.splitOn "/" with
-  | ["specs", name, "tasks.md"] => !name.isEmpty
+  | ["specs", name, "plan.json"] => !name.isEmpty
   | _ => false
+
+def checkpoint (p : Plan.PlanDocument) (receipts : Plan.Receipts) : Json :=
+  let completed := (p.tasks.map (·.id)).filter fun id => receipts.contains (p.feature, id)
+  Json.mkObj [("plan", toJson p), ("completed", toJson completed)]
 
 def taskDocuments (revision : String) (wanted : Option String := none) (candidate : Option String := none) :
     IO Json := do
@@ -773,36 +618,26 @@ def taskDocuments (revision : String) (wanted : Option String := none) (candidat
   if revision == "worktree" then
     if ← System.FilePath.isDir "specs" then
       for entry in (← System.FilePath.readDir "specs") do
-        let path := "specs/" ++ entry.fileName ++ "/tasks.md"
-        if ← isFile path then paths := paths ++ [path]
+        let path := "specs/" ++ entry.fileName ++ "/plan.json"
+        if ← isFile path then paths := path :: paths
   else
     paths := (outputLines (← git ["ls-tree", "-r", "--name-only", revision, "--", "specs"])).filter planPath
   if let some path := wanted then
-    if !paths.contains path then paths := paths ++ [path]
-  let existing := (← destination).isNone
-  let mut documents : List (String × Json) := []
-  for path in paths.mergeSort fun a b => !decide (b < a) do
-    let source ← if some path == wanted && candidate.isSome then pure (candidate.getD "")
+    unless planPath path do throw (IO.userError s!"Expected a feature plan at {path}")
+    if !paths.contains path then paths := path :: paths
+  let plans ← (paths.mergeSort fun a b => !decide (b < a)).mapM fun path => do
+    let raw ← if some path == wanted && candidate.isSome then pure (candidate.getD "")
       else revisionText revision path
-    let generated := within "<!-- GENERATED FROM plan.json" source
-    if some path != wanted && !generated && !within "<!-- itree-task-document:" source then continue
-    let source := if existing then lowered source else source
-    let paired ← if generated then do
-        let plan ← revisionText revision (Tasks.feature path ++ "/plan.json")
-        pure [("plan", Json.str plan), ("completed", toJson (checked source))]
-      else pure []
-    match units source with
-    | .ok found => documents := documents ++ [(path, Json.mkObj
-        ([("source", .str source), ("units", .arr found.toArray)] ++ paired))]
-    | .error reason => throw (IO.userError s!"{path} {reason}. Check the itree v1 plan.")
-  return Json.mkObj documents
+    let p ← IO.ofExcept ((Plan.parseText raw).mapError fun message => s!"{path}: {message}")
+    unless path == s!"specs/{p.feature}/plan.json" do throw (IO.userError s!"Wrong feature in {path}")
+    return (path, p)
+  let head ← if revision == "worktree" then pure "HEAD" else do
+    let kind ← git ["cat-file", "-t", revision]
+    pure (if kind == "tree" then "HEAD" else revision)
+  let (receipts, _) ← Plan.receipts "." head (plans.map Prod.snd)
+  return Json.mkObj (plans.map fun (path, p) => (path, checkpoint p receipts))
 
-def asked (data : Json) : IO Json := do
-  let directory ← IO.FS.createTempDir
-  try
-    Tasks.answer directory data
-  finally
-    IO.FS.removeDirAll directory
+def asked := Tasks.answer
 
 def ownSlug : IO Json := do return ((← originSlug).map Json.str).getD .null
 
@@ -815,7 +650,6 @@ def planJsonAt (revision featureDir : String) : IO (Option String) := do
   if shown.exitCode == 0 then return some shown.stdout else return none
 
 def pendingIds (path content : String) : IO (List String) := do
-  if !path.endsWith "/plan.json" then return unchecked content
   let slug := (← originSlug).getD ""
   let feature := ((parentOf path).splitOn "/").getLastD ""
   let some ids ← OpenMath.Plan.openTaskIds slug feature content
@@ -823,7 +657,7 @@ def pendingIds (path content : String) : IO (List String) := do
   return ids
 
 def taskGraph (run path revision : String) (candidate : Option String := none) : IO Json := do
-  if candidate.isNone then
+  if candidate.isNone && revision != "worktree" && (← git ["cat-file", "-t", revision]) != "tree" then
     let featureDir := parentOf path
     let featureSlug := (featureDir.splitOn "/").getLastD featureDir
     let slug := (← originSlug).getD ""
@@ -838,9 +672,7 @@ def assignmentGraph (revision : String) : IO Json := do
     fun path => path.endsWith "/plan.json" && (path.splitOn "/").length == 3
   if !paths.isEmpty then
     let some slug ← originSlug | throw (IO.userError "A structured assignment requires a repository origin")
-    let proc ← IO.Process.output { cmd := "speckit", args := #["status", "--repo", slug] }
-    if proc.exitCode != 0 then throw (IO.userError proc.stderr)
-    let statuses := rows (← IO.ofExcept (Json.parse proc.stdout))
+    let statuses ← Plan.featureStatus slug
     let mut owners : List (String × Json) := []
     let mut first : List (String × Json) := []
     let mut ready : List (String × Json) := []
@@ -863,12 +695,8 @@ def assignmentGraph (revision : String) : IO Json := do
         waiting := (key, toJson ["No available unit in the workflow store"]) :: waiting
     return Json.mkObj [("feature_by_issue", Json.mkObj owners), ("ready_by_issue", Json.mkObj first),
       ("ready", Json.mkObj ready), ("waiting", Json.mkObj waiting)]
-  let directory ← IO.FS.createTempDir
-  try
-    asked (Json.mkObj [("target", .null), ("documents", ← taskDocuments revision),
-      ("output", .str (directory / "dependencies.dot").toString), ("repository", ← ownSlug)])
-  finally
-    IO.FS.removeDirAll directory
+  let empty := Json.mkObj []
+  return Json.mkObj [("feature_by_issue", empty), ("ready_by_issue", empty), ("ready", empty), ("waiting", empty)]
 
 structure Owner where
   name : String
@@ -927,7 +755,7 @@ def assignmentRuns : IO (List Owner) := do
 
 def dirtyPaths (feature : String) (paths : List String) : IO (List String) := do
   return outputLines (← git (["status", "--porcelain=v1", "--untracked-files=all", "--"]
-    ++ ((feature ++ "/tasks.md") :: paths).map fun path => ":(glob)" ++ path))
+    ++ ((feature ++ "/plan.json") :: paths).map fun path => ":(glob)" ++ path))
 
 def featureOwners (feature issue : String) (owners : List Owner) : List Owner :=
   let parts := issue.splitOn "#"
@@ -975,9 +803,8 @@ def admitUnit (issue feature tasks : String) : IO Unit := do
   let first := get (get graph "ready_by_issue") key.toLower
   if first == .null || get first "feature" != .str feature then
     throw (IO.userError s!"{issue} has no ready plan at {feature}")
-  let some listing := ((get graph "ready").getObjVal? feature).toOption.orElse fun _ =>
-      ((get graph "ready").getObjVal? (feature ++ "/tasks.md")).toOption
-    | throw (IO.userError s!"'{feature}/tasks.md'")
+  let some listing := ((get graph "ready").getObjVal? feature).toOption
+    | throw (IO.userError s!"'{feature}/plan.json'")
   let ready := rows listing
   let some unit := ready.find? fun unit => Reap.names (get unit "tasks") == tasks.splitOn ","
     | throw (IO.userError s!"{feature}:{tasks} is not a ready committed unit")
@@ -1021,33 +848,21 @@ def assignCommission (issue : String) : IO (Option Json × Option String) := do
       found := closed
   return (found, tied)
 
-def itreeReading (request : Json) : IO Json := do
-  let directory ← IO.FS.createTempDir
-  try
-    let workflows := ((← IO.appPath).parent >>= (·.parent) >>= (·.parent) >>= (·.parent) >>= (·.parent)).getD "."
-    let file := directory / "request.json"
-    IO.FS.writeFile file request.compress
-    IO.ofExcept (Json.parse (← Tasks.run "uv" #["run", "--locked", "--project", workflows.toString, "python",
-      (workflows / "itree_records.py").toString, file.toString]))
-  finally
-    IO.FS.removeDirAll directory
-
 def assign (repository : String) (busy : List String) : IO Json := do
-  let reading := get (← itreeReading (Json.mkObj [("sources", Json.mkObj []), ("assignment", .str repository)])) "assignment"
-  let slug := text (get reading "slug")
+  let slug := repository
+  let tree ← IO.ofExcept (Json.parse (← Tasks.run "itree" #["tree", slug, "--json"]))
+  let nextIssue ← IO.ofExcept (Json.parse (← Tasks.run "itree" #["next", slug, "--json"]))
   let revision ← git ["rev-parse", "HEAD"]
   let graph ← assignmentGraph revision
   let owners ← assignmentRuns
-  let expected ← asked (Json.mkObj [("tree", get reading "tree"), ("repository", .str slug)])
-  let first := get reading "first"
+  let expected ← asked (Json.mkObj [("tree", tree), ("repository", .str slug)])
+  let first := if nextIssue == Json.mkObj [] then Json.null else nextIssue
   let idle := fun (skipped : List (String × Json)) =>
     Json.mkObj [("command", .null), ("base_sha", .str revision), ("skipped", Json.mkObj skipped)]
-  if truthy expected && (first == .null || get first "url" != expected) then
+  if truthy expected && (first == .null || get first "html_url" != expected) then
     return idle [(text expected, toJson ["First unfinished issue is blocked"])]
   if first == .null then return idle []
   let issue := s!"{slug.toLower}#{Driver.said (get first "number")}"
-  if (rows (get reading "pending")).contains (get first "number") then
-    return idle [(issue, toJson ["Closing PR pending"])]
   let base := [("issue", Json.str issue), ("base_sha", .str revision), ("skipped", Json.mkObj [])]
   let some feature := filled (text (get (get graph "feature_by_issue") issue))
     | do
@@ -1074,9 +889,8 @@ def assign (repository : String) (busy : List String) : IO Json := do
         | none => shell ["speckit-flow", "start", "--workflow", "systemic-investigation", issue]
       return Json.mkObj (base ++ [("run_id", (tied.map Json.str).getD .null), ("command", .str command)])
   if busy.contains feature then return idle [(issue, toJson [feature ++ " unavailable"])]
-  let some listing := ((get graph "ready").getObjVal? feature).toOption.orElse fun _ =>
-      ((get graph "ready").getObjVal? (feature ++ "/tasks.md")).toOption
-    | throw (IO.userError s!"'{feature}/tasks.md'")
+  let some listing := ((get graph "ready").getObjVal? feature).toOption
+    | throw (IO.userError s!"'{feature}/plan.json'")
   let ready := rows listing
   let own := featureOwners feature issue owners
   let path ← featurePlan feature
@@ -1117,39 +931,40 @@ def validatePlan (run revision : String) : IO Json := do
   let state ← stateOf run
   let path ← match text (get state "workflow_id") with
     | "owner-sdd" => taskList run state none
-    | "decompose" => pure (normal (text (get (get state "inputs") "feature_directory")) ++ "/tasks.md")
+    | "decompose" => pure (normal (text (get (get state "inputs") "feature_directory")) ++ "/plan.json")
     | other => throw (IO.userError s!"'{other}' is not a valid PlanWorkflow")
   let graph ← taskGraph run path revision
   checkMilestones path revision
   return graph
 
-def baseName (path : String) : String := (path.splitOn "/").getLastD ""
-
 def decompositionWrite (run : String) : IO Json := do
   let state ← stateOf run
   if get state "workflow_id" != .str "decompose" then throw (IO.userError s!"Run {run} is not a decomposition.")
   let inputs := get state "inputs"
-  let path := text (get inputs "feature_directory") ++ "/tasks.md"
+  let path := text (get inputs "feature_directory") ++ "/plan.json"
   let replaced := listed (text (get inputs "task_ids"))
   let resume := s!"Write the reviewed subtasks into {path}, stage only the affected task lists, then: speckit-flow resume {run}"
   let staged := outputLines (← git ["diff", "--cached", "--name-only", "--no-renames"])
   if staged.isEmpty then
     throw (IO.userError s!"The approved split of {", ".intercalate replaced} is not staged; the index is empty. {resume}")
-  let other := staged.filter fun name => baseName name != "tasks.md"
+  let other := staged.filter (!planPath ·)
   if !other.isEmpty then
     throw (IO.userError s!"Only task lists belong to the split; also staged: {", ".intercalate other}. {resume}")
   if !staged.contains path then throw (IO.userError s!"The split does not change {path}. {resume}")
-  let reviewed := runs / run / "decomposition.md"
+  let reviewed := runs / run / "decomposition.json"
   if !(← isFile reviewed) then throw (IO.userError s!"The reviewed {reviewed} is missing.")
   let candidate ← git ["write-tree"]
   let documents ← taskDocuments candidate (some path)
   if replaced.isEmpty && !(← git ["ls-tree", "HEAD", path]).isEmpty then
     throw (IO.userError
       s!"{path} exists at HEAD; a decomposition of a whole work unit creates a new task list. {resume}")
-  let base ← if replaced.isEmpty then pure "" else git ["show", "HEAD:" ++ path]
-  let cited := (mentioned (← IO.FS.readFile reviewed).toList none []).mergeSort fun a b => !decide (b < a)
+  let base ← if replaced.isEmpty then pure (Json.mkObj []) else taskDocuments "HEAD" (some path)
+  let report ← IO.ofExcept (Json.parse (← IO.FS.readFile reviewed))
+  let ids ← IO.ofExcept (report.getObjValAs? (List String) "tasks")
+  unless !ids.isEmpty && ids.all Plan.taskId && ids.eraseDups == ids do
+    throw (IO.userError s!"{reviewed} must identify distinct proposed tasks")
   let request := Json.mkObj [("replacement", Json.mkObj [("target", .str path), ("documents", documents),
-    ("base", Json.mkObj [(path, .str base)]), ("replaced", toJson replaced), ("reviewed", toJson cited)])]
+    ("base", base), ("replaced", toJson replaced), ("reviewed", toJson ids)])]
   let split ← match ← (asked request).toBaseIO with
     | .ok found => pure found
     | .error reason => throw (IO.userError s!"{reason} {resume}")
@@ -1157,62 +972,12 @@ def decompositionWrite (run : String) : IO Json := do
   checkMilestones path candidate
   return split.mergeObj (Json.mkObj [("paths", toJson staged)])
 
-def returnPoint (text : String) : Option Nat :=
-  let step := fun (state : Nat × Option Nat × Option Nat) (line : String) =>
-    let (offset, heading, found) := state
-    let bare := String.ofList (line.toList.reverse.dropWhile (· == '\r')).reverse
-    if found.isSome then state
-    else if (unitHeading bare).isSome then (offset + line.length + 1, some offset, none)
-    else if heading.isSome && (boxed line).any (·.mark == ' ') then (offset, heading, heading)
-    else (offset + line.length + 1, heading, none)
-  match ((text.splitOn "\n").foldl step (0, none, none)).2.2 with
-  | some point => some point
-  | none =>
-    let parts := text.splitOn marker
-    if parts.length > 1 then some (parts.headD "").length else none
-
-def advanced (count : Nat) (text : String) : String :=
-  "\n".intercalate ((text.splitOn "\n").map fun line =>
-    let chars := line.toList
-    let indent := chars.takeWhile fun c => c == ' ' || c == '\t'
-    match after "order = " (String.ofList (chars.drop indent.length)) with
-    | some digits =>
-      if indent.isEmpty then line else
-      match numbered digits with
-      | some value => String.ofList indent ++ "order = " ++ toString (value + count)
-      | none => line
-    | none => line)
-
-def rule : String :=
-  "Only a new unchecked unit may be inserted, immediately before the first " ++
-  "unfinished unit or, when every unit is finished, before the itree end " ++
-  "marker, with the order of each later task increased by its task count."
-
 def sameSet (a b : List String) : Bool := a.all b.contains && b.all a.contains
 
-def insertion (head candidate : String) : Except String (Option String) := do
-  if candidate == head then return none
-  let known := (← planned head).map (·.name)
-  let extra := (← planned candidate).filter fun unit => !known.contains unit.name
-  match returnPoint head, extra with
-  | some point, [unit] =>
-    let prefix_ := String.ofList (head.toList.take point)
-    let suffix := advanced unit.tasks.length (String.ofList (head.toList.drop point))
-    let addition := String.ofList ((candidate.toList.drop point).take (candidate.length - suffix.length - point))
-    if candidate == prefix_ ++ addition ++ suffix && (← planned addition).length == 1
-        && sameSet unit.tasks (unchecked addition) then
-      discard <| milestones candidate
-      return some addition
-    throw rule
-  | _, _ => throw rule
-
 def returnedUnit (head candidate : String) : IO (List (String × Json)) := do
-  if (strip head).startsWith "{" && candidate != head then
-    discard <| IO.ofExcept (OpenMath.Plan.parseText candidate)
-    return [("returned", .str (← sha256 candidate))]
-  match ← IO.ofExcept (insertion head candidate) with
-  | some addition => return [("returned", .str (← sha256 addition))]
-  | none => return []
+  if candidate == head then return []
+  discard <| IO.ofExcept (Plan.parseText candidate)
+  return [("returned", .str (← sha256 candidate))]
 
 def reviewReturned (run : String) (state : Json) : IO Bool := do
   let choice := get (get (get (get state "step_results") "audit-contribution") "output") "choice"
@@ -1420,11 +1185,6 @@ def declaresPreparation (justfile : String) : Bool :=
     | some rest => (rest.toList.dropWhile space).head? == some ':'
     | none => false
 
-def tick (text : String) (tasks : List String) (mark : String) : String :=
-  "\n".intercalate ((text.splitOn "\n").map fun line =>
-    if (boxed line).any fun box => tasks.contains box.id then "- [" ++ mark ++ "]" ++ String.ofList (line.toList.drop 5)
-    else line)
-
 def prepareFocused : IO UInt32 := do
   let run ← setting "SPECKIT_PREPARE_RUN"
   if !currentRun run then throw (IO.userError "Request focused preparation from the native gate.")
@@ -1445,7 +1205,7 @@ def prepareFocused : IO UInt32 := do
     let feature := text (get binding "feature")
     let tasks := Reap.names (get binding "tasks")
     discard <| requireCommission false { claim with feature := some feature, tasks := unitScope binding } attempted
-    let plan ← IO.ofExcept (planned (← git ["show", "HEAD:" ++ feature ++ "/tasks.md"]))
+    let plan ← IO.ofExcept (planned (← git ["show", "HEAD:" ++ feature ++ "/plan.json"]))
     let unit := plan.find? fun unit => unit.name == text (get binding "unit") && unit.tasks == tasks
     let some recipe := (unit.bind (·.preparation)).bind filled
       | throw (IO.userError "The bound unit has no committed focused preparation declaration.")
@@ -1513,39 +1273,19 @@ def leaseCurrent (run : String) (binding : Json) : IO Bool := do
 def checkUnit (run : String) (binding : Json) (listing : List String) (before : String) (change : List String)
     (afterTasks subject correction : String) : IO (Option String × List (String × List Json)) := do
   let path := bindingPlan binding
-  let bound := Reap.names (get binding "tasks")
   let head ← git ["show", before ++ ":" ++ path]
-  if path.endsWith "/plan.json" then
-    if !(← leaseCurrent run binding) then return (some "The bound lease is no longer active.", [])
-    if Reap.has binding "returned" then
-      let view := parentOf path ++ "/tasks.md"
-      unless (← git ["rev-parse", before]) == text (get binding "base_sha") &&
-          get binding "returned" == .str (← sha256 afterTasks) &&
-          (← IO.ofExcept (units afterTasks)).contains (unbound binding) &&
-          listing.contains view && (before != "HEAD" || listing.contains path) do
-        throw (IO.userError s!"{subject} must deliver the exact leased return and its generated view")
-      let rendered ← IO.Process.run { cmd := "speckit", args := #["render", "tasks", path] }
-      let revision := if before == "HEAD" then "" else change.getLast?.getD ""
-      unless (← git ["show", revision ++ ":" ++ view]) == strip (tick rendered bound "x") do
-        throw (IO.userError s!"Generate {view} from the leased plan and mark only the returned tasks complete")
-    else
-      unless afterTasks == head && (← IO.ofExcept (units head)).contains (unbound binding) do
-        throw (IO.userError s!"{subject} must preserve the committed plan and bound unit")
+  if !(← leaseCurrent run binding) then return (some "The bound lease is no longer active.", [])
+  if Reap.has binding "returned" then
+    unless (← git ["rev-parse", before]) == text (get binding "base_sha") &&
+        get binding "returned" == .str (← sha256 afterTasks) &&
+        (← IO.ofExcept (units afterTasks)).contains (unbound binding) &&
+        (before != "HEAD" || listing.contains path) do
+      throw (IO.userError s!"{subject} must deliver the exact leased plan revision")
   else
-    let expected := tick afterTasks bound " "
-    let returned ← returnedUnit head expected
-    if returned.lookup "returned" != (binding.getObjVal? "returned").toOption || afterTasks != tick expected bound "x" then
-      throw (IO.userError s!"{subject} changes more than the boxes of {", ".intercalate bound}.")
-    let left := (bound.filter (unchecked afterTasks).contains).mergeSort fun a b => !decide (b < a)
-    if !left.isEmpty then throw (IO.userError s!"{subject} does not check {", ".intercalate left}.")
-    let graph ← taskGraph run path before (some expected)
-    if !(rows (get graph "ready")).contains (unbound binding) then
-      let waiting := " ".intercalate (Reap.names (get graph "waiting"))
-      return (some s!"{path} {quoted bound} is no longer ready. {waiting}", [])
-  let ownView := if path.endsWith "/plan.json" && Reap.has binding "returned" then parentOf path ++ "/tasks.md" else path
-  if listing.any fun name => (planPath name && name != ownView) ||
-      (name.startsWith "specs/" && name.endsWith "/plan.json" && name != path) then
-    throw (IO.userError s!"The unit can change only its own task list {path}.")
+    unless afterTasks == head && (← IO.ofExcept (units head)).contains (unbound binding) do
+      throw (IO.userError s!"{subject} must preserve the committed plan and bound unit")
+  if listing.any fun name => planPath name && name != path then
+    throw (IO.userError s!"The unit can change only its own plan {path}.")
   let changed := outputLines (← git (["diff"] ++ change ++ ["--name-only", "--no-renames"]))
   for name in listing do
     if !changed.contains name then
@@ -1581,7 +1321,7 @@ def unitPaths (run : String) (binding : Json) : IO Staged := do
   let path := bindingPlan binding
   let (waiting, owners) ← checkUnit run binding named "HEAD" ["--cached"] (← git ["show", ":" ++ path])
     ("The staged " ++ path) "Remove it from commit-paths.txt and unstage it."
-  return { paths := if path.endsWith "/plan.json" then named else unique (named ++ [path]), undeclared := (owners.filter (·.2.isEmpty)).map (·.1), waiting }
+  return { paths := named, undeclared := (owners.filter (·.2.isEmpty)).map (·.1), waiting }
 
 def commitIndex (message : String) (index : Option String := none) (extra : Array (String × Option String) := #[]) :
     IO Json := do
@@ -1722,7 +1462,7 @@ private def landedHours (binding revision : Json) : IO (List (String × Json)) :
   let [milestone, fraction] := value.splitOn " " | throw (IO.userError s!"Invalid budget trailer: {value}")
   let [used, planned] := fraction.splitOn "h/" | throw (IO.userError s!"Invalid budget hours: {value}")
   let hours ← IO.ofExcept (Json.parse used)
-  let some limit := budgeted ("Budget: " ++ planned) | throw (IO.userError s!"Invalid budget: {planned}")
+  let some limit := trailerHours planned | throw (IO.userError s!"Invalid budget: {planned}")
   let tenths := Clock.millis hours 10
   if tenths < 0 || budgetLine budget tenths != some ("Spec-Kit-Budget: " ++ value) then
     throw (IO.userError s!"Spec-Kit-Budget: {value} does not match the bound unit.")
@@ -1748,8 +1488,7 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
     | .ledger =>
       let revision := get payload.result "commit"
       let wfRunId := text (get payload.binding "workflow_run_id")
-      if !wfRunId.isEmpty then
-        OpenMath.Plan.completeRunInStore wfRunId (text revision)
+      OpenMath.Plan.completeRunInStore wfRunId (text revision)
       if !((← landedUnits run).any fun row => get row "sha" == revision) then
         let hours ← landedHours payload.binding revision
         let ledger ← IO.FS.Handle.mk (directory / "units.jsonl") .append
@@ -1771,25 +1510,13 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
       removeIfPresent (directory / "commit-message.txt")
   return payload
 
-def landedCommit (run : String) (binding : Json) (delivered : Bool) : IO (Option (Option String × Bool)) := do
-  let path := bindingPlan binding
-  let bound := Reap.names (get binding "tasks")
-  if path.endsWith "/plan.json" then
-    let base := text (get binding "base_sha")
-    for sha in outputLines (← git ["rev-list", "--no-merges", base ++ "..HEAD"]) do
-      let body := lines (← git ["show", "-s", "--format=%B", sha])
-      if body.any (strip · == "Spec-Kit-Run: " ++ run) && body.any (strip · == "Spec-Kit-Tasks: " ++ ", ".intercalate bound) then
-        return some (some sha, true)
-    return none
-  if !bound.all (checked (← git ["show", "HEAD:" ++ path])).contains then return none
+def landedCommit (binding : Json) : IO (Option Plan.Execution) := do
   let base := text (get binding "base_sha")
-  for commit in outputLines (← git ["rev-list", "--topo-order", "--no-merges", base ++ "..HEAD", "--", path]) do
-    let now := checked (← git ["show", commit ++ ":" ++ path])
-    let earlier := checked (← git ["show", commit ++ "^:" ++ path])
-    if bound.all now.contains && !bound.all earlier.contains then
-      let body := lines (← git ["show", "-s", "--format=%B", commit])
-      return some (some commit, delivered || body.any (strip · == "Spec-Kit-Run: " ++ run))
-  return some (none, false)
+  let feature := text (get binding "feature")
+  let unit := text (get binding "unit")
+  let bound := Reap.names (get binding "tasks")
+  return (← Plan.executions "." (base ++ "..HEAD")).find? fun receipt =>
+    receipt.feature == feature && receipt.unit == unit && receipt.tasks == bound
 
 def commitRecord (revision : String) (fields : List (String × Json)) : IO Json := do
   return Json.mkObj ([("commit", .str revision), ("tree", .str (← git ["rev-parse", revision ++ "^{tree}"])),
@@ -1797,13 +1524,12 @@ def commitRecord (revision : String) (fields : List (String × Json)) : IO Json 
 
 def landedResult (run : String) (binding : Json) (revision : String) : IO Json := do
   let path := bindingPlan binding
-  let bound := Reap.names (get binding "tasks")
   let parent ← git ["rev-parse", revision ++ "^"]
   let after ← git ["show", revision ++ ":" ++ path]
   let listing := (outputLines (← git ["diff", parent, revision, "--name-only", "--no-renames"])).filter fun name =>
     name != path && !name.startsWith (timing ++ "/")
   let (waiting, owners) ← checkUnit run binding listing parent [parent, revision]
-    (tick after (bound.filter fun task => !(unchecked after).contains task) "x") s!"{path} in commit {revision}"
+    after s!"{path} in commit {revision}"
     s!"Revert commit {revision}, commit the unit without that file, then: speckit-flow resume {run}"
   if let some reason := waiting then
     throw (IO.userError s!"{reason} Revert commit {revision}, then: speckit-flow resume {run}")
@@ -1966,16 +1692,8 @@ def unrestored (binding : Json) : IO (Option String) := do
   return some s!"There is a staged change to a path of the bound unit {unit}: {", ".intercalate staged}."
 
 def waitingAtHead (run : String) (binding : Json) : IO (Option String) := do
-  if Reap.has binding "workflow_run_id" then
-    if ← leaseCurrent run binding then return none
-    return some "The bound lease is no longer active."
-  let path := bindingPlan binding
-  let committed ← git ["show", "HEAD:" ++ path]
-  if !(← IO.ofExcept (units committed)).contains (unbound binding) then return none
-  let graph ← taskGraph run path "HEAD" (some committed)
-  if (rows (get graph "ready")).contains (unbound binding) then return none
-  let waiting := " ".intercalate (Reap.names (get graph "waiting"))
-  return some s!"{path} {quoted (Reap.names (get binding "tasks"))} is no longer ready. {waiting}"
+  if ← leaseCurrent run binding then return none
+  return some "The bound lease is no longer active."
 
 def gateOf (state : Json) : UnitLife.Gate :=
   let steps := (text (get state "current_step_id")).splitOn ":"
@@ -1998,23 +1716,18 @@ def observeHeld (run : String) (state binding : Json) (delivered : Bool) (life :
     match ← waitingAtHead run binding with
     | some waiting => return holding .blocked .absent waiting
     | none => return holding plan .absent reason
-  let retry := s!"Commit unit {text (get binding "unit")} with its checked boxes, then: speckit-flow resume {run}"
-  match ← landedCommit run binding delivered with
-  | some (some commit, true) =>
+  if let some receipt ← landedCommit binding then
+    let commit := receipt.sha
+    if receipt.run != run then
+      return holding .replaced .foreign s!"Commit {commit} delivered {", ".intercalate bound} for another run."
     match ← (landedResult run binding commit).toBaseIO with
     | .ok result => return { holding .listed .own s!"Commit {commit} is unit {text (get binding "unit")} of run {run}." with result }
     | .error problem => return holding .listed .spoiled problem.toString
-  | some (some commit, false) =>
-    return holding .replaced .foreign s!"Commit {commit}, which is not of run {run}, checks {", ".intercalate bound} in {path}."
-  | some (none, _) =>
-    return holding .replaced .foreign s!"No commit after {base} checks {", ".intercalate bound} in {path}. {retry}"
-  | none => pure ()
   let plan ← planOf state binding
   if plan == .replaced || plan == .split then
     return holding plan .absent s!"{path} {quoted bound} is no longer ready."
   if delivered then
-    let left := (bound.filter (unchecked (← git ["show", "HEAD:" ++ path])).contains).mergeSort fun a b => !decide (b < a)
-    return ← unprepared plan s!"{path} at HEAD does not check {", ".intercalate left}. {retry}"
+    return ← unprepared plan s!"No delivery receipt for {", ".intercalate bound} after {base}. Use speckit-flow resume {run}."
   match ← (unitPaths run binding).toBaseIO with
   | .error problem => return ← unprepared plan problem.toString
   | .ok staged =>
@@ -2118,7 +1831,7 @@ def releaseUnit (run revision authority : String) : IO (UnitLife.Step × Json) :
   let binding ← boundRecord run
   let base ← releaseBase run binding
   let path ← match binding with
-    | some bound => pure (normal (text (get bound "feature")) ++ "/tasks.md")
+    | some bound => pure (normal (text (get bound "feature")) ++ "/plan.json")
     | none => taskList run (← stateOf run) none
   let named := s!"Planning revision {revision}"
   if !hex40 revision || (← quietly ["cat-file", "-e", revision ++ "^{commit}"]).exitCode != 0 then
@@ -2178,7 +1891,7 @@ def stageUnit (run message : String) (supplied : List String) : IO Unit := do
       pure (some ((Reap.names stated).map fun path => normal (root ++ "/" ++ path)))
   for name in paths do
     let parts := name.splitOn "/"
-    if name.startsWith "/" || parts.contains ".." || parts.contains ".git" || name.contains '\n' || (normal name == tasks && !(tasks.endsWith "/plan.json" && Reap.has binding "returned"))
+    if name.startsWith "/" || parts.contains ".." || parts.contains ".git" || name.contains '\n' || (normal name == tasks && !Reap.has binding "returned")
         || (← System.FilePath.isDir name) then
       throw (IO.userError s!"Specify an individual repository-relative changed file: {name}")
     if let some allowed := roots then
@@ -2186,20 +1899,10 @@ def stageUnit (run message : String) (supplied : List String) : IO Unit := do
       if (← Driver.resolved full) != full || !(allowed.any fun stem => full == stem || full.startsWith (stem ++ "/")) then
         throw (IO.userError s!"Path is outside the worker's editable directories: {name}")
   let content ← IO.FS.readFile tasks
-  let bound := Reap.names (get binding "tasks")
-  if tasks.endsWith "/plan.json" then
-    let head ← git ["show", "HEAD:" ++ tasks]
-    unless (← returnedUnit head (strip content)).lookup "returned" == (binding.getObjVal? "returned").toOption do
-      throw (IO.userError s!"The bound plan changed: {tasks}")
-  else
-    let original := tick content bound " "
-    let returned ← returnedUnit (← git ["show", "HEAD:" ++ tasks]) (strip original)
-    if returned.lookup "returned" != (binding.getObjVal? "returned").toOption then
-      throw (IO.userError s!"{tasks} has changed outside the bound unit. Restore its other lines to HEAD first.")
+  let head ← git ["show", "HEAD:" ++ tasks]
+  unless (← returnedUnit head (strip content)).lookup "returned" == (binding.getObjVal? "returned").toOption do
+    throw (IO.userError s!"The bound plan changed: {tasks}")
   discard <| git (["--literal-pathspecs", "add", "--"] ++ paths)
-  unless tasks.endsWith "/plan.json" do
-    IO.FS.writeFile tasks (tick content bound "x")
-    discard <| git ["--literal-pathspecs", "add", "-f", "--", tasks]
   IO.FS.writeFile (directory / "commit-paths.txt") ("\n".intercalate paths ++ "\n")
   IO.FS.writeFile (directory / "commit-message.txt") (message ++ "\n")
 
@@ -2253,7 +1956,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     discard <| permit run { seen with life := { seen.life with held := none, rest }, reason } .bind
   let base ← git ["rev-parse", "HEAD"]
   let committed ← git ["show", base ++ ":" ++ path]
-  let proposal := path.endsWith "/plan.json" && committed != content
+  let proposal := committed != content
   let atExecute := status == "paused" && (step.splitOn ":").contains "execute"
   if proposal && (recover || (!atExecute && expired.isNone) || !(← reviewReturned run state)) then
     throw (IO.userError s!"Commit {path} before binding unless the latest contribution review returned work")
@@ -2261,7 +1964,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let returned ← returnedUnit committed content
   let existing ← IO.ofExcept (units committed)
   let inserted := plan.find? fun unit => !existing.contains unit
-  let graph ← taskGraph run path base (if returned.isEmpty || proposal then none else some content)
+  let graph ← taskGraph run path base
   if !proposal && (rows (get graph "ready")).isEmpty then
     let waiting := "\n".intercalate (Reap.names (get graph "waiting"))
     if waiting.isEmpty then unready .done s!"{path} has no unfinished unit."
@@ -2286,7 +1989,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     let unfinished := scope.isEmpty || overlap (scope.splitOn ",") pending
     unready (if unfinished then .waiting else .stray) (s!"{path}: the assigned tasks {",".intercalate within} are not ready."
       ++ if unfinished then " " ++ " ".intercalate (Reap.names (get graph "waiting"))
-        else s!" They are checked. {returnedRoute run path}")
+        else s!" They already have completion receipts. {returnedRoute run path}")
   let unit := chosen.getD .null
   let tasks := Reap.names (get unit "tasks")
   if guarded then
@@ -2320,17 +2023,12 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
         throw (IO.userError "The returned task no longer matches its expired assignment.")
       pure record
     | none => pure native
-  let wfRunField ← do
-    match ← planJsonAt base feature with
-    | none => pure []
-    | some raw =>
-      let p ← IO.ofExcept (OpenMath.Plan.parseText (if proposal then content else raw))
-      let some unitId := OpenMath.Plan.unitIdForTasks p tasks
-        | throw (IO.userError s!"No committed unit matches {tasks} in {feature}")
-      let some rid ← OpenMath.Plan.bindUnitInStore slug featureSlug unitId ("speckit-flow:" ++ run) (some native)
-        | throw (IO.userError s!"Cannot acquire lease for {slug}/{featureSlug}/{unitId}")
-      pure [("workflow_run_id", Json.str rid)]
-  let record := native.mergeObj (Json.mkObj wfRunField)
+  let p ← IO.ofExcept (OpenMath.Plan.parseText content)
+  let some unitId := OpenMath.Plan.unitIdForTasks p tasks
+    | throw (IO.userError s!"No unit matches {tasks} in {feature}")
+  let some rid ← OpenMath.Plan.bindUnitInStore slug featureSlug unitId ("speckit-flow:" ++ run) (some native)
+    | throw (IO.userError s!"Cannot acquire lease for {slug}/{featureSlug}/{unitId}")
+  let record := native.mergeObj (Json.mkObj [("workflow_run_id", Json.str rid)])
   discard <| performWrites run (return .null) taken.writes { binding := record }
   IO.println (dumps (workerBinding record))
 

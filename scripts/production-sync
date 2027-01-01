@@ -63,21 +63,17 @@ sync_engine() {
     return 1
 }
 
-sync_structured() {
-    local repo=$1 tree stamp="$HOME/.local/state/production-sync/structured.sources"
-    [[ ! -r $shared_environment/members ]] || return 0
-    [[ -f $repo/spec-kit/structured/pyproject.toml ]] || return 0
-    tree=$(git -C "$repo" rev-parse HEAD:spec-kit/structured) || return 1
-    if [[ -x $HOME/.local/bin/speckit && $(cat "$stamp" 2>/dev/null) == "$tree" ]]; then return 0; fi
-    local edits
-    edits=$(git -C "$repo" status --porcelain -- spec-kit/structured/{src,pyproject.toml}) || return 1
-    if [[ -n $edits ]]; then
-        echo "production-sync: local structured CLI edits in $repo" >&2
+link_speckit() {
+    local repo=$1 entry="$1/scripts/speckit" link="$HOME/.local/bin/speckit"
+    [[ -x $entry ]] || return 0
+    if [[ -e $link && ! -L $link ]]; then
+        echo "production-sync: $link is not a link" >&2
         return 1
     fi
-    uv tool install --force "$repo/spec-kit/structured" &&
-        "$HOME/.local/bin/speckit" --help >/dev/null &&
-        mkdir -p "$(dirname "$stamp")" && echo "$tree" > "$stamp"
+    git -C "$repo" diff --quiet HEAD -- scripts/speckit &&
+        "$entry" --help >/dev/null &&
+        mkdir -p "$HOME/.local/bin" &&
+        ln -sfn "$entry" "$link"
 }
 
 on_the_lock_host() {
@@ -142,7 +138,6 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
         status=1; continue
     fi
     reload_units_whose_files_changed
-    sync_structured "$repo" || status=1
     write_the_sources_of_the_members "$repo" || status=1
     provision_when_the_record_is_behind "$repo" || status=1
     ask_for_the_lock_job_when_the_lock_is_behind "$repo" || status=1
@@ -161,9 +156,10 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
                 remember_build "$formal/.lake/build/bin" "$sources"; then
                 echo "$sources flow flow-fixture" > "$stamp" || status=1
             else
-                echo "production-sync: lake build flow failed in $formal" >&2; status=1
+                echo "production-sync: lake build flow failed in $formal" >&2; status=1; continue
             fi
         fi
+        link_speckit "$repo" || status=1
     fi
 done
 exit "$status"
