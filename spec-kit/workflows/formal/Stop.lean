@@ -359,7 +359,7 @@ def run (args : List String) : IO UInt32 := do
   let event ← IO.ofExcept (Json.parse input)
   if unfinished && args.contains "--ask" then
     let prompt ← try gate db event catch _ =>
-      pure "The pending question could not be read. Recover the saved answers and retry before asking the user."
+      pure "Which exact decision requires the user's input? Continue any work you can do independently before asking again."
     unless prompt.isEmpty do IO.println (refusal prompt).compress
     return 0
   let prompt ← try feedback db rules event unfinished catch _ => pure rules.prompt

@@ -511,20 +511,26 @@ decreasing_by
 
 def Record.correction (r : Record) : String :=
   let act := r.question == .execute
+  let alternate := r.misses > 2 && r.misses % 2 == 0
   let cue := match r.misses with
     | 0 => ""
     | 1 => if act then "Start the first available action now. A progress report leaves it undone."
       else "Answer the question below before replying. Use the command at the end."
     | 2 => if act then "Identify the first missing prerequisite. Perform the smallest operation that obtains or tests it now."
       else "Read the requested labels. Construct the first line from the assignment, then complete the other entries and submit them together."
-    | _ => if act then "Change approach. Inspect the obstacle directly and try an independent way to carry out the ordered work now."
+    | _ => if alternate then
+        if act then "Set aside the blocked approach. Pick a part of the work you can perform independently and do it now."
+        else "Start with the most recent user correction. Match each requested entry to the assignment and submit the completed lines with the command below."
+      else if act then "Change approach. Inspect the obstacle directly and try an independent way to carry out the ordered work now."
       else "Stop drafting replies. Reconstruct the answer from the original request and corrections. Run the command below with all the required lines on standard input. Read its output before proceeding."
   if r.misses == 0 then "" else
   let cue := match r.question with
-    | .owner => "Put the specific missing input to the user now. Omit the submission receipt."
-    | .reply => "Replace the receipt with the requested result now."
+    | .owner => if r.misses % 2 == 0 then "Ask only for the information needed to proceed."
+      else "Put the specific missing input to the user now. Omit the submission receipt."
+    | .reply => if r.misses % 2 == 0 then "Give the user the deliverable and state what remains."
+      else "Replace the receipt with the requested result now."
     | _ => cue
-  s!"Correction {r.misses}. {cue}\n\n"
+  cue ++ "\n\n"
 
 def Record.prompt (r : Record) : String := r.correction ++ r.instruction
 
