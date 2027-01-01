@@ -553,10 +553,11 @@ def planEvidence (w : World) : Check Unit := do
   IO.FS.createDirAll (w.workspace / feature)
   IO.FS.writeFile (w.runs run / "state.json")
     (json% {"workflow_id":"owner-sdd","inputs":{"feature_directory":$feature}}).compress
-  let plan := w.workspace / feature / "plan.md"
+  let plan := w.workspace / feature / "design.json"
   let body := "Read saved papers. Reuse Reader for imports. Journal list.png groups by issue. " ++
     "Import owns DOI strings. Show list, then open a paper from the current library. Tune later."
-  IO.FS.writeFile plan body
+  let write := fun (content : String) => IO.FS.writeFile plan (json% {"decisions":[$content]}).compress
+  write body
   let answer := fun (entry : Json) => ReviewClients.call [w.flow, "planning", "answer", run]
     w.workspace [] entry.compress 30
   let journeys := fun (surface : String) => json% {"journeys":{"surface":$surface,"stories":[
@@ -584,10 +585,10 @@ def planEvidence (w : World) : Check Unit := do
     {"claim":"Tune","kind":"measurement","citation":"absent report","conditions":"current library"}]})).code != 0)
   must "a supported plan can go to review" ((← answer audit).code == 0 &&
     (← w.run ["planning","check",run]).exitCode == 0)
-  IO.FS.writeFile plan (body ++ " A new target.")
+  write (body ++ " A new target.")
   must "editing the plan reopens its audit" ((← w.run ["planning","check",run]).exitCode != 0)
   must "a fresh audit covers the changed plan" ((← answer audit).code == 0)
-  IO.FS.writeFile plan (body.replace "list.png" "revised.png")
+  write (body.replace "list.png" "revised.png")
   must "changing the screenshot reopens the image question"
     (mentions (← w.run ["planning","show",run]).stdout "screenshots")
   must "revising the journey drops dependent answers"
@@ -595,8 +596,55 @@ def planEvidence (w : World) : Check Unit := do
   must "a nonvisual plan goes straight to modelling"
     ((← answer (journeys "nonvisual")).code == 0 && (← answer reuse).code == 0 && (← answer model).code == 0)
 
+def stageEvidence (w : World) : Check Unit := do
+  let run := "cab"
+  let feature := "specs/001-reader"
+  let dir := w.workspace / feature
+  IO.FS.createDirAll dir
+  IO.FS.createDirAll (w.runs run)
+  IO.FS.writeFile (w.runs run / "state.json")
+    (json% {"workflow_id":"owner-sdd","inputs":{"feature_directory":$feature}}).compress
+  IO.FS.writeFile (w.runs run / "product.json") (json% [{"outcome":"The reader can reopen a book."}]).compress
+  let requirement := json% {"id":"R1","statement":"Resume reading.","acceptance":"Open a saved book. Restore the last page."}
+  IO.FS.writeFile (dir / "spec.json") (json% {"schema_version":"speckit.spec.v1","feature":"001-reader",
+    "title":"Reader","requirements":[$requirement]}).compress
+  let write := fun (ids : List String) => do
+    let tasks := ids.map fun id => json% {"id":$id,"description":"Save the page","prerequisites":[],
+      "requirements":["R1"],"acceptance":"Check by reopening","expected_evidence":"Last page restored"}
+    IO.FS.writeFile (dir / "plan.json") (json% {"schema_version":"speckit.plan.v1","feature":"001-reader",
+      "title":"Reader","workflow":"owner-sdd","requirements":[$requirement],"tasks":$tasks,
+      "milestones":[{"id":"M1","title":"Save","deliverable":"Reader","inspect":"Page","acceptance_cmd":"just open","budget_hours":1}],
+      "units":[{"id":"U1","milestone_id":"M1","paths":["Reader"],"budget_hours":1,"task_ids":$ids}]}).compress
+  write ["T001","T002"]
+  let answer := fun (page : String) (entry : Json) => do
+    let result ← ReviewClients.call [w.flow, "planning", page, "answer", run] w.workspace [] entry.compress
+    pure (result.code == 0)
+  let complete := fun (page : String) => do
+    pure ((← w.run ["planning",page,"check",run]).exitCode == 0)
+  let scenario := json% {"scenarios":[{"number":1,"start":"saved book","action":"Open","result":"Restore the last page"}]}
+  must "a scenario needs its obligation" !(← answer "spec" scenario)
+  must "the accepted design must contain the source" !(← answer "spec"
+    (json% {"obligations":[{"source":"Bookmark","requirement":"Resume reading"}]}))
+  must "record the obligation" (← answer "spec"
+    (json% {"obligations":[{"source":"reopen a book","requirement":"Resume reading"}]}))
+  must "the specification needs the scenario" !(← complete "spec")
+  must "grounded scenario" (← answer "spec" scenario)
+  must "specification ready" (← complete "spec")
+  let group := fun (ids : List String) => json% {"slices":[{"tasks":$ids,"outcome":"Resume reading","order":"Save the page"}]}
+  must "no omitted task" !(← answer "tasks" (group ["T001"]))
+  must "no duplicated task" !(← answer "tasks" (group ["T001","T002","T001"]))
+  must "one outcome can require several tasks" (← answer "tasks" (group ["T001","T002"]))
+  must "require a check" !(← complete "tasks")
+  must "a check names an observable result" (← answer "tasks"
+    (json% {"checks":[{"number":1,"acceptance":"Check by reopening","behaviour":"Restore the last page"}]}))
+  must "tasks ready" (← complete "tasks")
+  write ["T001","T002","T003"]
+  must "another task reopens coverage" !(← complete "tasks")
+  must "a task edit leaves the specification alone" (← complete "spec")
+
 def all : List (String × (World → Check Unit)) :=
-  [("plan-evidence", planEvidence), ("planning", planning), ("resume", resume), ("queue", queue), ("sync", sync), ("reader", reader),
+  [("stage-evidence", stageEvidence), ("plan-evidence", planEvidence), ("planning", planning), ("resume", resume),
+   ("queue", queue), ("sync", sync), ("reader", reader),
    ("request", request), ("material", material), ("told", told), ("copy", copy), ("session", session), ("limit", limit)]
 
 def run (root : String) (only : Option String) : IO UInt32 := do

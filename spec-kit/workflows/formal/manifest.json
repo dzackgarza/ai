@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "1fc3d42c68a9f382010c87cd1b872ae8ce23fd6fcf02da80928f147367c264be",
+      "ade014a3f0cfb7d82c27f5364177984b72f200d953f2831ee5b9f10935d00eae",
     "research-plan.yml":
       "22bf2fc6ffc02481807a90adc332745fdbb317aa2d76ab4ad945905113e92c3c",
     "research-task.yml":
@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "f3f00496bc310b84f8e39e39e3101e3e059d7ed37e3a4cac07cd75ed97b50e98",
+      "aee878c315e59ca66a9dc1fe811a419e5f46be6918c535f0eefcb3ca8fbbb5f0",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -271,7 +271,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "eba12b7390093d5f248e1b95ef0c55a02c749764a87920b837464c2216513f94",
+      "b97aa091a0bc2c111d11211550d1a7fd9273cef87aa327a64a6e89be98d3bac9",
     "Definitions/ResearchPlan.lean":
       "983e7b7ff8d73a700a212bb90790dec0ddf2f223f9f9bf38632990975900b28d",
     "Definitions/ResearchTask.lean":
@@ -375,7 +375,7 @@
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
     "FlowCheck.lean":
-      "24189e935341ca21d46db5490fb41f7e1d1210a0fe656b05021df0218424ff11",
+      "f1742b2e620e494d6041c575e96931ff0b4330cd83cc61ed6ea97fbc66e58dfa",
     "FlowFixture.lean":
       "e7d619d0c124ed9b63541dde466ecc00992f4dc819355e02a0b1e618b3124008",
     "FlowProof.lean":
@@ -459,7 +459,7 @@
     "PlanStore.lean":
       "28effac4042e7a1890893f3d37df84bbe032c60e175b827bbc95b0d2f970db2b",
     "Planning.lean":
-      "02effb5c3405b415611e5cf947a79f5015dc029518634b3864ef90fb5c5ed498",
+      "a90b1054d1a98f575ac43a1c1e9c442db15fc9f3785c04f1483f54d19db505bf",
     "Product.lean":
       "9b927fbf49cdff01a0c5b0b655460c1152a73f16d1e35fd0d6a57914ab501e69",
     "ProductCases.lean":
@@ -533,7 +533,7 @@
     "SpeckitLanes.lean":
       "0f31e7259b59ef60cbe0ddd728e3f94f45dfb2acf52c9fb6fe7b5964ed7ed2d5",
     "SpeckitMain.lean":
-      "186d2c6818b0b5ed7cda46448f98a59eff9623522e08f16cbb9118a85d9af071",
+      "3a2ba0b541edf7961e67da6556db5652bca6536f4a584c414764298caaad21eb",
     "SpeckitOrder.lean":
       "102a2174d895353fe5324a38ad76d9de2bcbc81588852c5666fc543d15c997ef",
     "SpeckitStart.lean":

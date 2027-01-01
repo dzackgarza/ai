@@ -1212,6 +1212,24 @@ consistent spec as evidence of a reviewed product design.
 
 ## Software planning decisions
 
+In `owner-sdd`, each author records the decisions that support the documents
+before independent review. The specification and task questions use the
+same commands as the plan, with the stage name added after `planning`.
+
+| While writing | Show the next question | What the reviewer can check in the documents |
+| --- | --- | --- |
+| Specification | `speckit-flow planning spec show RUN_ID` | Trace each requirement to the design and give a scenario with an observable outcome. |
+| Plan | `speckit-flow planning show RUN_ID` | Follow a journey through the design choices and their evidence. |
+| Tasks | `speckit-flow planning tasks show RUN_ID` | Group the task IDs by usable outcome and give an acceptance check for each group. |
+
+Replace `show` with `answer` and send the displayed JSON form on standard
+input. Quote the relevant document in each text field. Check the numbering
+in the next question. For a correction, use `revise RUN_ID QUESTION` in
+place of `show RUN_ID`. The run stores the answers privately. A changed
+source reopens the last question and any earlier answer it no longer
+supports. A run that starts at analysis has no authoring stage. Its reviewer
+checks the existing documents directly.
+
 Use the [planning tree](formal/Planning.lean) for a new plan and when
 checking a plan you intend to keep. Start with the specification and
 the [product design](#product-design) where one exists. In `owner-sdd`,

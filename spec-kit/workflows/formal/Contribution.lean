@@ -179,35 +179,31 @@ def startAtAnalysis (run : String) : IO (List (String × String)) := do
   if get (get (get results "intake") "output") "choice" != .str "analyze" then return []
   let place := Stage.runs / run / "intake.json"
   let seen ← if ← Stage.isFile place then IO.ofExcept (Json.parse (← IO.FS.readFile place)) else pure Json.null
-  let lines := ["specification", "plan", "checklist", "tasks", "evidence"].map fun key =>
-    s!"- {key}: {Stage.filled (text (get seen key)) |>.getD "not recorded"}"
-  let content := "# Start at the analysis\n\nThis run wrote none of the stages before the analysis and had none of them reviewed. "
-    ++ "Its author stated at the start what was present:\n\n" ++ "\n".intercalate lines ++ "\n"
-  ownWords run "run-start.md" content
-  return [("run-start.md", content)]
+  let content := (Json.mkObj [("entry", .str "analysis"), ("intake", seen)]).pretty
+  ownWords run "run-start.json" content
+  return [("run-start.json", content)]
 
-/-- The documents of a review: the design of the run and, after the design, each text of its feature, and before these the division of
-a unit when that is reviewed. The list of
-findings that hold nothing, `debt.md`, is written after a review, so it is none of them. A name in the request
-has no directory, so `a/b.md` becomes `a__b.md`. -/
 def filesOf (run phase : String) (feature : Option String) : IO (List (String × String)) := do
   if phase == "definition" then return ← definition run
-  let design := Stage.runs / run / "product-design.md"
+  let design := Stage.runs / run / "product.json"
   let mut found ← if phase == "decomposition" then division run else pure []
   if ← Stage.isFile design then
     let content ← IO.FS.readFile design
-    ownWords run "product-design.md" content
-    found := found ++ [("product-design.md", content)]
+    ownWords run "product.json" content
+    found := found ++ [("product.json", content)]
   if phase == "analysis" then found := found ++ (← startAtAnalysis run)
   if phase != "design" then
     if let some directory := feature then
       let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
-        directory ++ "/*.md", directory ++ "/plan.json"])
-      for name in names.eraseDups.filter (· != directory ++ "/debt.md") do
+        directory ++ "/*.json"])
+      for name in names.eraseDups do
         let some path := Stage.after (directory ++ "/") name | continue
-        if ← Stage.isFile name then found := found ++ [(path.replace "/" "__", ← IO.FS.readFile name)]
+        if ← Stage.isFile name then
+          let content ← IO.FS.readFile name
+          let _ ← IO.ofExcept (Json.parse content)
+          found := found ++ [(path.replace "/" "__", content)]
   if found.isEmpty then
-    refused s!"Run {run} has no product-design.md and no document of a feature. Write the document first."
+    refused s!"Run {run} has no product.json and no document of a feature. Write the document first."
   return found
 
 /-- The review that a gate asks for: documents at a gate of documents, the contribution at any other gate where the
@@ -250,6 +246,9 @@ def documentsAsked (run phase : String) : IO Asked := do
   let files ← filesOf run phase claim.feature
   if phase == "plan" && claim.workflow == "owner-sdd" then
     discard <| Planning.inspect run files ["check"]
+  if claim.workflow == "owner-sdd" then
+    if let some page := Planning.Evidence.atReview (text (Stage.route state)) phase then
+      discard <| Planning.Evidence.inspect page run files ["check"]
   let owner ← if phase == "decomposition" then dividedBy run else pure run
   let request := Stage.runs / owner / "request.md"
   let divided ← if owner == run then pure "" else (locator ·.identity) <$> (Stage.stateOf owner >>= Stage.runContext owner)
@@ -302,12 +301,12 @@ private def evidenceChanged (answer : Json) (paths : List String) : Bool :=
 
 private def citations := json% {"answer": [
   {"requirements": [{"path": "src/Check.lean"}]},
-  {"findings": [{"path": "specs/unit/tasks.md"}], "earlier": [{"path": "proof.txt"}]}]}
+  {"findings": [{"path": "specs/unit/plan.json"}], "earlier": [{"path": "proof.txt"}]}]}
 
-#guard evidenceChanged citations ["specs/unit/tasks.md"]
+#guard evidenceChanged citations ["specs/unit/plan.json"]
 #guard evidenceChanged citations ["src/Check.lean"]
 #guard evidenceChanged citations ["proof.txt"]
-#guard !evidenceChanged citations ["other/tasks.md"]
+#guard !evidenceChanged citations ["other/plan.json"]
 #guard !evidenceChanged citations []
 
 /-- Reuse a review across unrelated commits only while the work and its cited evidence stand. -/
@@ -456,8 +455,7 @@ def confirmed (run : String) (kind : Documents) : IO Json := do
     ++ s!"Then run speckit-flow resume {run}.")
   if !["design", "decomposition"].contains kind.phase then
     if let some directory := (← Stage.runContext run state).feature then
-      let changed := (Stage.outputLines (← Stage.git ["status", "--porcelain", "--untracked-files=all", "--", directory ++ "/*.md"])).filter
-        fun line => !line.endsWith (directory ++ "/debt.md")
+      let changed := (Stage.outputLines (← Stage.git ["status", "--porcelain", "--untracked-files=all", "--", directory ++ "/*.json"]))
       if !changed.isEmpty then
         refused ("HEAD does not hold the reviewed text of these documents. Commit the corrected text, or restore the committed text, and request its "
           ++ s!"review with speckit-flow review {run}, then run speckit-flow resume {run}.\n" ++ "\n".intercalate changed)
