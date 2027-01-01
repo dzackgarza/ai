@@ -12,7 +12,7 @@ from pathlib import Path
 
 import clerk_fixture
 
-from task_fixture import fixture_commission, task_document, with_milestone
+from task_fixture import fixture_commission, task_document, write_commit
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -118,7 +118,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         place = Path(tempfile.mkdtemp(prefix="c-"))
         self.addCleanup(shutil.rmtree, place)
         register = place / "c"
-        env = {**os.environ, **clerk_fixture.establish(register), "SPECIFY_INIT_DIR": str(self.workspace)}
+        self.workflow_env = clerk_fixture.establish(register)
+        env = {**os.environ, **self.workflow_env, "SPECIFY_INIT_DIR": str(self.workspace)}
         self.register = register
         definitions, self.programs = clerk_fixture.definitions(register)
         env["SPECKIT_DEFINITIONS"] = str(definitions)
@@ -515,7 +516,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
         (self.workspace / "rejected.txt").write_text("fails the commit check\n")
         self.git("add", "rejected.txt")
-        (run / "commit-message.txt").write_text("T001 Write first.txt\n")
+        write_commit(run, "T001 Write first.txt", ["rejected.txt"])
         result, state = self.flow(
             "advance", predecessor, state["occurrence_id"], "task_done", env=env
         )
@@ -730,9 +731,9 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             place = Path(tempfile.mkdtemp(prefix="c-"))
             self.addCleanup(shutil.rmtree, place)
             self.register = place / "c"
-            clerk_fixture.establish(self.register)
+            self.workflow_env = clerk_fixture.establish(self.register)
             _, self.programs = clerk_fixture.definitions(self.register)
-        merged = {**os.environ, **(env or {}), "CLERK_FIXTURE": str(self.register)}
+        merged = {**os.environ, **(env or {}), **self.workflow_env}
         merged["PATH"] = f"{self.programs}:{REPOSITORY / 'scripts'}:{merged.get('PATH', '')}"
         merged.pop("GIT_INDEX_FILE", None)
         merged.pop("SPECKIT_GIT_RUN", None)
@@ -743,7 +744,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
     def flow(self, *args, env=None):
         merged = self.environment(env)
         observe_route(self.workspace, args)
-        divided = self.workspace / ".specify/workflows/runs" / args[1] / "decomposition.md" if len(args) > 1 else None
+        divided = self.workspace / ".specify/workflows/runs" / args[1] / "decomposition.json" if len(args) > 1 else None
         if args[0] == "advance" and args[-1] == "accepted" and divided.is_file():
             filed = clerk_fixture.design(self.register, self.workspace, args[1], merged)
             self.assertEqual(filed.returncode, 0, filed.stderr)
@@ -811,9 +812,10 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         hook.chmod(0o755)
         feature = self.workspace / "specs/001-fixture"
         feature.mkdir(parents=True)
-        (feature / "tasks.md").write_text(
-            "- [ ] T001 Write first.txt\n- [ ] T002 Write second.txt\n"
-        )
+        (feature / "plan.json").write_text(task_document(1, [
+            ("T001", "first.txt", [], "Write first.txt", "Read first.txt"),
+            ("T002", "second.txt", ["T001"], "Write second.txt", "Read second.txt"),
+        ]))
         self.git("add", "specs")
         self.git("commit", "-q", "-m", "Plan the fixture feature", env=env)
         self.git("push", "-q", "origin", "main", env=env)
@@ -871,7 +873,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                 (self.workspace / article).write_text("Completed article\n")
                 self.git("add", article)
                 run = self.workspace / ".specify/workflows/runs" / run_id
-                (run / "commit-message.txt").write_text("Complete the article\n")
+                write_commit(run, "Complete the article", [article])
                 result, state = self.flow(
                     "advance", run_id, state["occurrence_id"], outcome, env=env
                 )
@@ -905,7 +907,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
         (self.workspace / "rejected.txt").write_text("fails the commit check\n")
         self.git("add", "rejected.txt")
-        (run / "commit-message.txt").write_text("T001 Write first.txt\n")
+        write_commit(run, "T001 Write first.txt", ["rejected.txt"])
         planned = self.git("rev-parse", "HEAD")
         result, state = self.flow(
             "advance", run_id, state["occurrence_id"], "task_done", env=env
@@ -915,6 +917,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), planned)
 
         self.git("mv", "rejected.txt", "first.txt")
+        write_commit(run, "T001 Write first.txt", ["first.txt"])
         result, state = self.flow("resume", run_id, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         first = self.git("rev-parse", "HEAD")
@@ -927,7 +930,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
         (self.workspace / "second.txt").write_text("second\n")
         self.git("add", "second.txt")
-        (run / "commit-message.txt").write_text("T002 Write second.txt\n")
+        write_commit(run, "T002 Write second.txt", ["second.txt"])
         result, state = self.flow(
             "advance", run_id, state["occurrence_id"], "executed", env=env
         )
@@ -957,7 +960,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
         (self.workspace / "first.txt").write_text("first\n")
         self.git("add", "first.txt")
-        (run / "commit-message.txt").write_text("T001 Write first.txt\n")
+        write_commit(run, "T001 Write first.txt", ["first.txt"])
         result, state = self.flow("advance", run_id, first_gate, "task_done", env=env)
         self.assertEqual((result.returncode, state["status"]), (0, "paused"), state)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
@@ -981,10 +984,11 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
         executing = state["occurrence_id"]
         result, _ = self.flow("advance", run_id, executing, "task_too_large", env=env)
-        self.assertIn("too-large-unit.md", result.stderr)
-        (run / "too-large-unit.md").write_text(
-            "The whole source correction did not land: two approaches failed.\n"
-        )
+        self.assertIn("too-large-unit.json", result.stderr)
+        (run / "too-large-unit.json").write_text(json.dumps({
+            "tasks": [], "reason": "Two approaches failed.",
+            "evidence": [{"kind": "run", "locator": executing}],
+        }))
         result, state = self.flow(
             "advance", run_id, executing, "task_too_large", env=env
         )
@@ -998,7 +1002,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         result, _ = self.flow(
             *start, "--feature", "specs/001-fixture", "decompose", env=env
         )
-        self.assertIn("specs/001-fixture/tasks.md exists", result.stderr)
+        self.assertIn("specs/001-fixture/plan.json exists", result.stderr)
         result, _ = self.flow(
             *start, "--feature", "specs/002-split", "--tasks", "T002", "decompose",
             env=env,
@@ -1016,9 +1020,15 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
 
         directory = self.workspace / ".specify/workflows/runs" / decomposition
-        (directory / "decomposition.md").write_text(
-            "Divide the correction into T001 (first.txt) and T002 (second.txt).\n"
-        )
+        proposed = json.loads(task_document(1, [
+            ("T001", "first.txt", [], "Write first.txt", "Read first.txt"),
+            ("T002", "second.txt", ["T001"], "Write second.txt", "Read the corrected source"),
+        ], feature="002-split"))
+        (directory / "decomposition.json").write_text(json.dumps({
+            "outcome": "decomposed", "tasks": ["T001", "T002"],
+            "plans": {"specs/002-split/plan.json": proposed},
+            "original_acceptance": "Read the corrected source", "evidence": executing,
+        }))
         for verdict in ("decomposed", "accepted"):
             result, planning = self.flow(
                 "advance", decomposition, planning["occurrence_id"], verdict, env=env
@@ -1026,26 +1036,9 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("write-tasks", planning["gate"]["step_id"].split(":"), planning)
         split = self.workspace / "specs/002-split"
         split.mkdir()
-        (split / "tasks.md").write_text(
-            with_milestone(task_document(
-                1,
-                [
-                    ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
-                    (
-                        "T002",
-                        " ",
-                        "second.txt",
-                        ["T001"],
-                        "Write second.txt",
-                        "Read the corrected source",
-                    ),
-                ],
-            ))
-        )
+        (split / "plan.json").write_text(json.dumps(proposed))
         self.git("add", "specs")
-        (directory / "commit-message.txt").write_text(
-            "Divide the source correction into T001 and T002\n"
-        )
+        write_commit(directory, "Divide the source correction into T001 and T002", ["specs/002-split/plan.json"])
         result, planning = self.flow(
             "advance", decomposition, planning["occurrence_id"], "written", env=env
         )
@@ -1056,7 +1049,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
         self.assertEqual(
             self.git("show", "--format=", "--name-only", created),
-            "specs/002-split/tasks.md",
+            "specs/002-split/plan.json",
         )
         self.assertEqual(
             self.git("--git-dir", str(hosted), "rev-parse", "main"), created
@@ -1089,9 +1082,10 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
         run = self.workspace / ".specify/workflows/runs" / run_id
-        (run / "too-large-unit.md").write_text(
-            "The work did not land: its acceptance contradicts itself.\n"
-        )
+        (run / "too-large-unit.json").write_text(json.dumps({
+            "tasks": [], "reason": "The acceptance contradicts itself.",
+            "evidence": [{"kind": "run", "locator": run_id}],
+        }))
         for verdict in ("source", "task_too_large"):
             result, state = self.flow(
                 "advance", run_id, state["occurrence_id"], verdict
@@ -1111,9 +1105,11 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.git("remote", "add", "origin", "https://github.com/dzackgarza/fixture")
         self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
             "commit", "-q", "--allow-empty", "--no-verify", "-m", "Before")
-        (self.workspace / ".specify/workflows/runs" / planning["run_id"] / "decomposition.md").write_text(
-            "Planning flaw. The acceptance asks for a file and forbids it.\n"
-        )
+        report = self.workspace / ".specify/workflows/runs" / planning["run_id"] / "decomposition.json"
+        report.write_text(json.dumps({
+            "outcome": "planning_flaw", "tasks": [], "plans": {},
+            "original_acceptance": "Both write and forbid the file.", "evidence": run_id,
+        }))
         for verdict in ("planning_flaw", "accepted"):
             result, planning = self.flow(
                 "advance", planning["run_id"], planning["occurrence_id"], verdict
@@ -1121,7 +1117,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(
             (result.returncode, planning["status"]), (0, "completed"), planning
         )
-        self.assertFalse((self.workspace / "specs/001-fixture/tasks.md").exists())
+        self.assertFalse((self.workspace / "specs/001-fixture/plan.json").exists())
         result, _ = self.flow(
             "advance",
             run_id,
