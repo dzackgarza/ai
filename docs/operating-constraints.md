@@ -67,9 +67,9 @@ jq -n '
   [
     {guide:{assignment:$job,yes:["namedByRequest","ownerDecided"],
       no:["exampleMarker","continuationMarker","planConflictsWithHigherRule",
-          "includedScriptedRoute","separatelyBilled","privateMessage"]}},
+          "privateMessage"]}},
     {guide:{assignment:$job,at:["edit"],yes:["strictlyRequired","jsonOrYaml"],
-      no:["namedByRequest","includedScriptedRoute","separatelyBilled","privateMessage"]}}
+      no:["namedByRequest","privateMessage"]}}
   ]' | lake --quiet exe policy route
 ```
 
@@ -357,7 +357,7 @@ Describe the work with `context`. Give its first operation in `first` and any
 others in `rest`. Group operations only when the same evidence applies to them.
 Use separate contexts for different files, requests or points in time.
 [Procedure.obligations](../spec-kit/workflows/OperatingPolicy.lean) selects
-the operation's rules. Every context also checks scope, cost and privacy.
+the operation's rules. Every context also checks scope and privacy.
 Each rule runs once. Use the output key to decide what to do.
 
 - `restricted` gives the reasons the proposed operation cannot proceed.
@@ -369,7 +369,7 @@ Each rule runs once. Use the output key to decide what to do.
 
 Only `ready` releases the joint instructions. An isolated `procedure` query
 explains one rule and cannot authorize a combined operation.
-For cost, consider the included scripted route first. For `privateMessage`,
+For `privateMessage`,
 check whether the operation would disclose private wording outside its owner.
 Evaluate the revised text again after paraphrasing.
 
@@ -407,7 +407,7 @@ jq -n '{context:{
     first:{bucket:"turnFindingsIntoRules",operation:"implement",target:"editWorkflow"},
     rest:[{bucket:"specifyFeature",operation:"design"}],
     changes:[{kind:"implementation",additions:120,deletions:0}]},
-  yes:["namedByRequest"],no:["privateMessage","includedScriptedRoute","separatelyBilled"]
+  yes:["namedByRequest"],no:["privateMessage"]
 }}' | lake env lean -s65536 --run ../OperatingPolicy.lean route
 ```
 

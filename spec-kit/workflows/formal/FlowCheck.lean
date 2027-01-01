@@ -104,7 +104,7 @@ def resume (w : World) : Check Unit := do
   let guide := json% {"guide": {
     "assignment": {"first": {"bucket": "resumeAndFinishWork", "operation": "recover", "run": $run}},
     "yes": ["namedByRequest", "ownerDecided"],
-    "no": ["privateMessage", "includedScriptedRoute", "separatelyBilled", "exampleMarker", "continuationMarker",
+    "no": ["privateMessage", "exampleMarker", "continuationMarker",
       "planConflictsWithHigherRule"]}}
   let child ← IO.Process.spawn { cmd := w.policy, args := #["route"], stdin := .piped, stdout := .piped, stderr := .null }
   let (input, child) ← child.takeStdin

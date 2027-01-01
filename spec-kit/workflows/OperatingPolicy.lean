@@ -753,7 +753,7 @@ theorem owned_pr_iff (read : PublicationFact → Bool) :
 namespace Procedure
 
 inductive Rule where
-  | scope | interpret | authority | cost | package | privilege | editing | deletion
+  | scope | interpret | authority | package | privilege | editing | deletion
   | history | branch | checks | feedback | heavyJob | scan | schedule | resume | cleanup
   | worktree | environment | architecture | implementation | model | tooling | guidance
   | record | findings | research | transfer | handoff | privacy | audio | tags
@@ -764,7 +764,7 @@ inductive Rule where
 inductive Fact where
   | namedByRequest | strictlyRequired | requiredByRepo | exampleMarker
   | continuationMarker | planConflictsWithHigherRule | ownerDecided | policyDecided
-  | specDecided | planDecided | includedScriptedRoute | separatelyBilled | repoDependency
+  | specDecided | planDecided | repoDependency
   | temporaryRunnerAvailable | systemPackageAvailable | privilegeRequired | passwordless
   | jsonOrYaml | symbolicRefactor | urlScreenshot | authorized | trashInstalled
   | destructiveGit | explicitlyRequested | editBlocksUpdate | hookRewrote | concurrent
@@ -800,7 +800,7 @@ inductive Fact where
 inductive Action where
   | perform | exclude | applyPrinciple | enumeratePattern | readLiterally
   | returnToPlanning | followOwner | followPolicy | followSpec | implementPlan
-  | applyReportDecision | useScript | useIncludedRoute | addManagedAndCommitLocks
+  | applyReportDecision | addManagedAndCommitLocks
   | runTemporary | installSystem | buildFromSource | useNoninteractiveSudo
   | giveExactCommand | runUnprivileged | editWithStructuredTool | useSyntaxTreeOrLsp
   | useShotScraper | editNativeSource | useTrash | reportMissingTrash | preserve
@@ -855,8 +855,6 @@ def tree : Rule → DecisionTree Fact Action
         (.ask .policyDecided (.leaf .followPolicy)
           (.ask .specDecided (.leaf .followSpec)
             (.ask .planDecided (.leaf .implementPlan) (.leaf .applyReportDecision)))))
-  | .cost => .ask .includedScriptedRoute (.leaf .useScript)
-      (.ask .separatelyBilled (.leaf .exclude) (.leaf .useIncludedRoute))
   | .package => .ask .repoDependency (.leaf .addManagedAndCommitLocks)
       (.ask .temporaryRunnerAvailable (.leaf .runTemporary)
         (.ask .systemPackageAvailable (.leaf .installSystem) (.leaf .buildFromSource)))
@@ -1041,8 +1039,8 @@ def obligations : Occasion → List Rule
   | .request => [.interpret, .authority, .scope]
   | .repository => [.reading]
   | .skill => [.skills]
-  | .install => [.cost, .package, .privilege]
-  | .command => [.cost, .privilege]
+  | .install => [.package, .privilege]
+  | .command => [.privilege]
   | .edit => [.editing]
   | .delete => [.deletion]
   | .gitUpdate => [.history]
@@ -1058,7 +1056,7 @@ def obligations : Occasion → List Rule
   | .interruptedTurn => [.resume]
   | .disk => [.cleanup]
   | .checkout => [.worktree]
-  | .compute => [.cost, .environment]
+  | .compute => [.environment]
   | .design => [.architecture]
   | .build => [.implementation]
   | .formalize => [.implementation, .model]
@@ -1125,7 +1123,7 @@ structure Context where
   deriving Lean.FromJson
 
 def Context.rules (c : Context) : List Rule :=
-  ([Rule.scope, Rule.cost, Rule.privacy] ++ select (c.first :: c.rest.getD []) ++
+  ([Rule.scope, Rule.privacy] ++ select (c.first :: c.rest.getD []) ++
     (if c.review.isSome then [Rule.deliveryEvidence] else [])).eraseDups
 
 def checkpointAction : Delivery → Action
@@ -1168,7 +1166,7 @@ theorem ready_requires_permission (c : Context) (seen : Fact → Option Bool)
   (DecisionTree.ready_iff _ _ _ _).mp ⟨xs, ready⟩ r selected
 
 theorem mandatory_constraints (c : Context) :
-    Rule.scope ∈ c.rules ∧ Rule.cost ∈ c.rules ∧ Rule.privacy ∈ c.rules := by
+    Rule.scope ∈ c.rules ∧ Rule.privacy ∈ c.rules := by
   simp [Context.rules]
 
 theorem excluded_never_ready (c : Context) (seen : Fact → Option Bool)
@@ -1369,8 +1367,6 @@ def factQuestion : Fact → String
   | .policyDecided => "Does the governing policy settle this choice?"
   | .specDecided => "Does the current specification settle this choice?"
   | .planDecided => "Does the approved plan settle this choice?"
-  | .includedScriptedRoute => "Is there a scripted way to do this within the included allowance?"
-  | .separatelyBilled => "Would this incur a charge beyond the included allowance?"
   | .repoDependency => "Is this a dependency of the repository?"
   | .temporaryRunnerAvailable => "Can uvx or bunx run this tool once?"
   | .systemPackageAvailable => "Does the system package manager provide it?"
@@ -1514,8 +1510,6 @@ def instruction : Action → String
   | .followSpec => "Use the governing specification."
   | .implementPlan => "Follow the settled plan."
   | .applyReportDecision => "Use report to check whether the choice requires the owner."
-  | .useScript => "Use the scripted route within the included allowance."
-  | .useIncludedRoute => "Stay within the included allowance."
   | .addManagedAndCommitLocks => "Add the dependency with uv or bun and commit the manifest and lockfile."
   | .runTemporary => "Run the one-off tool with uvx or bunx."
   | .installSystem => "Use the system package manager."
@@ -2158,13 +2152,12 @@ def actionOutput (items : Actions) : Json :=
   Json.mkObj (items.map fun (rule, action) =>
     let prompt := match rule, action with
       | .checks, .obtainEvidence => "Complete the whole assignment at request before proposing a commit."
-      | .cost, .exclude => "This operation would incur a separate charge. Use only an included route."
       | .scope, .exclude => "Leave out the operation outside the assignment and governing requirements."
       | _, _ => instruction action
     (Wire.text (toJson rule), json% {"action": $action, "instruction": $prompt}))
 
 def usefulAction : Action → Bool
-  | .perform | .useIncludedRoute | .usePublicMaterial | .readLiterally | .followOwner => false
+  | .perform | .usePublicMaterial | .readLiterally | .followOwner => false
   | _ => true
 
 def Input.ready (g : Input) (current : List Task) (actions : Actions) (dispatch : Dispatch)

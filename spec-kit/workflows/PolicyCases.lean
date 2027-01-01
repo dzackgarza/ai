@@ -56,93 +56,92 @@ def systems : Json := guide (json% {"family":"systems"})
 
 def scope : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}}})
 
-def mount : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def mount : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def question : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def question : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def estimate : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def estimate : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def focused_edit : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"scope":"focusedEdit"})
+def focused_edit : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"scope":"focusedEdit"})
 
-def wide : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"scope":"multipleSubsystems"})
+def wide : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"scope":"multipleSubsystems"})
 
-def growth : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"scope":"focusedEdit","observed":{"source":"integration test","finding":"A service and its CLI share this interface.","discovery":"interaction"}})
+def growth : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"scope":"focusedEdit","observed":{"source":"integration test","finding":"A service and its CLI share this interface.","discovery":"interaction"}})
 
-def small : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"xs"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def small : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"xs"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def spec : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def spec : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def plan : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l","specification":"detailed"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def plan : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l","specification":"detailed"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def stale : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l","specification":"detailed","plan":"stale"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def stale : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l","specification":"detailed","plan":"stale"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def mixed : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def mixed : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def checkpoint : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["commit"]})
+def checkpoint : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest"],"no":["privateMessage"],"at":["commit"]})
 
-def partial_checkpoint : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["commit"],"part":1})
+def partial_checkpoint : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest"],"no":["privateMessage"],"at":["commit"],"part":1})
 
-def direct_commit : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"changes":[{"kind":"documentation","additions":4,"deletions":1}]},"yes":["namedByRequest","nonobviousRule"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","destructiveGit","editBlocksUpdate","hookRewrote","policyIdsMissing"],"at":["commit"]})
+def direct_commit : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"changes":[{"kind":"documentation","additions":4,"deletions":1}]},"yes":["namedByRequest","nonobviousRule"],"no":["privateMessage","destructiveGit","editBlocksUpdate","hookRewrote","policyIdsMissing"],"at":["commit"]})
 
-def run : Json := guide (json% {"assignment":{"first":{"bucket":"resumeAndFinishWork","operation":"recover","run":"1234abcd"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def run : Json := guide (json% {"assignment":{"first":{"bucket":"resumeAndFinishWork","operation":"recover","run":"1234abcd"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def stale_review : Json := guide (json% {"assignment":{"first":{"bucket":"resumeAndFinishWork","operation":"recover","run":"1234abcd"}},"yes":["namedByRequest","inputsChanged"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["review"],"review":{"kind":"contribution","evidence":"current","rounds":0,"findings":[],"rackAvailable":false}})
+def stale_review : Json := guide (json% {"assignment":{"first":{"bucket":"resumeAndFinishWork","operation":"recover","run":"1234abcd"}},"yes":["namedByRequest","inputsChanged"],"no":["privateMessage"],"at":["review"],"review":{"kind":"contribution","evidence":"current","rounds":0,"findings":[],"rackAvailable":false}})
 
-def statement : Json := guide (json% {"assignment":{"first":{"bucket":"stateAndProveResult","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def statement : Json := guide (json% {"assignment":{"first":{"bucket":"stateAndProveResult","operation":"implement"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def prove : Json := guide (json% {"assignment":{"first":{"bucket":"stateAndProveResult","operation":"implement"},"approvedStatement":true},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+def prove : Json := guide (json% {"assignment":{"first":{"bucket":"stateAndProveResult","operation":"implement"},"approvedStatement":true},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
 
-def workflow : Json := guide (json% {"assignment":{"first":{"bucket":"turnFindingsIntoRules","operation":"implement","target":"editWorkflow"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"activities":["agentText","workflow","transcript"]})
+def workflow : Json := guide (json% {"assignment":{"first":{"bucket":"turnFindingsIntoRules","operation":"implement","target":"editWorkflow"}},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"],"activities":["agentText","workflow","transcript"]})
 
-def audio : Json := guide (json% {"assignment":{"first":{"bucket":"evaluateSoundQuality","operation":"verify"}},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","nativeListeningSucceeded","shortClipTried"],"at":["recording"]})
+def audio : Json := guide (json% {"assignment":{"first":{"bucket":"evaluateSoundQuality","operation":"verify"}},"yes":["namedByRequest"],"no":["privateMessage","nativeListeningSucceeded","shortClipTried"],"at":["recording"]})
 
-def unheard : Json := guide (json% {"assignment":{"first":{"bucket":"evaluateSoundQuality","operation":"verify"}},"yes":["namedByRequest","shortClipTried"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","nativeListeningSucceeded"],"at":["recording"]})
+def unheard : Json := guide (json% {"assignment":{"first":{"bucket":"evaluateSoundQuality","operation":"verify"}},"yes":["namedByRequest","shortClipTried"],"no":["privateMessage","nativeListeningSucceeded"],"at":["recording"]})
 
-def edit : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["edit"]})
+def edit : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage"],"at":["edit"]})
 
-def command : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","privilegeRequired"],"at":["command"]})
+def command : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest"],"no":["privateMessage","privilegeRequired"],"at":["command"]})
 
-def dependency : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","repoDependency"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","privilegeRequired"],"at":["install"]})
+def dependency : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","repoDependency"],"no":["privateMessage","privilegeRequired"],"at":["install"]})
 
-def system_tool : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","systemPackageAvailable","privilegeRequired","passwordless"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","repoDependency","temporaryRunnerAvailable"],"at":["install"]})
+def system_tool : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","systemPackageAvailable","privilegeRequired","passwordless"],"no":["privateMessage","repoDependency","temporaryRunnerAvailable"],"at":["install"]})
 
-def unbound : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l","specification":"detailed","plan":"stale"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["edit"]})
+def unbound : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"size":"l","specification":"detailed","plan":"stale"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage"],"at":["edit"]})
 
-def direct_part : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["edit"],"part":1})
+def direct_part : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage"],"at":["edit"],"part":1})
 
-def workflow_part : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["edit"],"part":2})
+def workflow_part : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage"],"at":["edit"],"part":2})
 
-def bound : Json := guide (json% {"assignment":{"first":{"bucket":"resumeAndFinishWork","operation":"recover","run":"1234abcd"}},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["edit"]})
+def bound : Json := guide (json% {"assignment":{"first":{"bucket":"resumeAndFinishWork","operation":"recover","run":"1234abcd"}},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage"],"at":["edit"]})
 
-def unfinished_plan : Json := guide (json% {"assignment":{"first":{"bucket":"executePlan","operation":"recover"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["edit"],"part":1})
+def unfinished_plan : Json := guide (json% {"assignment":{"first":{"bucket":"executePlan","operation":"recover"},"size":"l","rest":[{"bucket":"integrateComponents","operation":"implement"}],"specification":"absent"},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage"],"at":["edit"],"part":1})
 
-def gather : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","layoutInspected"],"at":["repository"]})
+def gather : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest"],"no":["privateMessage","layoutInspected"],"at":["repository"]})
 
-def gather_and_edit : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","layoutInspected"],"at":["repository","edit"]})
+def gather_and_edit : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","jsonOrYaml"],"no":["privateMessage","layoutInspected"],"at":["repository","edit"]})
 
-def load : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","cliAvailable"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","alreadyLoaded"],"at":["skill"]})
+def load : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest","cliAvailable"],"no":["privateMessage","alreadyLoaded"],"at":["skill"]})
 
-def project_cli : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","cliAvailable","alreadyLoaded"],"at":["skill"]})
+def project_cli : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["namedByRequest"],"no":["privateMessage","cliAvailable","alreadyLoaded"],"at":["skill"]})
 
-def question_draft : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","completeLiteralAnswer","workOnRemote"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","substantiveMath"],"at":["reply"]})
+def question_draft : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","completeLiteralAnswer","workOnRemote"],"no":["privateMessage","substantiveMath"],"at":["reply"]})
 
-def literal : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","completeLiteralAnswer","workOnRemote"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":false,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"literal"}})
+def literal : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","completeLiteralAnswer","workOnRemote"],"no":["privateMessage","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":false,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"literal"}})
 
-def incomplete : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","completeLiteralAnswer","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":false,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"missing"}})
+def incomplete : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","completeLiteralAnswer","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":false,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"missing"}})
 
-def cause : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","completeLiteralAnswer","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":true,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"literal"}})
+def cause : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","completeLiteralAnswer","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":true,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"literal"}})
 
-def corrected : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","completeLiteralAnswer","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":true,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"literal"},"continuation":["verified","allLanded","untrackedResolved"]})
+def corrected : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"explain"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","completeLiteralAnswer","substantiveMath"],"at":["reply"],"question":{"asksWhyAgentActed":true,"complaintAfterFailure":false,"assignedByOwner":true,"presentedAsComplete":true,"answer":"literal"},"continuation":["verified","allLanded","untrackedResolved"]})
 
-def open_work : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","completeLiteralAnswer","substantiveMath"],"at":["reply"],"continuation":["authorizedStep"]})
+def open_work : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","completeLiteralAnswer","substantiveMath"],"at":["reply"],"continuation":["authorizedStep"]})
 
-def done : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","includedScriptedRoute","separatelyBilled","completeLiteralAnswer","substantiveMath"],"at":["reply"],"continuation":["verified","allLanded","untrackedResolved"]})
+def done : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest","factObserved","workOnRemote"],"no":["privateMessage","completeLiteralAnswer","substantiveMath"],"at":["reply"],"continuation":["verified","allLanded","untrackedResolved"]})
 
-def diagnosis : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["codeDefect"],"failure":{"evidence":"code","diagnosisOnly":true}})
+def diagnosis : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest"],"no":["privateMessage"],"at":["codeDefect"],"failure":{"evidence":"code","diagnosisOnly":true}})
 
-def no_update : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest"],"no":["privateMessage","includedScriptedRoute","separatelyBilled"],"at":["report"],"report":{"asked":false,"ownerResearchGoalReached":false,"decidedByAuthority":true,"inScope":true,"changesAction":false,"reversible":true,"urgent":false,"important":true,"agentCanResolve":true}})
+def no_update : Json := guide (json% {"assignment":{"first":{"bucket":"mountAndSyncStorage","operation":"operate"}},"yes":["namedByRequest"],"no":["privateMessage"],"at":["report"],"report":{"asked":false,"ownerResearchGoalReached":false,"decidedByAuthority":true,"inScope":true,"changesAction":false,"reversible":true,"urgent":false,"important":true,"agentCanResolve":true}})
 
-def paid : Json := guide (json% {"assignment":{"first":{"bucket":"integrateComponents","operation":"implement"}},"yes":["separatelyBilled"],"no":["includedScriptedRoute"]})
 
 /-! Discovery comes before dispatch. -/
 
@@ -153,7 +152,9 @@ def paid : Json := guide (json% {"assignment":{"first":{"bucket":"integrateCompo
 
 /-! Only the relevant instructions reach a bounded task. -/
 
-#guard [mount, small, question].all fun r =>
+def delegation : Json := guide (json% {"assignment":{"first":{"bucket":"delegateToAgents","operation":"delegate"},"size":"s"},"yes":["namedByRequest","ownerDecided"],"no":["privateMessage","exampleMarker","continuationMarker","planConflictsWithHigherRule"]})
+
+#guard [mount, small, question, delegation].all fun r =>
   sub (first r) ["route"] == "direct" && filled (ready r) && !mentions (ready r) "speckit-flow" &&
     lacks (sub (ready r) ["skills"]) "reading-transcripts"
 #guard lacks (sub (ready question) ["skills"]) "git-guidelines"
@@ -180,7 +181,7 @@ def paid : Json := guide (json% {"assignment":{"first":{"bucket":"integrateCompo
 #guard checkpoint == partial_checkpoint
 #guard act (ready direct_commit) ["actions", "checks"] == "skipHooksAndCi"
 #guard act stale_review ["review"] == "obtainEvidence" && holds (sub stale_review ["restricted"]) "deliveryEvidence"
-#guard [(checkpoint, "checks", "advanceWorkflow"), (paid, "cost", "exclude"),
+#guard [(checkpoint, "checks", "advanceWorkflow"),
     (unheard, "audio", "withholdListeningVerdict")].all
   fun (r, rule, action) => keys r == ["restricted"] && act r ["restricted", rule] == Json.str action &&
     filled (sub r ["restricted", rule, "instruction"])
@@ -271,7 +272,7 @@ def recorded : Json := assigned (json% {"first":{"bucket":"integrateComponents",
 
 /-- The workflow owns the commit of work that it routes. -/
 def owned : Json :=
-  ((fromJson? (json% {"first":"commit","assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"changes":[{"kind":"implementation","additions":30,"deletions":8}],"specification":"absent","estimate":{"taskTokens":32001,"contextTokens":32000}},"yes":["namedByRequest","nonobviousRule"],"no":["privateMessage","separatelyBilled","includedScriptedRoute","destructiveGit","editBlocksUpdate","hookRewrote","policyIdsMissing"]}) : Except String Procedure.Context).bind (·.route)).toOption.getD .null
+  ((fromJson? (json% {"first":"commit","assignment":{"first":{"bucket":"integrateComponents","operation":"implement"},"changes":[{"kind":"implementation","additions":30,"deletions":8}],"specification":"absent","estimate":{"taskTokens":32001,"contextTokens":32000}},"yes":["namedByRequest","nonobviousRule"],"no":["privateMessage","destructiveGit","editBlocksUpdate","hookRewrote","policyIdsMissing"]}) : Except String Procedure.Context).bind (·.route)).toOption.getD .null
 
 #guard owned == json% {"restricted": {"checks": "advanceWorkflow"}}
 
