@@ -9,7 +9,9 @@ import hashlib
 import http.client
 import json
 import os
+import pwd
 import re
+import select
 import shutil
 import socketserver
 import subprocess
@@ -20,8 +22,33 @@ import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import reviewers
+CLERK = Path(__file__).resolve().parent
+FLOW = CLERK.parent / "formal/.lake/build/bin/flow"
+HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
+PATH = f"{HOME}/.local/bin:{HOME}/.opencode/bin:{HOME}/.bun/bin:/usr/local/bin:/usr/bin:/bin"
+ENV = {"PATH": PATH, "HOME": str(HOME), "LANG": "C.UTF-8", "SHELL": "/bin/sh",
+       "SPECKIT_DEFINITIONS": str(CLERK.parent)}
+
+
+def call(argv, body=""):
+    return subprocess.run(argv, cwd=HOME, env=ENV, input=body, text=True, capture_output=True,
+                          timeout=240, check=True).stdout
+
+
+def available_routes():
+    return json.loads(call([FLOW, "speckit", "reviewer", "--availability"]))["eligible"]
+
+
+def decision(name, **facts):
+    return json.loads(call([FLOW, "decide", name], json.dumps(facts)))["ok"]
+
+
+def client_plan(route, prompt):
+    return decision("task-client", client=route["client"], model=route["model"], prompt=prompt)
+
+
+class Refused(Exception):
+    """The server rejected a request before generation."""
 
 
 def save(path, data):
@@ -40,6 +67,7 @@ class Meter:
         self.limit = limit
         self.data = json.loads(path.read_text()) if path.exists() else {"generated": 0}
         self.stopped = threading.Event()
+        self.refusal = None
         if self.data.get("pending") or self.remaining <= 0:
             self.stopped.set()
 
@@ -47,25 +75,41 @@ class Meter:
     def remaining(self):
         return self.limit - self.data["generated"]
 
-    def generate(self, request, send):
-        if self.stopped.is_set():
+    def reserve(self, requested=None):
+        if self.stopped.is_set() or self.data.get("pending") or self.refusal:
             raise ValueError("Generation unavailable")
         cap = self.remaining
-        for key in ("max_tokens", "max_completion_tokens"):
-            requested = request.get(key)
-            if type(requested) is int and requested > 0:
-                cap = min(cap, requested)
+        if type(requested) is int and requested > 0:
+            cap = min(cap, requested)
         self.data.update(pending=cap)
         save(self.path, self.data)
+        return cap
+
+    def settle(self, used):
+        if type(used) is not int or not 0 < used <= self.data["pending"]:
+            raise ValueError("Missing or inconsistent generation count")
+        self.data["generated"] += used
+        del self.data["pending"]
+        save(self.path, self.data)
+        if self.remaining <= 0:
+            self.stopped.set()
+
+    def reject(self, status):
+        if status not in (400, 401, 403, 404, 422, 429):
+            raise ValueError("Uncertain generation")
+        self.refusal = status
+        del self.data["pending"]
+        save(self.path, self.data)
+
+    def generate(self, request, send):
+        cap = self.reserve(request.get("max_completion_tokens", request.get("max_tokens")))
         try:
             reply = send(request, cap)
-            used = reply["usage"]["completion_tokens"]
-            if type(used) is not int or not 0 < used <= cap:
-                raise ValueError("Missing or inconsistent generation count")
-            self.data["generated"] += used
-            del self.data["pending"]
-            save(self.path, self.data)
+            self.settle(reply["usage"]["completion_tokens"])
             return reply
+        except Refused as exc:
+            self.reject(exc.args[0])
+            raise
         finally:
             if self.data.get("pending") or self.remaining <= 0:
                 self.stopped.set()
@@ -74,8 +118,8 @@ class Meter:
 def provider(model):
     if not model.startswith("openmathos/"):
         raise ValueError("No compatible task runner for this model")
-    secret = reviewers.call([*reviewers.DIRENV, "/usr/bin/printenv", "OPENMATH_OS_API_KEY"])
-    if secret.returncode or not secret.stdout.strip():
+    secret = call(["/usr/bin/direnv", "exec", str(HOME), "/usr/bin/printenv", "OPENMATH_OS_API_KEY"]).strip()
+    if not secret:
         raise ValueError("OpenMath login unavailable")
 
     def send(request, cap):
@@ -84,8 +128,10 @@ def provider(model):
         connection = http.client.HTTPSConnection("os.openmathmodel.org", timeout=300)
         try:
             connection.request("POST", "/v1/chat/completions", json.dumps(payload), {
-                "Authorization": "Bearer " + secret.stdout.strip(), "Content-Type": "application/json"})
+                "Authorization": "Bearer " + secret, "Content-Type": "application/json"})
             response = connection.getresponse()
+            if response.status in (400, 401, 403, 404, 422, 429):
+                raise Refused(response.status)
             if response.status != 200:
                 raise ValueError("Provider refused generation")
             return json.load(response)
@@ -131,58 +177,149 @@ class Completion(BaseHTTPRequestHandler):
             self.send_header("Content-Type", kind)
             self.end_headers()
             self.wfile.write(content.encode())
-        except (ValueError, TypeError, KeyError, OSError, http.client.HTTPException):
-            self.server.meter.stopped.set()
+        except (Refused, ValueError, TypeError, KeyError, OSError, http.client.HTTPException):
+            self.server.failed = True
             self.send_error(503)
 
 
-def container(work, endpoint, model, prompt, output):
-    config = reviewers.openmath(model.split("/", 1)[1], "local")
-    settings = json.loads(config["OPENCODE_CONFIG_CONTENT"])
-    settings["provider"]["openmathos"]["options"]["baseURL"] = "http://127.0.0.1:8234/v1"
-    settings["model"] = settings["small_model"] = model
-    settings["permission"] = {"task": "deny", "external_directory": "deny"}
-    config["OPENCODE_CONFIG_CONTENT"] = json.dumps(settings)
-    config.update(HOME="/home/worker", LANG="C.UTF-8", PATH="/usr/bin:/bin", SHELL="/bin/sh",
-                  OPENCODE_DISABLE_CLAUDE_CODE="1", OPENCODE_DISABLE_PROJECT_CONFIG="1")
-    binary = shutil.which("opencode", path=reviewers.PATH)
-    if not binary:
-        raise ValueError("OpenCode unavailable")
+def container(work, endpoint, route, plan, output, native=None):
+    client, model = route["client"], route["model"]
+    argv, body = plan["argv"], plan["body"]
+    binary = shutil.which(client, path=PATH)
+    if not binary or argv[0] != client:
+        raise ValueError("Client unavailable")
+    config = dict(HOME="/home/worker", LANG="C.UTF-8", PATH="/usr/bin:/bin", SHELL="/bin/sh")
+    mounts = []
+    if client == "opencode":
+        config.update(plan["environment"])
+        settings = json.loads(config["OPENCODE_CONFIG_CONTENT"])
+        settings["provider"]["openmathos"]["options"]["baseURL"] = "http://127.0.0.1:8234/v1"
+        settings["model"] = settings["small_model"] = "openmathos/" + model
+        settings["permission"] = {"task": "deny", "external_directory": "deny"}
+        config.update(OPENCODE_CONFIG_CONTENT=json.dumps(settings), OPENCODE_DISABLE_CLAUDE_CODE="1")
+    else:
+        login = plan["login"]
+        trust = "/run/worker.crt"
+        mounts = ["--ro-bind", native["login"], "/home/worker/" + login,
+                  "--ro-bind", native["trust"], trust]
+        config.update(SSL_CERT_FILE=trust, NODE_EXTRA_CA_CERTS=trust, CODEX_CA_CERTIFICATE=trust,
+                      HTTPS_PROXY="http://127.0.0.1:8234", https_proxy="http://127.0.0.1:8234",
+                      DISABLE_TELEMETRY="1", DISABLE_AUTOUPDATER="1")
+        if client == "codex":
+            for name in ("codex-code-mode-host", "codex-exec-server"):
+                helper = Path(binary).resolve().with_name(name)
+                if helper.is_file():
+                    mounts.extend(["--ro-bind", str(helper), "/" + name])
+            argv.extend(["-c", "features.enable_request_compression=false",
+                         "-c", "features.responses_websockets_v2=false"])
     args = ["bwrap", "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session",
             "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
             "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
             "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/home",
             "--dir", "/home/worker", "--bind", str(work), "/workspace", "--chdir", "/workspace",
-            "--ro-bind", str(endpoint), "/run/model.sock", "--ro-bind", binary, "/opencode",
-            "--clearenv"]
+            "--ro-bind", str(endpoint), "/run/model.sock", "--ro-bind", str(Path(binary).resolve()), "/" + client,
+            *mounts, "--clearenv"]
     for key, value in config.items():
         args.extend(["--setenv", key, value])
     args += ["/bin/sh", "-c", "socat TCP-LISTEN:8234,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:/run/model.sock & "
-             'exec /opencode --standalone run --auto --format json -m "$1"', "worker", model]
-    with tempfile.TemporaryFile() as body:
-        body.write(prompt.encode())
-        body.seek(0)
-        return subprocess.Popen(args, stdin=body, stdout=output, stderr=output,
+             'exec "$@"',
+             "worker", "/" + client, *argv[1:]]
+    with tempfile.TemporaryFile() as source:
+        source.write(body.encode())
+        source.seek(0)
+        return subprocess.Popen(args, stdin=source, stdout=output, stderr=subprocess.DEVNULL,
                                 start_new_session=True, env={"PATH": "/usr/bin:/bin"})
 
 
-def supervise(work, meter, model, send, prompt, output, seconds):
-    if meter.stopped.is_set():
-        return False
-    with tempfile.TemporaryDirectory() as tmp:
+def supervise(child, meter, deadline, poll):
+    with child:
+        try:
+            while child.poll() is None and not meter.stopped.is_set() and time.monotonic() < deadline:
+                if not poll() or meter.refusal:
+                    return False
+            return child.returncode == 0 and not meter.stopped.is_set()
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+def native_session(work, meter, route, plan, output, deadline, address):
+    client = route["client"]
+    mask = dict(path=str(HOME / plan["login"]), mode="mask", extract=plan["mask"], onExtractNoMatch="error")
+    options = dict(client=client, model=route["model"], login=mask, domains=plan["domains"], address=address)
+    args = ["/usr/bin/node", str(CLERK / "task_gateway.mjs"), json.dumps(options)]
+    with subprocess.Popen(args, env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, cwd=Path(address).parent, bufsize=0) as gateway:
+        try:
+            if not select.select([gateway.stdout], [], [], 15)[0]:
+                return False
+            native = json.loads(gateway.stdout.readline())
+
+            def poll():
+                if not select.select([gateway.stdout], [], [], 0.1)[0]:
+                    return True
+                event = json.loads(gateway.stdout.readline())
+                if "request" in event:
+                    result = meter.reserve(event["request"])
+                elif "refused" in event:
+                    meter.reject(event["refused"])
+                    return False
+                else:
+                    meter.settle(event["generated"])
+                    result = True
+                gateway.stdin.write((json.dumps(result) + "\n").encode())
+                return True
+
+            return supervise(container(work, address, route, plan, output, native), meter, deadline, poll)
+        finally:
+            gateway.terminate()
+
+
+def attempt(work, meter, route, prompt, deadline):
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as log:
         address = str(Path(tmp) / "api")
-        with socketserver.UnixStreamServer(address, Completion) as server:
-            server.meter, server.send = meter, send
-            server.timeout = 0.1
-            deadline = time.monotonic() + seconds
-            with container(work, address, model, prompt, output) as child:
-                try:
-                    while child.poll() is None and not meter.stopped.is_set() and time.monotonic() < deadline:
-                        server.handle_request()
-                    return child.returncode == 0 and not meter.stopped.is_set()
-                finally:
-                    if child.poll() is None:
-                        child.kill()
+        client, model = route["client"], route["model"]
+        plan = client_plan(route, prompt)
+        before = meter.remaining
+        if client == "opencode":
+            with socketserver.UnixStreamServer(address, Completion) as server:
+                server.meter, server.send = meter, provider("openmathos/" + model)
+                server.timeout, server.failed = 0.1, False
+
+                def poll():
+                    server.handle_request()
+                    return not server.failed
+
+                ok = supervise(container(work, address, route, plan, log), meter, deadline, poll)
+        else:
+            ok = native_session(work, meter, route, plan, log, deadline, address)
+        if not ok or meter.data.get("pending") or meter.remaining == before:
+            return False
+        log.seek(0)
+        return decision("task-client", client=client, model=model, output=log.read().decode()) is True
+
+
+def dispatch(work, meter, brief, deadline):
+    tried, exhausted = [], []
+    while not (meter.stopped.is_set() or meter.data.get("pending")) and time.monotonic() < deadline:
+        route = next((r for r in available_routes() if r["model"] not in tried and r["pool"] not in exhausted), None)
+        if route is None or time.monotonic() >= deadline:
+            return False
+        tried.append(route["model"])
+        meter.refusal = None
+        with tempfile.TemporaryDirectory(dir=work.parent) as directory:
+            candidate = shutil.copytree(work, Path(directory) / "work", symlinks=True)
+            try:
+                success = attempt(candidate, meter, route, brief, deadline)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration, subprocess.SubprocessError):
+                success = False
+            if meter.refusal == 429:
+                exhausted.append(route["pool"])
+            if success and not meter.stopped.is_set() and not meter.data.get("pending") and not meter.refusal:
+                work.rename(Path(directory) / "previous")
+                candidate.rename(work)
+                return {"client": route["client"], "model": route["model"]}
+    return False
 
 
 
@@ -230,9 +367,10 @@ def instructions(binding, task):
                       "Allowed paths: " + ", ".join(binding["paths"]), *fields])
 
 
-def execute(run, binding, report, model, send, ledger):
+def execute(run, binding, report, ledger):
     """A task owns its own session. Results remain candidates until native acceptance."""
     base = binding["base_sha"]
+    deadline = time.monotonic() + binding["budget"]["hours"] * 3600
     patterns = [p if p.startswith(":(") else ":(glob)" + p for p in binding["paths"]]
     if not patterns or not re.fullmatch("[0-9a-f]{40,64}", base):
         raise ValueError("Invalid bound checkout")
@@ -240,6 +378,7 @@ def execute(run, binding, report, model, send, ledger):
         work = Path(directory) / "work"
         work.mkdir()
         baseline = checkout(work, base)
+        workers = {}
         limits = binding["budget"]["token_limits"]
         if not limits or set(limits) != set(binding["tasks"]):
             raise ValueError("Incomplete task allocation")
@@ -250,20 +389,11 @@ def execute(run, binding, report, model, send, ledger):
             with (ledger / (key + ".lock")).open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 meter = Meter(ledger / (key + ".json"), limit)
-                with tempfile.TemporaryFile() as log:
-                    success = supervise(work, meter, model, send, brief, log,
-                                        binding["budget"]["hours"] * 3600)
-                    log.seek(0)
-                    completed = False
-                    for line in log:
-                        if not line.startswith(b"{"):
-                            continue
-                        event = json.loads(line)
-                        if event.get("type") == "error":
-                            success = False
-                        if event.get("type") == "step_finish":
-                            completed = event["part"].get("reason") == "stop"
-                if not success or not completed or meter.stopped.is_set():
+                try:
+                    workers[task] = dispatch(work, meter, brief, deadline)
+                except (subprocess.SubprocessError, ValueError, KeyError, OSError):
+                    workers[task] = None
+                if not workers[task]:
                     save(report, {"state": "incomplete", "task": task, "outstanding": brief})
                     return
         snapshot(work, "add", "-f", "--", ".")
@@ -276,7 +406,7 @@ def execute(run, binding, report, model, send, ledger):
                 raise ValueError("The bound checkout changed during the session")
             git("apply", "--check", "-", data=patch)
             git("apply", "-", data=patch)
-        save(report, {"state": "finished"})
+        save(report, {"state": "finished", "workers": workers})
 
 
 def identity(binding):
@@ -290,12 +420,11 @@ def session(action, run):
     report = run / ("worker-" + key + ".json")
     if action == "work":
         try:
-            config = json.loads((reviewers.HOME / ".config/opencode/opencode.json").read_text())
-            model = config["model"]
             ledger = Path(git("rev-parse", "--git-common-dir").decode().strip()) / "task-workers"
             ledger.mkdir(exist_ok=True, mode=0o700)
-            execute(run, binding, report, model, provider(model), ledger)
-        except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.SubprocessError) as exc:
+            execute(run, binding, report, ledger)
+        except (OSError, ValueError, KeyError, TypeError, StopIteration,
+                subprocess.SubprocessError) as exc:
             save(report, {"state": "incomplete", "reason": type(exc).__name__, "tasks": binding["tasks"]})
         return
     with report.with_suffix(".lock").open("a") as lock:

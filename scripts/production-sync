@@ -37,6 +37,18 @@ repair_build() {
     done
 }
 
+sync_task_runtime() {
+    local clerk="$1/spec-kit/workflows/clerk" stamp revision
+    [[ -f $clerk/task_gateway.mjs ]] || return 0
+    stamp="$clerk/node_modules/.task-runtime"
+    revision=$(git -C "$1" rev-parse HEAD:spec-kit/workflows/clerk/{package.json,bun.lock}) || return 1
+    if [[ -r $clerk/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/mitm-leaf.js &&
+          $(cat "$stamp" 2>/dev/null) == "$revision" ]]; then return 0; fi
+    git -C "$1" diff --quiet HEAD -- spec-kit/workflows/clerk/{package.json,bun.lock} &&
+        bun install --cwd "$clerk" --frozen-lockfile --ignore-scripts &&
+        printf '%s\n' "$revision" > "$stamp"
+}
+
 sync_engine() {
     local pin receipt
     pin=$(git -C "$1" show HEAD:justfile 2>/dev/null | sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p')
@@ -136,6 +148,7 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
     ask_for_the_lock_job_when_the_lock_is_behind "$repo" || status=1
     if [ -f "$formal/lakefile.toml" ]; then
         sync_engine "$repo" || status=1
+        sync_task_runtime "$repo" || status=1
         if ! edits=$(git -C "$repo" status --porcelain --untracked-files=all -- spec-kit/workflows/formal) || [[ -n $edits ]]; then
             echo "production-sync: local workflow sources differ from main in $formal" >&2
             status=1; continue

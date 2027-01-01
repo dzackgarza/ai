@@ -78,6 +78,31 @@ class ProductionSyncTest(unittest.TestCase):
         self.assertEqual((local / "spec-kit/workflows/formal/.lake/build/bin/flow").read_text(), "current")
         self.assertFalse(self.flow.exists())
 
+    def test_worker_runtime_follows_the_published_lock(self):
+        clerk = self.origin / "spec-kit/workflows/clerk"
+        clerk.mkdir(parents=True)
+        (clerk / "task_gateway.mjs").touch()
+        (clerk / "package.json").write_text("{}")
+        (clerk / "bun.lock").write_text("one")
+        bun = self.home / "bin/bun"
+        bun.write_text("""#!/bin/sh
+set -eu
+test "$1 $2 $4 $5" = "install --cwd --frozen-lockfile --ignore-scripts"
+cd "$3"
+cat bun.lock >> "$HOME/installs"
+mkdir -p node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox
+touch node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/mitm-leaf.js
+""")
+        bun.chmod(0o755)
+        self.publish("current")
+        for lock in ("one", "one", "two"):
+            if lock == "two":
+                (clerk / "bun.lock").write_text(lock)
+                self.commit(self.origin)
+            result = self.sync()
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.home / "installs").read_text(), "onetwo")
+
     def test_sync_leaves_a_work_branch_alone(self):
         checkout = self.home / "Dropbox/repos/ai"
         self.git(checkout, "switch", "-c", "work")
