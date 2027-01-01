@@ -138,6 +138,32 @@ Acceptance uses `just test-native-conflict-resolution NativeConflictResolutionTe
 
 The frozen `a1a461b9` run is not invoked or modified. Its installed entrypoint remains `python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push`, with native `workflow_dir` `/home/dzack/Dropbox/repos/ai/spec-kit/workflows`; the scoped installer updates that attributable helper at the published boundary without a compatibility shim or manual checkpoint edit. Delivery uses actual-revision disposable evidence to establish that the frozen source and staged blobs remain intact and the second merge is clean, plus native publication ancestry and scoped installation readback.
 
+## Division of a unit in a structured plan (FR-019)
+
+**Issue**: [dzackgarza/ai#100](https://github.com/dzackgarza/ai/issues/100), with the scope of its [comment of 1 January 2027](https://github.com/dzackgarza/ai/issues/100#issuecomment-8277169772). This is the repair contract of a defect. The red cases were published in 01c2ea3f.
+
+Where a feature has a `plan.json`, that file is the plan and `tasks.md` is its rendered view ([runbook](../../spec-kit/workflows/README.md#canonical-structured-plans-planjson-and-workflow-store)). The division of a unit still took the view for the plan: its start read completion from the boxes of the committed view, which are older than the commits that complete the tasks, and its commit refused a staged `plan.json`. The requirements above that name the text or the boxes of `tasks.md` describe a feature that has only a hand-written list.
+
+**FR-019.** For a feature with a `plan.json`, the workflow stages that plan, execute and divide a unit read `plan.json`, take completion from Git, and accept `tasks.md` only as the output of `speckit render tasks`.
+
+1. `decompose` starts for the unit that its waiting run holds, also when the committed view does not yet show an earlier task as complete. It refuses a completed task.
+2. The commit of the division takes the staged `plan.json` and its view in one commit. It refuses a division that leaves `plan.json` unchanged, a view that differs from the output of the renderer, and a file that is neither.
+3. The last subtask keeps the original acceptance word for word. Each reference to the replaced task, in this plan or in the plan of another local feature, names the last subtask in the same commit; otherwise the commit is refused.
+4. For a run without a task list, the division creates `plan.json` and its view in a new feature directory. A directory that has either file is refused at the start.
+5. When the waiting run has consumed the division, `bind` releases the lease of the replaced unit and takes the first subtask, so the feature has one active holder.
+6. The instructions of the planning, execution and decomposition stages and the runbook name `plan.json` as the file to edit and `tasks.md` as its view.
+7. A feature that has only a hand-written `tasks.md` keeps its operation.
+
+The division follows the rule that returned work in a structured plan already has: edit the source, render, stage both, and let the commit compare. [`sqlc diff`](https://docs.sqlc.dev/en/latest/howto/ci-cd.html) checks generated files in the same way. An edit of the view that is converted back was rejected, because it makes the output a second source. A renderer run inside the commit step was rejected, because the commit would hold a file that nobody staged.
+
+Repair plan: one unit, in the modules that own each check (`SpeckitAllocate`, `SpeckitStart`, `Stage`, `Tasks`, `Plan`, `Conduct`, `itree_records.py`), the definitions `OwnerSdd` and `Decompose` with their generated files, and the runbook. It adds no command, option or setting.
+
+Acceptance, each with `just test-file`:
+
+- `scripts/tests/test_structured_plan_division.py`: `TestStructuredPlanDivision::test_decomposition_publishes_the_split_of_a_structured_plan` (points 1, 2 and 5; the published red case, moved to its own file so that the push check can select it), `::test_split_is_refused_unless_the_plan_holds_it_and_the_view_is_rendered` (points 2 and 3) and `::test_split_redirects_a_prerequisite_of_another_structured_plan` (point 3).
+- `scripts/tests/test_owner_sdd_gate_options.py`: `OwnerWorkflowGateTest::test_too_large_work_unit_without_a_task_list_gets_a_new_plan` (points 4 and 5; red before the repair) and `::test_too_large_work_unit_without_a_task_list_gets_a_new_task_list` (point 7).
+- `just check-workflow-definitions` passes on the commit of the repair.
+
 ## Acceptance
 
 - A real assignment with two planned units gives two bindings, two native SHAs with the trailer, and two diffs, neither with the other's paths. Remote `main` contains the second SHA.
@@ -147,4 +173,4 @@ The frozen `a1a461b9` run is not invoked or modified. Its installed entrypoint r
 
 ## Out of scope
 
-Changing how a planner divides a unit (`decompose.yml`), research-task Git handling, a change of hook QC.
+Changing how a planner divides a unit (`decompose.yml`; FR-019 settles only the file that records the division), research-task Git handling, a change of hook QC.
