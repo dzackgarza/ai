@@ -1,6 +1,6 @@
 ---
 name: reading-pdfs
-description: "Use when reading, searching, or extracting from a PDF. First checks whether the PDF is a Zotero attachment."
+description: "Use when reading, searching or extracting content from a PDF, including Zotero attachments."
 ---
 # Reading PDFs
 

@@ -1,6 +1,6 @@
 ---
 name: response-preparation
-description: "Use when writing a completion report, status update, handoff, or remaining-work summary. Not for direct answers or trivial edit acknowledgments."
+description: "Use when writing a completion report, status update, handoff or summary of outstanding work."
 ---
 # Response Preparation
 

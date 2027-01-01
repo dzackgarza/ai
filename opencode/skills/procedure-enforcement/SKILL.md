@@ -1,6 +1,6 @@
 ---
 name: procedure-enforcement
-description: "Use when auditing repository instructions for rules that code, types, linters or tests can enforce, or designing, reviewing or repairing long-running agent workflows and state machines."
+description: "Use when auditing repository rules for mechanical enforcement or designing, reviewing or repairing agent workflows and state machines."
 ---
 # Procedure enforcement
 

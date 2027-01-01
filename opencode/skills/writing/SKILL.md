@@ -1,6 +1,6 @@
 ---
 name: writing
-description: Use when writing or editing prose. Routes by assigned operation, audience and purpose.
+description: "Use when writing or editing prose for a specific audience and purpose."
 ---
 # Writing
 

@@ -31,6 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - claim: agent permissions, skill triggers and command handoffs resolve at their entry points
+            targets: test_agent_inputs
           - claim: each unit lands as one bound commit
             targets: >-
               test_task_bound_commits.TaskBoundCommitTest.test_two_units_land_as_two_bound_commits

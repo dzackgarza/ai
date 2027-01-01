@@ -1,6 +1,6 @@
 ---
 name: mathematics
-description: "Use for any mathematical work: SageMath, Macaulay2, CoxIter, lattices, quadratic forms, proofs, LaTeX, research claims, formalization targets."
+description: "Use when doing mathematical work, including proofs, research, formalization, LaTeX, SageMath, Macaulay2, CoxIter, lattices and quadratic forms."
 ---
 # Mathematics
 

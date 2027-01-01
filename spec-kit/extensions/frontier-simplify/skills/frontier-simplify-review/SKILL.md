@@ -1,9 +1,6 @@
 ---
 name: frontier-simplify-review
-description: >-
-  Use when reviewing a change on the local machine: in a development loop, before a commit, or as
-  the reviewer of a Spec Kit contribution audit. Reviews the change against the frontier-simplify
-  criteria. Not a bug review.
+description: "Use when reviewing a local change or Spec Kit contribution for unnecessary process and opportunities to simplify it."
 metadata:
   author: MongLong0214 <MongLong0214@users.noreply.github.com>
 ---

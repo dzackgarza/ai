@@ -1,6 +1,6 @@
 ---
 name: project-initialization
-description: "Use after cloning or switching to a repository for substantive work, or when it lacks a remote, QC hooks, or a justfile."
+description: "Use when starting work in a new or switched repository or setting up its remote, quality hooks or justfile."
 ---
 
 # Project Initialization

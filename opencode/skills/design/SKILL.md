@@ -1,6 +1,6 @@
 ---
 name: design
-description: "Use when building or judging a screen-based UI: pages, dashboards, slides, components. Owns render-and-inspect verification."
+description: "Use when building, rendering or evaluating a screen, dashboard, slide deck, page or UI component."
 ---
 # Design Skill
 

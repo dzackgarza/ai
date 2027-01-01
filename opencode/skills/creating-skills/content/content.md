@@ -287,31 +287,9 @@ description: Use when [specific triggering conditions and symptoms]
 ---
 ```
 
-- Only `name` and `description` fields allowed
-
-- `name`: lowercase letters, numbers, hyphens only (no spaces, underscores, special
-  chars)
-
-- `description`: Must start with “Use when...”, max 1024 characters total
-
-- NEVER summarize workflow in description
-
-- Description is the ONLY trigger mechanism—include specific symptoms, errors,
-  situations
-
-**Validate YAML frontmatter before committing:**
-
-Since `SKILL.md` is a Markdown file with a YAML header, you must extract only the
-metadata block for validation:
-
-```bash
-# Use yq (mikefarah/yq, the Go version) — ensures correct yq is used
-yq --front-matter=extract '.' SKILL.md > /dev/null 2>&1 && echo "YAML valid"
-```
-
-Note: `--front-matter=extract` only checks that the YAML block parses.
-It will not reject files missing frontmatter entirely; pair with
-`head -1 SKILL.md | grep -q '^---$'` if that matters.
+Name the task that distinguishes this skill from its nearest alternative.
+Keep the procedure in the body. The [repository checks](../../../../scripts/tests/test_agent_inputs.py)
+enforce the header format for skill entry points.
 
 **To query a specific frontmatter field:**
 
@@ -476,7 +454,6 @@ its route, state or identifiers change.
 
 - [ ] Under 500 lines
 
-- [ ] YAML frontmatter valid (tested with `yq --front-matter=extract`)
 
 - [ ] Tested with pressure scenarios
 
