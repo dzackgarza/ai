@@ -226,7 +226,7 @@ Acceptance: just test-production-python
 Paths: scripts/production-python, scripts/production-sync, justfile, production-python/lock-host, scripts/tests/test_production_python.py, specs/052-shared-python-environment/research.md, specs/052-shared-python-environment/data-model.md, specs/052-shared-python-environment/contracts/recipes.md
 Budget: 3h
 Agent: standard
-- [ ] T015 id = "T015"
+- [x] T015 id = "T015"
     order = 14
     prerequisites = ["T005", "T008", "T014"]
     requirements = ["FR-005", "FR-015", "FR-017"]
@@ -234,5 +234,23 @@ Agent: standard
     goals = []
     description = "Bring the provisioning script and the cases of this feature to the test guidelines of this repository (`opencode/skills/test-guidelines/SKILL.md`; convergence finding). (1) `scripts/production-python` has no `try`/`except`: it imports each module of a package member in a process of its own and reads the exit status. (2) The host of the lock job is data: the file `production-python/lock-host` holds its name (`racknerd-dd7c4e1`); `scripts/production-sync` and the recipe `_install-production-python-host` compare `hostname` with it, so that the cases run under the real `hostname` and no stand-in. (3) The cases of the recipes `_install-skill-cli` and `_install-speckit-structured` run the real uv against a throwaway checkout that holds a copy of the `justfile`, in place of a program that records the arguments of `uv`. (4) No case asserts on the text of an error message of uv or of a script; the lines that a contract fixes (`failed: ...`, `retired: ...`, `in use, retry later: ...`, the refusal of the launcher, the last line of a recipe, `MEMBER: no pyproject.toml`) stay. `systemctl` and `lake` stay replaced on PATH in the cases that need them, as in `scripts/tests/test_production_sync.py`: a real `systemctl` would start or enable units of the user manager, and a real `lake` would build the workflow engine. Record this in research.md, and name `lock-host` in data-model.md and contracts/recipes.md."
     acceptance = "```console\n$ just test-production-python\n$ test -z \"$(grep -n -E '^[[:space:]]*(try|except)\\b' scripts/production-python scripts/production-python-retire scripts/production-python-lock scripts/pin_check.py scripts/production_python_definition.py)\"\n```"
+
+## Milestone v1.9: The hosted run tests with the bound of the recipes
+Deliverable: The hosted runner and the recipes of the justfile install graphql-core under the same bound.
+Inspect: Read the step "Install the programs that the tests call" of a hosted run after the push: pip installs a graphql-core below 3.3.
+Acceptance: just test-production-python
+
+### Unit U15: T016
+Paths: .github/actions/test-environment/action.yml
+Budget: 1h
+Agent: standard
+- [ ] T016 id = "T016"
+    order = 15
+    prerequisites = ["T010"]
+    requirements = ["FR-019"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "The setup of the hosted runner, `.github/actions/test-environment/action.yml`, installs `graphql-core==3.2.6` with pip, while the recipes of `justfile` use the bound `graphql-core>=3.2.6,<3.3` since T010 (convergence finding: the daily hosted run and the recipes test with different versions, 3.2.6 against 3.2.15 today). The action installs the same bound. The reason and the condition that removes the bound are in the `doc` attribute of `_prepare-test`."
+    acceptance = "```console\n$ test -z \"$(grep -n -F 'graphql-core==' .github/actions/test-environment/action.yml justfile)\"\n$ grep -c -F 'graphql-core>=3.2.6,<3.3' .github/actions/test-environment/action.yml\n<n>\n```"
 
 <!-- itree-task-document:v1:end -->
