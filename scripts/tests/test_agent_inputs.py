@@ -13,12 +13,10 @@ OPENCODE = ROOT / "opencode"
 
 
 class AgentInputs(unittest.TestCase):
-    def frontmatter(self, path, *, resource=False):
+    def read_header(self, path):
         with path.open(encoding="utf-8") as stream:
-            first = stream.readline().rstrip()
-            if resource and first != "---":
-                return None
-            self.assertEqual(first, "---", f"{path}: missing YAML header")
+            if stream.readline().rstrip() != "---":
+                return {}
             lines = []
             for line in stream:
                 if line.rstrip() == "---":
@@ -27,12 +25,13 @@ class AgentInputs(unittest.TestCase):
             else:
                 self.fail(f"{path}: unterminated YAML header")
         data = yaml.safe_load("".join(lines))
-        if resource and (not isinstance(data, dict) or "name" not in data):
-            return None
         self.assertIsInstance(data, dict, f"{path}: expected a mapping")
+        return data
+
+    def description(self, path, data):
         self.assertIsInstance(data.get("description"), str, f"{path}: supply a description")
         self.assertTrue(data["description"].strip(), f"{path}: empty description")
-        return data
+        return data["description"]
 
     def test_manual_agent_permissions(self):
         agents = sorted((OPENCODE / "agents").glob("*.md"))
@@ -40,7 +39,8 @@ class AgentInputs(unittest.TestCase):
         legacy = {"name", "permission", "tools", "prompt", "disable", "maxSteps", "temperature", "top_p"}
         for path in agents:
             with self.subTest(agent=path.name):
-                data = self.frontmatter(path)
+                data = self.read_header(path)
+                self.description(path, data)
                 self.assertFalse(legacy.intersection(data), "remove V1 keys and use V2 permissions")
                 self.assertIn(data.get("mode"), {"primary", "subagent", "all"})
                 rules = data.get("permissions")
@@ -53,7 +53,7 @@ class AgentInputs(unittest.TestCase):
                         self.assertTrue(rule[key].strip(), f"{rule}: empty {key}")
 
     def test_declared_orchestrator_permissions(self):
-        data = self.frontmatter(OPENCODE / "agents/orchestrator.md")
+        data = self.read_header(OPENCODE / "agents/orchestrator.md")
         check_orchestrator(self, data["permissions"], ROOT)
 
     def test_repository_skill_triggers(self):
@@ -69,15 +69,15 @@ class AgentInputs(unittest.TestCase):
         for path in sorted(paths):
             with self.subTest(skill=str(path.relative_to(ROOT))):
                 entry = path.name == "SKILL.md"
-                data = self.frontmatter(path, resource=not entry)
-                if data is None:
+                data = self.read_header(path)
+                if not entry and "name" not in data:
                     continue
                 if entry:
                     self.assertEqual((vault / path.parent.name / "SKILL.md").resolve(), path,
                                      "restore the vault link to the extension skill")
                     self.assertEqual(data.get("name"), path.parent.name, "use the directory name")
                     self.assertRegex(data["name"], r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-                description = data["description"]
+                description = self.description(path, data)
                 self.assertLessEqual(len(description), 160, "shorten the trigger to 160 characters")
                 self.assertRegex(description, r"^Use when \S", "begin with 'Use when' and the task")
                 self.assertNotRegex(description, r"[.!?]\s+[A-Z]|[\r\n]", "use a single sentence")
@@ -88,7 +88,9 @@ class AgentInputs(unittest.TestCase):
             self.assertTrue(commands, f"no commands in {directory}")
             for name, path in commands.items():
                 with self.subTest(directory=directory, command=name):
-                    for handoff in self.frontmatter(path).get("handoffs", []):
+                    data = self.read_header(path)
+                    self.description(path, data)
+                    for handoff in data.get("handoffs", []):
                         self.assertIn(handoff["agent"], commands, "restore the target or correct the handoff")
 
     def test_shared_policy_entry_points(self):
