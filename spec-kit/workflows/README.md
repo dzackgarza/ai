@@ -2616,18 +2616,20 @@ with current edits, new files outside Git's ignore rules and the assigned
 run's evidence. For a registered review, the reader fetches the published
 source and supplies the filed evidence before starting the client.
 
-Both paths run `usage-limits` as the account that will start the client.
-The [Lean selection rule](formal/Reviewers.lean) ranks eligible clients by
-the smallest remaining percentage across the applicable windows. A missing,
-ambiguous, exhausted or failed reading gives no capacity. Ties follow the
-order in the table.
+The host runs `usage-limits` as the account that will start the client.
+The [Lean selector](formal/Reviewers.lean) first checks availability in every
+applicable window. Missing, ambiguous, exhausted or failed readings make a
+route ineligible. It tries eligible models in the order declared in Lean,
+starting with Claude through AGY and Claude Code, followed by Codex, Gemini
+through AGY, then Kimi and DeepSeek through OpenCode. The last two share
+one OpenMath OS pool.
 
-| Client | Included allowance |
-| --- | --- |
-| AGY with Gemini or Claude | The corresponding Antigravity model group |
-| Codex | The ChatGPT and Codex subscription |
-| Claude Code | The Claude subscription |
-| OpenCode with Kimi or DeepSeek | One OpenMath OS pool, using `OPENMATH_OS_API_KEY` from the reader's home direnv |
+At the `owner-sdd` execution gate, [task workers](clerk/task_worker.py)
+use the same selector. Only a review excludes the credited writers.
+Each implementation attempt starts in a fresh container. The host admits
+one generation at a time and keeps the same task counter across clients.
+An uncertain response blocks further generation. Only a completed attempt
+can return changes for acceptance.
 
 A failed launch or incomplete response triggers another capacity check.
 A quota error rules out every remaining candidate on that pool for this

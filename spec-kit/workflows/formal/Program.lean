@@ -82,9 +82,28 @@ def matchesEpoch (input : Json) : Except String Json := do
   let actual ← input.getObjVal? "actual"
   return toJson (Supervision.matchesEpoch (Decide.projection expected) (Decide.projection actual))
 
+def taskClient (input : Json) : Except String Json := do
+  let client ← input.getObjValAs? String "client"
+  let model ← input.getObjValAs? String "model"
+  unless Reviewers.routes.any (fun r => r.client == client && r.model == model) do
+    throw "Unknown worker route"
+  if let .ok output := input.getObjValAs? String "output" then
+    let answer := ReviewClients.finalText client model output
+    return toJson (!((answer.getD "").trimAscii.isEmpty))
+  let prompt ← input.getObjValAs? String "prompt"
+  let some (_, login, domains) := ReviewClients.clients.find? (·.1 == client)
+    | throw "Unknown worker client"
+  let some (argv, body) := ReviewClients.command client model prompt
+    | throw "Missing worker command"
+  let config := if client == "opencode" then ReviewClients.openmath model "local" else []
+  return Json.mkObj [
+    ("argv", toJson argv), ("body", .str body), ("login", toJson login), ("domains", toJson domains),
+    ("mask", .str ReviewClients.secret), ("environment", Json.mkObj (config.map fun (k,v) => (k, .str v)))]
+
 def decisions : List (String × (Json → Except String Json)) :=
   [("socratic", Policy.Socratic.route),
    ("reviewers", Reviewers.plan),
+   ("task-client", taskClient),
    ("review-answer", fun input => do
      let found ← Clerk.checkAnswer (Wire.rows (Wire.get input "policies")) (Wire.get input "answer")
      Clerk.covers (Wire.rows (Wire.get input "owed")) found

@@ -20,8 +20,7 @@ class MeterTests(unittest.TestCase):
     def test_host_bounds_provider_requests_and_rejects_overrun(self):
         mock = unittest.mock
         with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(task_worker.reviewers, "call", return_value=mock.Mock(
-                    returncode=0, stdout="fixture-key")), \
+                mock.patch.object(task_worker, "call", return_value="fixture-key"), \
                 mock.patch.object(task_worker.http.client, "HTTPSConnection") as connect:
             response = connect.return_value.getresponse.return_value
             response.status = 200
@@ -100,7 +99,10 @@ class MeterTests(unittest.TestCase):
                     return dict(model="fixture", id="chatcmpl-test", usage=dict(completion_tokens=3),
                                 choices=[dict(message=message, finish_reason=finish)])
 
-                task_worker.execute(run, bound, run / "report", "openmathos/fixture", reply, run)
+                route = dict(client="opencode", pool="openmath", model="moonshotai/kimi-k3.1-pro")
+                with unittest.mock.patch.object(task_worker, "available_routes", return_value=[route]), \
+                        unittest.mock.patch.object(task_worker, "provider", return_value=reply):
+                    task_worker.execute(run, bound, run / "report", run)
                 self.assertEqual(json.loads((run / "report").read_text())["state"], "finished")
                 self.assertEqual(Path("result.txt").read_text(), "ok\n")
                 self.assertFalse(Path("other.txt").exists())
@@ -120,17 +122,15 @@ class NativeWorkerTest(TaskFixture):
         clerk = self.definitions / "clerk"
         clerk.unlink()
         clerk.mkdir()
-        home = clerk / ".config/opencode"
-        home.mkdir(parents=True)
-        (home / "opencode.json").write_text('{"model":"openmathos/fixture"}')
         (clerk / "task_worker.py").write_text(f"""
 import sys
 from pathlib import Path
 sys.path.insert(0, {str(CLERK)!r})
 import task_worker as w
-w.reviewers.HOME = Path(__file__).parent
+w.available_routes = lambda: w.decision("reviewers", clients=["opencode"],
+    providers=[dict(provider="openmath",status="ok", rows=[dict(pct_used=7, is_exhausted=False)])])
 def exhaust(body, cap):
-    with (w.reviewers.HOME / "calls").open("a") as log:
+    with (Path(__file__).parent / "calls").open("a") as log:
         print(cap, file=log)
     return dict(id="chatcmpl-test", model="fixture", usage=dict(completion_tokens=cap),
                 choices=[dict(message=dict(role="assistant", content="Done"), finish_reason="stop")])
