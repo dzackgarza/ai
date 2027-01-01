@@ -351,11 +351,11 @@ See [MIGRATION.md](MIGRATION.md) for upgrade guide.
 
 ## See Also
 
-- [SKILL.md](skills/lean4/SKILL.md) - Core skill reference
+- [Lean 4](skills/lean4/lean4.md) - Core skill reference
 
 - [Commands](commands/) - Command documentation
 
-- [Scripts](lib/scripts/README.md) - Script reference
+- [Scripts](scripts/README.md) - Script reference
 
 - [Custom Syntax](skills/lean4/references/lean4-custom-syntax.md) - Notations, macros,
   elaborators, DSLs

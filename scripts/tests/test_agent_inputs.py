@@ -1,5 +1,6 @@
 """Exercise the repository's agent entry points on a clean checkout and on the host."""
 
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -84,8 +85,7 @@ class AgentInputs(unittest.TestCase):
         ):
             self.assertEqual(resolve(rules, action, resource), "deny", (action, resource))
 
-    def test_repository_skill_triggers(self):
-        vault = OPENCODE / "skills"
+    def skill_files(self):
         files = subprocess.check_output(
             ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
              "opencode/skills/*.md", "spec-kit/extensions/*/skills/*.md"],
@@ -94,7 +94,40 @@ class AgentInputs(unittest.TestCase):
         )
         paths = {ROOT / name for name in files.split("\0") if name}
         self.assertTrue(any(p.name == "SKILL.md" for p in paths), "no repository skills discovered")
-        for path in sorted(paths):
+        return sorted(paths)
+
+    def test_skill_links(self):
+        vault = OPENCODE / "skills"
+        wiki = re.compile(r"\[\[([a-z0-9_-]+/[\w./-]+)(?=[#|\]])")
+        relative = re.compile(r"\]\(((?:[\w.-]+/)+[\w.-]+\.md)(?=[#)])")
+        for path in self.skill_files():
+            fence = None
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+                if fence:
+                    if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+                        fence = None
+                    continue
+                if marker:
+                    fence = marker[1]
+                    continue
+                targets = [vault / f"{key.removesuffix('.md')}.md" for key in wiki.findall(line)]
+                targets.extend(path.parent / key for key in relative.findall(line))
+                for target in targets:
+                    with self.subTest(source=str(path.relative_to(ROOT)), line=number):
+                        if target.is_file():
+                            continue
+                        external_uninstalled = any(
+                            p.is_symlink() and not p.exists() and not p.resolve().is_relative_to(ROOT)
+                            for p in target.parents
+                        )
+                        if external_uninstalled:
+                            continue
+                        self.fail(f"Missing skill reference {target}. Link to its current source.")
+
+    def test_repository_skill_triggers(self):
+        vault = OPENCODE / "skills"
+        for path in self.skill_files():
             with self.subTest(skill=str(path.relative_to(ROOT))):
                 entry = path.name == "SKILL.md"
                 data = self.read_header(path)

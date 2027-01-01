@@ -61,17 +61,10 @@ maintain a second copy of the rules.
 
 ## Determine whether guidance helps
 
-When comparing instruction sets, choose representative tasks and agree on
-the observable outcomes and decision rule before seeing results. Compare
-full guidance, relevant domain guidance and a minimal baseline in isolated
-runs with equivalent inputs and tools. Keep mandatory protections in every
-condition. Check whether the instructions were actually available and read.
-If participants saw another condition's output, exclude that comparison.
-
-Judge the results without revealing the condition. Report variation,
-regressions and uncertainty. Smaller files alone do not establish better
-work. Where the evidence is inconclusive, leave the claim open. For
-recurring failures, revisit the enforcement point.
+Use [real work records](../../../../docs/operating-constraints.md#tuning-a-prompt).
+Check which guidance the agent saw, what it did and which outcome followed.
+Keep uncertain claims open. Trace repeated failures to the control that
+allowed them.
 
 Adapted from Lauren Tan's [four-step prompt](https://poteto.fyi/en/prompts/audit-all-unstructured-agent-facing-text-four-step-prompt/),
 [pstack repository audit](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/no-prose/SKILL.md)

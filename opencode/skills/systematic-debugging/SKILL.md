@@ -503,7 +503,7 @@ If any blank cannot be filled with command output, artifact paths, API responses
 
 A debugging task is not complete until the report includes the original failure command and raw output, the root cause at the owned boundary, the smallest reproducer or fixture, the surface added or used, the targeted verification result, and the global verification result.
 
-Load [[reality-grounded-debugging/SKILL|reality-grounded-debugging]] alongside for full command-output discipline, canonical-isolation standards, pipeline debugging rules, API/data debugging rules, and stop rules.
+Load [[systematic-debugging/reality-grounded-debugging|reality-grounded-debugging]] alongside for full command-output discipline, canonical-isolation standards, pipeline debugging rules, API/data debugging rules, and stop rules.
 
 ## Bias Countermeasures
 

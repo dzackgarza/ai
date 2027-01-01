@@ -89,7 +89,7 @@ Problem → canonical system convention.
 | Linters / type-checkers / autoformatters | **Always integrated in upstream QC.** Use locally and then push upstream. Prefer always-on, opinionated autoformatters and always use autofix flags. |
 | Autoformatting markdown | **Flowmark fork.** Use the flowmark fork for semantic markdown autoformatting. |
 | PDF parsing | **reading-pdfs** ([[reading-pdfs/SKILL|reading-pdfs]] skill). Use Mistral OCR API as primary extraction; MinerU for local structured extraction. Never hand-rolled PDF scraping. |
-| Finding papers | **Local Zotero search first** ([[zotero/SKILL|zotero]] skill), which has markdown extractions — cite by BibTeX key. arxiv ([[arxiv/SKILL|arxiv]] skill) second, cite by URL. |
+| Finding papers | **Local Zotero search first** ([[zotero/SKILL|zotero]] skill), which has markdown extractions — cite by BibTeX key. arxiv ([[research-discovery/search/search|arxiv]] skill) second, cite by URL. |
 | APIs | **OpenAPI spec.** Always describe APIs with an OpenAPI specification. |
 | Compliance, provenance, governance, release-identity machinery | **Minimal mechanism only.** Load [[policy-index/SKILL]] (`POLICY.NO_COMPLIANCE_MAXIMALISM`) before adding any hash, provenance manifest, release-identity chain, certification ledger, or programme-completion record. Calibrate to a single-maintainer personal research tool unless the user explicitly specifies a larger operational model. The diagnostic catalog is [[llm-failure-modes/coding-failures]] (failure mode #25). |
 | Greenfield is never greenfield | **Find 3–5 strong, vetted reference implementations first** ([[known-solution-first/SKILL]] skill). Borrow liberally — not as dependencies, but as a way to understand patterns in code that has already solved the problems. Never implement from scratch without first finding prior art. |
@@ -106,7 +106,7 @@ Prefer tool-routing skills over memorized commands:
 - Memory: the `memory` command, described in [[reading-transcripts/SKILL|reading-transcripts]]
 - GitHub, `gh`, commits, PRs, issues, deletion: [[git-guidelines/SKILL|git-guidelines]]
 - Project automation and command discovery: [[justfile/SKILL|justfile]]
-- Local structure and debugging surfaces: [[reality-grounded-debugging/SKILL|reality-grounded-debugging]]
+- Local structure and debugging surfaces: [[systematic-debugging/reality-grounded-debugging|reality-grounded-debugging]]
 - External docs, Context7, DeepWiki, package/API/compiler/provider errors:
   [[known-solution-first/SKILL|known-solution-first]]
 - Semantic narrowing after broad discovery: `probe`
@@ -124,7 +124,7 @@ Prefer tool-routing skills over memorized commands:
 - Frontend and GUI work: [[design/SKILL|design]], [[responsive-design/SKILL|responsive-design]],
   [[developing-linux-guis/SKILL|developing-linux-guis]]
 - Mathematical research tooling: [[mathematics/SKILL|mathematics]] (lattices, sagemath,
-  and computation subskills), [[lean4/SKILL|lean4]], [[arxiv/SKILL|arxiv]],
+  and computation subskills), [[lean4/SKILL|lean4]], [[research-discovery/search/search|arxiv]],
   [[research-discovery/SKILL|research-discovery]]
 - Harness-specific waits or wakeups: [[codex/SKILL|codex]] or claude-code,
   as applicable

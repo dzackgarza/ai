@@ -26,7 +26,7 @@ For workflow patterns and quick reference, see [lean-lsp-server.md](lean-lsp-ser
 
 ## Tool Categories
 
-**Local tools (unlimited, instant):**
+**Local tools:**
 
 - Direct LSP queries against your project files
 
@@ -118,8 +118,6 @@ Follow up with `lean_diagnostic_messages(file)` to confirm no residual errors.
 ### `lean_diagnostic_messages` - Instant Error Checking
 
 **When to use:** After EVERY edit, before building
-
-**Advantage:** Instant (< 1s) vs build (10-30s)
 
 **Parameters:**
 
@@ -533,7 +531,7 @@ lean_profile_proof(file_path="/path/to/file.lean", line=42)
   }
 ```
 
-**Tips:** Focus on >20% of total time.
+Start with the most expensive steps in the profile.
 Replace slow `simp` with explicit rewrites.
 Only use when investigating performance - adds overhead.
 
@@ -725,7 +723,7 @@ descriptions
 
 - **Goal-aware:** Paste proof states (⊢ ...) directly - it understands them
 
-- **>30% improvement:** Over prior search engines on retrieval tasks (arXiv evaluation)
+- The [Lean Finder evaluation](https://arxiv.org/abs/2510.15940) reports over 30% relative improvement on retrieval benchmarks using real queries, informal statements and proof states. This measures retrieval quality.
 
 - **Returns paired results:** Formal snippet + informal summary
 
@@ -744,7 +742,7 @@ descriptions
 **Rule of thumb:**
 
 - Searching your own repo?
-  → Try `lean_local_search` first (unlimited, instant)
+  → Try `lean_local_search` first
 
 - Searching Mathlib or have a goal?
   → Try `lean_leanfinder` first (semantic, goal-aware)
@@ -873,7 +871,7 @@ Best for: Exploring if a mathematical property holds
 
 - **10 req/30s** (own pool, not shared with other external tools)
 
-- **Unlike `lean_local_search`** which is unlimited and instant
+- **Unlike `lean_local_search`** which runs locally
 
 - If rate-limited: Wait 30 seconds or use `lean_local_search` for local declarations
 
@@ -1096,7 +1094,7 @@ Error: Rate limit exceeded. Try again in X seconds.
 **Two-path rule:**
 ```
 PATH 1: Searching your own repo
-  → lean_local_search("name")        # Superpower: Unlimited, instant
+  → lean_local_search("name")        # Local search
 
 PATH 2: Searching Mathlib / have a goal
   → lean_leanfinder("goal or query") # Superpower: Semantic, goal-aware
@@ -1105,7 +1103,7 @@ PATH 2: Searching Mathlib / have a goal
 **Detailed decision tree:**
 ```
 Searching own project/workspace?
-  → lean_local_search("name")        # Unlimited, instant, comprehensive
+  → lean_local_search("name")        # Local search
 
 Have goal state (⊢ ...)?
   → lean_leanfinder("⊢ ... + hint")  # Superpower: Goal-aware semantic search
@@ -1113,7 +1111,7 @@ Have goal state (⊢ ...)?
   → lean_state_search(file, line, col) # Alternative: Goal-conditioned premises
 
 Searching Mathlib with informal query?
-  → lean_leanfinder("description")   # Superpower: >30% better semantic search
+  → lean_leanfinder("description")   # Semantic search
   → lean_leansearch("description")   # Alternative: Natural language
 
 Know exact type pattern?
@@ -1246,28 +1244,9 @@ with LSP tools.
 
 ## Performance Notes
 
-**Local tools (instant):**
-
-- `lean_goal`: < 100ms typically
-
-- `lean_local_search`: < 500ms with ripgrep
-
-- `lean_multi_attempt`: < 1s for 3-5 snippets
-
-- `lean_diagnostic_messages`: < 100ms
-
-- `lean_hover_info`: < 100ms
-
-**External tools (variable):**
-
-- `lean_loogle`: 500ms-2s (type search is fast)
-
-- `lean_leansearch`: 2-5s (semantic search is slower)
-
-- `lean_state_search`: 1-3s (moderate complexity)
-
-**Total workflow:** < 10 seconds for complete proof iteration (vs 30+ seconds with
-build)
+For a latency comparison, time the same query on the same project revision.
+Record whether dependencies and the file were already loaded. Separate local
+processing from remote search and cite the measurements.
 
 * * *
 

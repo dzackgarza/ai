@@ -3,11 +3,7 @@
 **Quick reference for Lean LSP MCP tools.
 For detailed API documentation, see [lean-lsp-tools-api.md](lean-lsp-tools-api.md).**
 
-**The Lean LSP server provides instant feedback for interactive theorem development.**
-
-**Key insight:** LSP tools provide instant feedback (< 1 second) versus build cycles
-(10-30+ seconds). This **30x speedup** transforms proof development from frustrating
-trial-and-error into smooth, interactive problem-solving.
+Use the Lean language server to inspect the goal at the cursor and check diagnostics after an edit.
 
 * * *
 
@@ -110,16 +106,6 @@ With `tee`, the full output is saved while you still see filtered results.
 8. lean_goal(file, line)                    # Confirm no remaining goals
 ```
 
-**Total time:** < 10 seconds (LSP) vs 30+ seconds per iteration (build-only)
-
-**Measured improvements:**
-
-- Feedback: **30x faster** (< 1s vs 30s)
-
-- Tactic exploration: **4x fewer iterations** (parallel testing)
-
-- Lemma discovery: **10x faster** (integrated search)
-
 * * *
 
 ## Critical Rules
@@ -144,11 +130,9 @@ With `tee`, the full output is saved while you still see filtered results.
 
 ## Tool Summary
 
-**Local tools (unlimited, instant):**
+**Local tools:**
 
 - Direct LSP queries against your project files
-
-- No rate limits, < 1 second response time
 
 **External tools (rate limits vary per tool):**
 
@@ -202,7 +186,7 @@ limit parameters to reduce the response size.
 - **`Read` tool** (Claude Code built-in) - optimized for large files, supports
   offset/limit
 
-- **`lean_goal`** - for specific line’s proof state (< 1% of file size)
+- **`lean_goal`** - for specific line’s proof state
 
 - **`lean_hover_info`** - for specific term’s type
 
@@ -318,10 +302,6 @@ no goals
 ```
 **SUCCESS! 🎉**
 
-**Total time:** < 10 seconds with absolute certainty
-
-**Build-only would take:** 30+ seconds per try-and-rebuild cycle
-
 * * *
 
 ## Common Mistakes to Avoid
@@ -404,25 +384,3 @@ no goals
 
 **Key insight:** Empty diagnostics = no errors, but proof may be incomplete.
 Always verify goals.
-
-* * *
-
-## Why This Matters
-
-**Without LSP:** You’re coding blind, relying on slow build cycles for feedback.
-
-**With LSP:** You have the same interactive feedback loop as a human using Lean
-InfoView.
-
-**The transformation:** From “guess and wait” to “see and verify” instantly.
-
-**Measured results:**
-
-- **30x faster feedback** (< 1s vs 30s)
-
-- **4x fewer iterations** (parallel testing)
-
-- **10x faster discovery** (integrated search)
-
-**Bottom line:** LSP tools fundamentally change how you develop proofs.
-Once you experience instant feedback, you’ll never want to wait for builds again.

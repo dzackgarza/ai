@@ -211,8 +211,8 @@ No changes made. Run `/lean4:doctor cleanup --apply` to remove.
 | Legacy plugin detected | Uninstall old plugin, remove directory |
 | Stale env vars | Restart session after removing old plugin |
 | Commands not found after migration | Check `/lean4:*` not `/lean4-theorem-proving:*` |
-| `rg` not found | Install via package manager — see [ripgrep](../../../INSTALLATION.md#optional-ripgrep) |
-| Lean LSP MCP tools unavailable | Check `claude mcp list` (Claude Code); if missing, `claude mcp add --transport stdio --scope user lean-lsp -- uvx lean-lsp-mcp` or see [INSTALLATION.md](../../../INSTALLATION.md#lean-lsp-mcp-server-all-hosts) |
+| `rg` not found | Install ripgrep via the system package manager |
+| Lean LSP MCP tools unavailable | Check `claude mcp list` (Claude Code); if missing, `claude mcp add --transport stdio --scope user lean-lsp -- uvx lean-lsp-mcp` or see [Lean LSP prerequisites](../skills/lean4/references/lean-lsp-server.md#prerequisites) |
 
 ## Safety
 

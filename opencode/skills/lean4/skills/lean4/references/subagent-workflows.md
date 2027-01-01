@@ -475,7 +475,7 @@ context (see
 Direct MCP access in the subagent is opportunistic, not assumed — if the startup canary
 detects MCP is unavailable, the agent commits to its fallback behavior immediately.
 
-See [SKILL.md § Operating Profiles](../SKILL.md#operating-profiles) for the full profile
+See [Operating Profiles](../lean4.md#operating-profiles) for the full profile
 definitions.
 
 **Hierarchy:**
@@ -589,7 +589,7 @@ Agents can operate in different worktrees without interfering.
 Never by stashing in one worktree and popping in another.
 
 **Worktree cache:** Each worktree needs its own `.lake` cache — see
-[Cold start / fresh worktree](../SKILL.md) for setup.
+[Cold start / fresh worktree](lean-lsp-server.md#prerequisites) for setup.
 
 > **Claude Code note:** `isolation: "worktree"` runs an agent in a temporary git
 > worktree automatically.
