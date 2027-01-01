@@ -283,7 +283,13 @@ def clean() -> None:
 
 
 def in_order(units: dict[str, Unit], names: list[str]) -> list[Unit]:
-    return [unit for key, unit in units.items() if key in names]
+    batch = [{"task": name, "prerequisites": units[name].prerequisites} for name in names if name in units]
+    if not batch:
+        return []
+    output = subprocess.check_output(
+        [FLOW, "structured", "open-order"], input=json.dumps(batch), text=True
+    )
+    return [units[name] for name in json.loads(output)]
 
 
 def commit(unit: Unit, review: dict | None) -> None:
@@ -295,7 +301,11 @@ def commit(unit: Unit, review: dict | None) -> None:
             f"reviewed by {' and '.join(review['reviewers'])}.\n"
             f"Evidence is in {unit.task}.jsonl on unit-records."
         )
-    message += "\n\n" + "\n".join((*unit.trailers, f"Spec-Kit-Run: {candidate}")) + "\n"
+    trailers = [*unit.trailers, f"Spec-Kit-Run: {candidate}"]
+    if review:
+        trailers.extend(f"Spec-Kit-Writer: {model}" for model in review["writers"])
+        trailers.extend(f"Spec-Kit-Reviewer: {model}" for model in review["reviewers"])
+    message += "\n\n" + "\n".join(trailers) + "\n"
     git("-c", "user.name=github-actions[bot]",
         "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
         "-c", "core.hooksPath=/dev/null", "commit", "-q", "-F", "-", input=message)

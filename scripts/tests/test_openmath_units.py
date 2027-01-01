@@ -98,31 +98,31 @@ class Agents:
     def __init__(self, writes, reviews):
         self.writes, self.reviews, self.chats, self.files, self.sent, self.stopped = writes, reviews, {}, {}, [], []
 
-    def turn(self, chat: str, text: str) -> None:
+    def turn(self, chat: str, request: program.WriteRequest | program.ReviewRequest) -> None:
+        text = request.text
         held = self.chats[chat]
         held["turns"] += 1
         held["asked"].append(text)
         self.sent.append((held["model"], text))
-        if "Review finished units" in text:
-            tasks = [line.split()[3].rstrip(",") for line in text.splitlines() if line.startswith("## The unit ")]
-            answer = {t: self.reviews(held["model"], t) for t in tasks}
+        if isinstance(request, program.ReviewRequest):
+            answer = {t: self.reviews(held["model"], t) for t in request.commits}
         else:
-            task = text.split("unit ")[1].split()[0].rstrip(":")
-            slot = text.split("[ -d .scratch/units/")[1].split()[0]
+            task, slot = request.task, request.slot
             status, proof = self.writes(held["model"], task, held["turns"])
             n = task[-1]
             self.files[f".scratch/units/{slot}/Fact{n}.lean"] = PROVED.format(n=n, proof=proof)
-            answer = {task: {"status": status, "report": "Fact 1 has a counterexample"}}
+            report = f"Fact {n} has a counterexample" if status == "false-statement" else f"Revision {held['turns']}"
+            answer = {task: {"status": status, "report": report}}
         held["reply"] = json.dumps(answer)
 
-    def new(self, text: str, model: str) -> str:
+    def new(self, request: program.WriteRequest | program.ReviewRequest, model: str) -> str:
         chat = f"chat-{len(self.chats)}"
         self.chats[chat] = {"model": model, "turns": 0, "asked": []}
-        self.turn(chat, text)
+        self.turn(chat, request)
         return chat
 
-    def say(self, chat: str, text: str) -> None:
-        self.turn(chat, text)
+    def say(self, chat: str, request: program.WriteRequest) -> None:
+        self.turn(chat, request)
 
     def states(self) -> dict[str, str]:
         return dict.fromkeys(self.chats, "Idle")
@@ -185,13 +185,17 @@ class OpenMathUnitsTest(unittest.TestCase):
         units = read_units(self.folder / "origin.git")
         return sorted(key.split("/")[1] for key, unit in units.items() if unit.done)
 
+    def trailer(self, commit: str, name: str) -> list[str]:
+        return self.main("log", "-1", f"--format=%(trailers:key=Spec-Kit-{name},valueonly)", commit).strip().splitlines()
+
     def test_every_unit_reaches_main_after_a_review_by_another_model(self) -> None:
         self.steps(Agents(proves, accepts), 12)
         self.assertEqual(self.checked(), ["T1", "T2", "T3"])
-        for message in self.main("log", "--format=%b%x00", "main").split("\0"):
-            if "Written by" in message:
-                writer, reviewer = message.split("Written by ")[1].split(".\n")[0].split(", reviewed by ")
-                self.assertNotEqual(writer, reviewer)
+        for unit in read_units(self.folder / "origin.git").values():
+            writers = self.trailer(unit.commit, "Writer")
+            reviewers = self.trailer(unit.commit, "Reviewer")
+            self.assertTrue(writers and reviewers)
+            self.assertTrue(set(writers).isdisjoint(reviewers))
         self.assertEqual(self.state["units"], {})
         self.assertEqual(self.main("for-each-ref", "refs/heads/unit"), "")
 
@@ -328,7 +332,8 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.assertEqual(self.checked(), ["T1", "T2", "T3"])
         (issue, commit), = self.github.met
         self.assertEqual(issue, "https://github.com/o/r/issues/1")
-        self.assertIn("T1 of specs/005-facts.", self.main("log", "-1", "--format=%B", commit))
+        self.assertEqual(self.trailer(commit, "Feature"), ["specs/005-facts"])
+        self.assertEqual(self.trailer(commit, "Tasks"), ["T1"])
 
     def test_saved_files_and_existing_branches_need_no_writer(self) -> None:
         def git(*args: str) -> None:
@@ -432,7 +437,7 @@ class OpenMathUnitsTest(unittest.TestCase):
     def test_an_answer_to_the_message_before_is_not_taken_twice(self) -> None:
         agents = Agents(proves, accepts)
         lane = program.Lane(self.github, agents, self.state, 0.0)
-        chat = agents.new("Write the unit 005/T1 [ -d .scratch/units/lane-1 ]", FIRST)
+        chat = agents.new(program.WriteRequest("005/T1", "lane-1", "Write the unit 005/T1"), FIRST)
         states = agents.states()
         self.assertIsNotNone(lane.ready_reply(chat, 0.0, states))
         self.assertIsNone(lane.ready_reply(chat, 0.0, states))
@@ -459,7 +464,7 @@ class OpenMathUnitsTest(unittest.TestCase):
     def test_an_agent_whose_command_was_lost_is_ended_and_replaced(self) -> None:
         agents = Agents(proves, accepts)
         lane = program.Lane(self.github, agents, self.state, 0.0)
-        chat = agents.new("Write the unit 005/T1 [ -d .scratch/units/lane-1 ]", FIRST)
+        chat = agents.new(program.WriteRequest("005/T1", "lane-1", "Write the unit 005/T1"), FIRST)
         busy = {"state": "Busy", "last_at_ms": 0}
         self.assertFalse(program.lost(busy, 3600))
         self.assertTrue(program.lost(busy, program.LOST_AFTER + 1))
@@ -471,7 +476,7 @@ class OpenMathUnitsTest(unittest.TestCase):
     def test_a_message_without_the_block_is_not_the_answer_while_a_job_can_run(self) -> None:
         agents = Agents(proves, accepts)
         lane = program.Lane(self.github, agents, self.state, 0.0)
-        chat = agents.new("Write the unit 005/T1 [ -d .scratch/units/lane-1 ]", FIRST)
+        chat = agents.new(program.WriteRequest("005/T1", "lane-1", "Write the unit 005/T1"), FIRST)
         answer = agents.chats[chat]["reply"]
         agents.chats[chat]["reply"] = "The check runs in the background; I read its result when it ends."
         self.assertIsNone(lane.ready_reply(chat, 0.0, agents.states()))
@@ -529,7 +534,7 @@ class OpenMathUnitsTest(unittest.TestCase):
     def test_an_accepted_unit_in_the_state_file_is_not_a_review(self) -> None:
         agents = Agents(proves, lambda model, task: {"verdict": "reject", "findings": ["line 1 is false"]})
         entry = self.until(agents, "005/T3", "reviewing")
-        writer = agents.new("Write the unit 005/T3 [ -d .scratch/units/lane-9 ]", SECOND)
+        writer = agents.new(program.WriteRequest("005/T3", "lane-9", "Write the unit 005/T3"), SECOND)
         agents.chats[writer]["reply"] = json.dumps({"005/T3": {"verdict": "accept", "findings": []}})
         for review in (
             {**entry["review"]},
@@ -596,9 +601,10 @@ class OpenMathUnitsTest(unittest.TestCase):
 
         self.steps(Agents(proves, reviews), 20)
         self.assertEqual(self.checked(), ["T1", "T2", "T3"])
-        for message in self.main("log", "--format=%b%x00", "main").split("\0"):
-            if "reviewed by " in message:
-                self.assertNotIn(message.split("reviewed by ")[1].split(".\n")[0], (FIRST, SECOND))
+        for unit in read_units(self.folder / "origin.git").values():
+            reviewers = self.trailer(unit.commit, "Reviewer")
+            self.assertTrue(reviewers)
+            self.assertTrue({FIRST, SECOND}.isdisjoint(reviewers))
 
     def test_units_that_wait_for_each_other_do_not_stop_the_others(self) -> None:
         lane = program.Lane(self.github, Agents(proves, accepts), self.state, self.now)

@@ -22,15 +22,41 @@ def name : Prereq → String
   | .localTask id => id
   | .crossRepo ref => ref.issue ++ ":" ++ ref.task
 
+structure Pending where
+  task : String
+  prerequisites : List String
+  deriving FromJson
+
+/-- A caller supplies its priority order. Dependencies outside the batch remain
+    visible to the landing gate. Keep cycles in the result so it can report them. -/
+def order (batch : List Pending) : List String :=
+  let names := (batch.map (·.task)).eraseDups
+  let edges := batch.flatMap fun row =>
+    let feature := (row.task.splitOn "/").headD ""
+    row.prerequisites.filterMap fun dep =>
+      let k := feature ++ "/" ++ dep
+      if names.contains k then some (k, row.task) else none
+  let ready := Tasks.arrange names edges
+  ready ++ names.filter (fun k => !ready.contains k)
+
+theorem requested_in_order {batch : List Pending} {row : Pending} (h : row ∈ batch) :
+    row.task ∈ order batch := by
+  unfold order
+  dsimp only
+  rw [List.mem_append, List.mem_filter]
+  generalize Tasks.arrange _ _ = ready
+  by_cases done : row.task ∈ ready
+  · exact .inl done
+  · right
+    exact ⟨by simpa using List.mem_map_of_mem (f := fun r : Pending => r.task) h, by simp [done]⟩
+
 def selection (snapshots : List Snapshot) (done : Receipts) : Except String (List Json) := do
   let index := providers snapshots
   let mut result := #[]
   let mut seen := []
   for s in snapshots do
     let p := s.plan
-    let order := Tasks.arrange (p.orderedTasks.map (·.id)) (taskEdges p)
-    for id in order do
-      let some t := p.tasks.find? (·.id == id) | throw s!"Unknown task {id}"
+    for t in p.orderedTasks do
       let some unit := p.units.find? (·.task_ids.contains t.id) | throw s!"Missing unit of {t.id}"
       unless openAgent unit.agent_class do continue
       let receipt := done[(p.feature,t.id)]?

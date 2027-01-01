@@ -71,6 +71,7 @@ import traceback
 import zipfile
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
@@ -452,6 +453,19 @@ def over(row: dict, now: float) -> bool:
     return row["live"] and row["state"] == "Idle" and not row["queue"] and now - at > NOT_STARTED_AFTER
 
 
+@dataclass(frozen=True)
+class WriteRequest:
+    task: str
+    slot: str
+    text: str
+
+
+@dataclass(frozen=True)
+class ReviewRequest:
+    commits: dict[str, str]
+    text: str
+
+
 class OpenMath:
     """The chats of the project, through the command line of openmath-status."""
 
@@ -491,12 +505,12 @@ class OpenMath:
                       if over(row, time.time()) or lost(row, time.time()) and row["last_seq"] == 0]
         return {row["ref"]["session"]: "Silent" if lost(row, time.time()) else row["state"] for row in rows}
 
-    def new(self, text: str, model: str) -> str:
-        got = json.loads(self.cli("new", self.project, "--stdin", "--model", model, "--effort", "high", "--json", stdin=text))
+    def new(self, request: WriteRequest | ReviewRequest, model: str) -> str:
+        got = json.loads(self.cli("new", self.project, "--stdin", "--model", model, "--effort", "high", "--json", stdin=request.text))
         return got["chat"]["session"]
 
-    def say(self, chat: str, text: str) -> None:
-        self.cli("say", f"{self.project}/{chat}", "--stdin", stdin=text)
+    def say(self, chat: str, request: WriteRequest) -> None:
+        self.cli("say", f"{self.project}/{chat}", "--stdin", stdin=request.text)
 
     def stop(self, chat: str) -> None:
         """End the agent of a chat. The chat stays readable, and a message starts the agent again."""
@@ -933,7 +947,7 @@ class Lane:
             if not fresh:
                 raise Failed("no model is left that did not write the unit; read the last messages of the review chats")
             model, commits = self.least_busy(random.sample(fresh, len(fresh))), {t: self.held[t]["sha"] for t in tasks}
-            chat = self.agents.new(self.review_text(commits), model)
+            chat = self.agents.new(ReviewRequest(commits, self.review_text(commits)), model)
             for task in tasks:
                 self.move(task, "reviewing", review={"model": model, "chat": chat, "commits": commits})
 
@@ -991,13 +1005,14 @@ class Lane:
             facts = {"task": task, "record": unit.record, "contract": unit.material(), "output": entry.get("output", ""),
                      "workspace": WORKSPACE.format(slot=slot, take=take, **SETTINGS)}
             if writer in left and entry.get("chat"):
-                self.agents.say(entry["chat"], REPAIR.format(**facts))
+                self.agents.say(entry["chat"], WriteRequest(task, slot, REPAIR.format(**facts)))
                 self.move(task, "writing", slot=slot)
             else:
                 writer = self.least_busy(left)
-                chat = self.agents.new(WRITE.format(
+                text = WRITE.format(
                     **facts, slot=slot, repository=REPOSITORY, title=unit.title,
-                    before=AGAIN.format(**facts) if entry.get("output") else ""), writer)
+                    before=AGAIN.format(**facts) if entry.get("output") else "")
+                chat = self.agents.new(WriteRequest(task, slot, text), writer)
                 self.move(task, "writing", slot=slot, writer=writer, chat=chat)
             free.pop(0)
             taken.update(set(unit.paths) - merged)

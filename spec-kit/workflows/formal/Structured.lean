@@ -18,6 +18,7 @@ def usage := "Usage: speckit [--db sqlite:///PATH|postgresql://…] COMMAND
   next [specs/FEATURE]
   cut PROPOSAL.json [--limit N] [--write]
   open-units [--root DIRECTORY] [--sha COMMIT]
+  open-order  (read a JSON array of task and prerequisites records from stdin)
   load PLAN|- --repo OWNER/REPO --sha HEAD
   ready [--repo OWNER/REPO] [--feature NAME] [--holder NAME]
   bind REPO FEATURE UNIT --holder NAME [--ttl SECONDS] [--binding JSON]
@@ -67,6 +68,7 @@ def parseArgs (raw : List String) : Except String Args := do
         "include-tasks","paths-only","template"])
     | "validate" | "release" => pure (1,[],[])
     | "cut" => pure (1,[],["limit","write"])
+    | "open-order" => pure (0,[],[])
     | "open-units" => pure (0,[],["root","sha"])
     | "next" => pure (min 1 rest.length,[],[])
     | "load" => pure (1,["repo","sha"],[])
@@ -219,6 +221,10 @@ def run (args : List String) : IO UInt32 := do
       let limit := (a.opt "limit").toNat?
       if a.opt "limit" != "" && limit.getD 0 == 0 then throw (IO.userError "Use a positive limit")
       return ← emit (← Cut.plan (a.arg 0) limit (a.opt "write" != ""))
+    if a.command == "open-order" then
+      let input ← (← IO.getStdin).readToEnd
+      let batch ← IO.ofExcept (Json.parse input >>= fromJson?)
+      return ← emit (toJson (OpenUnits.order batch))
     if a.command == "open-units" then
       return ← emit (toJson (← OpenUnits.catalog (a.opt "root" ".") (a.opt "sha" "HEAD")))
     if a.command == "next" then return ← emit (← nextWork (a.arg 0))
