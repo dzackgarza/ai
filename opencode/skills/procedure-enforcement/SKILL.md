@@ -1,8 +1,13 @@
 ---
 name: procedure-enforcement
-description: "Use when designing, reviewing or repairing a workflow, state machine or orchestration procedure that agents execute over a long horizon."
+description: "Use when auditing repository instructions for rules that code, types, linters or tests can enforce, or designing, reviewing or repairing long-running agent workflows and state machines."
 ---
 # Procedure enforcement
+
+For a repository instruction audit or a recurring violation, use
+[Audit repository rules for deterministic enforcement](references/repository-rules.md).
+Use the workflow guidance below when the order of actions itself needs
+enforcement.
 
 A procedure that agents run over a long horizon is a machine that the runtime
 enforces. It is not text that the agent reads. This skill gives the design

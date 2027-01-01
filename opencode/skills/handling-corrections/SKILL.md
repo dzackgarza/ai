@@ -36,12 +36,11 @@ and fix what let it in; its provenance is not a question to put to the owner. Do
 commission a look-back audit for other constraints the owner "really" meant: no agent
 holds the owner's full discussion history.
 
-Trace the shortest path a fresh contributor could take to repeat the
-mistake. Inspect the nearest example, default and live entry point.
-Correct a misleading example at its owner. If two sources can disagree,
-derive one from the other. Where a type or check can reject the mistake,
-show the original failure and a legitimate neighboring case through
-that same entry point. Preserve the neighboring case.
+For a rule that keeps failing, use the
+[enforcement audit](../procedure-enforcement/references/repository-rules.md)
+on the affected path. Trace the shortest path a fresh contributor could
+take to repeat the mistake. Inspect the nearest example, default and live
+entry point. Correct a misleading example at its owner.
 
 When maintaining guidance, separate a stable decision from transient
 state. Verify it against current sources, reconcile contradictory advice

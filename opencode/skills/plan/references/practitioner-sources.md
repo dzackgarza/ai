@@ -167,12 +167,19 @@ Fix the path that let the mistake recur. Reconcile older guidance and keep one o
 [Noodle meditate](https://github.com/poteto/noodle/blob/82d2921c52370f23f29086de81ccfb600939c037/.agents/skills/meditate/SKILL.md),
 [Noodle ruminate](https://github.com/poteto/noodle/blob/82d2921c52370f23f29086de81ccfb600939c037/.agents/skills/ruminate/SKILL.md).
 
+## [Audit repository rules](../../procedure-enforcement/references/repository-rules.md)
+
+Start with the written obligations. Separate enforced facts, missing
+checks and judgments. Demonstrate that the replacement catches a real
+mistake before retiring its reminder.
+
+[no-prose](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/no-prose/SKILL.md).
+
 ## [Evaluate guidance](../../creating-skills/content/content.md)
 
 Try the original case and a nearby case where the rule should stay silent. Compare with the instruction removed. Keep reasoning that still changes a judgment.
 
 [automate-me](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/automate-me/SKILL.md),
-[no-prose](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/no-prose/SKILL.md),
 [no-comments](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/no-comments/SKILL.md),
 [Noodle skill-creator](https://github.com/poteto/noodle/blob/82d2921c52370f23f29086de81ccfb600939c037/.agents/skills/skill-creator/SKILL.md),
 [published skill-creator](https://github.com/poteto/noodle/blob/82d2921c52370f23f29086de81ccfb600939c037/skills/skill-creator/SKILL.md),
