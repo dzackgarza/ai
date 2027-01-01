@@ -3,11 +3,10 @@ import json
 from pathlib import Path
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 
-CHECK = Path(__file__).resolve().parents[1] / "check_workflow_release.py"
+CHECK = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 FORMAL = "spec-kit/workflows/formal"
 SOURCE, SHARED, INSTALLED = f"{FORMAL}/Author.lean", "spec-kit/workflows/a.yml", ".specify/workflows/a/workflow.yml"
 MANIFEST = f"{FORMAL}/manifest.json"
@@ -44,7 +43,7 @@ class WorkflowReleaseTest(unittest.TestCase):
 
     def check(self, *options):
         self.git("add", "-A")
-        return subprocess.run([sys.executable, str(CHECK), *options], cwd=self.repo, env=self.env,
+        return subprocess.run([str(CHECK), "workflows", "staged", *options], cwd=self.repo, env=self.env,
                               capture_output=True, text=True, timeout=60)
 
     def test_commit_prepares_a_changed_source_but_refuses_the_stale_index(self):

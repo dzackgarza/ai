@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
+HELPER = REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow"
 
 
 def commission_digest(commission):
@@ -55,7 +55,7 @@ class CommissionRepositoryTest(unittest.TestCase):
         )
         env = {**os.environ, "SPECKIT_GIT_RUN": REPAIR, "SPECKIT_GIT_STEP": "guard-commission-execute"}
         return subprocess.run(
-            [sys.executable, str(HELPER), "guard-commission"],
+            [str(HELPER), "stage", "guard-commission"],
             cwd=workspace, env=env, capture_output=True, text=True, timeout=30,
         )
 

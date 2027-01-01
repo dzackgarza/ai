@@ -24,10 +24,6 @@ provides:
         - schemas/proof-binding.schema.json
         - schemas/result.schema.json
         - schemas/stages.json
-        - scripts/check_workflows.py
-        - scripts/check_contracts.py
-        - pyproject.toml
-        - uv.lock
         - workflows/*.yml
         - diagrams/*.dot
 tags:

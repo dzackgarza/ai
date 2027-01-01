@@ -846,11 +846,11 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                     self.git("-C", peer, "push", "-q", "origin", "main", env=env)
                 guard = (
                     Path(__file__).resolve().parents[2]
-                    / "spec-kit/workflows/git-stage.py"
+                    / "spec-kit/workflows/formal/.lake/build/bin/flow"
                 )
                 hook = self.workspace / ".git/hooks/pre-push"
                 hook.write_text(
-                    f'#!/bin/sh\ncat > .git/push-refs\nexec python3 "{guard}" guard-push "$2" .git/push-refs\n'
+                    f'#!/bin/sh\ncat > .git/push-refs\nexec "{guard}" stage guard-push "$2" .git/push-refs\n'
                 )
                 hook.chmod(0o755)
                 article = f"article-{workflow}.md"

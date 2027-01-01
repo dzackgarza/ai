@@ -226,8 +226,8 @@ The wakeup prompt lands in **your own existing session**, where the conversation
 When woken by an automation prompt, inspect whether auto-compaction occurred. If earlier verbatim reads were compacted into a summary, reload the missing authoritative sources from disk or GitHub before acting rather than relying on the summary:
 
 - **Role and workflow rules:** `~/ai/opencode/agents/orchestrator.md` and the skills governing the current step (`git-guidelines`, `pr-feedback-triage`, `speckit-*`, `test-guidelines`, and domain skills).
-- **Repository governance:** root and directory-local `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `justfile`, and `.specify/memory/constitution.md`.
-- **Live execution contract:** the owning `itree` GitHub issue or PR review threads, Spec Kit artifacts (`spec.md`, `plan.md`, `tasks.md`), `HANDOFF.md` when present, and current `git status` / `git log`.
+- **Repository governance:** root and directory-local `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `justfile`, and `.specify/memory/constitution.json`.
+- **Live execution contract:** the owning `itree` GitHub issue or PR review threads, Spec Kit artifacts (`spec.json`, `design.json`, `review.json`, `plan.json`, Git delivery receipts), `HANDOFF.md` when present, and current `git status` / `git log`.
 
 ## Stop Conditions
 

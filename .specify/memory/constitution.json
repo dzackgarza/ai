@@ -1,0 +1,44 @@
+{
+  "schema_version": "speckit.constitution.v1",
+  "project": "Shared AI infrastructure",
+  "version": "1.2.0",
+  "ratified": "2026-11-30",
+  "amended": "2026-12-25",
+  "principles": [
+    {
+      "id": "operating-policy",
+      "rule": "Follow the shared operating policy and its constitution defaults.",
+      "authority": "AGENTS.global.md"
+    },
+    {
+      "id": "ownership",
+      "rule": "Apply the repository ownership and contribution rules.",
+      "authority": "README.md#working-in-this-repo"
+    },
+    {
+      "id": "workflow",
+      "rule": "Use the shared workflow for the authorized work. Apply operation-based selection to prose assignments.",
+      "authority": "spec-kit/workflows/README.md"
+    },
+    {
+      "id": "delivery",
+      "rule": "Determine convergence and delivery from the governing instructions, actual work-unit requirements and independent acceptance evidence.",
+      "authority": "spec-kit/workflows/README.md"
+    },
+    {
+      "id": "laws",
+      "rule": "Apply the workflow laws to every workflow, agent and coordinator, including definitions, programs and theorems.",
+      "authority": "docs/workflow-laws.md"
+    },
+    {
+      "id": "shared-tools",
+      "rule": "Use shared workflows and global skills. Keep direct edits free of invented feature records and preserve required contribution alignment.",
+      "authority": "AGENTS.global.md"
+    },
+    {
+      "id": "feedback",
+      "rule": "Use the repository development feedback loop.",
+      "authority": "specs/000-feedback-loop/plan.json"
+    }
+  ]
+}

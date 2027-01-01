@@ -44,6 +44,7 @@ def Row.currentRecord (r : Row) : Row :=
     | "too-large-TASKS.md" => "too-large-TASKS.json"
     | "too-large-unit.md" => "too-large-unit.json"
     | "request.md" => "request.jsonl"
+    | "recovery.md" => "recovery.json"
     | "work.md" => "work.json"
     | "drive.md" => "drive.json"
     | "stores.md" => "stores.json"

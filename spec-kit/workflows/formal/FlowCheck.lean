@@ -407,7 +407,7 @@ put records/timing/two.jsonl '{}\\n'; commit 'By hand' '' unattributed
 git switch -q -c remote \"$(cat ../base)\"
 put specs/002-b/design.json 'q\\n'; commit 'Work of others' '' outside
 git switch -q main
-git merge -q -X ours -m 'Merge remote main' remote
+git merge -q -X ours -m 'Merge remote main' -m 'Spec-Kit-Step: merge-remote-main' remote
 git rev-parse HEAD > ../merge
 cd ..
 printf '[url \"file://%s/published\"]\\n    insteadOf = https://github.com/dzackgarza/fixture\\n' \"$PWD\" > .gitconfig

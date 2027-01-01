@@ -62,7 +62,12 @@ class AgentInputs(unittest.TestCase):
         for action, resource in (
             ("read", "src/reader.py"),
             ("edit", "specs/001-reading/plan.json"),
-            ("edit", "specs/001-reading/tasks.md"),
+            ("edit", "specs/001-reading/spec.json"),
+            ("edit", "specs/001-reading/design.json"),
+            ("edit", "specs/001-reading/review.json"),
+            ("shell", "speckit setup-plan"),
+            ("shell", "speckit prerequisites --require-spec --require-tasks"),
+            ("shell", "speckit validate specs/001-reading/plan.json"),
             ("edit", "specs/001-reading/contracts/api.yaml"),
             ("edit", ".lavish/reading.html"),
             ("shell", "speckit-flow planning show current"),
@@ -74,6 +79,7 @@ class AgentInputs(unittest.TestCase):
         ):
             self.assertEqual(resolve(rules, action, resource), "allow", (action, resource))
         for action, resource in (
+            ("edit", "specs/001-reading/tasks.md"),
             ("edit", "src/reader.py"),
             ("edit", "tests/test_reader.py"),
             ("edit", "pyproject.toml"),

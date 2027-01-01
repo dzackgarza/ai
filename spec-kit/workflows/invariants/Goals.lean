@@ -110,7 +110,7 @@ def W6_024 : Prop :=
   ∀ (state : Json) (reason : String), Coordinate.undelivered state = some reason →
     (get state "status" = .str "completed" →
       reason = "The design run is complete and delivered no workflow that its evaluation accepted. " ++
-        "Start another design run and name it after `Design: ` in work.md") ∧
+        "Start another design run and record its ID under `design` in work.json") ∧
     (get state "status" ≠ .str "completed" →
       reason = "Resume the design run through its delivery decision: its last evaluation has to be complete")
 

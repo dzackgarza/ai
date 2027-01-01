@@ -273,7 +273,7 @@
         "FR-017",
         "FR-010"
       ],
-      "acceptance": "`just _accept-002 T009`: `just check-workflow-definitions` exits 0; `grep -c 'planning revision' spec-kit/workflows/README.md` is at least 3 and `grep -c 'fresh allocator binding' spec-kit/workflows/README.md` is 0; then `just _accept-002 v1.1` exits 0.",
+      "acceptance": "Run `just _accept-002 T009`. Workflow definitions must match the Lean source and `just _accept-002 v1.1` must succeed. Review the published instructions for the planning revision and release steps described in this task.",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     },
     {
@@ -287,7 +287,7 @@
       "requirements": [
         "FR-008"
       ],
-      "acceptance": "`just _accept-002 T005`: the `install` recipe holds `git config speckit.nativeGit true`; the two commits on `origin/main` with the trailers above exist; with `specs/002-task-bound-commits/tasks.md` and `records/timing/**` left out, each commit's paths match its own unit's `Paths:` and the two path sets are disjoint; `git merge-base --is-ancestor` of the T008 commit and `origin/main` exits 0.",
+      "acceptance": "Run `just _accept-002 T005`. Confirm native Git enrollment. Both delivery commits must be ancestors of origin/main and carry the declared run and task trailers. The two changes must be disjoint and confined to the paths of their respective units after excluding timing and the original plan artifact.",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     },
     {

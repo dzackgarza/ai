@@ -13,6 +13,7 @@ import Occurrence
 import Reap
 import Driver
 import Stage
+import NativeAcceptance
 import Plan
 import Structured
 import SpeckitMain
@@ -110,7 +111,7 @@ def decisions : List (String × (Json → Except String Json)) :=
      .ok (toJson (Dispatch.recoveryMatches (Wire.get input "need") (Wire.get input "item")
        (Wire.get input "approved") (Wire.text (Wire.get input "chat"))))),
    ("recovery-body", fun input =>
-     .ok (Json.str (Holds.recoveryBody (Wire.get input "item") (Wire.get input "row")))),
+     .ok (Holds.recoveryBody (Wire.get input "item") (Wire.get input "row"))),
    ("admitted-lane", fun input =>
      .ok (match Collect.admitted (Wire.get input "repository") (Wire.rows (Wire.get input "lanes")) with
        | .ok lane => Json.arr #[lane, ""]
@@ -216,6 +217,7 @@ def run : List String → IO UInt32
   | "install" :: arguments => OpenMath.Install.main arguments
   | "review" :: arguments => OpenMath.Review.main arguments
   | "research" :: arguments => OpenMath.Research.main arguments
+  | "acceptance" :: arguments => OpenMath.NativeAcceptance.main arguments
   | "workflows" :: arguments => OpenMath.Generate.main arguments
   | "monitor" :: arguments => OpenMath.Monitor.main arguments
   | "hourly" :: arguments => OpenMath.Hourly.main arguments

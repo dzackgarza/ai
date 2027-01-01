@@ -434,7 +434,7 @@ checks every procedure against the library's path semantics.
 Before starting work in any repo:
 
 1. Layout: `tree -a -L 3 -I .git` (adjust depth as needed).
-2. Read `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `justfile`, `.specify/memory/constitution.md` and directory-specific rules in full where present. Reuse a source already read through another symlink. Check each distinct local file.
+2. Read `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `justfile`, `.specify/memory/constitution.json` and directory-specific rules in full where present. Reuse a source already read through another symlink. Check each distinct local file.
 3. Scan all Markdown paths (including hidden/deeper dirs); open unfamiliar files and read immediately relevant docs/style rules in full.
 4. Consult the repo wiki index and relevant pages when present.
 5. Code work: read relevant Spec Kit spec, plan, tasks, contracts, and design docs in full.

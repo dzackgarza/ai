@@ -4,7 +4,7 @@ import Evidence
 /-!
 The plan is the explicit ordered inventory of one repository. Its order is
 authoritative even when two elements have no dependency edge. The observed
-checkbox projection, admission and recovery all use the same head.
+execution receipts, admission and recovery all use the same head.
 
 Tasks that the plan gives to open agents are the exception. The planner has
 already fixed their statements and checks, so nothing is learned from the tasks
@@ -280,7 +280,7 @@ theorem initial {p : Plan} {s : State} (ok : begin? p = some s) :
   · contradiction
 
 /-- Observation failures do not manufacture an empty inventory. Compare the
-source inventory, authoritative plan revision and checkbox projection with
+source inventory, authoritative plan revision and execution receipts with
 the persisted accepted prefix before using either one for dispatch. -/
 inductive Fault where
   | missingIndex | roots (observed : List String) | changedRevision | coverage

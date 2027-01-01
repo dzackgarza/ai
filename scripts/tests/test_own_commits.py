@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
+HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 
 
 class OwnCommitTest(unittest.TestCase):
@@ -36,9 +36,9 @@ class OwnCommitTest(unittest.TestCase):
         self.git("commit", "-q", "-m", "Start the fixture")
         self.git("push", "-q", "origin", "main")
         hooks = self.workspace / ".git/hooks"
-        (hooks / "pre-commit").write_text(f"#!/bin/sh\nexec python3 '{HELPER}' guard-commit\n")
+        (hooks / "pre-commit").write_text(f"#!/bin/sh\nexec '{HELPER}' stage guard-commit\n")
         (hooks / "pre-push").write_text(
-            f"#!/bin/sh\nrefs=$(mktemp)\ncat > \"$refs\"\nexec python3 '{HELPER}' guard-push \"$2\" \"$refs\"\n"
+            f"#!/bin/sh\nrefs=$(mktemp)\ncat > \"$refs\"\nexec '{HELPER}' stage guard-push \"$2\" \"$refs\"\n"
         )
         for hook in ("pre-commit", "pre-push"):
             (hooks / hook).chmod(0o755)

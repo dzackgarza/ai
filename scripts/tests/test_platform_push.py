@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
+HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 RUN = "5824d43d"
 STEP = "git-push-reproduce"
 
@@ -70,7 +70,7 @@ class PlatformPushTest(unittest.TestCase):
         hook.write_text(
             '#!/bin/sh\nrefs=$(mktemp)\ncat > "$refs"\n'
             f"cat \"$refs\" >> '{self.hook_log}'\n"
-            f'exec python3 \'{HELPER}\' guard-push "$2" "$refs"\n'
+            f'exec \'{HELPER}\' stage guard-push "$2" "$refs"\n'
         )
         hook.chmod(0o755)
 
@@ -96,7 +96,7 @@ class PlatformPushTest(unittest.TestCase):
 
     def push_step(self, checkout):
         return subprocess.run(
-            ["python3", str(HELPER), "push"],
+            [str(HELPER), "stage", "push"],
             cwd=checkout,
             env={**self.env, "SPECKIT_GIT_RUN": RUN, "SPECKIT_GIT_STEP": STEP},
             capture_output=True,

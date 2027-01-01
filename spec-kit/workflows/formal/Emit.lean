@@ -11,7 +11,7 @@ import SystemModel
 import Discharge
 import Fan
 import Lower
-import ExtensionChecks
+import ExtensionGraphs
 import Upstream
 
 open OpenMath
@@ -224,7 +224,7 @@ private def auxiliary (ext : List (String × Extension.Program)) (ws : List (Str
 def lowerOthers (ext : List (String × Extension.Program)) (vendor : Lean.Json) :
     Except String (List (String × Workflow)) := do
   let ps := ext.map Prod.snd
-  Extension.checkPrograms ps
+  discard <| Extension.checkedDepth ps
   let lowered ← ext.mapM fun (m,p) => do pure ("Mr" ++ m, ← p.lower)
   return ("UpstreamSpeckit", ← upstream vendor) :: lowered
 

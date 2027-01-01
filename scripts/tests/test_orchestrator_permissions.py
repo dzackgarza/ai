@@ -402,14 +402,14 @@ class OrchestratorPermissionTest(unittest.TestCase):
                     time.sleep(0.1)
                 self.assertTrue(reachable, "fixture server did not start")
 
-                plan = project / "specs/001-reading/plan.md"
+                plan = project / "specs/001-reading/spec.json"
                 plan.parent.mkdir(parents=True)
                 written = run_agent(
-                    "plan", [], [("write", {"path": str(plan), "content": "# Read a paper\n"})],
+                    "plan", [], [("write", {"path": str(plan), "content": '{"title":"Read a paper"}\n'})],
                     "write the feature plan",
                 )
                 assert_completed(written, "write")
-                self.assertEqual(plan.read_text(), "# Read a paper\n")
+                self.assertEqual(plan.read_text(), '{"title":"Read a paper"}\n')
                 edited = run_agent(
                     "plan", [],
                     [("edit", {"path": str(plan), "oldString": "Read a paper",
@@ -417,7 +417,7 @@ class OrchestratorPermissionTest(unittest.TestCase):
                     "revise the feature plan",
                 )
                 assert_completed(edited, "edit")
-                self.assertEqual(plan.read_text(), "# Reopen a paper\n")
+                self.assertEqual(plan.read_text(), '{"title":"Reopen a paper"}\n')
                 source = project / "reader.py"
                 refused = run_agent(
                     "plan", [], [("write", {"path": str(source), "content": "pass\n"})],

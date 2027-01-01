@@ -12,7 +12,9 @@ permissions:
 - {action: skill, resource: '*', effect: allow}
 - {action: question, resource: '*', effect: allow}
 - {action: subagent, resource: explore, effect: allow}
-- {action: edit, resource: specs/*/*.md, effect: allow}
+- {action: edit, resource: specs/*/spec.json, effect: allow}
+- {action: edit, resource: specs/*/design.json, effect: allow}
+- {action: edit, resource: specs/*/review.json, effect: allow}
 - {action: edit, resource: specs/*/plan.json, effect: allow}
 - {action: edit, resource: specs/*/contracts/*.json, effect: allow}
 - {action: edit, resource: specs/*/contracts/*.yaml, effect: allow}
@@ -51,6 +53,17 @@ permissions:
 - {action: shell, resource: itree help *, effect: allow}
 - {action: shell, resource: ~/ai/scripts/speckit-prerequisites *, effect: allow}
 - {action: shell, resource: speckit-flow list *, effect: allow}
+- {action: shell, resource: speckit feature *, effect: allow}
+- {action: shell, resource: speckit template *, effect: allow}
+- {action: shell, resource: speckit prerequisites, effect: allow}
+- {action: shell, resource: speckit prerequisites *, effect: allow}
+- {action: shell, resource: speckit setup-plan, effect: allow}
+- {action: shell, resource: speckit setup-plan *, effect: allow}
+- {action: shell, resource: speckit setup-tasks, effect: allow}
+- {action: shell, resource: speckit setup-tasks *, effect: allow}
+- {action: shell, resource: speckit validate *, effect: allow}
+- {action: shell, resource: speckit next, effect: allow}
+- {action: shell, resource: speckit next *, effect: allow}
 - {action: shell, resource: speckit render *, effect: allow}
 - {action: shell, resource: gh issue view *, effect: allow}
 - {action: shell, resource: gh issue list *, effect: allow}

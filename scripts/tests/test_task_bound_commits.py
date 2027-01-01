@@ -41,8 +41,7 @@ class TaskBoundCommitTest(TaskFixture):
         issue = "dzackgarza/fixture#1"
         frozen_dir = self.workspace / "commission-lifecycle"
         frozen_dir.mkdir()
-        (frozen_dir / "git-stage.py").symlink_to(HELPER)
-        (frozen_dir / "formal").symlink_to(HELPER.parent / "formal")
+        (frozen_dir / "formal").symlink_to(HELPER.parents[3])
 
         def guard(step):
             return {
@@ -55,7 +54,7 @@ class TaskBoundCommitTest(TaskFixture):
                     "SPECKIT_GIT_RUN": "{{ context.run_id }}",
                     "SPECKIT_GIT_STEP": step,
                 },
-                "run": 'python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission',
+                "run": '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission',
             }
 
         definition = {
@@ -137,7 +136,7 @@ class TaskBoundCommitTest(TaskFixture):
         investigation_state_path.write_text(json.dumps(investigation_state) + "\n")
 
         delivered = subprocess.run(
-            ["python3", str(HELPER), "guard-commission"],
+            [str(HELPER), "stage", "guard-commission"],
             cwd=self.workspace,
             env={
                 **self.env,
@@ -185,7 +184,6 @@ class TaskBoundCommitTest(TaskFixture):
         definition["steps"] = strip_guards(definition["steps"])
         frozen_dir = self.workspace / "frozen-workflow"
         frozen_dir.mkdir()
-        (frozen_dir / "git-stage.py").symlink_to(HELPER)
         (frozen_dir / "formal").symlink_to(self.definitions / "formal")
         frozen = frozen_dir / "owner-sdd.yml"
         frozen.write_text(yaml.safe_dump(definition))
@@ -326,7 +324,7 @@ class TaskBoundCommitTest(TaskFixture):
         (run / "state.json").write_text(json.dumps(waiting))
         before_bytes = snapshot(run)
         prepared = subprocess.run(
-            ["python3", str(HELPER), "prepare-focused"],
+            [str(HELPER), "stage", "prepare-focused"],
             cwd=self.workspace,
             env={**self.env, "SPECKIT_PREPARE_RUN": run_id},
             capture_output=True,
@@ -396,8 +394,7 @@ class TaskBoundCommitTest(TaskFixture):
         definition["steps"] = strip_guards(definition["steps"])
         frozen_dir = self.workspace / "frozen-workflow"
         frozen_dir.mkdir()
-        (frozen_dir / "git-stage.py").symlink_to(HELPER)
-        (frozen_dir / "formal").symlink_to(HELPER.parent / "formal")
+        (frozen_dir / "formal").symlink_to(HELPER.parents[3])
         frozen = frozen_dir / "writing.yml"
         frozen.write_text(yaml.safe_dump(definition))
         issue = "dzackgarza/fixture#1"
@@ -928,7 +925,7 @@ class TaskBoundCommitTest(TaskFixture):
         def validate(candidate):
             path.write_text(candidate)
             return subprocess.run(
-                ["python3", str(HELPER), "validate-tasks"],
+                [str(HELPER), "stage", "validate-tasks"],
                 cwd=self.workspace,
                 env={**self.env, "SPECKIT_GIT_RUN": run.name},
                 capture_output=True,
@@ -974,7 +971,7 @@ class TaskBoundCommitTest(TaskFixture):
         def validate(candidate):
             path.write_text(candidate)
             return subprocess.run(
-                ["python3", str(HELPER), "validate-tasks"],
+                [str(HELPER), "stage", "validate-tasks"],
                 cwd=self.workspace,
                 env={**self.env, "SPECKIT_GIT_RUN": run.name},
                 capture_output=True,
@@ -1415,7 +1412,7 @@ class TaskBoundCommitTest(TaskFixture):
         candidate.write_text("broken\n")
         hook = self.workspace / ".git/hooks/pre-commit"
         hook.write_text(
-            f"#!/bin/sh\npython3 '{HELPER}' guard-commit || exit $?\n"
+            f"#!/bin/sh\n'{HELPER}' stage guard-commit || exit $?\n"
             "if git show :first/a.txt | grep -qx fixed; then exit 0; fi\n"
             "printf 'first/a.txt:1: error: rejected\\n' >&2\n"
             "printf '    explanatory continuation\\nRead systematic-debugging\\n' >&2\n"
@@ -2286,7 +2283,7 @@ class TaskBoundCommitTest(TaskFixture):
         hook = self.workspace / ".git/hooks/pre-commit"
         hook.write_text(
             "#!/bin/sh\n"
-            f"python3 '{HELPER}' guard-commit || exit $?\n"
+            f"'{HELPER}' stage guard-commit || exit $?\n"
             "exec just test-commit\n"
         )
         hook.chmod(0o755)

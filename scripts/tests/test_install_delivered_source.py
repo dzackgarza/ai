@@ -727,7 +727,7 @@ steps:
         self.replay(
             portable(BASE),
             True,
-            scope_path="spec-kit/workflows/git-stage.py",
+            scope_path="spec-kit/workflows/formal/Stage.lean",
             scope_text="accepted conflict support\n",
             scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
         )
@@ -736,7 +736,7 @@ steps:
         self.replay(
             portable(BASE),
             True,
-            scope_path="spec-kit/workflows/git-stage.py",
+            scope_path="spec-kit/workflows/formal/Stage.lean",
             scope_text="accepted conflict support\n",
             scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
             after_publication="git commit -q --allow-empty -m later-publication",

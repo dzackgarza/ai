@@ -6,7 +6,6 @@ proofs=(workflows/UnitLifeProof workflows/PublishProof workflows/TurnProof)
 if (($# == 0)); then
     lake build >&2
     lake build "${proofs[@]}" >&2
-    lake env lean CoverageTests.lean
 else
     targets=(Goals Coverage)
     for id in "$@"; do

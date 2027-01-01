@@ -839,8 +839,8 @@ class TestRetirement(Provisioned):
 class Published(Provisioned):
     """A machine whose production checkout of this repository is a clone that production-sync keeps."""
 
-    def published_checkout(self, lock_host=None, structured_cli=True):
-        """A clone of a repository that holds the scripts, the definition and a structured CLI, as production-sync keeps it.
+    def published_checkout(self, lock_host=None):
+        """A clone of a repository that holds the scripts and the definition, as production-sync keeps it.
 
         It has no spec-kit/workflows/formal, so the sync builds no workflow engine.
         """
@@ -856,14 +856,6 @@ class Published(Provisioned):
                 shutil.copytree(self.definition, origin / "production-python")
                 if lock_host:
                     (origin / "production-python/lock-host").write_text(lock_host + "\n")
-            if name == "ai" and structured_cli:
-                structured = origin / "spec-kit/structured"
-                (structured / "src/speckit_structured").mkdir(parents=True)
-                (structured / "src/speckit_structured/__init__.py").write_text(PROGRAM)
-                (structured / "pyproject.toml").write_text(
-                    '[project]\nname = "speckit-structured"\nversion = "0"\nrequires-python = ">=3.14"\n'
-                    '\n[project.scripts]\nspeckit = "speckit_structured:main"\n'
-                    '\n[build-system]\nrequires = ["uv_build"]\nbuild-backend = "uv_build"\n')
             for arguments in (["init", "--quiet"], ["add", "--all"], ["commit", "--quiet", "--message", "first"]):
                 self.passed(self.run_in(origin, "git", *arguments))
             self.passed(self.run_in(self.home, "git", "clone", "--quiet", origin, self.repos / name))
@@ -886,10 +878,9 @@ class TestInstallAndSync(Published):
     """On a provisioned machine nothing installs the tools of selected members, and the sync provisions."""
 
     def checkout_with_the_recipes(self):
-        """A throwaway checkout with the justfile of this repository and the two projects that its recipes install."""
+        """A throwaway checkout with the justfile of this repository and the skill CLI project."""
         checkout = self.home / "checkout"
-        for path, name, command in (("opencode/scripts/skill", "skill-cli", "skill-cli"),
-                                    ("spec-kit/structured", "speckit-structured", "speckit")):
+        for path, name, command in (("opencode/scripts/skill", "skill-cli", "skill-cli"),):
             module = name.replace("-", "_")
             (checkout / path / "src" / module).mkdir(parents=True)
             (checkout / path / "src" / module / "__init__.py").write_text(PROGRAM)
@@ -903,13 +894,13 @@ class TestInstallAndSync(Published):
 
     def recipes(self):
         checkout = self.checkout_with_the_recipes()
-        for name in ("_install-skill-cli", "_install-speckit-structured"):
+        for name in ("_install-skill-cli",):
             self.passed(self.run_in(self.home, "just", "--justfile", checkout / "justfile", name, REPO=str(checkout)))
 
-    def test_the_recipes_install_the_two_tools_on_a_machine_without_a_member_list(self):
+    def test_the_recipes_install_the_skill_cli_on_a_machine_without_a_member_list(self):
         self.recipes()
-        self.assertEqual(self.tools(), ["skill-cli", "speckit-structured"])
-        for command in ("skill-cli", "speckit"):
+        self.assertEqual(self.tools(), ["skill-cli"])
+        for command in ("skill-cli",):
             self.passed(self.run_in(self.home, command, "--help"))
 
     def test_the_recipes_install_nothing_on_a_provisioned_machine(self):
@@ -918,14 +909,13 @@ class TestInstallAndSync(Published):
         self.assertEqual(self.tools(), [])
         self.assertTrue((self.home / ".config/skill/config.toml").is_file())
 
-    def test_the_sync_installs_the_structured_cli_and_provisions_nothing_without_a_member_list(self):
+    def test_the_sync_provisions_nothing_without_a_member_list(self):
         checkout = self.published_checkout()
         lock = (checkout / "production-python/uv.lock").read_text()
         shutil.rmtree(self.sources)
         self.assertEqual(self.sync(), "")
         self.assertFalse(self.sources.exists())
-        self.assertEqual(self.tools(), ["speckit-structured"])
-        self.passed(self.run_in(self.home, "speckit", "--help"))
+        self.assertEqual(self.tools(), [])
         self.assertFalse((self.state / "members").exists())
         self.assertFalse(self.host.exists())
         self.assertEqual((checkout / "production-python/uv.lock").read_text(), lock)
@@ -1088,25 +1078,25 @@ class TestLockJob(Published):
         return (self.state / "lock-requested").exists()
 
     def test_the_sync_on_the_lock_host_asks_for_no_job_while_the_lock_fits_the_members(self):
-        self.published_checkout(THIS_HOST, structured_cli=False)
+        self.published_checkout(THIS_HOST)
         self.sync()
         self.assertFalse(self.asked_for_the_lock_job())
 
     def test_the_sync_on_the_lock_host_asks_for_the_job_when_a_member_has_a_new_requirement(self):
-        self.published_checkout(THIS_HOST, structured_cli=False)
+        self.published_checkout(THIS_HOST)
         self.require(self.alpha, "beta")
         self.sync()
         self.assertTrue(self.asked_for_the_lock_job())
 
     def test_the_sync_on_the_lock_host_asks_for_the_job_when_the_definition_is_behind_the_members(self):
-        self.published_checkout(THIS_HOST, structured_cli=False)
+        self.published_checkout(THIS_HOST)
         text = (self.beta / "pyproject.toml").read_text()
         (self.beta / "pyproject.toml").write_text(text + "\n[tool.uv]\npackage = false\n")
         self.sync()
         self.assertTrue(self.asked_for_the_lock_job())
 
     def test_the_sync_on_the_lock_host_names_an_absent_checkout_and_asks_for_nothing(self):
-        self.published_checkout(THIS_HOST, structured_cli=False)
+        self.published_checkout(THIS_HOST)
         shutil.rmtree(self.bare)
         result = self.run_sync()
         self.assertEqual(result.returncode, 1)
@@ -1115,7 +1105,7 @@ class TestLockJob(Published):
 
     def test_the_sync_on_the_lock_host_reads_a_new_requirement_from_the_clone(self):
         origin, = self.publish("alpha")
-        self.published_checkout(THIS_HOST, structured_cli=False)
+        self.published_checkout(THIS_HOST)
         self.sync()
         self.assertFalse(self.asked_for_the_lock_job())
         self.require(origin, "beta")
@@ -1134,7 +1124,7 @@ class TestLockJob(Published):
         self.assertIn('name = "alpha"\nversion = "0"\nsource = { editable = "' + str(self.sources / "alpha") + '" }\ndependencies = [\n    { name = "beta" },', lock)
 
     def test_the_sync_on_another_host_asks_for_no_job(self):
-        self.published_checkout("another-host", structured_cli=False)
+        self.published_checkout("another-host")
         self.require(self.alpha, "beta")
         self.sync()
         self.assertFalse(self.asked_for_the_lock_job())

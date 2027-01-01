@@ -47,7 +47,7 @@ def installable : List String :=
    "spec-kit/workflows/allocator/NoRefusalRecord.cfg", "spec-kit/workflows/allocator/NoStartedMark.cfg",
    "spec-kit/workflows/allocator/NoStatementGate.cfg", "spec-kit/workflows/allocator/NoStatementSuccessor.cfg",
    "spec-kit/workflows/allocator/NoTaskHold.cfg", "spec-kit/workflows/allocator/UnitHold.cfg",
-   "spec-kit/workflows/coordinate-workstream.yml", "spec-kit/workflows/git-stage.py",
+   "spec-kit/workflows/coordinate-workstream.yml", "spec-kit/workflows/formal/Stage.lean",
    "spec-kit/workflows/mathematical-monograph.yml",
    "spec-kit/workflows/openmath-cycle/DeadHold.cfg", "spec-kit/workflows/openmath-cycle/DeadHold.tla",
    "spec-kit/workflows/openmath-cycle/ExhaustionOnly.cfg", "spec-kit/workflows/openmath-cycle/SuppressedDisk.cfg",

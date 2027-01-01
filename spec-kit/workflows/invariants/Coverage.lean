@@ -180,4 +180,34 @@ def goalDefects (env : Environment) (running : NameSet) (goal : Name) : List Str
     else [s!"{goal} is about {subjects env d.value}; no command of `flow` or `clerk` runs one of them"]
   | _ => [s!"{goal} is not a definition"]
 
+theorem marked_has_proof {env : Environment} {running : NameSet} {entry : Entry}
+    (valid : entryDefects env running entry = []) (proved : entry.mark = "proved") :
+    entry.proofs ≠ [] := by
+  intro missing
+  simp [entryDefects, proved, missing] at valid
+
+theorem only_proved_cite {env : Environment} {running : NameSet} {entry : Entry}
+    (valid : entryDefects env running entry = []) (present : entry.proofs ≠ []) :
+    entry.mark = "proved" := by
+  by_cases equal : entry.mark = "proved"
+  · exact equal
+  · simp [entryDefects, present, equal] at valid
+
+theorem register_citations {env : Environment} {running : NameSet} {row : Assurance.Finding}
+    (valid : rowDefects env running row = []) :
+    (∀ theoremName ∈ row.theorems, defect env running theoremName = none) ∧
+    (∀ model ∈ row.model, about env running model = false) := by
+  simpa [rowDefects, List.filterMap_eq_nil_iff, List.filter_eq_nil_iff] using valid
+
+theorem every_law_served {listed : List Entry} (valid : lawDefects listed = []) {law : Laws.Law}
+    (member : law ∈ Laws.Law.all) : ∃ entry ∈ listed, s!"L{law.number}" ∈ entry.laws := by
+  simp [lawDefects, List.filter_eq_nil_iff] at valid
+  exact valid.2 law member
+
+theorem needs_covered {listed : List Entry} {row : Assurance.Finding}
+    (valid : registerDefects listed [row] = []) {id : String} (needed : id ∈ row.needs) :
+    ∃ entry ∈ listed, entry.id = id := by
+  simp [registerDefects, List.filter_eq_nil_iff] at valid
+  exact valid.1 id needed
+
 end OpenMath.Coverage

@@ -7,7 +7,7 @@ namespace OpenMath.Reap
 open Wire Orchestrator Contract
 
 def governing : List String :=
-  ["AGENTS.md", "README.md", "CONTRIBUTING.md", "justfile", ".specify/memory/constitution.md"]
+  ["AGENTS.md", "README.md", "CONTRIBUTING.md", "justfile", ".specify/memory/constitution.json"]
 
 def unknownGap : String := "holder, run or persisted operation contract is unknown"
 

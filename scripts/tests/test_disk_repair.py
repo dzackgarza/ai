@@ -23,7 +23,7 @@ class DiskRepairTest(unittest.TestCase):
         self.flow = self.definitions / "formal/.lake/build/bin/flow"
         self.flow.parent.mkdir(parents=True)
         self.flow.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
-        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
+        for name in ("speckit-flow",):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(source / "spec-kit/workflows/disk-repair.yml", self.definitions)
         shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", self.definitions / "formal")

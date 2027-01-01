@@ -209,8 +209,6 @@ class OrchestratorCase(unittest.TestCase):
         self.runner = shared / "scripts/speckit-flow"
         for name in (
             "speckit-flow",
-            "lean_statement.py",
-            "lean_actions.py",
             "openmath-disk-due",
         ):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)

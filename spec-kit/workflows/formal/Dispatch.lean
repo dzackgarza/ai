@@ -42,7 +42,7 @@ def parts (path : String) : List String := (path.splitOn "/").filter fun part =>
 
 def staged (checkout run digest : String) : IO String := do
   let key ← sha256 (dumps (Json.arr #[.str checkout, .str run, .str digest]))
-  return s!".specify/workflows/recovery-{key}.md"
+  return s!".specify/workflows/recovery-{key}.json"
 
 def said (failure fallback : String) : String :=
   if (strip failure).isEmpty then fallback else strip failure
@@ -62,7 +62,7 @@ def deliver (run : System.FilePath) (item approved : Json) (chat : String) (seen
     let attachment := text (get row "attachment")
     let source := text (get row "attachment_file")
     let remote ← if sibling then staged checkout id attachment
-      else pure ("/".intercalate (parts checkout ++ [".specify", "workflows", "runs"] ++ parts id ++ ["recovery.md"]))
+      else pure ("/".intercalate (parts checkout ++ [".specify", "workflows", "runs"] ++ parts id ++ ["recovery.json"]))
     let outside := !sibling && (checkout.startsWith "/" || id.startsWith "/"
       || (parts checkout ++ parts id).contains "..")
     if outside || (← fileDigest source) != attachment then
@@ -70,18 +70,18 @@ def deliver (run : System.FilePath) (item approved : Json) (chat : String) (seen
     let upload ← IO.Process.output
       { cmd := "timeout", args := #["90", "openmath-status", "files", "put", name, source, remote, "--replace"] }
     if upload.exitCode != 0 then
-      return uncertain "recovery.md upload" (said upload.stderr s!"files put exited {upload.exitCode}")
+      return uncertain "recovery.json upload" (said upload.stderr s!"files put exited {upload.exitCode}")
     readback ← IO.FS.withTempDir fun scratch => do
-      discard <| timed 90 #["files", "get", name, remote, "--output", (scratch / "recovery.md").toString]
-      fileDigest (scratch / "recovery.md")
+      discard <| timed 90 #["files", "get", name, remote, "--output", (scratch / "recovery.json").toString]
+      fileDigest (scratch / "recovery.json")
     if readback != attachment then
-      return uncertain "recovery.md readback" s!"readback {readback} differs from {attachment}"
+      return uncertain "recovery.json readback" s!"readback {readback} differs from {attachment}"
     let holder := text (get item "holder")
     let bound := truthy (get item "bind_holder")
     let bind := if bound then " " ++ join ["--holder", holder] else ""
     let arguments := join ["receive-recovery", checkout, id, if bound then "" else holder, readback]
     let receive := if sibling then s!"~/ai/spec-kit/workflows/formal/.lake/build/bin/flow orchestrator {arguments} && " else ""
-    let path := s!".specify/workflows/runs/{id}/recovery.md"
+    let path := s!".specify/workflows/runs/{id}/recovery.json"
     let verify := join ["printf", "%s\\n", s!"{readback}  {path}"] ++ " | sha256sum -c -"
     let final := quote (if truthy (get item "maintenance") then retest else proceed)
     line := s!"{pull} && cd ~/repo/{quote checkout} && {receive}{verify} && cat {quote path} && speckit-flow next {quote id}{bind} && printf '%s\\n' {final}"
@@ -198,9 +198,13 @@ def receive (checkout run holder digest : String) : IO Unit := do
   let source := root / (← staged checkout run digest)
   unless (← unlinked source) do throw (IO.userError "Recovery cannot follow a link to its attachment")
   if (← fileDigest source) != digest then throw (IO.userError "Recovery attachment changed after readback")
+  let value ← load source
+  unless get value "schema_version" == .str "speckit.recovery.v1" &&
+      get value "run_id" == .str run && get value "checkout" == .str checkout do
+    throw (IO.userError "Recovery record differs from the assigned checkout or run")
   let copy := directory / s!"recovery-{digest}.part"
   IO.FS.writeBinFile copy (← IO.FS.readBinFile source)
-  IO.FS.rename copy (directory / "recovery.md")
+  IO.FS.rename copy (directory / "recovery.json")
   IO.FS.removeFile source
 
 def held (state expected unit block : String) : IO Bool := do

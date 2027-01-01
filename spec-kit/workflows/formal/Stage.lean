@@ -1633,8 +1633,10 @@ def advanceToMerge (head merged : String) : IO Unit := do
   visible ["git", "read-tree", "-m", "-u", head, merged]
   discard <| git ["update-ref", "-m", "speckit: merge remote main", "refs/heads/main", merged, head]
 
+def mergeStep := "merge-remote-main"
+
 def mergeCommit (tree head remote : String) : IO String :=
-  git ["commit-tree", tree, "-p", head, "-p", remote, "-m", "Merge remote main"]
+  git ["commit-tree", tree, "-p", head, "-p", remote, "-m", "Merge remote main", "-m", "Spec-Kit-Step: " ++ mergeStep]
 
 def recordedTree (record : Json) (automatic : String) : String :=
   if Reap.has record "tree" then text (get record "tree") else automatic
@@ -1882,8 +1884,8 @@ def releaseUnit (run revision authority : String) : IO (UnitLife.Step × Json) :
   let replaced ← jsonLines (runs / run / "replaced-units.jsonl")
   let recorded := ((← landedUnits run).map fun row => get row "sha")
     ++ replaced.flatMap fun row => [get row "replaced", get row "commit"]
-  let body := lines (← git ["log", "-1", "--format=%B", revision])
-  if recorded.contains (.str revision) || body.any (strip · == "Spec-Kit-Run: " ++ run) then
+  let owners := lines (← git ["log", "-1", "--format=%(trailers:key=Spec-Kit-Run,valueonly)", revision])
+  if recorded.contains (.str revision) || owners.any (strip · == run) then
     throw (IO.userError s!"{named} is a commit of this run, not the planner's correction.")
   let state ← stateOf run
   if binding.isNone && ((← quietly ["diff", "--quiet", "HEAD", "--", path]).exitCode != 0
@@ -2185,7 +2187,7 @@ def observePush (run step remote : String) (corrects : Bool) : IO Pushing := do
   let (unit, inside, outside) := found.getD ("", [], [])
   let parents := (Driver.squeezed (← git ["show", "-s", "--format=%P", head])).splitOn " "
   let ownMerge := parents.length == 2 && parents.head? == some unit
-    && (← git ["show", "-s", "--format=%s", head]) == "Merge remote main"
+    && (← git ["show", "-s", "--format=%(trailers:key=Spec-Kit-Step,valueonly,separator=%x2C)", head]) == mergeStep
   let life := { free with correction := !inside.isEmpty, others := head != unit && !ownMerge }
   let seen := { seen with unit, inside, outside }
   if ← ancestor remote head then return { seen with life }

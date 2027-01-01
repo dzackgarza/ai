@@ -165,7 +165,7 @@ class NativeConflictResolutionTest(TaskFixture):
         hook.write_text(
             "#!/bin/sh\n"
             'refs=$(mktemp)\ncat > "$refs"\n'
-            f'python3 \'{HELPER}\' guard-push "$2" "$refs" || exit $?\n'
+            f'\'{HELPER}\' stage guard-push "$2" "$refs" || exit $?\n'
             f"git show -s --format=%H%x20%P HEAD >> '{qc_parents}'\n"
             f"git show HEAD:vocabularies/macros.json > '{qc_macros}'\n"
         )
@@ -283,7 +283,7 @@ class NativeConflictResolutionTest(TaskFixture):
         hook.write_text(
             "#!/bin/sh\n"
             'refs=$(mktemp)\ncat > "$refs"\n'
-            f'python3 \'{HELPER}\' guard-push "$2" "$refs" || exit $?\n'
+            f'\'{HELPER}\' stage guard-push "$2" "$refs" || exit $?\n'
             f"git show -s --format=%H%x20%P HEAD >> '{qc_parents}'\n"
         )
         hook.chmod(0o755)

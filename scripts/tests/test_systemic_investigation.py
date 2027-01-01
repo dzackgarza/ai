@@ -579,7 +579,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             state_bytes = (implementation_dir / "state.json").read_bytes()
             self.assertEqual(holder_bytes, b"old-holder\n")
             guarded = subprocess.run(
-                [sys.executable, REPOSITORY / "spec-kit/workflows/git-stage.py", "guard-commission"],
+                [REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow", "stage", "guard-commission"],
                 cwd=workspace,
                 env={**env, "SPECKIT_GIT_RUN": implementation_id, "SPECKIT_GIT_STEP": "guard-commission-execute"},
                 capture_output=True, text=True, timeout=30,

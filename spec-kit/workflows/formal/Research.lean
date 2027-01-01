@@ -1,4 +1,4 @@
-import Contract
+import ResearchSchema
 import Collect
 import Receiving
 
@@ -159,18 +159,9 @@ def environment (root : String) : IO Scope := do
     (fun found (key, fallback) => if has found key then found else found.setObjVal! key fallback) stated
   return { root := ← resolve root, campaign, scope, stage, inputs }
 
-def validate (root file schema : String) : IO Unit := do
-  let out ← IO.Process.output
-    { cmd := "uv", args := #["run", "--quiet", "--project", root, "jsonschema", "--error-format",
-        "{error.json_path}: {error.message}; ", "-i", file, root ++ "/schemas/" ++ schema],
-      env := #[("PYTHONWARNINGS", some "ignore")] }
-  demand (out.exitCode == 0) (strip (out.stderr ++ out.stdout))
-
-def validateValue (root : String) (value : Json) (schema : String) : IO Unit :=
-  IO.FS.withTempFile fun handle path => do
-    handle.putStr value.compress
-    handle.flush
-    validate root path.toString schema
+def validateValue (root : String) (value : Json) (schema : String) : IO Unit := do
+  let declaration ← loadRecord (root ++ "/schemas/" ++ schema)
+  IO.ofExcept <| Schema.validate scopeId declaration value
 
 /-- A review round needs one integration, and `campaign_rounds` limits the integrations. The rounds that the review
 loop admits are limited by `review_rounds` and by one round more than the repairs. -/
@@ -179,7 +170,7 @@ def roundsCovered (campaign review repair : Nat) : Bool := min review (repair + 
 def contractAt (root campaign : String) : IO Bound := do
   let path := campaign ++ "/contract.json"
   let contract ← loadRecord path
-  validate root path "contract.schema.json"
+  validateValue root contract "contract.schema.json"
   let limits ← record (← field contract "bounds") "bounds"
   let limit := fun (name : String) => ((get limits name).getNat?.toOption).getD 0
   demand (roundsCovered (limit "campaign_rounds") (limit "review_rounds") (limit "repair_rounds"))
@@ -378,6 +369,11 @@ def frozenCopy (source destination : String) : IO Unit := do
 
 def authoring : List String := ["explore", "repair", "formalize", "write", "simplify", "concept"]
 
+def question (independent : Bool) (inputs : Json) : Json :=
+  if independent then .null else get inputs "task"
+
+theorem independent_question (inputs : Json) : question true inputs = .null := rfl
+
 def packet (root : String) : IO Json := do
   let scope ← environment root
   let campaign := scope.campaign
@@ -455,11 +451,14 @@ def packet (root : String) : IO Json := do
   if truthy (get subject "author_job") then
     authors := authors ++ [← string (get subject "author_job") "author_job"]
   let independent := truthy (← field policy "independent")
-  let mut task ← string (← field policy "prompt") "stage prompt"
-  if truthy (get inputs "task") && !independent then
-    task := task ++ "\n\nAssigned mathematical question:\n" ++ (← string (get inputs "task") "task")
-  if truthy (get inputs "attack") then
-    task := task ++ "\n\nAssigned mathematical test:\n" ++ (← string (get inputs "attack") "attack")
+  let task ← string (← field policy "prompt") "stage prompt"
+  let assigned := question independent inputs
+  let attack := get inputs "attack"
+  if assigned != .null then discard <| string assigned "task"
+  if attack != .null then discard <| string attack "attack"
+  let decisions ← array (← field policy "decisions") "decisions"
+  let returned := outputDirectory ++ "/result.json"
+  let template := directory ++ "/result-template.json"
   let mut writable : List String := []
   if stage == "formalize" then
     let found ← record (nativeBound.getD .null) "native formal binding"
@@ -490,6 +489,11 @@ def packet (root : String) : IO Json := do
     ("author_jobs", toJson (authors.eraseDups.mergeSort fun a b => !decide (b < a))),
     ("independent", ← field policy "independent"), ("isolation", ← field contract "isolation"), ("task", task),
     ("bounds", bounds), ("iteration", get budget "iteration"), ("iteration_limit", get budget "iteration_limit"),
+    ("question", assigned), ("attack", attack), ("verdict_blind", toJson (independent && !allowed.contains "review")),
+    ("role_skill", s!"{scope.root}/skills/{role}/SKILL.md"), ("protocol", scope.root ++ "/references/protocol.md"),
+    ("context", scope.root ++ "/references/context.md"), ("decisions", .arr decisions.toArray),
+    ("result_template", template), ("result_schema", scope.root ++ "/schemas/result.schema.json"),
+    ("output", returned), ("policy_digest", .str (← valueDigest policy)),
     ("constraints", if independent then empty else fetch inputs "constraints" empty),
     ("authorized_write_paths", toJson writable), ("formal_binding", binding),
     ("native_formal_target_digest", targetDigest), ("input_digest", .str (← valueDigest inputs)),
@@ -500,47 +504,19 @@ def packet (root : String) : IO Json := do
   saveNew (directory ++ "/manifest.json") (manifest.setObjVal! "digest" (.str manifestDigest))
   turn.unlock
   saveNew s!"{campaign}/assignments/{id}.json" inputs
-  let decisions ← array (← field policy "decisions") "decisions"
-  saveNew (directory ++ "/result-template.json") (Json.mkObj [
+  saveNew template (Json.mkObj [
     ("packet_id", id), ("packet_digest", manifestDigest), ("job_id", id), ("target_digest", get target "sha256"),
     ("stage", stage), ("decision", ""), ("report", "report.md"), ("evidence", nothing),
     ("first_unjustified_step", ""), ("dependencies", nothing), ("materials", nothing), ("subject", empty),
     ("items", nothing), ("next_action", ""), ("state", empty),
     ("exposure", Json.mkObj [("read_only_packet", true), ("unexpected_material", nothing)])])
-  let lines := "\n".intercalate (listed.map fun item => s!"- {text (get item "kind")}: `{text (get item "path")}`")
-  let tick := "`"
-  let mut prompt :=
-    s!"# {role}\n\nRead {tick}{scope.root}/skills/{role}/SKILL.md{tick} and "
-    ++ s!"{tick}{scope.root}/references/protocol.md{tick}. This is the {stage} step of a running native workflow. "
-    ++ "Do not launch, advance, or replace the parent workflow.\n\n"
-    ++ s!"{task}\n\n## Authorized mathematical context\n\n{lines}\n\n"
-    ++ s!"Write reports and returned artifacts under {tick}{outputDirectory}{tick}. Additional authorized source writes: {quoted writable}. "
-    ++ "No other project writes are authorized by this packet. The formalize role may execute its bound native research-task run under that run's existing rules; never advance this parent campaign. "
-    ++ "Preserve the assigned target. Copy the JSON structure in "
-    ++ s!"{tick}{directory}/result-template.json{tick} to {tick}{outputDirectory}/result.json{tick} and complete it. "
-    ++ s!"Allowed decisions: {", ".intercalate (decisions.map str)}. "
-    ++ "Give each item its own scope_id. A subject with a proof also has its statement and its dependencies: the list of the files that it relies on, or an empty list. "
-    ++ "Every decision needs the substantive report and its evidence; no vote, confidence, or subprocess exit establishes mathematics. "
-    ++ "Paths in report/evidence refer to files in this output directory. Do not include hidden reasoning; provide the mathematical argument.\n\n"
-    ++ "Read only the context authorized for this role; material permitted to another role is not permission for this assignment. "
-    ++ "Private dependency fingerprints bind the examined version; they do not supply assumptions or authorize reading excluded files. If a needed definition, lemma or argument is absent from the permitted materials, identify the exact missing input. "
-    ++ "If prohibited material was exposed, record it in exposure.unexpected_material; the required independent result must be obtained afresh. "
-    ++ "The packet limits supplied context; it is not an operating-system security boundary.\n"
-  if independent && !allowed.contains "review" then
-    prompt := prompt ++ "\nPreserve verdict blindness: obtain no sibling verdict, claimant commentary or excluded proof. Commit this examination before any comparison.\n"
-  else if independent then
-    prompt := prompt ++ "\nYou are a fresh adjudicating examiner. The preserved findings supplied to this role are intentionally visible. Judge their arguments and proposed repairs separately; do not adopt the author's or another examiner's verdict as authority. Do not consult active authors or inherit their private conversation.\n"
-  if fetch policy "receipt_context" "integrity-only" == "full-dependency-closure" then
-    prompt := prompt ++ "\nThis assignment is explicitly authorized to read the verified receipt dependency closure, each frozen result and its bound artifacts. Reconstruct the available mathematics, exact failed routes, adopted constructions, open dependencies and examinations from that record. A summary cannot substitute for its arguments. Select narrower contexts for subsequent workers; this permission does not propagate to them.\n"
-  IO.FS.writeFile (directory ++ "/prompt.md") prompt
-  let returned := outputDirectory ++ "/result.json"
   return Json.mkObj [
     ("packet_path", directory), ("result_path", returned), ("scope_id", scope.scope), ("stage", stage),
     ("packet_digest", manifestDigest), ("contract_path", contractPath), ("input", inputs), ("subject", subject),
     ("materials", fetch inputs "materials" nothing), ("bounds", bounds), ("iteration", get budget "iteration"),
     ("iteration_limit", get budget "iteration_limit"),
     ("agent_args", Json.mkObj [("packet_path", directory), ("output_path", returned), ("scope_id", scope.scope),
-      ("stage", stage), ("task", directory ++ "/prompt.md")])]
+      ("stage", stage), ("manifest", directory ++ "/manifest.json")])]
 
 def packetManifest (campaign directory : String) : IO Json := do
   demand (inside directory [campaign ++ "/packets"]) "Packet is outside this campaign"
@@ -606,8 +582,10 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
     "Result is bound to another stage or scope"
   let out := directory ++ "/output"
   let stated ← loadRecord (out ++ "/result.json")
-  validate scope.root (out ++ "/result.json") "result.schema.json"
+  validateValue scope.root stated "result.schema.json"
   let policy ← policyAt scope.root stage
+  demand (get manifest "policy_digest" == .str (← valueDigest policy)) "Stage policy changed after dispatch"
+  demand (get manifest "output" == .str (out ++ "/result.json")) "Result path changed after dispatch"
   for name in ["packet_id", "job_id", "target_digest"] do
     demand ((← field stated name) == (← field manifest name)) s!"Result has the wrong {name}"
   demand ((← field stated "packet_digest") == (← field manifest "digest")) "Result belongs to another packet version"
@@ -724,12 +702,13 @@ def inspect (root : String) : IO Json := do
     | .ok _ => pure (true, true, "")
     | .error error => do
       IO.FS.createDirAll (directory ++ "/execution")
-      let path := s!"{directory}/execution/validation-{← unique}.txt"
-      IO.FS.writeFile path s!"The returned representation did not satisfy the assigned artifact contract.\n\n{error}\n\nPreserve the target, context restrictions, exposure record and completed mathematical checkpoints. Repair the representation or finish the actual missing work. A formatting correction cannot establish a theorem or erase prohibited exposure.\n"
+      let path := s!"{directory}/execution/validation-{← unique}.json"
+      saveNew path <| Json.mkObj [("error", toString error), ("stage", scope.stage),
+        ("scope_id", scope.scope), ("manifest", directory ++ "/manifest.json")]
       pure (false, intact && toString error != exposed, path)
   return Json.mkObj [("valid", valid), ("retryable", retryable), ("diagnostic_path", diagnostic),
     ("recovery_args", Json.mkObj [("packet_path", directory), ("output_path", directory ++ "/output/result.json"),
-      ("scope_id", scope.scope), ("stage", scope.stage), ("task", directory ++ "/prompt.md"),
+      ("scope_id", scope.scope), ("stage", scope.stage), ("manifest", directory ++ "/manifest.json"),
       ("diagnostic_path", diagnostic)])]
 
 def returnedReceipts : IO (List String) := do

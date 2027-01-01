@@ -10,7 +10,8 @@ def usage := "Usage: speckit [--db sqlite:///PATH|postgresql://…] COMMAND
 
   feature [--short-name NAME] [--number N|--timestamp] [--allow-existing] [--dry-run] TITLE
   prerequisites [--feature NAME] [--require-spec] [--require-review] [--require-tasks] [--include-tasks] [--paths-only] [--template NAME]
-  template spec-template|plan-template|tasks-template|review-template
+  template spec-template|plan-template|tasks-template|review-template|constitution-template
+  constitution
   setup-plan [--feature NAME]
   setup-tasks [--feature NAME]
   validate PLAN
@@ -59,6 +60,7 @@ def parseArgs (raw : List String) : Except String Args := do
   let a : Args := ⟨cmd,rest,opts⟩
   let (n,required,optional) ← match cmd with
     | "feature" => pure (rest.length,[],["short-name","number","timestamp","allow-existing","dry-run","json"])
+    | "constitution" => pure (0,[],["json"])
     | "template" => pure (1,[],["json"])
     | "setup-plan" | "setup-tasks" => pure (0,[],["json","feature"])
     | "prerequisites" => pure (0,[],["json","feature","require-spec","require-review","require-tasks",
@@ -226,6 +228,7 @@ def run (args : List String) : IO UInt32 := do
       IO.println usage
       return 0
     let a ← IO.ofExcept (parseArgs args)
+    if a.command == "constitution" then return ← emit (toJson (← Feature.constitution (← Feature.project)))
     if a.command == "template" then
       return ← emit (← IO.ofExcept (Feature.template (a.arg 0) "" "" []))
     if a.command == "feature" then return ← emit (← Feature.create (← Feature.project)

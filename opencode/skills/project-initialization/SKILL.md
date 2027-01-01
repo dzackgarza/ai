@@ -157,7 +157,7 @@ When repo-local docs, scratchpads, plans, TODO files, or agent process notes alr
 exist, classify each one by durable owner before relying on it:
 
 - intake, requirements, and acceptance evidence -> the owning itree issue;
-- task order and completion -> `tasks.md` of the feature directory, through Spec Kit;
+- task order in the feature’s `plan.json` and completion in Git execution receipts, through Spec Kit.
 - execution state, bindings, and blocked state -> the native run (`speckit-flow next RUN_ID`);
 - correction, trap, reusable decision, or durable agent behavior -> typed memory;
 - durable project narrative, feature doctrine, architecture rationale, and readable

@@ -4,7 +4,7 @@
     "mathematical-research": {
       "version": "0.1.5",
       "source": "local",
-      "manifest_hash": "sha256:d7f93134591db347b8bab167a60dce4349b468e31d2b4ed4e3d68d1392465499",
+      "manifest_hash": "sha256:98bb9efafb80ab4e8f5990aee5a3c20b855ab466b0cfde07cede50f9856d5fc6",
       "enabled": true,
       "priority": 10,
       "registered_commands": {

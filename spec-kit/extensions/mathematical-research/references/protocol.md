@@ -83,7 +83,7 @@ Native shell nodes invoke:
   .specify/extensions/mathematical-research
 ```
 
-The helper checks a contract, a result and a proof binding against the schema files with the `jsonschema` command of this package's `uv` project.
+The Lean executable validates the whole JSON contract, result and proof binding against the installed schemas. It rejects unsupported schema keywords. The packet manifest names the assigned resources, allowed decisions, frozen inputs and output path. Recovery reads the same manifest and a JSON diagnostic.
 
 OPERATION is one of the following:
 

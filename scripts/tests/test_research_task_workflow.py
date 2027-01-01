@@ -197,15 +197,6 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (shared / "spec-kit/workflows").mkdir(parents=True)
             runner = shared / "scripts/speckit-flow"
             shutil.copy2(source / "scripts/speckit-flow", runner)
-            for name in (
-                "lean_statement.py",
-                "lean_actions.py",
-            ):
-                shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-            shutil.copy2(
-                source / "spec-kit/workflows/git-stage.py",
-                shared / "spec-kit/workflows/git-stage.py",
-            )
             workflows = shared / "spec-kit/workflows"
 
             def admit(definition):

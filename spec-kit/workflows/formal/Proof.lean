@@ -600,21 +600,35 @@ def proofPublication (state : Native) : IO Json := do
       refused "The published source differs from the checked source."
   ownerPublication project source
 
-def countAttempt (state : Native) : IO Json := do
-  let budget ← match (← state.input "attempt_budget").toInt? with
-    | some value => pure value
-    | none => refused "invalid literal for int() with base 10"
-  let ledger := (← runDirectory state.id) / "attempts.txt"
-  let used ← if ← ledger.pathExists then pure ((Stage.lines (← IO.FS.readFile ledger)).length + 1) else pure 1
-  let stream ← IO.FS.Handle.mk ledger .append
-  stream.putStr s!"{used}\n"
-  stream.flush
-  return Json.mkObj [("used", toJson used), ("budget", toJson budget), ("remaining", toJson (budget - used))]
+def attempt (run : String) (budget : Int) (used : Nat) : Json :=
+  Json.mkObj [("run",.str run),("used",toJson used),("budget",toJson budget),
+    ("remaining",toJson (budget - used))]
 
-def axiomsOf (report : String) : List String :=
-  match report.splitOn "depends on axioms: [" with
-  | _ :: tail :: _ => (((tail.splitOn "]").headD "").splitOn ",").map Orchestrator.strip |>.filter (· != "")
-  | _ => []
+def countAttempt (state : Native) : IO Json := do
+  let some budget := (← state.input "attempt_budget").toNat?
+    | refused "Expected a nonnegative integer attempt_budget"
+  let ledger := (← runDirectory state.id) / "attempt-count.jsonl"
+  let stream ← IO.FS.Handle.mk ledger .append
+  stream.lock
+  try
+    let prior ← Stage.jsonLines ledger
+    for (entry,i) in prior.zipIdx do
+      unless entry == attempt state.id budget (i+1) do refused s!"Invalid attempt record {i+1} in {ledger}"
+    let next := attempt state.id budget (prior.length+1)
+    stream.putStrLn next.compress
+    stream.flush
+    return next
+  finally stream.unlock
+
+def reductionAxioms (report : String) : Option (List String) := do
+  let rows ← (report.splitOn "\n").filter (!blank ·) |>.mapM fun line => (Json.parse line).toOption
+  let [details] := rows.filterMap fun row => do
+    guard (get row "severity" == .str "information")
+    let value ← (Json.parse (text (get row "data"))).toOption
+    guard (get value "declaration" == .str "SpeckitReductionCheck.reduction")
+    return value
+    | none
+  (details.getObjValAs? (List String) "axioms").toOption
 
 /-- The file that checks a reduction. Each child is read as one hypothesis. A child that is the proposition
 itself, or `False`, leaves nothing to prove by itself, so the file does not compile with it. -/
@@ -623,8 +637,12 @@ def reductionSource (module reduction proposition : String) (children : List Str
   let distinct := children.map fun child =>
     s!"example : True := by\n  fail_if_success (have : ({child}) → ({proposition}) := fun h => h)\n" ++
       s!"  fail_if_success (have : ({child}) → False := fun h => h)\n  trivial\n\n"
-  s!"import {module}\n\ntheorem SpeckitReductionCheck.reduction : {chain} :=\n  @{reduction}\n\n" ++
-    String.join distinct ++ "#print axioms SpeckitReductionCheck.reduction\n"
+  s!"import Lean\nimport {module}\n\ntheorem SpeckitReductionCheck.reduction : {chain} :=\n  @{reduction}\n\n" ++
+    String.join distinct ++ "run_cmd do\n" ++
+    "  let target := `SpeckitReductionCheck.reduction\n" ++
+    "  let names ← Lean.collectAxioms target\n" ++
+    "  Lean.logInfo (Lean.Json.mkObj [(\"declaration\", .str target.toString), " ++
+    "(\"axioms\", Lean.toJson (names.map (·.toString)))]).compress" ++ "\n"
 
 def checkReduction (project module proposition : String) (plan : Json) (directory : System.FilePath)
     (revision : String) : IO Json := do
@@ -632,11 +650,12 @@ def checkReduction (project module proposition : String) (plan : Json) (director
   let source := directory / "ReductionCheck.lean"
   IO.FS.writeFile source (reductionSource module (text (get plan "reduction")) proposition children)
   let log := directory / "reduction-check.log"
-  let code ← logged project log.toString ["lake", "env", "lean", (← IO.FS.realPath source).toString]
+  let code ← logged project log.toString ["lake", "env", "lean", "--json", (← IO.FS.realPath source).toString]
   let report ← IO.FS.readFile log
   IO.eprint report
-  let axioms := axiomsOf report
-  let reported := within "depends on axioms: [" report || within "does not depend on any axioms" report
+  let found := reductionAxioms report
+  let reported := found.isSome
+  let axioms := found.getD []
   return Json.mkObj [("checked", .bool (code == 0 && reported && axioms.all permittedAxioms.contains)),
     ("source_revision", .str revision), ("children", toJson children), ("axioms", toJson axioms)]
 

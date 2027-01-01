@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
+HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 FIXTURES = Path(__file__).resolve().parent / "fixtures/native-git"
 RUN = "5824d43d"
 STEP = "git-push-reproduce"
@@ -75,7 +75,7 @@ class NativePushWithoutOutgoingTest(unittest.TestCase):
 
     def push_step(self):
         return subprocess.run(
-            ["python3", str(HELPER), "push"],
+            [str(HELPER), "stage", "push"],
             cwd=self.work,
             env={**self.env, "SPECKIT_GIT_RUN": RUN, "SPECKIT_GIT_STEP": STEP},
             capture_output=True,

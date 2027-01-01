@@ -11,10 +11,8 @@ def planning : List String :=
 def generated := ["spec-kit/workflows/formal/manifest.json", "spec-kit/workflows/breaches.tsv",
   "spec-kit/workflows/run-laws.tsv"]
 
-def mergeTitle := "Merge remote main"
-
 def rules := json% {
-  "planning_steps": $planning, "merge_subject": $mergeTitle, "timing": $(Stage.timing),
+  "planning_steps": $planning, "merge_step": $(Stage.mergeStep), "timing": $(Stage.timing),
   "generated": $generated, "kinds": {
     "unit": "delivers the bound tasks and records their IDs in the execution receipt",
     "planning": "a planning step of the workflow, such as repair-artifacts",
@@ -26,8 +24,8 @@ inductive Kind where
   | unit | planning | correction | merge | other
   deriving BEq, DecidableEq, ToJson
 
-def classify (merge : Bool) (title steps : String) : Kind :=
-  if merge then if title == mergeTitle then .merge else .other
+def classify (parents : Nat) (steps : String) : Kind :=
+  if parents > 1 then if parents == 2 && steps == Stage.mergeStep then .merge else .other
   else
     let step := ((steps.splitOn ",").filter fun s =>
       (s.startsWith "git-commit-" || s.startsWith "git-push-") && !(Stage.suffix s).isEmpty).getLast?.getD ""
@@ -46,9 +44,19 @@ def source (_kind : Kind) (step feature status path : String) : Source :=
   else if !feature.isEmpty && path.startsWith (feature ++ "/") then .feature
   else .other
 
-theorem merge_requires_title (title step : String) :
-    classify true title step = .merge ↔ title = mergeTitle := by
-  simp [classify]
+theorem workflow_merge (parents : Nat) (step : String) :
+    classify parents step = .merge ↔ parents = 2 ∧ step = Stage.mergeStep := by
+  unfold classify
+  split
+  · simp
+  · have h : parents ≠ 2 := by omega
+    simp [h]
+    intro wrong
+    split at wrong
+    · contradiction
+    split at wrong
+    · contradiction
+    split at wrong <;> contradiction
 
 theorem outside_feature (k : Kind) (step feature status path : String)
     (h : path.startsWith (feature ++ "/") = false) :
@@ -100,14 +108,14 @@ def snapshot (w : Work) (sha dest : String) : IO Unit := do
 
 def describe (w : Work) (unit sha : String) (own : Bool) : IO (Option Json) := do
   let trailer := fun key => "%(trailers:key=Spec-Kit-" ++ key ++ ",valueonly,separator=%x2C)"
-  let format := "--format=%P%x00%s%x00" ++ trailer "Step" ++ "%x00" ++ trailer "Feature" ++ "%x00"
-  let [parents, title, step, stated, _] := (← w.git ["show", "-s", format, sha]).splitOn "\x00"
+  let format := "--format=%P%x00" ++ trailer "Step" ++ "%x00" ++ trailer "Feature" ++ "%x00"
+  let [parents, step, stated, _] := (← w.git ["show", "-s", format, sha]).splitOn "\x00"
     | throw (IO.userError "Invalid commit metadata.")
-  let merge := parents.contains ' '
-  if !own && !merge then return none
+  let parentCount := ((parents.splitOn " ").filter (!·.isEmpty)).length
+  if !own && parentCount ≤ 1 then return none
   let feature := if stated.isEmpty then ((unit.splitOn ":").head! |>.splitOn "@").head! else stated
   let feature := if feature.startsWith "specs/" then (feature.dropSuffix "/").toString else ""
-  let kind := classify merge title step
+  let kind := classify parentCount step
   let current ← w.git ["show", "--format=", "--name-status", "--no-renames", "-z", sha]
   let paths := (current.splitOn "\x00").toArray
   let mut files := #[]

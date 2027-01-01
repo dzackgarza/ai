@@ -1,0 +1,87 @@
+{"total":
+ {"total": 1093,
+  "proved": 153,
+  "program": 1015,
+  "law": 38,
+  "general": 40,
+  "false": 138},
+ "open":
+ {"part proved":
+  {"total": 27, "proved": 0, "program": 27, "law": 0, "general": 0, "false": 0},
+  "not-stated":
+  {"total": 656,
+   "proved": 0,
+   "program": 608,
+   "law": 8,
+   "general": 40,
+   "false": 0},
+  "model only":
+  {"total": 40, "proved": 0, "program": 31, "law": 9, "general": 0, "false": 0},
+  "false":
+  {"total": 138,
+   "proved": 0,
+   "program": 123,
+   "law": 15,
+   "general": 0,
+   "false": 138},
+  "assumption":
+  {"total": 79,
+   "proved": 0,
+   "program": 75,
+   "law": 4,
+   "general": 0,
+   "false": 0}},
+ "laws":
+ {"program":
+  {"total": 769,
+   "proved": 125,
+   "program": 744,
+   "law": 0,
+   "general": 25,
+   "false": 84},
+  "L9":
+  {"total": 13, "proved": 0, "program": 9, "law": 4, "general": 0, "false": 2},
+  "L8":
+  {"total": 17, "proved": 1, "program": 13, "law": 3, "general": 1, "false": 1},
+  "L7":
+  {"total": 10, "proved": 0, "program": 6, "law": 3, "general": 1, "false": 0},
+  "L6":
+  {"total": 6, "proved": 0, "program": 3, "law": 3, "general": 0, "false": 2},
+  "L5":
+  {"total": 30, "proved": 4, "program": 25, "law": 5, "general": 0, "false": 7},
+  "L4":
+  {"total": 23, "proved": 2, "program": 22, "law": 1, "general": 0, "false": 3},
+  "L3":
+  {"total": 17, "proved": 1, "program": 15, "law": 2, "general": 0, "false": 2},
+  "L2":
+  {"total": 21, "proved": 3, "program": 14, "law": 6, "general": 1, "false": 6},
+  "L18":
+  {"total": 34, "proved": 1, "program": 25, "law": 8, "general": 1, "false": 6},
+  "L17":
+  {"total": 14, "proved": 0, "program": 11, "law": 2, "general": 1, "false": 3},
+  "L16":
+  {"total": 11, "proved": 1, "program": 8, "law": 1, "general": 2, "false": 1},
+  "L15":
+  {"total": 9, "proved": 2, "program": 8, "law": 1, "general": 0, "false": 1},
+  "L14":
+  {"total": 11, "proved": 1, "program": 4, "law": 5, "general": 2, "false": 2},
+  "L13":
+  {"total": 32, "proved": 4, "program": 28, "law": 4, "general": 0, "false": 3},
+  "L12":
+  {"total": 17, "proved": 5, "program": 15, "law": 2, "general": 0, "false": 2},
+  "L11":
+  {"total": 63, "proved": 1, "program": 60, "law": 2, "general": 1, "false": 8},
+  "L10":
+  {"total": 95,
+   "proved": 8,
+   "program": 86,
+   "law": 3,
+   "general": 6,
+   "false": 16},
+  "L1":
+  {"total": 22,
+   "proved": 3,
+   "program": 18,
+   "law": 3,
+   "general": 1,
+   "false": 5}}}

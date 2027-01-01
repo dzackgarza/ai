@@ -16,25 +16,26 @@ campaign or implement a second scheduler.
 
 ## Read the contract
 
-1. Read the packet's `manifest.json` and `prompt.md`. Confirm that its declared
-   target, statement version, actor identity, and output location agree with the
-   invocation. A missing or inconsistent packet is an operational failure; do not
-   invent a replacement assignment.
-2. Read the fixed role skill and artifact protocol at the exact paths in the
-   packet's `prompt.md`. These paths identify the installed Spec Kit extension
-   resources. Resolve them as written; the shell working directory need not be
-   the project root or the skill directory.
-3. Read the sibling `context.md` beside that protocol. The role skill supplies
-   the mathematical method; the active packet
-   determines which material this invocation may see and what it must produce.
-   A skill's instruction to use a native workflow refers to the workflow that is
-   already dispatching this command.
-4. When the invocation supplies `diagnostic_path`, read that diagnostic under
-   this packet's `execution` directory and inspect this assignment's surviving
-   output files. Continue from the last complete mathematical checkpoint. Repair
-   the missing or malformed return without changing its target, concealing
-   exposure, or treating an interrupted derivation as complete. This is a
-   continuation of the same assignment, not another independent examination.
+1. Read the JSON file named by `manifest`. Its path must be
+   `packet_path/manifest.json`. Check `scope_id`, `stage` and `output`
+   against the invocation. Stop on a missing or inconsistent assignment.
+2. Read the installed resources named by `role_skill`, `protocol` and
+   `context`. Follow `task` with any assigned `question`, `attack` and
+   `constraints`. Use the frozen `path` of each entry in `materials`.
+   Source names and private fingerprints confer no permission to read files.
+3. When `verdict_blind` is true, commit the independent examination before
+   any comparison. Avoid sibling verdicts, claimant commentary and excluded
+   proofs. Other independent examiners may evaluate supplied findings and
+   proposed repairs separately, without consulting their authors. Record
+   any exposure in `exposure.unexpected_material`.
+4. Only `receipt_context` equal to `full-dependency-closure` authorizes
+   reading the verified receipt closure and its bound artifacts. Reconstruct
+   the arguments, failed routes, dependencies and examinations from those
+   artifacts. Give later workers only their own permitted material.
+5. If `diagnostic_path` is present, read the JSON diagnostic in this
+   packet's `execution` directory. Preserve exposure and resume the same
+   assignment at the last complete mathematical checkpoint. Correct the
+   return or complete missing work without changing its target.
 
 ## Carry out the mathematics
 
@@ -56,8 +57,10 @@ when the role excludes it. Separate invocations provide fresh agent context;
 they do not themselves create an operating-system access boundary. Do not claim
 stronger isolation than the run supplies.
 
-Use the stage's exact result schema from the packet. Write the mathematical
-reports and the requested `result.json` in the assigned output scope. A
+Use `result_template` to write `output` according to `result_schema`. Select a
+decision from `decisions`. Give every item its own `scope_id`. Include the
+statement and the list of dependencies with a proof. Resolve report and
+evidence paths in the assigned output directory. A
 `formalize` packet can additionally authorize the exact bound solution-module
 paths in `authorized_write_paths`, obtained by the helper from the existing
 native proof binding. That role may edit those paths and perform the separate

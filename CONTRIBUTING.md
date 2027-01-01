@@ -3,7 +3,7 @@
 Each policy records a class of mistake. An identifier does not change after it is
 assigned. Add a policy when a defect shows a new class.
 
-The other rules of this repository are in [AGENTS.md](AGENTS.md), [README.md](README.md), the [constitution](.specify/memory/constitution.md).
+The other rules of this repository are in [AGENTS.md](AGENTS.md), [README.md](README.md), the [constitution](.specify/memory/constitution.json).
 
 ## Writing contribution policies
 

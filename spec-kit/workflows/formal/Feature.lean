@@ -177,6 +177,49 @@ def readObject (path : Root) : IO Json := do
   unless value.getObj?.isOk do throw (IO.userError s!"Expected a JSON object in {path}")
   return value
 
+structure Principle where
+  id : String
+  rule : String
+  authority : String
+  deriving FromJson, ToJson
+
+structure Constitution where
+  schema_version : String := "speckit.constitution.v1"
+  project : String
+  version : String
+  ratified : String
+  amended : String
+  principles : List Principle
+  deriving FromJson, ToJson
+
+def Constitution.valid (c : Constitution) : Bool :=
+  c.schema_version == "speckit.constitution.v1" && !blank c.project &&
+    (c.version.splitOn ".").length == 3 && (c.version.splitOn ".").all (·.toNat?.isSome) &&
+    [c.ratified, c.amended].all (fun date => date.length == 10 && !date.startsWith "0000" &&
+      (Std.Time.PlainDate.fromLeanDateString date).isOk) && c.ratified ≤ c.amended &&
+    !c.principles.isEmpty && c.principles.all (fun p => ![p.id,p.rule,p.authority].any blank)
+
+def Constitution.parse (raw : Json) : Except String Constitution := do
+  let c : Constitution ← fromJson? raw
+  unless exactFields raw ["schema_version","project","version","ratified","amended","principles"] [] &&
+      (rows (get raw "principles")).all (fun row => exactFields row ["id","rule","authority"] []) &&
+      c.valid do throw "Expected a versioned constitution with dates, principles and their authorities"
+  uniqueIds "principle" (c.principles.map (·.id))
+  return c
+
+theorem Constitution.has_authority {c : Constitution} (h : c.valid = true) {p : Principle}
+    (member : p ∈ c.principles) : blank p.authority = false := by
+  have covered := (Bool.and_eq_true_iff.mp h).2
+  have row := List.all_eq_true.mp covered p member
+  simp at row
+  exact row.2.2
+
+def constitution (root : Root) : IO Constitution := do
+  let dir := root / ".specify" / "memory"
+  let path := dir / "constitution.json"
+  for item in [root / ".specify",dir,path] do regular item
+  IO.ofExcept (Constitution.parse (← readObject path))
+
 def checkBundle (directory : Root) (name revision : String) (plan : Option PlanDocument)
     (requireReview := false) : IO Unit := do
   let read := fun (file : String) => do
@@ -215,6 +258,8 @@ def template (key name title : String) (reqs : List Requirement) : Except String
   let header := fun (version : String) => [("schema_version",Json.str ("speckit." ++ version ++ ".v1")),
     ("feature",Json.str name)]
   match key with
+  | "constitution-template" =>
+    return toJson (Constitution.mk "speckit.constitution.v1" "" "1.0.0" "" "" [])
   | "spec-template" => return toJson (Spec.mk "speckit.spec.v1" name title none reqs [] [])
   | "plan-template" => return Json.mkObj (header "design" ++ [("decisions",.arr #[]),("milestones",.arr #[])])
   | "tasks-template" =>

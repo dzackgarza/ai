@@ -1641,7 +1641,7 @@ def instruction : Action → String
   | .retainRegression => "Keep the passing regression test."
   | .diagnoseFailure => "Diagnose the remaining failure and repair the cause."
   | .inspectLayout => "Inspect the repository layout with tree -a -L 3 -I .git. Then check repository again."
-  | .readGoverningFiles => "Read AGENTS.md, README.md, CONTRIBUTING.md, justfile, .specify/memory/constitution.md and applicable local rules where present. Recheck repository."
+  | .readGoverningFiles => "Read AGENTS.md, README.md, CONTRIBUTING.md, justfile, .specify/memory/constitution.json and applicable local rules where present. Recheck repository."
   | .scanMarkdown => "Scan Markdown paths including hidden directories, read relevant rules and recheck repository."
   | .readWiki => "Check the wiki index and relevant pages where present, then recheck repository."
   | .readIssuesAndDiscussions => "Read the relevant issues and discussions before planning, then recheck repository."

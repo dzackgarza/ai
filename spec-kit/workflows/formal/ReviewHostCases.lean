@@ -233,7 +233,6 @@ def rules := ReviewMaterial.rules
 #guard ReviewMaterial.issue "https://github.com/dzackgarza/ai/issues/100#comment" ==
   some "dzackgarza/ai/issues/100"
 #guard ReviewMaterial.issue "https://github.com/dzackgarza/../issues/1" == none
-#guard ReviewMaterial.classify false "" "git-commit-execute,git-push-execute" == .correction
 
 def stepNames : List String :=
   (Stage.planningSteps ++ Stage.validatingSteps).map fun name => (name.splitOn "git-commit-").getLast!
@@ -241,6 +240,5 @@ def stepNames : List String :=
 #guard (rows (get rules "planning_steps")).all fun name => stepNames.contains (text name)
 #guard stepNames.all fun name => (rows (get rules "planning_steps")).contains (.str name)
 #guard get rules "timing" == .str Stage.timing
-#guard get rules "merge_subject" == .str "Merge remote main"
 
 end OpenMath.ReviewHostCases

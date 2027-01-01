@@ -198,18 +198,20 @@ Use fresh recovery packets for mathematical continuation. Native state resumptio
 
 The skills contain mathematical decision procedures and prompt templates. [mathematical-methods.md](references/mathematical-methods.md) gives procedures for representation choice, quantitative search, attainable extremizers, compatible decomposition, independent reconstruction, and conceptual simplification. Read the sections relevant to the assigned mathematical decision. [protocol.md](references/protocol.md) gives the input and output interfaces; [context.md](references/context.md) specifies permitted material for each role.
 
-## Check and inspect the implementation
+## Inspect the workflow definitions
 
-From this package directory:
+From this package directory, use the installed Lean executable to write the
+[call graph](diagrams/workflow-calls.dot) and each workflow's DOT diagram.
 
 ```sh
-python3 scripts/check_workflows.py --dot-directory diagrams
-uv run --locked python scripts/check_contracts.py
+"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" workflows diagrams diagrams
 ```
 
-The graph checker uses the installed native Spec Kit validator, verifies child-workflow identifiers and declared output references, and checks native call depth. When necessary it reexecutes with the installed specify interpreter. It derives the DOT views directly from the YAML; the diagrams are views, not separately maintained transition rules. The [workflow call graph](diagrams/workflow-calls.dot) links the nested machines; each accompanying DOT file displays one native workflow's branches and backedges.
-
-The focused artifact exercises cover forbidden supplied context, private dependency binding, immutable returned paths, stale inputs, loop allowances, current independent reading, transitive closure, retained dispatch context, result recovery and rejection of unsupported completion claims. They exercise concrete contract mechanics. They do not establish mathematical conclusions or the independence of an examination.
+The Lean definitions supply the diagram edges and the native workflows.
+Generation checks child references, exports and the depth of child calls.
+Use `flow workflows verify "$HOME/ai"` to compare the installed release with
+the definitions. The packet command validates each JSON contract, proof
+binding and result against the schemas in this package.
 
 ## Operational limits
 

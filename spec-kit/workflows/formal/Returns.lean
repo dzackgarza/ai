@@ -375,6 +375,8 @@ def approve (cycle : String) : IO Json := do
           let attachment := (← IO.FS.realPath attachmentFile).toString
           if Stage.parentOf attachment != (← Driver.resolved (root / "attachments").toString) || !(← Stage.isFile attachment) then
             refused ("Write the attachment under this cycle's attachments directory for " ++ run)
+          unless (← Orchestrator.load attachment) == Holds.recoveryBody item row do
+            refused ("Recovery attachment differs from the assigned action for " ++ run)
           let digest ← fileDigest attachment
           if ((rows (get item "attempted_attachments")).map text).contains digest then
             refused ("Repeated attachment for " ++ run)
@@ -465,7 +467,7 @@ def reconcile (cycle decision : String) : IO Json := do
       let delivery := strip (text (get receipt "message_id"))
       if delivery.isEmpty || seen.contains delivery then refused ("Supply a distinct confirmed delivery for " ++ run)
       if has row "attachment" && get receipt "attachment_sha256" != get row "attachment" then
-        refused ("The recovery.md readback is not the approved attachment for " ++ run)
+        refused ("The recovery.json readback is not the approved attachment for " ++ run)
       seen := seen ++ [delivery]
       row := ((row.setObjVal! "delivery" (.str delivery)).setObjVal! "last_sent" (get row "action")).setObjVal!
         "delivered_state" (Json.mkObj [("step", get row "step"), ("updated", get row "updated")])

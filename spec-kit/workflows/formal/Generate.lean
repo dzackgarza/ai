@@ -405,9 +405,13 @@ def build (repo : System.FilePath) (write : Bool) : IO Unit := do
 def main : List String → IO UInt32
   | ["generate", repo] => Orchestrator.guarded (build repo true)
   | ["check", repo] => Orchestrator.guarded (build repo false)
+  | ["staged"] => Orchestrator.guarded (staged false)
+  | ["staged","--prepare"] => Orchestrator.guarded (staged true)
   | ["verify", repo] => Orchestrator.guarded (verify repo)
   | ["replay", repo] => Orchestrator.guarded do
     replayMain ((catalog ++ (← others repo)).map Prod.snd) []
+  | ["diagrams"] => Orchestrator.guarded (Extension.diagrams (extra.map Prod.snd) none)
+  | ["diagrams", dir] => Orchestrator.guarded (Extension.diagrams (extra.map Prod.snd) (some dir))
   | ["documents"] => Orchestrator.guarded do
     IO.println (Json.mkObj [("shared", Json.arr (catalog.map (·.2.document)).toArray),
       ("extension", Json.arr (extra.map (·.2.document)).toArray)]).compress
@@ -415,7 +419,7 @@ def main : List String → IO UInt32
     let steps ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
     IO.FS.withTempDir fun out => programs out "input" (rows steps)
   | _ => do
-    IO.eprintln "usage: flow workflows generate|check|verify|replay REPO | documents | syntax"
+    IO.eprintln "usage: flow workflows generate|check|verify|replay REPO | staged [--prepare] | diagrams [DIRECTORY] | documents | syntax"
     return 2
 
 end OpenMath.Generate

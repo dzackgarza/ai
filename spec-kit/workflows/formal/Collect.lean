@@ -178,7 +178,7 @@ def laneQuestions (lane repository : Json) : List Json :=
     if workflow == .str "review" then reviewer lane repository key subject
     else if presence == .str "absent" then
       [question s!"{key}:current" subject "bool"
-         "Is this run still the current work of its task, not superseded, retired or abandoned by its owning issue or tasks.md?"]
+         "Is this run still the current work of its task, not superseded, retired or abandoned by its owning issue or plan.json?"]
     else []
   else []
 

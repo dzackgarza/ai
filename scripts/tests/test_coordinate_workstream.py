@@ -18,7 +18,7 @@ class CoordinationFulfilmentTest(unittest.TestCase):
         (shared / "scripts").mkdir(parents=True)
         (shared / "spec-kit/workflows").mkdir(parents=True)
         self.runner = shared / "scripts/speckit-flow"
-        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
+        for name in ("speckit-flow",):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(source / "spec-kit/workflows/coordinate-workstream.yml", shared / "spec-kit/workflows")
         binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"

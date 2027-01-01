@@ -197,7 +197,7 @@
     "mathematical-monograph.yml":
       "ccbe2c89935dc38758fca3ee651c60e820533466cfb4f2885e76139c6bc82a38",
     "openmath-orchestrator.yml":
-      "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
+      "9081417dd08199e836cb7b54763497ca811a5aa34b662b4c2acc9ec3e25cec4b",
     "owner-sdd.yml":
       "052ce26c34e815fe023e7ba12f8da6714706d737778b151e97687d0ce3137b3d",
     "research-plan.yml":
@@ -229,13 +229,13 @@
     "Author.lean":
       "df818a23403200e8f0f76f237420c8d8e0fdc8d79b96207c84e573bfd41eb365",
     "Breaches.lean":
-      "f0d14cbdebb1e5516e7dc3fcf675453e93a3aa964141f313f66612f190551317",
+      "b6dc0469012fb768a1bedc595c7a1fd6dc7e4cb737582309aa170df63b81f112",
     "Clerk.lean":
       "93fa728d2c3759671a81d2626849258912118b4b09fe08e58202a9ea3fd4b882",
     "ClerkMain.lean":
       "1fbc8822fe5f6f294dc35ac52da455c3cbc953ce4c714eca6ee55893181fff52",
     "Collect.lean":
-      "e3e08bb1311465f6d6cfb493350914d00aad50872272499b29c36ac4a09f0dae",
+      "f6a08a4128c5fbe495fb6aa45d61681ed548230a125c2c133ae2b5e2e272f540",
     "Completion.lean":
       "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Concluded.lean":
@@ -251,7 +251,7 @@
     "Coordinate.lean":
       "cde90cb5c207e6fced18da2134a254cf78cf7b7190c2661f9b736345a3ddc479",
     "Cut.lean":
-      "3fdefb74241fb6d270c023cd0bd69e47937f9ee492d983daed72a5a84056df43",
+      "fc7372cc46e671347f7d6e052f025fe3a9e377f324ae192e8188211d1325b31a",
     "Cycle.lean":
       "a9fd0b0c69ca5e8e13f9063f851628ca725e1164ad5812001a246e2d1768cc4f",
     "Decide.lean":
@@ -271,7 +271,7 @@
     "Definitions/MathematicalMonograph.lean":
       "173bef267cd7b2b5a1f1532e469d1199f57440e7fab3b862f6245a4c3254ff3e",
     "Definitions/OpenmathOrchestrator.lean":
-      "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
+      "f85ef67cc955defbd2ab3ed05f8916bc36d02bf5476ef4f1c1f093c35af82a3c",
     "Definitions/OwnerSdd.lean":
       "7b7abc79b26f8265c6b48215076df119dd263880e6e521d1d706b8e6faca77bc",
     "Definitions/ResearchPlan.lean":
@@ -291,17 +291,17 @@
     "Definitions/Writing.lean":
       "72af359f7ffd13d4c739b4b142ed631f6fddec30698ffe3a8a08ecbead030a55",
     "Design.lean":
-      "76281b8334cf67fa92358f4d9368e70c6c56f703a08f3012a9e4ef06d8ea25be",
+      "ac0b31468b55c55d1bf83b77c5d29c1b4be3d6011729f97c8b380325e93d0411",
     "Discharge.lean":
       "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
     "Disk.lean":
       "7ca4f7fb9842101d8d2627dc1d1807ed83b80f48ef6664ddc00bb22ef74d8e33",
     "Dispatch.lean":
-      "a7095bb33f9f1b6f6bdbba50cfdbb8ab33ba9ce4f48d2c613762b310ffe32d28",
+      "e8c8b11a65a514872e592a3b229412627a31457f42fd03e736225746bd749179",
     "Driver.lean":
       "d10dd77c384543800b8e90066c1c482ce776c2fcc154aa93eaa6d0bd26672028",
     "Emit.lean":
-      "680646ea3ac1244a38f921b8fb061cd76db60925864bf9af689c3651e802a692",
+      "a51dd86a28f80edfafec00e647dc872b67ef2adaa69a54d899a19e5028ec614b",
     "Evidence.lean":
       "20185cb315f968a69de2a590c422b60c06a32308477af53a3907aec8418e3085",
     "Execution.lean":
@@ -312,6 +312,8 @@
       "7e1bcf7f02d60f081c3534b5b16545bba2e7a232aac6ccb8c2ae633375453766",
     "ExtensionChecks.lean":
       "b8f77d751cad4a4d85e44e8e52935e6c14943ffadc7694740f5d5e1c4899fe95",
+    "ExtensionGraphs.lean":
+      "df8c8f042fb10ad7cf4be25e03f60eab4b932bf36e74bd8c474f8b9dff45295a",
     "Extensions/Branch.lean":
       "ff0d25914da730fe7f6ab1b0ae85f6b0d080a86c3db1eb7dd641b899cd3b0881",
     "Extensions/Campaign.lean":
@@ -373,13 +375,13 @@
     "Fan.lean":
       "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Feature.lean":
-      "865f9f3e63cc2ad80d1207a21ca3b9a4e62a246d5de8c54f7a6b7d90adc12122",
+      "ae5abe22f27a2ea5f6c7374fc5f7dfe48bdf8a6b86d787ff144fe44c66aa7d1d",
     "Fleet.lean":
       "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
     "FlowCheck.lean":
-      "a95dfc0e29d427f660ef6eb4bf8fc6d03af3a2e1da1b9636b89d407be741c19e",
+      "ad62798261785f031f8de56f1d1d14ad4f2eadcd75aa6b14eb3f9c7daeceb1c9",
     "FlowFixture.lean":
       "e7d619d0c124ed9b63541dde466ecc00992f4dc819355e02a0b1e618b3124008",
     "FlowProof.lean":
@@ -387,17 +389,17 @@
     "Forms.lean":
       "cc588fe2a7738cc1f2e393c25545e2cec51614ebe5615abf9ff9217d3de0c499",
     "Generate.lean":
-      "c77d35588326f657303c8ad7db99640ae8657e4acad4046b01147a59b1cdcdc1",
+      "2100e6dc02e480e9ddde4042a2a6848229f1e7812257e4b77919aab9f467cacb",
     "Guards.lean":
       "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean":
       "c72036991129210064c88eb9a3f0fbe0d1846dcdbcb3b19e3be84a61cba599fa",
     "Holds.lean":
-      "800794f66cffe0376cb4cb0f9dac3532b95e059cf2c28ccd4dcd9448df8a659d",
+      "120c1a6f155784b7e7c9de46f34ac977a4b4ebc197f20dbb11ea5e6390e005b4",
     "Hourly.lean":
       "fc83a6120d728efb819caacc89b7ded7b070745ec20bce6a0cdb7f8123c3f4a0",
     "Install.lean":
-      "74d3168d5bca08280570886b397c353188fe74488e5606d037728a65c11c7c0b",
+      "5045bd4389e6be8f9f737012d8e87764741b770878a80b6c108a7cde4881a8a2",
     "Intake.lean":
       "26a682b1f9be2f0c4e4edb32c484900c8f2280318f929380234277747484fdb4",
     "Investigation.lean":
@@ -419,9 +421,11 @@
     "Management.lean":
       "8ed6d6771b8d0c7244c03c60beebd3b33e0f0c812fef22e210b2a7b610f3375e",
     "Manifest.lean":
-      "f4b696c2a078ac82a2d5e352121dba13599decf9a5f5be878511302b105d3a3e",
+      "1278e33c9a48d53e322aaa46dc04444ef6083da7fae96d2675835b8998349c76",
     "Monitor.lean":
       "00725dda594b14cdf34e7404412e934dfb314c6da8ce5e50090229235a5e1fbf",
+    "NativeAcceptance.lean":
+      "35d7ade38aa0caf010fe0a4ecd3a1c4d0226701406eea72892a914f6f4a1f423",
     "NativeCases.lean":
       "2bab76d0adc56354966202186437284f2b2ee3d1c253fe934d8f4d87dfce8154",
     "Obligations.lean":
@@ -437,7 +441,7 @@
     "Orchestrator.lean":
       "45b4d3b855867608ea654bd5ffa3234d2ca6b8e7687546446e9142f495f201b4",
     "Ordered.lean":
-      "2c4d6604443e62a46c5b9a8fd17830d48f329612942efca0bf59ebd69768af56",
+      "ecc3848ff1692f7f1c60a3b641cca45ea370dd0f91fd8442716e51b2f37145c7",
     "Owners.lean":
       "2c3354f7235219679644a439dd86c939480585957583dc7f287b4583d0f18630",
     "Ownership.lean":
@@ -473,17 +477,17 @@
     "ProductCases.lean":
       "6a3451152d1d72c8b057e378f1c508855e43a69de11f18cc51a7b2bee08055aa",
     "Program.lean":
-      "5abedaf7dc1c63eeb93da21e1a6699162e9f93d03693401fbc781c59093e8018",
+      "9942ae969d1104c2a97b57157f9095dcf7777d8fff0fbeb5dd82a34b87b966e8",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
-      "500c3847422dda7ff62234d241ecbaaa3e2784fa4caa672b9caf7e91debdd063",
+      "d42aba4930326a5af976f8b0618303b4366f98bb04ffe761159909379fb6a120",
     "Publish.lean":
       "18dcca750295cccef1bb709baf62cd7dea76fbed485a2d7cb2f8f744a138846e",
     "PublishProof.lean":
       "53381cc069a1e22d56d13f989ed295a3febb8b08f51888fb37a77f0354506226",
     "Reap.lean":
-      "ed3f250be9ff8cd6f35b1b678c0176cdfc77a36c41fef9bcee535c81a1135f92",
+      "34d4d559ed138ea00b35658c62cc979fedfdb650c5783b385ebcaa633198db1f",
     "Receiving.lean":
       "231fe9dc4bb29d1bb3e51acdfda9887aaa546c51c8a5c378b21db688a4e08023",
     "Records.lean":
@@ -505,11 +509,13 @@
     "Replay.lean":
       "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
     "Research.lean":
-      "bcbe1bece58342cf376157712481fedbd17ea5c33f107caf6e63b7db60bfb089",
+      "328266d690a07d256ff5d13c7f54f50b25d632356cfa52709e7fa643769c8fb5",
     "ResearchReview.lean":
-      "d20c11fd5c575d1ed17705229fcf4fde80d749b476206694ea069b710c40d8e9",
+      "708f37b0df3753cbf40c01102f8416850de8d90575936f53df5298853682e86c",
+    "ResearchSchema.lean":
+      "e4b5a3dbed4ffec60efd9c1a7a00a76b3b131811d4b6293f1130a278e63faceb",
     "Returns.lean":
-      "c7ee6dc42197e4231c3b67d68b64009a063fbaec20a1b4d03ce9236731c728b9",
+      "9c4ca826fd8d987b697f79c91c29c1e07102a096c684978ed05650d28a141526",
     "ReviewChanges.lean":
       "043c40fd9f66e19b35754db129da7d2219a8425d1565697444d0723b6be1d2c5",
     "ReviewChangesCases.lean":
@@ -519,9 +525,9 @@
     "ReviewClients.lean":
       "515dc06dbff1117e50c7bb56ea3c01b7a57edd664af92979782f748181883e00",
     "ReviewHostCases.lean":
-      "89ea998d0ea03318f984c583f2c10598e7c305578d235301919b56acdd7535b1",
+      "609bced6bfe7547d9f6f6969b27518ffb442415c41db9762545da023d9ecd8a8",
     "ReviewMaterial.lean":
-      "0de2ec298730bb86d8b9fc4a0dcaacdc04022db7a05550616dec8a326eba2f26",
+      "b48795451c5873343fdbc3cd0c2342f67abff217852ab1f5811579781db302f3",
     "ReviewQueue.lean":
       "41d4b4b145e450936380db24043a4b16ec938f5481c5e123acb699f507c73219",
     "ReviewQueueCases.lean":
@@ -549,7 +555,7 @@
     "SpeckitStart.lean":
       "aa9aa278839f14db94262eb851e100791d4439a2b5dc6c9b938994bf6ae4d5d1",
     "Stage.lean":
-      "fb2f5f6a07ccfce9eda31cc5f4b76d2754a641de58b32295d4de43a318252888",
+      "3a2bf95fd3195c2ea73e5a7fabe2fa1865a09d71467981748be6c5cff4c50449",
     "Stop.lean":
       "527e40e46987d39681447c6a87d28beb1160b1d4c78f51681a6e29a5a5dc35ba",
     "StopCases.lean":
@@ -565,7 +571,7 @@
     "StopTurns.lean":
       "f87ae237c5d4a6ecb4ffbe258b53cce10f4b79ccbb722db60a795e0bdf049ab0",
     "Structured.lean":
-      "91513dd04c6eca77168d7fc757607d4203588e234a86cb1d48a24ccb580985f6",
+      "3cfda02d856d27b9e19401fe1263b216b9144ddac9b43cb491d14fb11b2466bb",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
@@ -605,7 +611,7 @@
     "check.sh":
       "ee34a1325ecf19172e6d7be2c13f1de58ada33c63044d20e8e71f8005003fa57",
     "lakefile.toml":
-      "c445deb698fbf3fef1ae072dba3ad7f95c0eab616f1c9480ab1de376d2627991",
+      "b44e12158b7f79da82db82b4f6e5fee59f916ed9abd0dcdb801186b2a5255d39",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

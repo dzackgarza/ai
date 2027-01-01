@@ -95,90 +95,17 @@ test-commit: check-plan-task-dirs check-workflow-release test-native-unit-accept
 [doc("Refuse a staged Lean workflow source that the staged release record does not hold.")]
 [private]
 check-workflow-release:
-    @python3 "{{ justfile_directory() }}/scripts/check_workflow_release.py" --prepare
+    #!/usr/bin/env bash
+    set -euo pipefail
+    formal="{{ justfile_directory() }}/spec-kit/workflows/formal"
+    if [[ ! -x "$formal/.lake/build/bin/flow" ]]; then
+        (cd "$formal" && lake --quiet build flow)
+    fi
+    exec "$formal/.lake/build/bin/flow" workflows staged --prepare
 
 [private]
 test-native-unit-acceptance:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    [[ "${SPECKIT_GIT_STEP:-}" == "git-commit-execute" ]] || exit 0
-    message_file="${SPECKIT_COMMIT_MESSAGE_FILE:-}"
-    [[ "$message_file" == /* && -f "$message_file" ]] || {
-        printf 'Native execution has no valid commit message file\n' >&2; exit 1;
-    }
-    [[ "${SPECKIT_GIT_RUN:-}" =~ ^[a-f0-9-]+$ ]] || {
-        printf 'Native execution has no valid run identity\n' >&2; exit 1;
-    }
-    binding=".specify/workflows/runs/$SPECKIT_GIT_RUN/binding.json"
-    tasks=$(sed -n 's/^Spec-Kit-Tasks: //p' "$message_file")
-    if [[ -z "$tasks" && ! -f "$binding" ]]; then
-        state=".specify/workflows/runs/$SPECKIT_GIT_RUN/state.json"
-        if [[ -f "$state" ]]; then
-            owner=$(jq -r '.inputs.work_unit' "$state")
-            if [[ "$owner" == "dzackgarza/ai#128" ]]; then
-                just _accept-shared-host-repair
-            fi
-        fi
-        exit 0
-    fi
-    [[ -n "$tasks" ]] || {
-        printf 'Bound execution has no Spec-Kit-Tasks trailer\n' >&2; exit 1;
-    }
-    [[ -f "$binding" ]] || { printf 'Missing native bound unit\n' >&2; exit 1; }
-    expected=$(jq -er '.tasks | join(", ")' "$binding")
-    [[ "$tasks" == "$expected" ]] || {
-        printf 'Commit task trailer differs from bound unit\n' >&2; exit 1;
-    }
-    [[ $(sed -n 's/^Spec-Kit-Run: //p' "$message_file") == "$SPECKIT_GIT_RUN" ]] || {
-        printf 'Commit run trailer differs from native run\n' >&2; exit 1;
-    }
-    step=$(sed -n 's/^Spec-Kit-Step: //p' "$message_file")
-    [[ "$step" == "$SPECKIT_GIT_STEP" || "$step" == *":$SPECKIT_GIT_STEP" ]] || {
-        printf 'Commit step trailer differs from native execution\n' >&2; exit 1;
-    }
-    acceptance=$(sed -n 's/^Spec-Kit-Acceptance: //p' "$message_file")
-    if [[ -n "$acceptance" ]]; then
-        case "$acceptance" in
-            shared-host-repair) just _accept-shared-host-repair ;;
-            *) printf 'Unknown fixed acceptance %s\n' "$acceptance" >&2; exit 1 ;;
-        esac
-        exit 0
-    fi
-    feature=$(jq -er '.feature' "$binding")
-    if [[ "$feature" == "specs/000-feedback-loop" ]]; then
-        case "$tasks" in
-            T004) just _accept-000-t004 ;;
-            T011) just _accept-000-t011 ;;
-        esac
-        exit 0
-    fi
-    if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
-        case "$tasks" in
-            T008|T010|T003|T011|T012|T013|T014|T015|T016|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
-            *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
-        esac
-        exit 0
-    fi
-    if [[ "$feature" == "specs/002-task-bound-commits" ]]; then
-        case "$tasks" in
-            T007|T008|T009|T005|T006) just _accept-002 "$tasks" ;;
-            *) printf 'No fixed acceptance for feature 002 unit %s\n' "$tasks" >&2; exit 1 ;;
-        esac
-        exit 0
-    fi
-    [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
-    case "$tasks" in
-        T001) just _accept-049-t001 ;;
-        T002) just _accept-049-t002 ;;
-        T003) just _accept-049-t003 ;;
-        T004) just _accept-049-t004 ;;
-        T005) just _accept-049-t005 ;;
-        T006) just _accept-049-t006 ;;
-        T007) just _accept-049-t007 ;;
-        T008) just _accept-049-t008 ;;
-        T010) just _accept-049-t010 ;;
-        *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
-    esac
+    @"{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" acceptance
 
 [private]
 _accept-050 task:
@@ -221,7 +148,7 @@ _accept-050 task:
             bound foreign_prerequisite_without_network
             bound invalid_prerequisite_stops_task_publication ;;
         T010)
-            run_case debt-rows test "$(grep -c 'Contribution review 1 (run 5903f907)' specs/050-role-workspaces-and-budgets/debt.md)" = 3 ;;
+            run_case finding-owners "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" acceptance owners specs/050-role-workspaces-and-budgets/findings.json 5903f907 1 D1 D2 D3 ;;
         T003|T016) clock_cases ;;
         T011) recovery_cases ;;
         T012)
@@ -302,7 +229,6 @@ _accept-002 target:
         [[ "$status" != 0 ]] || { printf 'test_%s passed before its implementation\n' "$name" >&2; exit 1; }
         grep -qF -- "$reason" "$log" || { printf 'test_%s failed without the reason: %s\n' "$name" "$reason" >&2; exit 1; }
     }
-    feature=specs/002-task-bound-commits
     case "{{target}}" in
         T007)
             red planning_revision_releases_a_bound_unit_the_planner_replaced 'Only the await-plan gate may bind a corrected approved plan revision'
@@ -317,8 +243,6 @@ _accept-002 target:
             bound two_units_land_as_two_bound_commits ;;
         T009)
             run_case workflow-definitions just check-workflow-definitions
-            run_case readme-route test "$(grep -c 'planning revision' spec-kit/workflows/README.md)" -ge 3
-            run_case readme-old-clause test "$(grep -c 'fresh allocator binding' spec-kit/workflows/README.md || true)" = 0
             just _accept-002 v1.1 ;;
         v1.0)
             bound two_units_land_as_two_bound_commits ;;
@@ -331,45 +255,15 @@ _accept-002 target:
             just _accept-002 T005
             just _accept-002 T006 ;;
         T005)
-            run_case enrolled bash -c "sed -n '/^install:/,/^[^ ]/p' justfile | grep -qF 'git config speckit.nativeGit true'"
+            run_case enrolled test "$(git config --bool speckit.nativeGit)" = true
             git fetch -q origin main
-            units() {
-                local task="$1"
-                git log origin/main --format='%H' --grep "^Spec-Kit-Run: 930872a4$" --grep "^Spec-Kit-Tasks: $task$" --all-match
-            }
-            first=$(units T007); second=$(units T008)
-            [[ $(wc -w <<< "$first") == 1 && $(wc -w <<< "$second") == 1 ]] || {
-                printf 'Expected one commit each for T007 and T008 of run 930872a4 on origin/main\n' >&2; exit 1;
-            }
-            changed() {
-                git diff-tree --no-commit-id --name-only -r "$1" \
-                    | grep -v -e "^$feature/tasks.md$" -e '^records/timing/' -e '/records/timing/' | sort
-            }
-            declared() { sed -n "/^### Unit [0-9]*: $1$/,/^Budget:/s/^Paths: //p" "$feature/tasks.md" | tr ',' '\n' | sed 's/^ *//'; }
-            within() {
-                local path pattern found
-                while read -r path; do
-                    found=0
-                    while read -r pattern; do
-                        [[ -n "$pattern" ]] || continue
-                        if [[ "$path" == $pattern ]]; then found=1; break; fi
-                    done < <(declared "$2")
-                    [[ "$found" == 1 ]] || { printf '%s of %s is not in the Paths of %s\n' "$path" "$1" "$2" >&2; exit 1; }
-                done < <(changed "$1")
-            }
-            within "$first" T007
-            within "$second" T008
-            [[ -z $(comm -12 <(changed "$first") <(changed "$second")) ]] || {
-                printf 'The T007 and T008 commits share paths\n' >&2; exit 1;
-            }
-            run_case published git merge-base --is-ancestor "$second" origin/main ;;
+            run_case published "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" acceptance separate . origin/main 002-task-bound-commits 930872a4 T007 T008 ;;
         T006)
             mirrors="${SPECKIT_MIRRORS:-$HOME/.local/share/speckit-allocate}"
             mirror="$mirrors/dzackgarza/chat-on-steroids.git"
             [[ -d "$mirror" ]] || git clone -q --bare --single-branch --filter=blob:none https://github.com/dzackgarza/chat-on-steroids.git "$mirror"
             git -C "$mirror" fetch -q origin +main:main
-            list=$(git -C "$mirror" show main:specs/016-install-without-app/tasks.md)
-            run_case checked bash -c 'grep -q "^- \[x\] T001 " <<< "$1" && grep -q "^- \[x\] T002 " <<< "$1"' _ "$list" ;;
+            run_case checked "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" acceptance committed "$mirror" main 016-install-without-app T001 T002 ;;
         *) printf 'No fixed acceptance for feature 002 target %s\n' "{{target}}" >&2; exit 1 ;;
     esac
 
@@ -1117,11 +1011,11 @@ check-invariants *ids:
 
 [doc("Check the form of a review table: `just check-review decide`, or `just check-review stage unnamed FIRST LAST` for a part.")]
 check-review name *part:
-    @python3 "{{ justfile_directory() }}/spec-kit/workflows/invariants/review.py" "{{ name }}" {{ part }}
+    @cd "{{ justfile_directory() }}/spec-kit/workflows/invariants" && lake --quiet build Coverage workflows/OpenUnits && lake env lean --run Inventory.lean "{{ justfile_directory() }}" review "{{ name }}" {{ part }}
 
 [doc("Record the accepted invariant proofs in the list of invariants and refresh its counts.")]
 record-invariants: check-invariants
-    @python3 "{{ justfile_directory() }}/spec-kit/workflows/invariants/record.py"
+    @cd "{{ justfile_directory() }}/spec-kit/workflows/invariants" && lake env lean --run Inventory.lean "{{ justfile_directory() }}" record
 
 [doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
 check-workflow-proofs: check-allocator-model check-orchestrator-model

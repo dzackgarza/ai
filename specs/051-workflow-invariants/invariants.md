@@ -11,43 +11,7 @@ the method.
 
 ## Counts
 
-<!-- counts -->
-| Mark | Reason | Program entries | General entries | Law entries |
-| --- | --- | --- | --- | --- |
-| proved | A theorem states the whole entry about a function that the running program calls | 151 | 0 | 2 |
-| open | false: a counterexample is given | 123 | 0 | 15 |
-| open | not-stated: no theorem and no known counterexample | 608 | 40 | 8 |
-| open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 31 | 0 | 9 |
-| open | part proved: a theorem about a running function covers only a part of the entry | 27 | 0 | 0 |
-| open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
-| **Total** | | **1015** | **40** | **38** |
-
-Together: 1093 entries, 153 proved, 940 open.
-
-Entries that serve each law. An entry can serve several.
-
-| Law | Entries | Proved | Of the open ones, false |
-| --- | --- | --- | --- |
-| L1 | 22 | 3 | 5 |
-| L2 | 21 | 3 | 6 |
-| L3 | 17 | 1 | 2 |
-| L4 | 23 | 2 | 3 |
-| L5 | 30 | 4 | 7 |
-| L6 | 6 | 0 | 2 |
-| L7 | 10 | 0 | 0 |
-| L8 | 17 | 1 | 1 |
-| L9 | 13 | 0 | 2 |
-| L10 | 95 | 8 | 16 |
-| L11 | 63 | 1 | 8 |
-| L12 | 17 | 5 | 2 |
-| L13 | 32 | 4 | 3 |
-| L14 | 11 | 1 | 2 |
-| L15 | 9 | 2 | 1 |
-| L16 | 11 | 1 | 1 |
-| L17 | 14 | 0 | 3 |
-| L18 | 34 | 1 | 6 |
-| none: correctness of one program | 769 | 125 | 84 |
-<!-- end counts -->
+[Current counts by law, status and reason](counts.json) come from `just record-invariants`.
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one
   named record. Of these, 88 are the cells of the table "phase of a unit × event"

@@ -177,7 +177,7 @@ that micro-plan internally, and the diff is no more auditable than the commits a
 Spend tightness on outcomes, criteria, and invariants, not on mechanism.
 
 **The tree.** Use itree groupings to order independently reviewable work units. Each
-work-unit issue is a leaf. Use Spec Kit to decompose its work into tasks in the `tasks.md` of its feature directory.
+work-unit issue is a leaf. Use Spec Kit to decompose its work into tasks in the feature's `plan.json`.
 Keep the parent issue and original objective visible when reviewing the plan.
 
 The tree exists to stop the most common drift: an agent descends into a sub-sub-plan and
@@ -207,7 +207,8 @@ Each kind of state has one owner:
 | State | Owner |
 | --- | --- |
 | Intake, requirements, acceptance evidence | The owning GitHub issue |
-| Task order and completion | `tasks.md` of the feature directory |
+| Task order | `plan.json` in the feature directory |
+| Task completion | Git execution receipts reported by `speckit next` |
 | Execution state, bindings, blocked state | The native run (`speckit-flow next RUN_ID`, the lane index) |
 | Durable knowledge and lessons | The shared memory database (`memory` command) |
 
@@ -305,7 +306,7 @@ checks before a plan proposes structure:
   when there are real actors to fill them and a real boundary they enforce, not as
   front-loaded structure.
 - **Keep each kind of state at its owner.** The issue keeps intake, requirements and
-  acceptance evidence; `tasks.md` keeps task order and completion; the native run keeps
+  acceptance evidence. `plan.json` keeps task order. Git receipts establish completion. The native run keeps
   execution state. Keep the README focused on the product.
 
 ## Required Discovery
@@ -493,7 +494,7 @@ Before saving or handing off a plan, verify:
 | Duplicate corroboration | One claim repeated in several artifacts becomes several progress signals | Collapse repeats into one claim and require independent evidence |
 | Evidence dumping | Commits, runs, logs, or artifacts are listed without a criterion | Map each witness to the obligation and false positive it rejects |
 | Chat-only plan | Work cannot survive context rollover | Save the Spec Kit plan in the feature directory, linked from its work-unit issue |
-| Frozen plan | Discoveries and decisions leave the artifact stale | Update the plan, `tasks.md`, discoveries, decisions, and revision notes |
+| Frozen plan | Discoveries and decisions leave the artifact stale | Update the design, `plan.json`, discoveries, decisions, and revision notes |
 | Implementation-defined success | Code determines its own acceptance after the fact | Lock acceptance and proof before implementation |
 | Premature institution | Plan invents roles, owners, gates, or doctrine before actors or a demonstrated failure exist | Plan controls only against a demonstrated failure mode, using the simplest standard mechanism |
 | Status in the product | Plan routes ephemeral status, MVP state, or roadmap into a README or user-facing doc | Keep each kind of state at its owner and link to the owning issue from the milestone |

@@ -17,7 +17,7 @@ def phases : List String := ["design", "spec", "plan", "statement", "result", "d
 /-- The registered review policies, as the blob in the owner's workflow repository. -/
 def policiesBlob : String := "400018c3267569b5ec3c1c7bdcb0c0f19aa89ec4"
 
-def governed : List String := [".specify/memory/constitution.md", "AGENTS.md"]
+def governed : List String := [".specify/memory/constitution.json", "AGENTS.md"]
 
 def demand (condition : Bool) (message : String) : IO Unit :=
   if condition then pure () else refused message

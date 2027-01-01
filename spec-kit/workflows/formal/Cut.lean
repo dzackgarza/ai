@@ -122,7 +122,8 @@ def elaborate (root : Root) (source : String) : IO (List Used) := do
   let mut found := []
   for line in messages do
     if blank line then continue
-    let reply ← IO.ofExcept (Json.parse line)
+    let .ok reply := Json.parse line
+      | throw (IO.userError s!"Lean did not return a diagnostic record (exit {status}): {line.take 512}")
     if field reply "severity" == "error" then throw (IO.userError (field reply "data"))
     if field reply "severity" == "information" then
       if let .ok used := Json.parse (field reply "data") >>= fromJson? (α := Used) then

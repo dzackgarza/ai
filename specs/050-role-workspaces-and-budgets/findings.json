@@ -1,0 +1,24 @@
+{
+  "schema_version": "speckit.findings.v1",
+  "run": "5903f907",
+  "review": 1,
+  "task": "T008",
+  "recorded_by": "1242850ebe7097cbf01ca1eec88ad2cfd7b5a610",
+  "findings": [
+    {
+      "id": "D1",
+      "owner": "spec-kit/workflows/formal/PLAN.md",
+      "subject": "T008 definitions"
+    },
+    {
+      "id": "D2",
+      "owner": "cas-dsl roadmap",
+      "subject": "Inspection for milestone v1.1p"
+    },
+    {
+      "id": "D3",
+      "owner": "justfile",
+      "subject": "T008 in _accept-050"
+    }
+  ]
+}

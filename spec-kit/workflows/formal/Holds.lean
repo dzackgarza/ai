@@ -70,14 +70,17 @@ def holds (run : System.FilePath) : IO Unit := do
   IO.println (Json.mkObj [("ask", if questions.isEmpty then "no" else "yes"), ("asked", questions.length),
     ("questionnaire", if listed.isEmpty then "- none" else listed)]).compress
 
-def recoveryBody (item row : Json) : String :=
-  let listed := ", ".intercalate ((rows (get row "corrections")).map shown)
-  let corrections := if listed.isEmpty then "none" else listed
-  s!"# Current action\n\n{shown (get row "action")}\n\n"
-    ++ s!"Run {shown (get item "run_id")} in {shown (get item "repository")} {shown (get item "checkout")} at step {shown (get item "step")}. "
-    ++ s!"Original assignment: {shown (get item "work_unit")}. Source: {shown (get row "source")}. "
-    ++ s!"Consumer: {shown (get row "consumer")}. Corrections: {corrections}.\n"
-    ++ "Keep the original subject, acceptance criteria and review boundary. No later task.\n"
+def recoveryBody (item row : Json) : Json :=
+  Json.mkObj [("schema_version",.str "speckit.recovery.v1"),("run_id",get item "run_id"),
+    ("repository",get item "repository"),("checkout",get item "checkout"),("step",get item "step"),
+    ("work_unit",get item "work_unit"),("source",get row "source"),("consumer",get row "consumer"),
+    ("action",get row "action"),("corrections",get row "corrections")]
+
+theorem recovery_bound (item row : Json) :
+    get (recoveryBody item row) "run_id" = get item "run_id" ∧
+    get (recoveryBody item row) "work_unit" = get item "work_unit" ∧
+    get (recoveryBody item row) "action" = get row "action" := by
+  exact ⟨rfl,rfl,rfl⟩
 
 def action (item row : Json) (cause next : String) : String :=
   let source := shown (get row "source")
@@ -221,7 +224,7 @@ def compose (run : System.FilePath) : IO Unit := do
       full := full.setObjVal! "resolution" (.str (shown (either (answer "observation")
         (get (get answers s!"{id}:available") "evidence"))))
     if maintained && !retest then full := full.setObjVal! "evidence_file" (.str (shown (answer "proof")))
-    let body := recoveryBody item full
+    let body := (recoveryBody item full).compress
     let delivered ← if outcome reading == .recover then
         pure ((rows (get item "attempted_attachments")).contains (.str (← sha256 body)))
       else pure false
@@ -260,7 +263,7 @@ def compose (run : System.FilePath) : IO Unit := do
       | .reconcile => pure (wait full "dependency" consumer
           "previous delivery requires reconciliation; no repeated instruction")
       | .recover =>
-        let path := run / "attachments" / s!"{id}.md"
+        let path := run / "attachments" / s!"{id}.json"
         IO.FS.writeFile path body
         pure (merge full [("send", true), ("attachment_file", path.toString)])
     found := upsert found id held

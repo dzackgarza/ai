@@ -1,3 +1,4 @@
+import Feature
 import Records
 import Orchestrator
 
@@ -23,7 +24,7 @@ def authority (name : String) : IO Json := do
     ("recovery", ← source rules "Repair procedure"),
     ("questions", ← source laws "Before you write a step"),
     ("validation", ← source rules "Validation checklist"),
-    ("principles", ← source ".specify/memory/constitution.md" "Core Principles")]
+    ("principles", toJson (← Feature.constitution ".").principles)]
 
 def studied (unit : String) : Except String String :=
   let usage := "Use design:specs/FEATURE:INTERVENTION for the process under study"
