@@ -139,6 +139,8 @@ product research where it covers these states. Skip for nonvisual work.
 For a redesign, preserve evidence of the current state. Use stills for
 layout and a sequence of states for claims about interaction. Identify
 what works today and what the reference would change.
+If a choice remains open, compare the same task and content across
+alternatives. State which observation would settle the choice.
 
 1. **Extract unknowns from Technical Context** above:
    - For each NEEDS CLARIFICATION → research task
@@ -167,6 +169,8 @@ what works today and what the reference would change.
 
 1. **Model actual sources before code** in `data-model.md`. Check real records against their schemas. Assign parsing, state, persistence and presentation to modules and name their owners. Include concrete field types, units, nullability and identifiers.
    - Entity name, fields, relationships
+   - Trace a real item through reads and writes to catch duplicate state
+     and mistaken assumptions about identity.
    - Validation rules from requirements
    - State transitions if applicable
 
@@ -192,6 +196,8 @@ first journey. Connect real data and deliver the happy path. Resolve
 blockers seen on current inputs immediately. Schedule justified tuning
 and rare paths later. Leave an unused path out when it has no impact
 on the user, data or required contract.
+Include setup with its first consumer unless it has an independent
+result to check.
 
 Read back every obligation and acceptance test against its source.
 Distinguish owner constraints from observations and design choices.
@@ -203,6 +209,9 @@ the earliest affected decision and repeat the audit after edits.
 Check the reverse direction too. Find the demonstration for every
 original obligation. Separate deferred work from discarded ideas.
 Reject a proxy that can pass while the user's actual journey fails.
+Choose a starting state that would expose a missing feature. For a
+claimed speedup, check that both versions did comparable work and
+that ordinary variation cannot explain the difference.
 
 ## Key rules
 
