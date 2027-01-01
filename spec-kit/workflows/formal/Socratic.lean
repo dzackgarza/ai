@@ -56,6 +56,7 @@ def Need.mixed (n : Need) : Bool :=
     (Stop.among [" issue ", " issues "] words && Stop.among filing words))
 
 structure Record where
+  misses : Nat := 0
   original : List String := []
   requested : List String := []
   inventory : Option (List String) := none
@@ -403,8 +404,14 @@ def Record.read (r : Record) (entry : Json) : Except String Answer := do
   | .constraints => return .constraints (← fromJson? (Wire.get values "actions"))
   | _ => throw "No answer is due"
 
-def Record.add (r : Record) (entry : Json) : Except String Record :=
-  return r.take (← r.read entry)
+def missed : Json := .str "missed"
+
+def Record.retry (r : Record) : Record := { r with misses := r.misses + 1 }
+
+def Record.add (r : Record) (entry : Json) : Except String Record := do
+  if let .str "missed" := entry then return r.retry
+  let next := r.take (← r.read entry)
+  return { next with misses := 0 }
 
 def replay (entries : List Json) : Except String Record :=
   entries.foldlM Record.add {}
@@ -421,7 +428,7 @@ private def Record.obstacles (r : Record) : String :=
     task ++ " — missing " ++ "; ".intercalate (needs.map (·.input))
   "Revisit the assignment.\n" ++ bullets r.original ++ "\n\n" ++ numbered pairs
 
-def Record.prompt (r : Record) : String :=
+def Record.instruction (r : Record) : String :=
   match r.question with
   | .request =>
     "List every task the user assigned, including later corrections. Respect pauses and changes of scope. Write each as a specific action."
@@ -501,6 +508,25 @@ decreasing_by
   obtain ⟨key, schema, defaultValue⟩ := f
   simp at h ⊢
   omega
+
+def Record.correction (r : Record) : String :=
+  let act := r.question == .execute
+  let cue := match r.misses with
+    | 0 => ""
+    | 1 => if act then "Start the first available action now. A progress report leaves it undone."
+      else "Answer the question below before replying. Use the command at the end."
+    | 2 => if act then "Identify the first missing prerequisite. Perform the smallest operation that obtains or tests it now."
+      else "Read the requested labels. Construct the first line from the assignment, then complete the other entries and submit them together."
+    | _ => if act then "Change approach. Inspect the obstacle directly and try an independent way to carry out the ordered work now."
+      else "Stop drafting replies. Reconstruct the answer from the original request and corrections. Run the command below with all the required lines on standard input. Read its output before proceeding."
+  if r.misses == 0 then "" else
+  let cue := match r.question with
+    | .owner => "Put the specific missing input to the user now. Omit the submission receipt."
+    | .reply => "Replace the receipt with the requested result now."
+    | _ => cue
+  s!"Correction {r.misses}. {cue}\n\n"
+
+def Record.prompt (r : Record) : String := r.correction ++ r.instruction
 
 def Question.allowNone (q : Question) : Bool :=
   q.form.any fun form =>

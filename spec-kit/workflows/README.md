@@ -1258,6 +1258,12 @@ which state needs to survive and which component owns it. This adapts the
 [opportunity solution tree](https://github.com/phuryn/pm-skills/blob/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-product-discovery/skills/opportunity-solution-tree/SKILL.md#L16-L28)
 without prescribing a number of alternatives or experiments.
 
+If successive fixes fail, name their shared assumption and try to
+disprove it before planning another. If saving the page more often
+never helps, inspect the saved position before reopening. A correct
+value there shifts the investigation to lookup and restoration.
+See [pstack’s premise check](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/principle-attack-the-premise/SKILL.md#L7-L15).
+
 ### Research and reuse
 
 Search for the whole solution first. Inspect the owner's existing code,
@@ -1278,6 +1284,13 @@ Check maintenance, licensing and the dependencies each option brings.
 If an adapter would recreate the library's main job, reconsider the fit.
 See [gstack’s scope review](https://github.com/garrytan/gstack/blob/1ec93813b05036cc3e3d9121818985d8acf0cbfd/plan-ceo-review/SKILL.md#L68-L75)
 and [ECC’s search-first decision matrix](https://github.com/affaan-m/ECC/blob/d2ea884e813acaef74362f09a53f4a5d6626ecdd/skills/search-first/SKILL.md#L34-L61).
+
+Before adding a layer, ask how the system would look if this journey
+had been known from the start. Compare that design with the current
+one. If the reader already owns the position, can the list open the
+right paper without storing its own copy? Use the comparison to find
+work to remove. It gives no mandate to rewrite working code.
+See [Lauren Tan’s redesign question](https://github.com/poteto/brainmaxxing/blob/ec4d8e43dee639d6f5d94aed3ca16af7b298ecfc/.agents/skills/plan/SKILL.md#L117-L122).
 
 For a graphical interface, collect and open reference images **before
 choosing the interaction**. Use the best comparable apps in the premium
@@ -1300,6 +1313,13 @@ If only the final screen is available, how the app got there remains
 unknown. See [Mobbin’s baseline and reference selection](https://github.com/mobbin/skills/blob/29833bd81a9d40dc35b95f5a591b4561787f040a/skills/redesign-screen/SKILL.md#L112-L139)
 and [Refero’s flow research](https://github.com/referodesign/refero_skill/blob/89174b88275f271584e65c6ee121252de818e5a8/skills/refero-design/SKILL.md#L321-L345).
 
+If the references leave a consequential choice open, name the observation
+that would settle it. Compare labelled alternatives with the same content,
+viewport and task. Use existing screens or sketches during planning. If
+prototyping is in scope, try the interaction and record what decided it.
+Keep exploratory code out of the production plan. See
+[pstack’s prototype playbook](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/poteto-mode/playbooks/prototype.md#L7-L12).
+
 ### What comes first
 
 Model inputs **before writing code**. Read actual records and the schema
@@ -1307,6 +1327,14 @@ or API that supplies them. Record concrete types, identifiers, optional
 fields, units and transformations at the boundary. Assign responsibility
 for parsing, state, persistence and presentation to the modules that
 own them. Reuse existing boundaries where they fit.
+
+Use a repository map to locate likely owners, then verify their types
+and callers in source. Trace one item through the actual reads and
+writes. If each layer converts a row number back to a paper identifier,
+check whether the selection should carry that identifier from the start.
+A row can move when the list is sorted. See
+[Peter Steinberger’s source checks](https://github.com/steipete/agent-scripts/blob/77fc218f56e3bedcbb881d2bab529d34e83a0267/skills/project-structure/SKILL.md#L63-L68)
+and [Tan’s data model review](https://github.com/poteto/how/blob/b1ef42969ea7a2bb50aa26c2480274828a0385e7/skills/how/references/critique-rubric.md#L16-L31).
 
 Start implementation with the smallest architecture and, for UI work,
 the screen and navigation skeleton needed for the first story. Connect
@@ -1321,6 +1349,13 @@ needed to show it. The first milestone should let the owner use the
 skeleton with real data. A later story's infrastructure can wait for its
 first consumer. See [Han’s acceptance-first breakdown](https://github.com/testdouble/han/blob/46e5499d0769048d8380b8890863be2d1f297c4a/han-planning/skills/plan-work-items/SKILL.md#L73-L81)
 and [Matt Pocock’s vertical slices](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/engineering/to-tickets/SKILL.md#L25-L38).
+
+Could a reviewer accept one unit and reject the next on observable
+grounds? If setup has no independent result to inspect, include it
+with its first consumer. For instance, introduce the reader route
+with the action that opens a real paper through it. See
+[Superpowers’ task sizing](https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/writing-plans/SKILL.md#L34-L41)
+and [pstack’s sequencing advice](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/principle-sequence-verifiable-units/SKILL.md#L7-L13).
 
 For example, if the owner reads papers from an existing library, model
 the actual identifiers and missing titles first. Connect the library to
@@ -1345,6 +1380,13 @@ during simplification, restore it. Separate authorized work scheduled
 for later from ideas outside scope. Only the former needs a place in
 the delivery order. See [Compound Engineering’s final review](https://github.com/EveryInc/compound-engineering-plugin/blob/8a3dd33352e844d03bb2059e27fa23cf552313f6/skills/ce-plan/references/final-review.md#L27-L37).
 
+Could the demonstration succeed with the feature missing? If the story
+promises to resume reading, reopening a paper at its first page proves
+little. Leave a real paper on a later page, reopen it from the usual
+list and check both the paper and the page. Only test across a restart
+if the story requires that. This adapts the method in
+[Tan’s fictional verification example](https://github.com/poteto/verification-skill-example/blob/d5abe70d0d8c671672b6cef4069363f26c488feb/README.md#L3-L33).
+
 For a runtime target cite the actual measurement record with the action,
 start and end events, environment, data and result, or the publication
 with a precise locator, figure and comparable conditions. Explain why
@@ -1363,6 +1405,14 @@ event definitions in the cited source before comparing numbers. This
 uses [OpenAI’s metric selection criteria](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/data-analytics/skills/design-kpis/SKILL.md#L50-L68)
 and [PM Skills’ distinction between event triggers](https://github.com/product-on-purpose/pm-skills/blob/aef06920755264927775ebe3524e5d40d3454223/skills/measure-instrumentation-spec/SKILL.md#L43-L47).
 It creates no obligation to add analytics.
+
+When a performance comparison would change the plan, say what result
+would change the decision before measuring. Check that both runs did
+the same work. A cache hit, a skipped render or an error can look like
+a speedup. Keep the number of trials and the spread with the result.
+If ordinary variation obscures the difference, leave the comparison
+unresolved and drop any target that depended on it. See
+[pstack’s measurement review](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/principle-explain-the-number/SKILL.md#L7-L14).
 
 Use `speckit-flow planning revise RUN_ID QUESTION` to reopen a decision
 and all later ones. The private run keeps the answers in `planning.json`.

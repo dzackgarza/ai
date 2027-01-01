@@ -1,5 +1,10 @@
 # A Socratic follow-up to the Stop hook
 
+Start with the [required outcomes](stop-hooks/REQUIREMENTS.md), the
+[decisions that enforce them](stop-hooks/DESIGN-COMMITMENTS.md) and the
+[evidence and open properties](stop-hooks/REQUIREMENTS-LEDGER.md).
+For a repeated demand, compare [persistence and progress](#persistence-and-progress).
+
 In one session the agent answered “Done” twice. The first time it left
 unresolved references in a PDF. The second time it had merged and published
 the requested changes. The same reply concealed a missed repair in one
@@ -176,16 +181,17 @@ Complete the following work now.
 * Record each individual decision
 ```
 
-The instruction accepts no reply. The agent performs the work. The
-[handler](../spec-kit/workflows/formal/Stop.lean) returns the same instruction if the
-agent simply rewrites its message.
+The instruction calls for action. If the agent simply rewrites its message,
+the [handler](../spec-kit/workflows/formal/Stop.lean) keeps the order open
+and changes the guidance.
 
 The agent sends labelled lines on standard input to the displayed
 `~/.local/bin/submit-answer` command. Standard output contains the next
 question or instruction. The agent reads it in full and continues the
 same assignment in the same turn. Exit status zero means the command
-accepted one answer. A malformed submission leaves the question unchanged.
-Each accepted answer gets a new address. The
+accepted one answer. A malformed submission leaves the question open and
+returns a correction on standard error. Use the newest address after either
+outcome. The
 [answer command](../spec-kit/workflows/formal/Stop.lean) keeps the match, policy paths,
 branch names, history, transcript identifiers and diagnostics private.
 The harness controls the outer envelope, including Codex's `<hook_prompt>`
@@ -198,6 +204,25 @@ wrapper had discarded. After the last answer, the acknowledgment itself
 reached the user. The handler now repeats the final instruction when the
 reply starts with a known submission receipt. This check applies only
 inside an open exchange. It never begins another survey.
+
+## Persistence and progress
+
+Suppose the agent has been ordered to export a file. It replies “Done”
+without acting, then sends the same reply again. Keeping the export on
+the list prevents a mistaken release. Returning the identical instruction
+forever would also keep the export on the list. That is why the controller
+has a second obligation, to change the intervention on each miss.
+
+| Observation | Decision | What persists |
+| --- | --- | --- |
+| No attempt after an order | Give a numbered correction. First direct the agent to act, then isolate a prerequisite, then require a different approach. | The order and the original observation boundary |
+| A completed operation, even one that failed | Ask which ordered actions remain. | The entire order becomes the new inventory |
+| A current question goes unanswered or receives malformed input | Give corrective guidance and the current submission command. | The question, earlier answers and all admitted work |
+| A late answer arrives for an obsolete command | Reject it. | The current exchange, including its intervention number |
+
+The host may stop invoking the controller. A question can therefore remain
+open even when the user sees a reply. The controller's progress guarantee
+applies to recorded misses while the exchange is active.
 
 ## What persists across attempts
 
@@ -218,7 +243,9 @@ If work remains after an attempt, the agent names the input it would
 request for each action it would put on hold. Independent actions go
 straight back to the agent. The next inquiry includes the held actions
 too. A new human turn can change the assignment. The handler releases a
-final answer after a clear inquiry and clears that session's record.
+final answer after a clear inquiry and a final check for reported open
+work. It retires the answer token. The row distinguishes delivery from
+an unanswered question during a continuation.
 
 ## Challenge an apparent blocker
 
@@ -312,6 +339,13 @@ both harness formats and registration.
   satisfies neither condition. `reassessment_iff` requires an execution
   order and an observed attempt. `no_skipped_question` keeps an unanswered
   question open regardless of the attempted reply.
+- `retry_preserves_obligations` and `ignored_form_stays_blocked` separate
+  retention of the question from advancement of the intervention.
+  `replay_preserves_demand` covers any number of consecutive recorded
+  misses. `retries_do_not_cycle` rules out returning to the initial record
+  after a positive number of those retries. These statements allow a
+  valid answer to begin a new demand. They imply no bound on the number
+  of attempts an agent may need.
 
 These results concern the recorded answers and observations. A sentence
 in a prompt cannot establish that it elicits a useful answer. Use recorded

@@ -75,6 +75,7 @@ story level and leave concrete source types to the implementation plan.
   steps, friction, intended experience and visible result of each story.
   Link every feature and its acceptance check to that journey. When
   the means are open, identify what observation would change the choice.
+  If fixes keep failing, test their shared assumption first.
 - **Research.** Look for a whole solution, then reusable parts. Cite the
   alternatives, their fit, the ownership and dependencies avoided, and
   the smallest gap left to build. For a UI collect and inspect premium iOS
@@ -82,18 +83,22 @@ story level and leave concrete source types to the implementation plan.
   observations and the decisions they inform. Search existing settings
   by the effect they produce. For transitions, inspect the sequence of
   states before attributing behaviour to a reference app.
+  Compare unresolved alternatives on the same task and inputs.
 - **Order.** After modelling, establish module boundaries and the smallest
   architecture and UI skeleton. Connect current data and deliver the happy
   path first. Draft the demonstration before listing the tasks it needs.
+  Group setup with its first consumer unless it has an independent check.
   A blocker on that path is immediate. Leave tuning and rare
   cases for later. A defect in an unused path can stay out of scope absent
   a real effect on this user, a contract or an explicit request.
 - **Final audit.** Trace each obligation back to evidence. Check empirical
   targets against cited measurements or published figures under comparable
-  conditions. Keep owner mandates distinct. Replace inventions with
+  conditions. For claimed gains, check equal work and run-to-run
+  variation. Keep owner mandates distinct. Replace inventions with
   observable behaviour or purge them from all downstream work. Then
   check for lost obligations by tracing the original scope forward to
-  demonstrations. Can a check pass while the user's goal still fails?
+  demonstrations. Choose a starting state that would expose a missing
+  feature even if the default behaviour looks plausible.
 
 ## Mandatory pre-implementation modeling gate
 
