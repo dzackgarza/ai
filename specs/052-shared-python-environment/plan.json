@@ -204,6 +204,14 @@
       "inspect": "On rack after just -g production-python: ls -l ~/.local/share/production-python/sources shows a clone for each line of production-python/repositories and a link for ai and for openmath-status; on bahamut every entry is a link into ~/Dropbox/repos.",
       "acceptance_cmd": "just test-production-python",
       "budget_hours": 4
+    },
+    {
+      "id": "v1.12",
+      "title": "The checkouts follow their published branches",
+      "deliverable": "A member checkout under ~/Dropbox/repos is brought forward to its published branch at each pass of the sync, a checkout that cannot follow is named, and the members are the projects whose source is published.",
+      "inspect": "On bahamut: scripts/production-python --sources prints one line for each checkout that cannot follow its branch; git -C ~/Dropbox/repos/flowmark status -sb shows no commit behind origin/main.",
+      "acceptance_cmd": "just test-production-python",
+      "budget_hours": 4
     }
   ],
   "units": [
@@ -481,6 +489,28 @@
       "task_ids": [
         "T018"
       ]
+    },
+    {
+      "id": "U18",
+      "milestone_id": "v1.12",
+      "paths": [
+        "scripts/production-python",
+        "production-python/members",
+        "production-python/repositories",
+        "production-python/pyproject.toml",
+        "production-python/uv.lock",
+        "scripts/tests/test_production_python.py",
+        "specs/052-shared-python-environment/spec.md",
+        "specs/052-shared-python-environment/research.md",
+        "specs/052-shared-python-environment/data-model.md",
+        "specs/052-shared-python-environment/quickstart.md",
+        "specs/052-shared-python-environment/contracts/recipes.md",
+        "docs/operating-constraints.md"
+      ],
+      "budget_hours": 4,
+      "task_ids": [
+        "T019"
+      ]
     }
   ],
   "tasks": [
@@ -730,6 +760,21 @@
       ],
       "description": "Rack takes the checkouts of the members from Git, because the Dropbox daemon there does not deliver them. Convergence finding, measured on 2027-01-01: of the 18 repositories of the members other than this one, eight have no `.git` on rack and miss 22 to 544 of their tracked files, `README.md` of spec-kit among them, so that `uv sync --locked` ends in the build of `specify-cli`; `zotero-library/lib/book_finder` is in four commits that bahamut has not pushed; the daemon reports over 910,000 files to sync and does not answer `dropbox filestatus` (dzackgarza/ai#232, comment of 2027-01-01; dzackgarza/ai#159 asks that production run a published revision outside Dropbox). (1) The definition names each member at `~/.local/share/production-python/sources/PATH` (`scripts/production_python_definition.py`) and no longer at `~/Dropbox/repos/PATH`; uv accepts one lock for a path that is a link on one host and a directory on the other (measured with uv 0.12.5 on 2027-01-01). (2) The new file `production-python/repositories` names, one for each line as `DIRECTORY URL BRANCH`, each repository of a member that `scripts/production-sync` does not keep at `origin/main`: all but `ai` and `openmath-status`. BRANCH is the branch of the checkout on bahamut: `dzack` for spec-kit, `main` for the others. (3) `scripts/production-python --sources` writes the directory `sources`. On the host that `production-python/lock-host` names, `sources/DIRECTORY` of a named repository is a clone of URL, and each call brings it to the newest commit of BRANCH with a fetch and a forced detached checkout, so that only this command writes it. Every other entry, and each entry on another host, is a link to `~/Dropbox/repos/DIRECTORY`. A repository that cannot be fetched is named, and the status is not zero. Provisioning does the same before it installs; `scripts/production-sync` and `scripts/production-python-lock` call it before they read a member. (4) `production-python/pyproject.toml` and `production-python/uv.lock` are regenerated with the new paths and no other change: `uv lock` without `--upgrade`, in the copy beside the environment. (5) The cases use real Git repositories and replace no program. They cover: the definition names the members under `sources`; on another host each entry is a link and the member list holds the real paths under `Dropbox/repos`; on the lock host a named repository is cloned from its origin, follows a new commit of its branch and loses a local change, and the environment imports the member from the clone; a repository whose remote is absent is named. (6) Correct spec.md (the terms Member and Member checkout, FR-001, FR-017, and the assumption about the Dropbox daemon), research.md (a new entry with the measurement, which corrects R11 and R18, and the consequence: a member whose requirements are not published cannot be provisioned on rack, and the host that has them fails the lock check until they are pushed), data-model.md, contracts/recipes.md, quickstart.md, plan.md and the entry of the shared host environment in `docs/operating-constraints.md`.",
       "acceptance": "```console\n$ just test-production-python\n$ test -z \"$(grep -n -F 'Dropbox/repos' production-python/pyproject.toml production-python/uv.lock)\"\n$ grep -c -F '.local/share/production-python/sources/' production-python/pyproject.toml\n<n>\n$ scripts/production-python --sources\n$ scripts/production-python --lock-check\n```",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+    },
+    {
+      "id": "T019",
+      "prerequisites": [
+        "T018"
+      ],
+      "requirements": [
+        "FR-002",
+        "FR-006",
+        "FR-017",
+        "FR-018"
+      ],
+      "description": "The hosts agree on each member only while a checkout under `~/Dropbox/repos` is at its published branch, and nothing keeps it there. Convergence finding, measured on bahamut on 2027-01-01 after a fetch of each repository (research.md, R23): the checkout of flowmark is 17 commits behind `origin/main`, which adds the requirements `pebble>=5.2.3` and `pygls>=3.0.0`; the checkout of spec-kit is on the branch `dzack`, which was merged into `main` and deleted on origin on 2026-12-30, and has version 1.4.4 where `main` has 1.4.9.dev0; six more checkouts are behind without a change of their requirements; `zotero-library/lib/book_finder` is in four commits that the push check of zotero-library refuses, so it is not published. The lock that rack makes from the published branches would not fit bahamut, and rack cannot read spec-kit or book_finder at all. (1) `production-python/repositories` names `main` for spec-kit. (2) `zotero-library/lib/book_finder` leaves `production-python/members`, and the line of zotero-library leaves `production-python/repositories`: a project whose source is not published cannot be a member on rack. Its line returns with dzackgarza/zotero-library#26, as the line of coordinator returns with dzackgarza/coordinator#25 (research.md, R18). (3) `scripts/production-python --sources` brings forward a checkout that it links to and that `production-python/repositories` names: it fetches BRANCH from URL into `refs/remotes/origin/BRANCH` of the checkout and merges it with `--ff-only` when the checkout is on BRANCH. A checkout that is on another branch, that has commits of its own beside new ones of the branch, or whose local changes stand in the way of the merge stays as it is and is named in one line on standard error with that cause; the status stays zero, because the lock check decides whether the host can install. This is what `scripts/production-sync` does for this repository and for openmath-status, and what research.md R11 left out while no requirement needed it. (4) On bahamut the checkout of spec-kit is switched to `main` and brought to `origin/main` (its tree is clean, and the tip of `dzack` is an ancestor of `origin/main`), and `scripts/production-python --sources` brings flowmark and the other checkouts forward. Then `production-python/pyproject.toml` and `production-python/uv.lock` are regenerated: `uv lock` without `--upgrade`, in the copy beside the environment. (5) The cases use real Git repositories and replace no program. They cover, on a host that is not the lock host: a linked checkout behind its branch is brought forward; one on another branch, one with a commit of its own beside a new commit of the branch, and one with a local change in a file that the new commit changes each stay as they are and are named; a linked checkout that `repositories` does not name is not fetched. The file of the cases keeps a margin under the limit of 60 seconds of `just test-production-python`: measure the duration before and after, and where the new cases bring it above 50 seconds, remove repeated work from the fixtures (the two `uv` calls of `Machine.setUp` give the same answer for every case) without removing a case or an assertion. (6) Correct spec.md (FR-002: book_finder left the list, with its cause; the terms SOURCES and Member checkout; the assumption about bahamut's checkouts), research.md (a new entry R24 with the measurement and the decision, which corrects R11 and R23), data-model.md, contracts/recipes.md, quickstart.md and the entry of the shared host environment in `docs/operating-constraints.md`.",
+      "acceptance": "```console\n$ just test-production-python\n$ grep -c -F 'spec-kit git@github.com:dzackgarza/spec-kit.git main' production-python/repositories\n1\n$ test -z \"$(grep -n -F -e book_finder -e book-finder production-python/members production-python/repositories production-python/pyproject.toml)\"\n$ git -C /home/dzack/Dropbox/repos/spec-kit symbolic-ref --short HEAD\nmain\n$ scripts/production-python --sources\n...\n$ scripts/production-python --lock-check\n```",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
   ]
