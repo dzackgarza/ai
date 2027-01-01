@@ -389,7 +389,7 @@
     "Forms.lean":
       "cc588fe2a7738cc1f2e393c25545e2cec51614ebe5615abf9ff9217d3de0c499",
     "Generate.lean":
-      "2100e6dc02e480e9ddde4042a2a6848229f1e7812257e4b77919aab9f467cacb",
+      "95483d99a8f77e5195b519800253a3fb6490a49f1f1dcb5c18d2facb9cef156e",
     "Guards.lean":
       "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean":
@@ -479,7 +479,7 @@
     "ProductCases.lean":
       "6a3451152d1d72c8b057e378f1c508855e43a69de11f18cc51a7b2bee08055aa",
     "Program.lean":
-      "9942ae969d1104c2a97b57157f9095dcf7777d8fff0fbeb5dd82a34b87b966e8",
+      "f35a69d92f9887046975684bae5b2b81eb9b01b59503d454ad28384f58c93aeb",
     "Progress.lean":
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
@@ -549,17 +549,17 @@
     "SpeckitAllocate.lean":
       "115a3e9852464f115077ffe6ff1e6be03a77f3beddf8322f36201ef556e393f1",
     "SpeckitBase.lean":
-      "477087996b909d2e4f0c4379896e451445fdee061d5fff2e65ddfa6d02502ea8",
+      "c2cc4ab10e1bd713e5a607d6095c197d219c1991adb32a2ada2a68166314b305",
     "SpeckitLanes.lean":
       "b66957c77f6885c10d7602f5622de7eea784d99f1ca4c88e569bf25564cd8710",
     "SpeckitMain.lean":
-      "d5cca600ef4b65cba89edbbcf6627fa84bac0b5535c1dc863dd979d378ee0975",
+      "07a78fd6d05bcac30ab5e1cda43c1b59bd0409852afe8b93bd2092ca38635771",
     "SpeckitOrder.lean":
       "102a2174d895353fe5324a38ad76d9de2bcbc81588852c5666fc543d15c997ef",
     "SpeckitStart.lean":
-      "aa9aa278839f14db94262eb851e100791d4439a2b5dc6c9b938994bf6ae4d5d1",
+      "8177cf473c1eb2f88e2950d369fb1b29ae8ff913f02fc1620ec494aed9b1bb15",
     "Stage.lean":
-      "3a2bf95fd3195c2ea73e5a7fabe2fa1865a09d71467981748be6c5cff4c50449",
+      "a2e5e9f5df17b797de34e1b2de54cb1de4abc7bcfd7f44a052739b56d6dc56c5",
     "Stop.lean":
       "eff3f098d7fbb12a62e6eac9fa69fecc82b022d2f382480c238f4ed89c08f2b9",
     "StopCases.lean":
@@ -575,7 +575,7 @@
     "StopTurns.lean":
       "f87ae237c5d4a6ecb4ffbe258b53cce10f4b79ccbb722db60a795e0bdf049ab0",
     "Structured.lean":
-      "7d843a315cdead808ac488cb8da1b1f3aa589baa910dd49e9326b2c724ac4607",
+      "dd92ccffc9468dd5e06f8330d8c011311a44b1e22fda4b580f546d96932d47bc",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
@@ -591,7 +591,7 @@
     "TaskEstimation.lean":
       "5c25e845212b8ff165322807b8bde543d37ef2648af47fd3c1a17c1d0a7cc007",
     "TaskFixture.lean":
-      "c9fe8be21465c1954acae8ac054d7cab5028191164df5e4f95a8b92731e17caa",
+      "3eeded4f5ee0fdecfb72c521f843949ba368e888ac819d2b7ac0e4bcb93e9bc4",
     "TaskOrder.lean":
       "9373587d0c4a375dbc4fc08349e4d702d30d049a23f7f51dba8493f19cc76b8e",
     "TaskRouting.lean":
@@ -614,10 +614,22 @@
       "7774608803b8dfb2b9ad25cb0339c4c4ce55dcdd2f83b686b2918469bbe66e83",
     "Wire.lean":
       "8d9675a6472064fc0b86d9fc6dec6b908d1414fee17632a9a50cfa1724292e11",
+    "WorkflowCatalog.lean":
+      "b84596ee2c25d3eb3728a89bd92f9e82fac384cc36ed4d5ec0a7569d65f5089e",
+    "WorkflowCheckpoint.lean":
+      "b2315201547b324fb9d36683c7f67c0e541e8ecd9dddd1e2215644b273c40791",
+    "WorkflowData.lean":
+      "3a51e3592001dec5053147571ed42f987a34e727e64f47d07ef892a1beec815e",
+    "WorkflowFile.lean":
+      "a6b3b9fca89b733c0ce14271e442ef009ceecc2ebdbf49778b4a6373ce3b3da9",
+    "WorkflowRunner.lean":
+      "d886d4cb976d0f4ecbdc18fdfbe518c639c99b39e40e49cf5c79b3148833eda9",
+    "WorkflowStep.lean":
+      "d849de60a2cd5e4a1b49515b9e7960f0815159ab14185874e19490fbbf2eaad3",
     "check.sh":
       "ee34a1325ecf19172e6d7be2c13f1de58ada33c63044d20e8e71f8005003fa57",
     "lakefile.toml":
-      "b053631fe07458c512584f21f62b052a48ffc73b1f5ffa871f03e6d312da1731",
+      "a726402fd83bb3e3250d31179c54168226f67884a8b70b1f5fed90d444953cd7",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

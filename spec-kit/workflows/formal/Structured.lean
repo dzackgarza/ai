@@ -15,6 +15,7 @@ def usage := "Usage: speckit [--db sqlite:///PATH|postgresql://…] COMMAND
   setup-plan [--feature NAME]
   setup-tasks [--feature NAME]
   validate PLAN
+  workflow status [RUN_ID] | definition RUN_ID | verify RUN_ID
   next [specs/FEATURE]
   cut PROPOSAL.json [--limit N] [--write]
   open-units [--root DIRECTORY] [--sha COMMIT]

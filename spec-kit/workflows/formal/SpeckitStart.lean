@@ -1,3 +1,5 @@
+import WorkflowCatalog
+import WorkflowRunner
 import TaskWorker
 import SpeckitAllocate
 import Successor
@@ -435,11 +437,15 @@ def introduced (state : Json) (workflow holder : String) : IO Json := do
 def disown (workflow run : String) : IO Unit := do
   if let some url ← ownedRemote workflow then Owners.drop url run
 
-def begun (claim : Stage.Claim) (replaces : List String) (arguments : List String) : IO Json := do
-  let some url ← ownedRemote claim.workflow | engine arguments
+def begun (claim : Stage.Claim) (replaces : List String) (inputs : Native.Inputs) : IO Json := do
+  let source ← checkedDefinition claim.workflow
+  let some (_,workflow) := Generate.catalog.find? (fun pair => pair.2.id == claim.workflow)
+    | refused s!"Unknown shared workflow {claim.workflow}"
+  let launch := fun reserved => Native.start source workflow.document inputs reserved
+  let some url ← ownedRemote claim.workflow | launch none
   let run ← Owners.fresh
   Owners.admit url (Owners.entry claim.workflow claim.identity claim.feature claim.tasks run (← Owners.clock)) replaces
-  match ← (engine arguments (some run)).toBaseIO with
+  match ← (launch (some run)).toBaseIO with
   | .ok state =>
     if stopped state then Owners.drop url run
     return state
@@ -560,7 +566,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
   let parameters ← workflowParameters workflow (args.every "param")
   if parameters.any fun (key, _) => keys.contains key then refused "A public parameter duplicates a bound input."
   binding := (binding.filter fun (key, _) => (parameters.lookup key).isNone) ++ parameters
-  let nativeInputs := binding.flatMap fun (key, value) => ["--input", s!"{key}={value}"]
+  let nativeInputs := ("work_unit",identity) :: binding
   let active := sharedRuns.filter fun row => (successors.lookup (text (get row "run_id"))).isNone
   if args.flag "commission-first" then
     if workflow != "owner-sdd" || !binding.isEmpty || supersede.isSome || holder.isEmpty then
@@ -675,8 +681,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
         if ← owns row identity then refused "A second live run owns this work unit; reconcile it first."
     if implementation.contains workflow then discard <| Stage.requireCommission true (claim none) attempted
     requireNativeMain attempted (workflowNativeMainApplies workflow)
-    let state ← begun (claim none) [old] (["run", (← checkedDefinition workflow).toString, "--input", s!"work_unit={identity}",
-      "--input", s!"supersedes={old}"] ++ nativeInputs)
+    let state ← begun (claim none) [old] (("supersedes",old) :: nativeInputs)
     output (← introduced state workflow holder)
     return
   let mut sameIdentity : List Json := []
@@ -735,8 +740,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
     let issue := (← Stage.derivedIssue unit feature).getD unit
     if (← stage ["admit-unit", issue, feature.getD "", tasks.getD ""]) != 0 then halt 1
   if workflow == "statement-construction" then discard <| Proof.constructionAssignment identity
-  let state ← begun (claim none) [] (["run", (← checkedDefinition workflow).toString,
-    "--input", s!"work_unit={identity}"] ++ nativeInputs)
+  let state ← begun (claim none) [] nativeInputs
   output (← introduced state workflow holder)
 
 end OpenMath.Speckit

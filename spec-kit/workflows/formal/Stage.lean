@@ -1,3 +1,4 @@
+import WorkflowData
 import Driver
 import Tasks
 import UnitLife
@@ -1050,9 +1051,7 @@ partial def graphHasNativeGitSteps : Json → Bool
   | _ => false
 
 def nativeSteps (frozen : System.FilePath) : IO Bool := do
-  let out ← IO.Process.output {cmd := "yq", args := #["-o=json","-I=0",".",frozen.toString]}
-  if out.exitCode != 0 then throw (IO.userError s!"Cannot read {frozen}: {out.stderr}")
-  let graph ← IO.ofExcept (Json.parse out.stdout)
+  let graph ← Native.document frozen
   let steps ← IO.ofExcept (graph.getObjValAs? Json "steps" >>= Json.getArr?)
   return graphHasNativeGitSteps (.arr steps)
 

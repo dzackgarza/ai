@@ -226,6 +226,13 @@ def run : List String → IO UInt32
   | ["record", run, file] => OpenMath.Records.check run file
   | ["open-check", key] => OpenMath.Observe.reported (OpenMath.Observe.openUnit key)
   | ["worker", run, key] => OpenMath.Worker.serveRun run key
+  | "structured" :: "workflow" :: args => do
+    try
+      IO.println (← OpenMath.Native.inspect args).compress
+      return 0
+    catch e =>
+      IO.eprintln e
+      return 1
   | "structured" :: arguments => OpenMath.Structured.run arguments
   | ["plan", "render", path] => OpenMath.Structured.run ["render", "tasks", path]
   | ["plan", "render", "--dot", path] => OpenMath.Structured.run ["render", "graph", path]

@@ -2,7 +2,9 @@
 
 ## Canonical structured plans (`plan.json`) and workflow store
 
-New and migrated features store their declarative requirements, milestones, commit units, tasks, and typed local/cross-repo prerequisites in `specs/<feature>/plan.json` (schema: [plan.v1.schema.json](../schemas/plan.v1.schema.json); Lean validator: `OpenMath.Plan` in `formal/Plan.lean`). Mutable execution state (`plan_snapshots`, `task_states`, transactional leases in `runs`, and `verdicts`) lives in rack PostgreSQL (`workflow.*` schema, with `--db sqlite:///PATH` for offline single-host runs), never in hand-edited Markdown checkboxes. Use `speckit validate|load|ready|bind|verdict|complete|status|render|convert` (package: [spec-kit/structured](../structured/pyproject.toml)); rendered Markdown (`tasks.md`), DOT/Mermaid graphs, and workstreams tables are strictly one-way outputs.
+The installed `speckit` launcher calls the Lean `flow structured` command. Each feature lives in `specs/FEATURE/`. The [record guide](../../opencode/skills/speckit-specify/records.md) describes the specification in `spec.json`, the design in `design.json`, the review in `review.json` and the executable plan in `plan.json`. The [plan schema](../schemas/plan.v1.schema.json) and [Lean definitions](formal/Plan.lean) give the fields.
+
+Run `speckit validate specs/FEATURE/plan.json` before publication. `speckit next` reads committed plans, delivery receipts and local edits. The workflow store holds plan snapshots, task states, leases and verdicts in rack PostgreSQL or a local SQLite database selected with `--db sqlite:///PATH`. Use `load`, `ready`, `bind`, `verdict`, `complete`, `release` and `status` for that store. `render` produces a human-readable view. Editing a view has no effect on execution.
 
 `load` and `validate` refuse a plan that waits for itself through the milestones of plans in other features or repositories, and they name the cycle. They compare the plan with the other plans of its repository as the checkout has them, so one commit can divide the milestones of several features. `validate` says so when the host cannot open the store. `status`, `ready` and `render` report such a cycle on stderr and still answer.
 
@@ -58,9 +60,11 @@ even in an unusual repository.
 
 Install the shared command with `just install-speckit-flow` in `~/ai`
 (also part of `just install`). Run it from the owning project root or set
-Spec Kit's `SPECIFY_INIT_DIR`. The global command uses the installed
-`specify` CLI and shared YAML, without copying a shared graph into each
-repository. If the project lacks native Spec Kit infrastructure, first
+Spec Kit's `SPECIFY_INIT_DIR`. The command runs the [Lean workflow
+runner](formal/WorkflowRunner.lean) against the [compiled shared
+definitions](formal/WorkflowCatalog.lean). Each run keeps its own frozen
+definition and version 2 execution tree under `.specify/workflows/runs/RUN_ID/`.
+If the project lacks native Spec Kit infrastructure, first
 initialize it with the installed Specify CLI, following the Native Spec Kit
 section of
 [project-initialization](../../opencode/skills/project-initialization/SKILL.md).
@@ -78,17 +82,9 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`, `decompose` and `workflow-design` runs in `dzackgarza/chat-on-steroids` (or a repository
 explicitly configured with `git config speckit.nativeGit true`) own their Git
-commits and pushes. The agent stages only its attributable paths and puts the
-ordinary commit message in the run directory's `commit-message.txt`, then
-advances the actual author stage. For a newly reproduced defect select
-`red_verified`; the graph commits and publishes the red checkpoint before
-implementation. The message of that commit names the one command that runs the
-failing test, as the line `Regression: COMMAND`. The graph runs the command
-before the correction, where it must fail, and again at `executed`, where it
-must succeed: a red state that only its author reports proves nothing. At
-`already_fixed` the same line in `commit-message.txt` names the test, and it
-must succeed at once. Subsequent writing/implementation checkpoints and the
-independently accepted final contribution use the same native shell steps.
+commits and pushes. Stage only the paths you changed. Write their repository-relative names as a JSON array in the run directory's `commit-paths.json`. Write the commit subject and body in the `message` field of `commit-message.json`. Then advance the author stage.
+
+For a newly reproduced defect, add the focused command as the `regression` field of that object and select `red_verified`. The graph publishes a failing checkpoint. It runs the command before the correction, when it must fail, and again at `executed`, when it must succeed. At `already_fixed` the command must succeed immediately. The native steps also handle subsequent writing and implementation checkpoints and the independently accepted final contribution.
 The native commit step records the actual SHA, tree and parent as its JSON
 output. At a push checkpoint the step fetches the owned `main`. When it
 moved, the step fast-forwards or merges with `git merge-tree --write-tree` and
@@ -156,62 +152,17 @@ and an attached client prints that output and returns that status. After a lost
 client, run `speckit-flow next RUN_ID`: it waits on the lock and reads the true
 state. Commands from an external terminal and in other repositories run directly.
 
-The planning and task stages must partition the assignment into ordered,
-independently committable units in the existing Spec Kit task list. Each unit
-identifies its task IDs, prerequisites, acceptance checks and commit boundary;
-group tightly coupled tasks into one unit. `tasks.md` writes each unit as a
-heading `### Unit <n>: <task IDs>`, then a line `Paths: <path or glob>, ...`
-that names the files or Git `:(glob)` patterns that the unit changes, then the
-unit's task checkboxes. Units stand below the milestone that they deliver
-([Milestones and budgets](#milestones-and-budgets)). A worker implements and verifies
-the assigned unit, stages only its attributable changes, and prepares the
-message. The workflow, not the worker, owns the commit and push and records
-the resulting revision. A defect has a separate failing-regression checkpoint
-before its correction. Do not start the next unit with uncommitted changes
-from the current one. See the enrolled repository's `AGENTS.md` for its
-workflow-owned Git checkpoints.
+Partition the assignment into independently committable units in `specs/FEATURE/plan.json`. Each unit groups tightly coupled tasks. Its `id`, `milestone_id`, `task_ids`, `paths`, `budget_hours` and `agent_class` state what can land together. Use repository-relative paths or Git glob patterns. Each task carries its description, requirement IDs, prerequisites, acceptance and expected evidence. Use the structured `checks` field for commands with expected output. A worker implements and verifies the assigned unit, stages its own changes and prepares the message. The workflow commits, pushes and records the revision. Finish one unit before starting another.
 
-For `owner-sdd`, write a single [itree v1 task document](https://github.com/dzackgarza/itree/blob/e32c566/src/itree/tasks.py)
-in `specs/<feature>/tasks.md`. Put all unit sections inside the markers. Use
-JSON values on the eight lines of each task. Number `order` from zero across
-the file. Keep existing task IDs, descriptions, acceptance and evidence.
+Start a feature with `speckit feature`. Use `speckit setup-plan` and `speckit setup-tasks` for the design and the plan. Give a root task an empty `prerequisites` array. A task that needs local task T001 and task T005 of another issue has the following field.
 
-```markdown
-# Tasks for [recording](https://github.com/dzackgarza/fixture/issues/12)
-
-<!-- itree-task-document:v1:start -->
-## Milestone v1.1: A recorded session survives a restart
-Deliverable: a recorder that keeps each live operation
-Inspect: just record-demo, stop the program, start it, read the receipt list
-Acceptance: just _test-recording
-### Unit 1: T003
-Paths: recording/**
-Budget: 3h
-- [ ] T003 id = "T003"
-    order = 0
-    prerequisites = ["dzackgarza/fixture#8:T001"]
-    requirements = []
-    evidence = {"pending":"live receipt"}
-    goals = []
-    description = "Record live operations in recording/store.py"
-    acceptance = "A receipt survives restart under just _test-restart"
-<!-- itree-task-document:v1:end -->
+```json
+{"prerequisites":["T001",{"issue":"owner/name#12","task":"T005"}]}
 ```
 
-Give roots `[]`. Use `"T001"` for a local prerequisite. A qualified reference
-`owner/name#N:T001` is met by the one local task list whose title links issue N.
-When no local list has it and the issue belongs to another repository, the workflow
-reads the task lists on `main` of that repository, in a mirror under
-`SPECKIT_MIRRORS` (default `~/.local/share/speckit-allocate`), and the reference is
-met when the box of that task is checked in the list whose first line links the
-issue. An open or absent task stops only the unit that names it; `bind` names it in
-full, and adds `(no task list on main there has it)` for an absent one. When the
-fetch fails, the lists of the last read are used, and one line names the repository
-and the time of that read. The prerequisite of a completed task in another
-repository is not looked up. A qualified reference to this repository with no
-local list is refused.
+The qualified dependency selects the plan whose `issue` matches. A delivery receipt identifies the commit that satisfied the prerequisite. An unresolved provider blocks the dependent unit. Inspect `speckit next` for the committed checkout and `speckit ready` for the shared store.
 
-The `prerequisites` field is the only statement of order. Planning exists to
+The `prerequisites` field records dependencies. Planning exists to
 turn every need of the work into work: a need that no task of the plan meets
 yet (data, an install, a tool or connector, a review, or implementation in
 another repository) is a task of the plan that addresses it, listed as a
@@ -221,17 +172,14 @@ repository that owns it. Implementation in another of the owner's repositories
 is a local task that links directly to the milestone in that repository which
 this planning stage has specified in full, and is accepted on that milestone's
 delivered result; it is dispatched like any other task. A prerequisite may also
-name the task in that repository directly, as `owner/name#N:T005`. No task asks its
+name the task in that repository directly, as `{"issue":"owner/name#12","task":"T005"}`. No task asks its
 implementer to plan, specify or decide ([Constitution defaults](#constitution-defaults),
 **Complete planning**). A
 difference between versions of a source or a tool is a reconciliation task,
 never a condition on the work that uses the source. A plan never records such
 a need as something its tasks wait for or cannot do, in a field or in prose.
 
-If the work unit is not a directory, write the repository-relative feature
-directory to the run's `feature` file before the tasks or analysis gate advances.
-Convert old lists during planning. Check the actual dependencies with the
-[execution order check](#execution-order-check).
+When the work unit names an issue, record the selected feature in the run's `feature.json` as `{"feature_directory":"specs/FEATURE"}`. Check dependencies with the [execution order check](#execution-order-check).
 
 #### Milestones and budgets
 
@@ -264,26 +212,14 @@ Reserve broad checks and CI for the completed result. If a result exceeds
 its budget, identify a narrower usable case and specify the remaining
 cases. Sum hours to forecast a version or project, without capping either.
 
-Record these decisions in `plan.json`. Each rendered `## Milestone <version>.<n>:
-<result>` heading has three lines before its units:
-
-| Line | Content |
-| --- | --- |
-| `Deliverable:` | The usable result that exists when the milestone completes |
-| `Inspect:` | The command, URL or steps by which a person sees that result and compares it with the specification and the constitution |
-| `Acceptance:` | The private `just` recipe that runs at the milestone's push |
-
-Each unit has a `Budget: <hours>h` line: the continuous work that it may take.
-A unit is one task, or tasks so tightly coupled that they land together, and
-one commit.
+Record each milestone's usable result in `deliverable` and how to see it in `inspect`. Set `acceptance_cmd` to the private recipe for that milestone's push. Set `budget_hours` on the milestone and each unit. A unit lands in one commit.
 
 | Boundary | Largest budget | Check |
 | --- | --- | --- |
 | Unit | 4 hours | The commit hook runs the unit's acceptance; feedback is fast |
 | Milestone | 48 hours, summed over its units | The push hook runs the milestone's acceptance; CI adds broad evidence |
 
-The task publication refuses a list that breaks these rules. A list that was
-published with no milestones keeps its form until it is planned again.
+The task publication refuses a list that breaks these rules. Before publication check that all tasks belong to one unit each and each unit names a milestone.
 
 The order of milestones gives evidence early: the first ones prove the core
 and its central claims on a small real case, the next ones build what depends
@@ -328,23 +264,12 @@ Before the first edit, run `speckit-flow bind RUN_ID [--feature DIR]`.
 It writes the first ready unit among the tasks that the assignment names, or
 the first ready unit of a feature-wide assignment, to `binding.json`.
 
-The units of a list land in the written order, because each one may use what
-the units before it taught. Units marked `Agent: open-standard` or
-`Agent: open-high` in the task's own `description` are different: their records
-already hold the finished statement and its check, and many agents write them at
-the same time. A finished one lands as soon as its prerequisites are checked,
-wherever it stands in the list, and the other units keep their order around it.
-When both kinds are ready, the unit whose turn it is comes first. A unit that
-mixes the two kinds is refused, because one commit cannot both wait for its turn
-and land ahead of it. The rule is `Ordered.laneHead` and `Tasks.offered`.
+The scheduler preserves the order of standard units. A unit whose `agent_class` is `open-standard` or `open-high` carries a fixed statement and a check. Several workers can implement these units concurrently. An open unit can land once its prerequisites have receipts. A ready standard unit keeps its place in the order.
 
-Every prerequisite outside the unit must be checked
-in `HEAD`. The commit repeats this check. If no unit is ready, the command
+Every prerequisite outside the unit needs a delivery receipt at `HEAD`. The commit repeats this check. If no unit is ready, the command
 names unfinished prerequisites and leaves the run unbound. Have the owning
 run land the provider, then bind again. A review can return work by inserting
-one unchecked unit immediately before the first unfinished unit, or before
-the end marker when every unit is finished. Bind it before editing. Once the
-run's assigned tasks are checked, the commission that admitted them admits
+one new unit immediately before the first unfinished unit, or at the end if every unit has landed. Bind it before editing. Once the run's assigned tasks have landed, the commission that admitted them admits
 this returned unit. A run that states no tasks takes its assigned tasks from
 that commission: the one whose digest the guard of its last landing recorded,
 not another open commission for the same work. It admits only a unit that its
@@ -371,17 +296,9 @@ their order. A correction belongs to the result whose check exposed it.
 Keep its estimate and receipt on the unit. Review the budget of the
 remaining work against the same outcome. Apply [the milestone
 test](#milestones-and-budgets) before introducing a separate delivery.
-The first unchecked task in the rendered list must match the next unit
-in the plan, even after inserting a correction. Generate the unchecked
-view with `speckit render tasks specs/FEATURE/plan.json > specs/FEATURE/tasks.md`.
-Bind before implementing. The store checks the insertion and prerequisites
-against Git and leases the exact proposal without publishing it in the index.
-At the commit step include both files and tick only the new tasks in the
-generated view. The checkpoint verifies that view against the renderer and
-runs the acceptance frozen by the lease. Completion requires the Git receipt
-of this unit at the leased plan content.
+Bind before implementing. The store checks the insertion and prerequisites against Git and leases the proposal. Stage the changed plan with the correction. The checkpoint runs the acceptance frozen by the lease. Completion requires a receipt for this unit at the leased plan content.
 
-A run can come back to `execute` when all its assigned tasks are checked. A
+A run can come back to `execute` when all its assigned tasks have landed. A
 correction then goes into a returned unit, as above. If there is nothing to
 change, advance with `executed`: the commit step makes no commit, and the run
 goes on to `converge` and the next review.
@@ -414,9 +331,7 @@ correction with `speckit-flow resume RUN_ID --plan-revision SHA --authority LOCA
 The run then stands at `converge`; answer `tasks_appended` to return to
 `execute`, and bind. An unchanged record is not released.
 
-The agent stages its changes and its
-task checkboxes and lists its files in `commit-paths.txt`. Alternatively,
-the ordinary native CLI accepts explicit checkpoint inputs at a bound task
+The agent stages the changes and names each file in `commit-paths.json`. The native CLI also accepts explicit checkpoint inputs at a bound task
 boundary: `speckit-flow advance RUN_ID OCCURRENCE RESULT --path FILE --message MESSAGE`
 (repeat `--path` for each changed file). On a failed commit,
 `speckit-flow resume RUN_ID --path FILE --message MESSAGE` stages the
@@ -429,26 +344,22 @@ filesystem permissions. The native result exposes the existing
 `bound_unit` and, for a failed shell step, its recorded `failure_output`
 including stdout, stderr and exit code.
 
-Before the commit, the commit step itself carries out the acceptance that the
-task list at `HEAD` gives for each bound task, because the worker's word that a
-unit is done is not evidence. It runs the commands of each `console` block in
-one shell and compares the lines that the plan shows below a command with what
-the command printed, in that order. In such a line `...` stands for any text,
-and a name in angle brackets, as `<n>`, for a number: another value there is
-refused, since an open place would otherwise be the easiest way to pass. A
-command below which nothing or only `...` is shown must exit 0. The step prints
-every command with its output. An acceptance in plain words is named in the
-result with no command, and the contribution review examines it. The files are
-read as the worktree has them, before the commit exists. So `HEAD` is still the
+Before committing, the checkpoint reads each bound task's `checks` in the
+plan at `HEAD`. Each inner array runs in one shell. An entry supplies a
+`command` and an `expected` array of output lines. The lines must occur in
+order. In an expected line, `...` matches arbitrary text and a placeholder
+such as `<n>` matches a number. A command with no expected lines or only
+`...` must exit successfully. The step reports the commands, exit codes and
+output. The contribution review covers the written acceptance criteria
+separately. The commands run against the worktree before the commit exists.
+At that point `HEAD` is still the
 parent, and planning refuses an acceptance whose command reads it. Read the
 index (`git diff --cached`, `git show :PATH`) or the files. A Python fixture
 can pin a commit of its own with `rev-parse HEAD` when the command explicitly
 binds `git -C` to a child of its `TemporaryDirectory`. An ambiguous checkout
 or a second read of `HEAD` in that command still stops planning.
 
-The commit holds
-the listed files and `tasks.md`, taken from the index; every other staged entry
-stays staged, and no timing record enters a commit. Every
+The commit takes the listed paths from the index. Other staged entries stay staged. Every
 native commit step that makes a commit first runs the installed
 `ai-review-ci timing-publish`, which moves the finalized pending timing runs of
 the clone at that evidence cut into the archive on the Dropbox remote
@@ -462,12 +373,10 @@ hooks write open after the cut, stay pending and enter the next checkpoint. A
 missing `ai-review-ci` or a failed publication fails the step before it stages
 anything; the unpublished runs stay pending, and `speckit-flow resume RUN_ID`
 publishes them and stages the record files that the failed attempt already
-moved. `commit-paths.txt` lists only the agent's own paths; unit ownership
+moved. `commit-paths.json` lists only the agent's own paths. Unit ownership
 never refuses the records. The commit refuses a listed file that only units
 not yet landed declare. It lands a file that no unit declares with a
-`Spec-Kit-Undeclared:` trailer. `tasks.md` must equal `HEAD` with the bound
-boxes checked, or `HEAD` plus the bound unit's section. The commit carries
-`Spec-Kit-Tasks:` and appends the unit, its tasks and its SHA to `units.jsonl`.
+`Spec-Kit-Undeclared:` trailer. A delivery commit identifies the exact assignment with the `Spec-Kit-Feature`, `Spec-Kit-Run`, `Spec-Kit-Unit`, `Spec-Kit-Tasks` and `Spec-Kit-Step` trailers. The step is `git-commit-execute`. The checkpoint records the unit, tasks and commit SHA in `units.jsonl`. Use `Spec-Kit-Reverts` with the full commit ID to retract a delivery.
 When the unit completes its milestone, the graph
 pushes. Otherwise the push step reports the milestone and the units that it
 waits for, and pushes nothing to main. A finished unit must not depend on one
@@ -605,7 +514,7 @@ use `speckit-flow start --feature DIR --tasks IDS OWNER/REPO#ISSUE`: the native
 run owns those task IDs. The native start rechecks availability and bind selects
 only that unit. Complete its acceptance and publication; resume any outstanding
 contribution acceptance on the same run. At every scoped writing checkpoint,
-list only the run's staged paths in commit-paths.txt and supply its commit message.
+list only the run's staged paths in commit-paths.json and supply its commit message.
 A checkpoint with no changes of that run leaves other staged files untouched. Do not finish the entire feature unless
 the assignment actually owns it. A genuine external block stays on its run and
 binding. Recheck its actual prerequisite before unblocking it. Query again in
@@ -740,7 +649,7 @@ Each kind of state has one owner:
 | State | Owner |
 | --- | --- |
 | Intake, requirements, acceptance evidence | The owning GitHub issue |
-| Task order and completion | `tasks.md` of the feature directory |
+| Task order and completion | The committed `plan.json`, its Git execution receipts and the workflow store |
 | Execution state, bindings, blocked state | The native run (`speckit-flow next RUN_ID`, the lane index) |
 | Durable knowledge and lessons | The shared memory database (`memory` command) |
 
@@ -762,15 +671,13 @@ requires.
 - Mathematical proof work needs the completed statement run (`research-plan`)
   for the exact task IDs and plan revision before `research-task` starts.
 
-**Live state and history.** The run record and the unchecked boxes of
-`tasks.md` are live state. A changelog, an audit comment and an issue status
-line are history. When live state and history disagree, live state is correct.
+Use the run record, the committed plan, its receipts and its leases to resolve conflicting progress reports. A changelog, an audit comment or an issue status line can describe an earlier revision.
 
 **Cases.**
 
 | Situation | Wrong action | Correct action |
 | --- | --- | --- |
-| An issue status line says "done". `tasks.md` has an unchecked task. | Report the work as done. | The task is open. Continue at the gate that `next` returns. |
+| An issue says “done” and a task lacks a receipt. | Report the work as done. | Continue the open task at the gate that `next` returns. |
 | A software plan is accepted and committed. No code exists yet. | Report "ratification not done", or write a "pending ratification" gate into the plan or into `AGENTS.md`. | The state is "implementation not started". Start execution. |
 | A mathematical plan is approved. No statement run exists for its tasks. | Start the proof. | Run the statement run (`research-plan`) first. |
 
@@ -824,7 +731,7 @@ stays in `breaches.tsv`: an entry in `judged.tsv` is the answer to it.
 
 ## Coordination
 
-[Coordinating agents](../../docs/coordinating-agents.md) states what a coordinating session does. Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
+[Coordinating agents](../../docs/coordinating-agents.md) states what a coordinating session does. Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.jsonl` and `work.json` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
 
 ## Hourly GitHub implementation
 
@@ -889,7 +796,7 @@ stay unfinished. After an investigation completes, its sealed commission admits 
 an open repair run whose earlier completed guard result names the same commission
 digest; every other identity and delivery match condition still applies. It cannot
 admit a completed or aborted repair run or brand-new unrelated work, which follows
-the new-investigation route above. When the feature's `tasks.md` links the issue, one commission that names the issue
+the new-investigation route above. When the feature's `plan.json` names the issue, one commission that names the issue
 and several tasks admits each run of those tasks in its workflow, so a group of
 sibling runs needs one investigation for each workflow. Hourly, decompose,
 review and research-plan starts remain outside this predicate. A commission
@@ -1029,18 +936,12 @@ answer.
 | `speckit-flow product answer RUN_ID` | Reads one answer as JSON from standard input. It refuses the answer with the reason, or records it and prints the next question. An answer to a question that already has one replaces it. Each later answer stays where it still fits the changed record, and the program asks again for each that does not. |
 | `speckit-flow product revise RUN_ID QUESTION` | Takes back the answer to that question. |
 
-The program writes `product-design.md` in the private native run directory
-from the recorded answers. It leaves out the quoted words of the request,
-because the document leaves the host for its review. The steps
-`observe-framed` and `observe-proposed` of `owner-sdd` replay the record
-against `request.md` and compare the document with it. The gates
-`product-ideation` and `interaction-design` therefore do not rest on the
-word of the author.
+The private run directory holds the answer log in `product.json`. The gates replay this log against `request.jsonl`. Reviewers receive the current design as JSON with all quotation fields omitted. A later revision removes superseded answers from that projection. `product-design.md` is a generated reading copy.
 
 | Question | The author supplies | The program refuses |
 | --- | --- | --- |
 | `inventory` | Each capability of the existing product as "The user can ...", with its place, its level and its state | A line in another form |
-| `aim` | The words of the request that say what is wrong or missing, and the entries that they concern | Words that `request.md` does not hold |
+| `aim` | The words of the request that say what is wrong or missing, and the entries that they concern | Words that `request.jsonl` does not hold |
 | `situations` | Who uses the product at which moment, and what they want then | Fewer than three |
 | `requirements` | One line for each capability, with its source: quoted words of the request, or an entry of the inventory | A line that names a screen or a control, a line without a source, a source that the request does not hold |
 | `dropped` | For each entry that is the source of no line: the line that gives the same capability, or the words of the request that remove it | An entry left out, a reason in the words of the author |
@@ -1142,7 +1043,7 @@ repair contract, not a new project-level tracker.
 ### Product design review
 
 `speckit-flow review RUN_ID` at the gate `review-product-design` hands
-`product-design.md` to the clerk, and a reviewer that the author does not brief
+the public JSON projection of `product.json` to the clerk, and a reviewer that the author does not brief
 judges it with [document.md](clerk/document.md) and [design.md](clerk/design.md).
 [Contribution review](#contribution-review) states what the author does and does
 not do.
@@ -1172,14 +1073,13 @@ not do.
   more reviewers find more defects and raise more false alarms
   ([study](https://arxiv.org/abs/2505.17928)).
 - The reviewer reads the design, the published text that authorizes the work
-  and the repository. It does not read `request.md`, because that file can hold
+  and the repository. It does not read `request.jsonl`, because that file can hold
   private words of the owner. A request that is not published at the owning issue
   cannot be judged: state it there first, in your own words. State the outcome
   that the owner asked for and the facts that the owner gave, and nothing else.
   The reviewer takes that text as the owner's standard, so a solution, a purpose
   or a requirement that you add there is never judged.
-- `product-design.md` leaves the host. The command refuses a design that repeats
-  a line of `request.md`.
+- The private log and request stay on the host. The handoff excludes quotation fields and refuses repeated private request lines.
 - `redesign` needs no review. `accepted` needs an aligned review of the present
   text. `not_converged` needs three finished reviews of this run in the register.
 
@@ -1189,7 +1089,7 @@ not do.
 and each text of the feature directory to the clerk. A reviewer that the author
 does not brief judges them with [document.md](clerk/document.md) and
 [spec.md](clerk/spec.md). What the [design review](#product-design-review) says
-about `request.md` holds here too.
+about `request.jsonl` holds here too.
 
 - The rules that the reviewer uses are those of the repository before the first
   commit of this run. A rule that the run changed is shown as a part of the work.
@@ -1270,7 +1170,7 @@ Search for the whole solution first. Inspect the owner's existing code,
 tools and data, native platform services, maintained libraries and
 comparable products. Follow their sources for partial solutions,
 standards, published figures and ways to measure the outcome. Cite what
-you inspected in `research.md` or the plan. Compare fit, integration
+you inspected in the evidence field of the design decision. Compare fit, integration
 cost, dependencies, duplicate state, maintenance and new code to own.
 Prefer using an existing facility directly. Explain the observed gap
 that warrants each adapter or new responsibility. Drop work that an
@@ -1432,7 +1332,7 @@ Follow the [loop bound procedure](#artifact-analysis-and-delivery).
 run has one, and each text of the feature directory to the clerk. A reviewer that
 the author does not brief judges them with [document.md](clerk/document.md) and
 [plan.md](clerk/plan.md). What the [design review](#product-design-review) says
-about `request.md` holds here too. `repair` needs no review. `approve` needs an
+about `request.jsonl` holds here too. `repair` needs no review. `approve` needs an
 aligned review of the present text.
 
 ### Execution order check
@@ -1477,10 +1377,10 @@ Return a defective plan to its planning owner for correction.
 
 `owner-sdd` owns both loops. The `analysis-loop` runs at most three analyses.
 `speckit-flow review RUN_ID` at the gate `analyze` hands the design, where the run
-has one, and each text of the feature directory to the clerk, without `debt.md`.
+has one, and the feature's JSON records to the clerk.
 A reviewer that the author does not brief judges them together with
 [document.md](clerk/document.md) and [analysis.md](clerk/analysis.md). What the
-[design review](#product-design-review) says about `request.md` holds here too.
+[design review](#product-design-review) says about `request.jsonl` holds here too.
 `repair` needs no review. `consistent` needs an aligned review of the present
 texts. After a third `repair` the run continues from the gate
 `analysis-not-converged`; `continue` needs an aligned review of
@@ -1508,18 +1408,13 @@ A unit of a feature's task list that an implementer cannot land within its
 budget is too large. In a list with no budgets, a unit is too large when two
 materially different approaches did not land it. The implementer does not divide
 it. At the `execute`
-gate of [owner-sdd](owner-sdd.yml) it writes `too-large-TASKS.md` in the run
-directory (`TASKS` is the task IDs of the unit joined by commas): the unit
-and its acceptance word for word, each approach tried, the path of each
-failure log and the exact step at which the work stops. It unstages the
-unit's paths and submits `task_too_large`. The run then waits at
-`await-decomposition`.
+gate of [owner-sdd](owner-sdd.yml), write `too-large-TASKS.json` in the run directory. Join the unit's task IDs with commas in place of `TASKS`. Record the exact IDs in `tasks`, the failed approaches and point of failure in `reason`, and the logs as `evidence` entries with `kind` and `locator`. Unstage the unit's paths and submit `task_too_large`. The run waits at `await-decomposition`.
 
 The `bug`, `research`, `design-source`, `source` and `diagnose` routes of
 `owner-sdd` have no task list: the whole authorized work of the run is one
 unit. When that unit is too large, the implementer writes the same report as
-`too-large-unit.md` and submits `task_too_large`. Its decomposition creates
-the task list: the reviewed subtasks become a new `FEATURE/tasks.md`, and the
+`too-large-unit.json` and submits `task_too_large`. Its decomposition creates
+the task list: the reviewed subtasks become a new `FEATURE/plan.json`, and the
 waiting run then binds and lands them one unit at a time, as on a feature
 route.
 
@@ -1534,14 +1429,14 @@ speckit-flow start --workflow decompose --parent RUN_ID --feature specs/NAME dec
 ```
 
 The second form is for a run without a task list: `specs/NAME` is a new
-feature directory that holds no `tasks.md`. `speckit-flow` sets the identity
+feature directory that holds no `plan.json`. `speckit-flow` sets the identity
 of the run from `RUN_ID` and `TASKS` (or `unit`). It refuses the start unless
 `RUN_ID` is an `owner-sdd` run that waits at `await-decomposition` and the
-report exists, and then either `FEATURE/tasks.md` holds each task ID of the
-run's binding, or the run has no task list and `specs/NAME/tasks.md` does not
+report exists, and then either `FEATURE/plan.json` holds each task ID of the
+run's binding, or the run has no task list and `specs/NAME/plan.json` does not
 exist at `HEAD` or in the working tree. The commit of the split refuses a new
 task list unless every task in it is unfinished and named in the reviewed
-`decomposition.md`. The coordinating agent holds the run and gives planning to a fresh non-author
+`decomposition.json`. The coordinating agent holds the run and gives planning to a fresh non-author
 planner with its fixed prompt below and nothing else. The [clerk](#decomposition-review)
 gives the review to a reviewer that no agent briefs. The acceptance of the original unit does not change in
 this workflow.
@@ -1574,104 +1469,19 @@ The planner's whole prompt is this block, with `REPOSITORY`, `RUN_ID`,
 answer that `speckit-flow review` printed, unchanged, and lists only its path
 under the prompt.
 
-```text
-You are the planner of a decomposition in REPOSITORY, decomposition run
-RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not land in
-implementing run PARENT_RUN. When TASKS is the word unit, the unit is the
-whole work of PARENT_RUN, which has no task list: its acceptance is the
-owner's request (and, for a bug, its recorded failing regression), and
-REPOSITORY/FEATURE/tasks.md does not exist yet; your subtasks become it. You
-did not attempt the unit, and you do not implement it.
-
-Read in full, in this order:
-1. the owner's request,
-   REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md;
-2. the specification, plan and task list in REPOSITORY/FEATURE, where they
-   exist, and for the unit its text, its prerequisites, its acceptance check and the recipe
-   that runs that check;
-3. the implementer's report,
-   REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md, every
-   log that it names, and the partial work in the working tree (git status,
-   git diff);
-4. the skills speckit-tasks, plan, writing-goals and procedure-enforcement
-   (skill-cli get NAME), and mathematics when the unit is a proof or a
-   computation.
-The report is the implementer's account. Read the logs themselves.
-
-Write REPOSITORY/.specify/workflows/runs/RUN_ID/decomposition.md with the
-parts below. Edit no other file.
-
-Unit. The unit and its acceptance, word for word, with their locators. The
-document goes to a reviewer on another host. When the acceptance stands only in
-request.md, state each clause in your own words instead: the program refuses a
-line of request.md, because that file can hold private words of the owner.
-
-Evidence. For each approach that the implementer tried: what it did, the
-first check or step that failed, and the locator of the log line. Then the
-exact step at which the work stops.
-
-Diagnosis. Name the one kind of difficulty that the evidence shows:
-- several concerns in one unit: the attempts fail at unrelated places, or
-  each attempt repairs one part and breaks another;
-- an unproved prerequisite: the unit uses a fact, a lemma, or a behavior of
-  existing code or of a dependency that nothing established;
-- an acceptance that cannot stand: it is false, contradictory or not
-  checkable, or only a change of what the owner asked can meet it;
-- a missing interface or dependency: the unit needs an operation, a type, a
-  fixture or a tool that does not exist yet;
-- a research unknown: nobody knows whether or how the result holds, and the
-  attempts are searches, not constructions.
-For each of the other four kinds, state the observation that would be
-present if it were the cause, and whether the logs show it. When the logs do
-not separate two kinds, get the missing observation with one focused run of
-the unit's own check and record its log. Do not guess.
-
-When the diagnosis is an acceptance that cannot stand, write no subtasks and
-do not rewrite the acceptance. Write the part Planning flaw: the clause, the
-evidence (a counterexample, two cited requirements that contradict, or the
-reason that the check cannot pass), and the artifact that holds the flaw.
-An acceptance that is only hard has no flaw. Return planning_flaw.
-
-Otherwise write the part Subtasks: an ordered list in the task format of
-speckit-tasks. Each subtask has:
-- a new ID that the task list does not use, and the words "from TASKS";
-- its exact paths, its prerequisites and its budget of at most 4 hours;
-- its acceptance: one check that passes or fails, and the private just
-  recipe that runs it at the commit;
-- why it lands alone: with only this subtask and its prerequisites
-  committed, the repository passes its commit checks;
-- what it gives the original acceptance: the clause that it establishes,
-  or the lemma that it proves.
-The cut follows the diagnosis. Several concerns give one subtask for each
-concern. An unproved prerequisite or a missing interface becomes the first
-subtask, with its own acceptance; when another repository owns it, write its
-specification and milestone there now, and make the subtask link to that
-milestone and accept its delivered result. A research unknown gives first a bounded
-investigation whose acceptance is a decided question with its evidence, and
-then the remainder with the original acceptance; when the remainder is still
-too large it is decomposed again after the investigation lands. The step at
-which the implementer stopped is the whole content of one subtask, or the
-first subtask removes its cause. Use the fewest subtasks that isolate the
-difficulty. A subtask is not "part 1" of the unit, a list of files, or the
-unit under a new name. No subtask adds a requirement that the unit did not
-have. The acceptance of the last subtask includes the original acceptance,
-word for word. When TASKS is the word unit, also write the milestone of the new
-task list: its heading and its Deliverable, Inspect and Acceptance lines, in
-the format of "Milestones and budgets" in this runbook, for the whole work.
-
-Then write the part Composition. Assume that the acceptance of every
-subtask holds. Derive the original acceptance clause by clause: for each
-clause, the subtasks that give it and the reason. For a proof this is the
-proof of the original statement from the lemmas, written out, each lemma
-with its exact hypotheses and conclusion, and each hypothesis available at
-the place of use. For software, name each interaction between subtasks
-(shared state, an interface, an order of effects) and the subtask whose
-acceptance exercises it. Then try to break the argument: look for a state
-in which the acceptance of every subtask holds and the original acceptance
-fails. When you find one, correct the subtasks and repeat.
-
-Return decomposed or planning_flaw, and the path of the document.
-```
+> Work in REPOSITORY on the split for RUN_ID. The implementing run PARENT_RUN could not land TASKS in FEATURE. For TASKS equal to `unit`, the assignment is the whole run and the split will create FEATURE/plan.json.
+>
+> Read the parent run's `state.json`, `request.jsonl`, binding when present, and `too-large-TASKS.json` under `.specify/workflows/runs/PARENT_RUN/`. Follow its evidence to the failure. Inspect the committed plan, prerequisites, implementation and acceptance. Keep private request text on this machine. Use any attached review answer to correct the split.
+>
+> Write only `.specify/workflows/runs/RUN_ID/decomposition.json`. Supply exactly the five fields below. Do not implement, commit or change the parent run.
+>
+> * `outcome` is `decomposed` if smaller, independently verifiable tasks can deliver the original result. Use `planning_flaw` if the acceptance itself cannot stand.
+> * `tasks` gives the distinct replacement IDs in delivery order. Bind each to a real unit. Preserve completed tasks, prerequisites, requirement coverage and every unaffected assignment.
+> * `plans` maps each changed `specs/NAME/plan.json` path to its full proposed plan object. Include any other feature whose dependency changes. For `planning_flaw`, use an empty `tasks` array and an empty `plans` object.
+> * `original_acceptance` states what the original assignment must deliver. Retain it in the final subtask. The last check must still establish the full result.
+> * `evidence` identifies the attempted approaches, logs, precise obstacle and why the proposed split resolves it or why planning must reopen.
+>
+> Use the [plan schema](../schemas/plan.v1.schema.json) and the [unit and milestone rules](#milestones-and-budgets). The reviewed object fixes the complete set of proposed plans and replacement IDs. Return the outcome and the path to that object.
 
 ### Decomposition review
 
@@ -1682,12 +1492,12 @@ The review goes through the [clerk](#contribution-review). At
 speckit-flow review RUN_ID
 ```
 
-The reviewer gets `decomposition.md`, the implementer's report from the
+The reviewer gets `decomposition.json`, the implementer's report from the
 directory of the implementing run, the documents of the feature, the published
 authority and the repository. Its questions are in
 [clerk/decomposition.md](clerk/decomposition.md). `accepted` needs an aligned
 review of the present documents, also for a planning flaw. `repair` and `block`
-need none. The program refuses to write the tasks from a `decomposition.md` that
+need none. The program refuses to write the tasks from a `decomposition.json` that
 changed after its review.
 
 ## Research programme workflows
@@ -1706,7 +1516,7 @@ existing routes.
 The owner and authorized planners establish priorities, source-grounded
 specifications, designs, plans, stable task IDs, dependencies, and acceptance.
 An independent planning reviewer judges those artifacts. The owning feature's
-`tasks.md` and the repository's explicit cross-feature order select work; an
+`plan.json` and the repository's explicit cross-feature order select work; an
 issue is intake and acceptance evidence, not a substitute for that order.
 Where the constitution assigns issue traversal to itree, follow that
 authority. Do not invent another queue, feature, or priority.
@@ -1761,15 +1571,15 @@ with the reason for any other entry. Each field has one source:
 | Field | Source |
 | --- | --- |
 | Unit | `itree next OWNER/REPO --json`; when it exits nonzero, its diagnostic is the `tree_error` reason |
-| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue; when no `spec.md` has that line, the unit is the issue itself, its open runs are the lane entries whose work unit is the issue, and its fresh start uses `speckit-flow start --workflow owner-sdd --commission-first --holder CHAT OWNER/REPO#N`. Under the checkout lock the worker checks for an existing owner and the actual matching commission. An uncommissioned assignment enters systemic investigation for the same unit. A valid commission still requires normal implementation admission. Explicit successors retain `--supersede RUN`. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
+| Feature | The committed `specs/NAME/plan.json` whose `issue` equals the selected issue. Its optional `execution_order` gives ordered `{feature,task}` references across plans. An issue without a plan follows commission and investigation admission. |
 | Readiness | The lane entries whose `feature` is the feature, refused starts excluded. An open run with a holder holds its own tasks (a prose run its artifact), not the feature; [Allocator.tla](allocator/Allocator.tla) models which are held and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
-| Task | The first candidate that no open run holds. When the first unchecked task belongs to a frontier agent and has no run, or waits for a prerequisite, the first ready unit for open agents takes its place. The candidates: the first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of each ready unit, as `speckit-flow assign` computes them; otherwise each unchecked task of the feature's `tasks.md` at the head, in list order, whose `After` clause (`**After:** T001–T002.`) names no unchecked task |
-| Agent | `Agent: open-standard`, `Agent: open-high`, `Agent: weaker` or `Agent: frontier` in the task's text in `tasks.md`, otherwise in the text of its milestone. A `frontier` task without an open run is not offered to a chat; the entry has `agent` and starts no repair |
-| Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
-| Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
-| Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
-| Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `planCheck` in `formal/SpeckitOrder.lean` against the head |
-| Domain | The one `domain` of the feature's runs in `bindings.json`; for a feature with no run, the line ``Domain: `D` `` of the planning acceptance comment |
+| Task | The first available committed unit in that order, subject to its dependencies, receipts, leases and existing runs. An available open unit can proceed when an earlier standard unit is held. |
+| Agent | The unit's `agent_class`. The open classes are `open-standard` and `open-high`. |
+| Workflow | For prose, `artifacts.workflow` on the task. For mathematical work, the research plan or research task selected by the binding. |
+| Artifact | The first unfinished member of `artifacts.paths`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. A successor retains its predecessor's checkout and workflow. |
+| Authority | The latest published `speckit.approval.v1` decision in the issue comments. Only `accept` authorizes the work. A later `revise` or `reject` withholds approval. |
+| Plan revision | The full `plan_revision` commit ID in that object, compared to the head by `planCheck`. |
+| Domain | The existing binding's domain, or the decision's `domain` for a new assignment. |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
 | Allocation | `flow review authorize` of the fields above, which the clerk files as an assignment |
@@ -1780,19 +1590,7 @@ and budget of a mathematical domain; the authority and plan revision of a featur
 acceptance; the artifacts of a task with no artifact range under a plan that names a prose
 workflow, or a plan naming more than one prose workflow for that allocation.
 
-`planCheck` compares the head with the reviewed revision. The task text and
-task order of `tasks.md`, `spec.md`, `plan.md`, every other file of the
-feature directory, `.specify/memory/constitution.md` and `AGENTS.md` must be
-unchanged. Two kinds of files of the feature directory may differ: `debt.md`,
-and a file that the `Paths:` line of a unit of the reviewed `tasks.md` names.
-The accepted plan already says that a task writes the files of its `Paths:`
-line, and a debt finding never starts a review
-([Review findings](#review-findings)). A check that counted either as a
-changed plan stopped every later task of the feature after its first landed
-task or debt row (dzackgarza/ai#209). `spec.md`, `plan.md`, the files below
-`records/`, the constitution and `AGENTS.md` are never excused, also when a
-`Paths:` pattern covers them, because they state the plan itself (`fixed_plan_never_excused` in
-`formal/SpeckitOrder.lean`). The refusal names the changed files. The
+The approval comment consists of a single object with `schema_version`, `decision`, `plan_revision` and `domain`. `planCheck` compares the reviewed revision to the head. Changes to `spec.json`, `plan.json`, files under `records/`, `.specify/memory/constitution.json` and `AGENTS.md` always require attention. Other feature files may change if a reviewed unit declares their paths or the file is `debt.json`. See `fixed_plan_never_excused` in [SpeckitOrder.lean](formal/SpeckitOrder.lean). A refusal names the changed files. The
 permitted next steps are to restore those files to the reviewed revision, or
 to return the run to planning. At `execute-task`, `plan_defect` does that; a
 received review and the delivery find the change themselves. The run then
@@ -1805,8 +1603,7 @@ applies the same rule, and to untracked files as well.
 files it as an entry of the [register](../../docs/review-register.md) and signs
 it. The command prints the entry with its signature as one token, and that token
 is the allocation of the run. The clerk reads these facts from GitHub itself and
-refuses the form when one of them is false: the tasks are open in `tasks.md` at
-the plan revision, and the text at `AUTHORITY` names that revision. `AUTHORITY`
+refuses the form if the assigned tasks already have receipts at the plan revision or the decision at `AUTHORITY` names another revision. `AUTHORITY`
 is the locator of an issue or of an issue comment. For a planning assignment it
 can also be a file at a commit. The entry shows who filed which binding on which
 acceptance. It does not show that a proof is valid or that the plan was reviewed
@@ -1908,12 +1705,11 @@ token the program refuses stops there. File the assignment again and give the ru
 token: `speckit-flow resume RUN --allocation TOKEN`. The allocator sends the exact binding with the start command.
 A software or infrastructure planning assignment uses the same authority with role `planner`, its
 actual feature and separately authorized planning work-unit identity. When
-an existing ordered task itself requires revising the governing plan or
-specification, its planning portion belongs to that authorized planner,
-not the executor. Keep the same original task and acceptance; the task
-checkbox remains open until the complete required result is independently
-accepted and delivered. Allocate any remaining implementation only from the
-reviewed corrected plan.
+an ordered task requires a change to its governing plan or specification,
+the authorized planner makes that change under the original task and acceptance.
+The task stays open until the full result has independent acceptance and a
+delivery receipt. Allocate the remaining implementation from the reviewed,
+corrected plan.
 
 ```sh
 ALLOCATION="$(~/ai/spec-kit/workflows/formal/.lake/build/bin/flow review authorize \
@@ -1951,11 +1747,7 @@ Neither route changes the approved parent task or its order.
 
 The native run owns its fixed definition and actual pending occurrence.
 Read `speckit-flow next RUN_ID` in the actual workspace on resumption.
-The authorized request and governing plan are authority; the private
-`work.md` is execution evidence, not a second plan. Record actual source
-locators, the focused check or failed attempt, relevant external jobs and
-the next prescribed operation there. List the actual attributable
-non-merge commits in `commits.txt`, one SHA per line in history order.
+Keep execution evidence in the private `work.json`. Supply `occurrence`, `outcome`, `next_action` and `evidence` for the current step. Each item names a `kind` and `locator`, plus `revision` for a commit. Include external jobs, source locations and focused checks. Put the attributable non-merge commit IDs in `commits.json` as a JSON array in history order.
 Only an evidence-only task may have an empty commit list. Preserve any
 earlier valid accepted work. Review actual source and evidence, not titles,
 green counts or status reports.
@@ -2045,7 +1837,7 @@ leads and the exact mathematical reuse decisions in the run's existing
 source or scout record. When scouting establishes a new reusable
 correspondence that has no maintained record yet, write it as a Literature
 Links JSONL annotation in `literature-links.jsonl` in the proof run directory;
-record the source of the comparison in `scout.md`. Validate this file before
+record the source of the comparison in `scout.json`. Validate this file before
 submitting scouting and when adding to it. The existing check-scout step runs
 the upstream validator when this file exists. If the target remains unsettled,
 retain the original run evidence and publish established reusable findings at
@@ -2113,10 +1905,10 @@ checkout, so a new agent resumes from `speckit-flow next RUN_ID` and these files
 
 | Artifact | Written at | Content |
 | --- | --- | --- |
-| `scout.md` | `scout` | Reusable declarations, candidate routes, missing statements |
-| `falsification.md` | `falsify` | What was tested against `P` and the result |
-| `attempts.txt` | `count-attempt` | One line for each submitted candidate |
-| `attempts.md` | `diagnose-attempt` | For each rejected candidate: first error and cause |
+| `scout.json` | `scout` | Arrays of `sources` and `routes` |
+| `falsification.json` | `falsify` | The `conclusion` and supporting `evidence` |
+| `attempt-count.jsonl` | `count-attempt` | One record for each submission |
+| `attempts.json` | `diagnose-attempt` | An array with an `attempt` number, `error` and `cause` for each rejection |
 | `decomposition.json` | `solve-mathematical-task`, choice `decompose` | The reduction theorem and the child propositions with their bases |
 | `reduction-check.log` | `check-reduction` | Lean's check that the children imply `P`, with its axioms |
 | `native-proof-check.log` | `check-lean-result` | Native comparison of the candidate with `P` |
@@ -2167,9 +1959,7 @@ against the checked proof and original task.
 For software and infrastructure, a plan is delivered only after review
 acceptance and publication. In every domain, a task is delivered only after its
 actual result is accepted, the required remote result and any external acceptance
-have been verified, and the assigned task checkbox changes are published. The
-native completion check permits only the assigned unchecked-to-checked transition
-in the completion commit. A parent issue closes only when its own complete
+have been verified, and the execution receipt for the assignment is published. The native completion check resolves the `commit` in `completion.json` and verifies it against the assignment. A parent issue closes only when its own complete
 original acceptance holds and the mandatory Research preservation obligation is
 satisfied in the actual published repository sources.
 
@@ -2215,7 +2005,7 @@ two consecutive unfulfilled wakes add no new readable owner evidence. Command re
 The separate `host-work` gate follows recovery and requires a result with
 evidence for every host operation before the cycle can finish. Held runs take the same form: `recover` asks
 what the holder's return achieved, the obstacle, the next source and the files
-written; `compose` computes each send or wait and its recovery.md;
+written; `compose` computes each send or wait and its recovery.json;
 `check-dispatch` checks them; `dispatch` sends them. [OrderedSystem.tla](openmath-cycle/OrderedSystem.tla)
 checks simultaneous decisions and fault traces. The full proof command
 includes that model. The driver reads lane state from the
@@ -2231,18 +2021,11 @@ native run.
 
 ### The unit cycle
 
-A unit of a plan that has a record in `specs/FEATURE/records/units/` has a fixed
-statement, its own files and commands that decide whether it is done. Nothing in
-its way to `main` needs a judgment that a program cannot make or an OpenMath
-agent cannot give, so [scripts/openmath_units.py](../../scripts/openmath_units.py)
-takes it there without an orchestrating session. One pass
-(`python3 scripts/openmath_units.py step`) does everything that can be done now
-and exits; the next pass continues from its state file, from GitHub and from
-`openmath-status`. A pass that dies is therefore repaired by the next one.
+Each open unit has a `brief` in its task in `specs/FEATURE/plan.json`. The brief fixes the statement, source templates and allowed gaps. The unit declares paths and an agent class. Its task declares command groups and expected output. Run `speckit open-units` for the committed projection, including prerequisites and completion receipts. [The OpenMath driver](../../scripts/openmath_units.py) reads that projection, dispatches work and resumes each pass from its state file, GitHub and OpenMath.
 
 | Step | Done by | Decided by |
 | --- | --- | --- |
-| Choose the next units | the pass | unchecked in `tasks.md`, prerequisites on main, a writing place free |
+| Choose the next units | the pass | Missing execution receipt, prerequisites satisfied on main, a free writer |
 | Write a unit | an OpenMath agent | nothing: its own report is not evidence |
 | Put the files on `unit/NUMBER/TASK` | the pass | only the paths of the unit are taken |
 | Check | the `Units` workflow of the repository, with [open_units_check.py](../../scripts/open_units_check.py) | statements unchanged, no `sorry`, no new axiom, only the unit's files, the unit's commands pass |
@@ -2334,20 +2117,9 @@ finds later. A pass that was ended this way loses nothing: start `run` again.
 These act on lean-categories; with `OPENMATH_UNITS_REPOSITORY=dzackgarza/ai` they act on this
 repository. Another repository needs three things: a `units.yml` workflow that runs
 `open_units_check.py` with the repository's own checks, an OpenMath project with the
-repository's name, and an entry in `SETTINGS` that says how a workspace is made. A unit marked
-`Role: review` is left out, because no command decides whether a judgment is right.
+repository's name, and an entry in `SETTINGS` that says how to make a workspace. Lean offers unfinished units with an open agent class and a structured brief. `speckit open-order` reads an array of `task` and `prerequisites` records on standard input. It respects caller priority within each dependency wave and retains blocked tasks for the landing gate.
 
-New units come from a program too, because the statements of a planned task are fixed and only
-their proofs need an agent. At the root of a built checkout of lean-categories,
-
-    open_units_cut.py specs/FEATURE/records/MILESTONE.md TASK [--fields FILE] --write
-
-([scripts/open_units_cut.py](../../scripts/open_units_cut.py)) writes the definitions that the
-section gives in full, and for each statement one record and one entry in `tasks.md`. Lean says
-which statements it accepts, which are on main already and which rest on which. A statement that
-cannot be cut stands in the task's section with its reason. A value that the section leaves open is
-one of the reasons: whoever plans the feature gives it there, because a value that an agent picks
-to finish a unit would become the definition for everything after it.
+Use `speckit cut PROPOSAL.json` at the root of a built checkout. The `speckit.cut.v1` proposal supplies the statements, templates and the plan that should receive them. Lean elaborates the proposed declarations and identifies their dependencies. Inspect the resulting JSON before using `--write` to update the plan. Resolve missing definitions and ambiguous choices during planning.
 
 `just openmath-cycle-on` makes a host run a pass every 15 minutes, after
 `just openmath-cycle-check` has tried what the pass needs: GitHub, the
@@ -2554,7 +2326,7 @@ operation-based selection and verifies meaning and diff. Code, tests,
 configuration, tooling and computation use their applicable software or
 research workflow. A mixed assignment retains each part's actual operation.
 
-The YAML files own stage order, returns, native Git checkpoints and exhaustion.
+The Lean definitions own stage order, returns, native Git checkpoints and exhaustion.
 The skills own writing requirements, invoked by literal ID under `WRITE002`:
 
 | Stage responsibility | Existing policy or skill owner |
@@ -2572,15 +2344,7 @@ replace the campaign's mathematical acceptance.
 
 ### Prose intake
 
-Before any other work, record the acceptance standard in the run's private
-`request.md`. Confirm with `git check-ignore` that Git excludes the file;
-add the run directory to `.git/info/exclude` if necessary. Record the owner's
-messages assigning the work, from every session that holds one, word for
-word, with `git rev-parse HEAD` and `git status --short`. Search the session
-records of every agent tool and machine the owner used for this assignment,
-and list the searched records. Append later owner messages verbatim; never
-rewrite, summarize, commit or copy this record to an issue. The independent
-reader derives the standard from it, not from the author's review prompt.
+Keep the acceptance standard in the run's private `request.jsonl`. Confirm that Git ignores it, adding the run directory to `.git/info/exclude` if needed. Save each assignment message as a `message` record with its verbatim `text`. Store the starting commit, checkout status and sources in one `baseline` record with `revision`, `status` and `sources`. The latter two are arrays. Consult prior authorized sessions through the shared memory database. Append later messages as separate records. Keep the log on this machine and out of commits, issues and review payloads.
 
 Read the assignment, owning issue if any and repository rules. Apply
 `WRITE001` and `WRITE003`. Each graph's `read-skills` stage names the skills
@@ -2596,8 +2360,8 @@ routine editorial decisions within the assignment and skills; use `block`
 only for an unmet external dependency.
 
 Before advancing an author stage in a native-Git repository, stage only the
-attributable paths and write the run's `commit-paths.txt` and
-`commit-message.txt`. Follow [Native Git checkpoints](#native-git-checkpoints);
+attributable paths and write the run's `commit-paths.json` and
+`commit-message.json`. Follow [Native Git checkpoints](#native-git-checkpoints);
 the workflow commits and pushes at its declared checkpoints.
 
 ### Prose independent review
@@ -2839,7 +2603,7 @@ starting with Claude through AGY and Claude Code, followed by Codex, Gemini
 through AGY, then Kimi and DeepSeek through OpenCode. The last two share
 one OpenMath OS pool.
 
-At the `owner-sdd` execution gate, [task workers](clerk/task_worker.py)
+At the `owner-sdd` execution gate, [task workers](formal/TaskWorker.lean)
 use the same selector. Only a review excludes the credited writers.
 Each implementation attempt starts in a fresh container. The host admits
 one generation at a time and keeps the same task counter across clients.
@@ -2897,9 +2661,7 @@ a gate needs goes through the clerk.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's
-request word for word, with the starting revision, in
-`.specify/workflows/runs/RUN_ID/request.md`, and appends each later message
-of the owner. That file, the repository's rules and specifications at the
+request verbatim as a `message` record and the starting revision as a `baseline` in `.specify/workflows/runs/RUN_ID/request.jsonl`. Append each later message as its own record. That file, the repository's rules and specifications at the
 starting revision, and the owner's skills are the standard.
 
 The reviewer's whole prompt is this block, with `REPOSITORY`, `RUN_ID` and
@@ -2917,7 +2679,7 @@ set your standard.
 
 The owner's request, recorded word for word before the work started, with
 the starting revision:
-REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
+REPOSITORY/.specify/workflows/runs/RUN_ID/request.jsonl
 Read it in full first.
 
 The contribution is every change after the starting revision, committed or
@@ -3015,12 +2777,7 @@ which results a change invalidates. A new commit, chat turn, checkbox, unrelated
 or formatter change does not by itself require a rerun. A changed shared dependency can
 invalidate several cases; rerun those affected cases and required final acceptance.
 
-For a unit with a cold focused target, planning includes a line in its
-existing task-list section, after `Paths:` and before the task checkboxes:
-
-```text
-Focused preparation: just _prepare-service-test recording
-```
+For a cold focused target, set the unit's `focused_preparation` field in `plan.json` to the exact preparation command, such as `just _prepare-service-test recording`.
 
 The declared recipe prepares only the target of the already planned public
 selector (for example `just test-recording`); use native dependency/build
@@ -3101,7 +2858,7 @@ more of them.
 3. Compare every applicable obligation against the actual contribution and
    resulting implementation, proofs, tests, documentation, and behavior.
    Check forbidden/unrequested changes, required positive and negative
-   acceptance, existing tasks regardless of their checkbox, and required
+   acceptance, existing tasks regardless of their delivery state, and required
    project checks. For feature behavior, read the product design, concrete
    precedents, independent design and specification review evidence. Walk
    the actual user journey against the original purpose, including repeated
@@ -3304,10 +3061,14 @@ Neither a checkbox nor an author-issued verdict is independent acceptance.
 Never submit a successful result merely to move the pipeline forward.
 Do not call raw native resume with saved gate verdicts.
 
-Native inspection remains available with `specify workflow status RUN_ID --json`
-and `specify workflow definition RUN_ID --json`. The shared graph uses native
-gate, shell, conditional, and do-while primitives; the command stores no parallel
-transition ledger. Blocker inputs are persisted in the same native run.
+Use `speckit workflow status` to list the runs in the checkout. For one
+run use `speckit workflow status RUN_ID`, `speckit workflow definition RUN_ID`
+or `speckit workflow verify RUN_ID`. All three are read-only and emit JSON.
+The last checks the saved continuations against the frozen definition.
+The Lean runner keeps the existing `state.json`, `inputs.json`, `log.jsonl`
+and `workflow.yml` format. Older YAML snapshots remain readable. The
+runner replays completed results without executing their commands again.
+A pending gate is identified by its full scope path and step ID.
 
 ## Constitution defaults
 
@@ -3631,11 +3392,10 @@ and retry the same checkpoint. The hook leaves edited outputs alone.
 them without modifying the checkout. Installation checks the complete
 manifest. Both launch paths check the selected definition's digest before
 admission. A change to the compiler, rules or generated sections requires
-regeneration. Use the Lean version in [lean-toolchain](formal/lean-toolchain)
-and the Python environment of the installed Spec Kit fork. Set `LEAN_BIN`
-to the Lean executable when a local wrapper shadows elan. [formal](formal) is a
-Lake package: the build runs `lake build` and `lake env lean` with the `lake`
-that is beside that Lean executable.
+regeneration. Use the Lean version in [lean-toolchain](formal/lean-toolchain).
+The [Lake package](formal) builds the runner and checks the proofs. The
+external compatibility check uses the installed Spec Kit reader to compare
+the exported definitions.
 
 ## Offline replay
 

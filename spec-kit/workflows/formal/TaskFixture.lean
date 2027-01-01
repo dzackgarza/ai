@@ -271,13 +271,10 @@ def planFeature (feature : String) (data : Json) : IO Json := do
   return .str path.toString
 
 def startWorkflow (definition : String) (inputs : Json) (expected : UInt32) : IO String := do
-  let opts := (entries inputs).flatMap fun (key, value) =>
-    ["--input", key ++ "=" ++ (value.getStr?.toOption.getD value.compress)]
-  let out ← IO.Process.output {
-    cmd := "timeout", args := (["30", "specify", "workflow", "run", definition, "--json"] ++ opts).toArray }
-  unless out.exitCode == expected do
-    throw (IO.userError s!"Expected status {expected}: {out.stdout}{out.stderr}")
-  let state ← IO.ofExcept (Json.parse out.stdout)
+  let supplied := (entries inputs).map fun (key,value) => (key,value.getStr?.toOption.getD value.compress)
+  let state ← Native.start definition (← Native.document definition) supplied
+  let code : UInt32 := if ["failed","aborted"].contains (text (get state "status")) then 1 else 0
+  unless code == expected do throw (IO.userError s!"Expected status {expected}: {state.compress}")
   IO.ofExcept (state.getObjValAs? String "run_id")
 
 def native (definition feature : String) (data : Json) : IO Json := do

@@ -205,7 +205,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
       || !Reap.has (← runInputs run) "allocation") then
     refused "A resume takes an allocation only when a step of an assigned run failed."
   if turn.status == .begun then
-    recordInterruption run
+    Native.interrupt run
     state ← current run
     if truthy (get state "gate") then return ← output (← describe state true)
   let saved ← runInputs run
@@ -320,9 +320,8 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
       refused "Checkpoint paths require a task completion verdict."
     let code ← stage (["stage-unit", run, message.getD ""] ++ paths)
     if code != 0 then halt code
-  let options := fun (fields : List (String × String)) => fields.flatMap fun (name, value) => ["--input", s!"{name}={value}"]
   let failedAt := if status == "failed" then some (get state "current_step_id") else none
-  let mut resumed ← engine (["resume", run] ++ options inputs)
+  let mut resumed ← Native.resume run inputs
   if command == "block" || command == "unblock" then Stage.Clock.observe run command
   let repeats := directory / "failed-resumes"
   if failedAt.isSome && get resumed "status" == .str "failed" && some (get resumed "current_step_id") == failedAt then
@@ -331,13 +330,13 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   else if ← Stage.isFile repeats then IO.FS.removeFile repeats
   if ((text (get (get resumed "gate") "step_id")).splitOn ":").contains "unit-landed" then
     let passed := set (inputs.map fun (name, _) => (name, "")) "unit_landed_result" "next_unit"
-    resumed ← engine (["resume", run] ++ options passed)
+    resumed ← Native.resume run passed
   if stopped resumed then disown workflow run
   enterExecution resumed
   output (← describe resumed true)
 
 def drive (args : Args) : IO Unit := do
-  let runs := rows (← needed (← engine ["status"]) "runs")
+  let runs ← Native.listRuns
   let sharedRuns := runs.filter fun row =>
     shared (text (get row "workflow_id")) || retired.contains (text (get row "workflow_id"))
   let mut successors : List (String × String) := []

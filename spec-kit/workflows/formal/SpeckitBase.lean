@@ -1,4 +1,4 @@
-import Proof
+import WorkflowFile
 import Occurrence
 import Table
 
@@ -39,36 +39,6 @@ def checkedDefinition (workflow : String) : IO System.FilePath := do
     refused s!"{workflow} differs from its compiled Lean definition. Run just generate-workflows in ~/ai."
   return source
 
-def engine (arguments : List String) (run : Option String := none) : IO Json := do
-  let directory := (← IO.currentDir).toString
-  let root := if (← IO.getEnv "SPECIFY_INIT_DIR").any (· != "") then #[("SPECIFY_INIT_DIR", some directory)] else #[]
-  let env := root ++ (run.map fun named => ("SPECKIT_WORKFLOW_RUN_ID", some named)).toArray
-  let child ← IO.Process.spawn { cmd := "specify", args := (["workflow"] ++ arguments ++ ["--json"]).toArray, env, stdin := .null, stdout := .piped, stderr := .inherit }
-  let out ← IO.asTask child.stdout.readToEnd Task.Priority.dedicated
-  let code ← child.wait
-  let value ← match Json.parse (← IO.ofExcept out.get) with
-    | .ok found => pure found
-    | .error _ => refused s!"Spec Kit returned no valid JSON (exit {code})."
-  if code != 0 && !Reap.has value "run_id" then halt code
-  return value
-
-def interruption : String :=
-  "import sys\n" ++
-  "from pathlib import Path\n" ++
-  "from specify_cli.workflows.engine import RunState, RunStatus\n" ++
-  "state = RunState.load(sys.argv[1], Path.cwd())\n" ++
-  "state.status = RunStatus.PAUSED\n" ++
-  "state.save()\n" ++
-  "state.append_log({'event': 'workflow_interrupted'})\n"
-
-def recordInterruption (run : String) : IO Unit := do
-  let located ← IO.Process.output { cmd := "sh", args := #["-c", "command -v specify"] }
-  let first := (Stage.lines (← IO.FS.readFile (Orchestrator.strip located.stdout))).headD ""
-  let interpreter := (Stage.after "#!" first).getD first
-  let child ← IO.Process.spawn { cmd := interpreter, args := #["-c", interruption, run] }
-  let code ← child.wait
-  if code != 0 then refused s!"Command '{interpreter} -c' returned non-zero exit status {code}."
-
 partial def indented (depth : Nat) : Json → String
   | .arr items =>
     if items.isEmpty then "[]" else
@@ -88,7 +58,7 @@ def output (value : Json) : IO Unit := do
   if ["failed", "aborted"].contains (text (get value "status")) then halt 1
 
 def current (run : String) : IO Json := do
-  let state ← engine ["status", run]
+  let state ← Native.status run
   let workflow := text (get state "workflow_id")
   if !shared workflow && !retired.contains workflow then refused "Not a run of a shared workflow."
   return state
@@ -159,10 +129,7 @@ def destinationRemote : IO (Option String) := do
 def currentBranch : IO String := do
   return Orchestrator.strip (← IO.Process.output { cmd := "git", args := #["symbolic-ref", "--short", "HEAD"] }).stdout
 
-def definition (run : String) : IO Json := do
-  match (← engine ["definition", run]).getObjVal? "definition" with
-  | .ok found => return found
-  | .error _ => refused "'definition'"
+def definition (run : String) : IO Json := Native.definition run
 
 def runNativeMainApplies (run : String) : IO Bool := do
   if (← destinationRemote).isNone then return false
