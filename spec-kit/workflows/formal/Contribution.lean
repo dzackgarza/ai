@@ -198,8 +198,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
   let design := Stage.runs / run / "product.json"
   let mut found ← if phase == "decomposition" then division run else pure []
   if ← Stage.isFile design then
-    let content ← IO.FS.readFile design
-    discard <| IO.ofExcept (Json.parse content >>= Json.getArr?)
+    let content := (← Product.load run).record.review.pretty
     ownWords run "product.json" content
     found := found ++ [("product.json", content)]
   if phase == "analysis" then found := found ++ (← startAtAnalysis run)
@@ -212,6 +211,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
         if ← Stage.isFile name then
           let content ← IO.FS.readFile name
           let _ ← IO.ofExcept (Json.parse content)
+          ownWords run name content
           found := found ++ [(path.replace "/" "__", content)]
   if found.isEmpty then
     refused s!"Run {run} has no product.json and no document of a feature. Write the document first."

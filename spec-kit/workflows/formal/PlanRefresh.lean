@@ -1,4 +1,5 @@
 import PlanStore
+import PlanCheckout
 
 open Lean OpenMath.Wire
 namespace OpenMath.Plan
@@ -65,8 +66,14 @@ def Db.refresh (db : Db) (root : Root) (repo feature : String) (reading : Bool)
   let head ← rev root
   let mut changes : Std.HashMap String Change := {}
   let mut fetched : Option (List String × String) := none
+  let discover := !recoverOnly && !db.backend.pg
+  let indexed ← db.latest repo (if discover then "" else feature)
   let mut plans := []
-  for s in ← db.latest repo feature do
+  if discover then
+    for name in ← committedFeatures root head do
+      unless indexed.any (·.plan.feature == name) do
+        plans := (← document root head name) :: plans
+  for s in indexed do
     if !changes.contains s.sha then
       if ← lacks root s.sha head then
         if fetched.isNone then

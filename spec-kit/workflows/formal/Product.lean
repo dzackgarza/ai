@@ -587,6 +587,29 @@ def Step.prompt (r : Record) : Step → String
     r.notice ++ q.ask r ++ "\n\nAnswer with this form:\n" ++ (Json.mkObj [(q.key, template q.schema)]).pretty
   | .done => r.notice ++ "Each question has its answer. To change an answer, supply the new answer to its question. The answers after it stay where they still fit the changed record, and the program asks again for each that does not."
 
+/-- Only the current design leaves the host. Private quotations and withdrawn
+answers stay in the replay log. -/
+def Record.review (r : Record) : Json :=
+  let requirements := r.lines.map fun l =>
+    Json.mkObj [("line", toJson l.line), ("inventory", toJson l.inventory)]
+  let dropped := (r.dropped.getD []).map fun d =>
+    Json.mkObj [("item", toJson d.item), ("line", toJson d.line)]
+  Json.mkObj [
+    ("inventory", toJson r.entries), ("aim", toJson (r.aim.map (·.entries))),
+    ("situations", toJson r.situations), ("requirements", toJson requirements),
+    ("dropped", toJson dropped), ("systems", toJson r.systems), ("product", toJson r.product),
+    ("precedent", toJson r.precedent), ("models", toJson r.models), ("walks", toJson r.walks),
+    ("reasons", toJson r.reasons), ("assumptions", toJson r.assumptions), ("decision", toJson r.decision)]
+
+theorem review_independent_of_quotes (r : Record) (aim : String)
+    (line : Line → Option String) (drop : Dropped → Option String) :
+    ({ r with
+       aim := r.aim.map fun a => { a with quote := aim }
+       lines := r.lines.map fun l => { l with quote := line l }
+       dropped := r.dropped.map (List.map fun d => { d with quote := drop d }) } : Record).review =
+    r.review := by
+  cases hd : r.dropped <;> simp [Record.review, Record.entries, hd, List.map_map, Function.comp_def]
+
 /-- The design document, written from the record. -/
 def Record.document (r : Record) : String :=
   let part := fun (title : String) (body : List String) =>
@@ -641,7 +664,7 @@ structure Loaded where
 
 def answersIn (path : System.FilePath) : IO (List Json) := do
   if !(← path.pathExists) then return []
-  return Wire.rows (← IO.ofExcept (Json.parse (← IO.FS.readFile path)))
+  IO.ofExcept (Json.parse (← IO.FS.readFile path) >>= fromJson?)
 
 def load (run : String) : IO Loaded := do
   unless valid run do refused "Name the run by its ID."

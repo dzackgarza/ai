@@ -9,44 +9,38 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from open_units_check import last_json, read_units, unchecked_line
+from open_units_check import answer_object, read_units, unchecked_line
 
 os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 PROGRAM = Path(__file__).resolve().parents[1] / "open_units_check.py"
 
-TASK = """### Unit {n}: {task}
+def facts(numbers=None, feature="005-facts", issue="o/r#30"):
+    numbers = numbers or {1: [], 2: ["T1"], 3: []}
+    tasks, units = [], []
+    for n, prerequisites in numbers.items():
+        path, task = f"Fact{n}.lean", f"T{n}"
+        units.append(dict(id=str(n), milestone_id="v1.1", task_ids=[task], paths=[path],
+                          agent_class="open-high", budget_hours=1))
+        template = dict(path=path, content=PROVED.format(n=n, proof="-- to prove"), gap="-- to prove")
+        brief = dict(kind="proof", title="State a fact", statement=f"Prove fact{n}.",
+                     templates=[template], hints=[], sources=[])
+        tasks.append(dict(id=task, description=f"Prove fact{n}", prerequisites=prerequisites,
+                          requirements=["R1"], acceptance="The proof compiles", expected_evidence=path,
+                          checks=[[dict(command=f"grep -q fact{n} {path}", expected=[])]], brief=brief))
+    search = dict(tasks=[t["id"] for t in tasks], searched_on="2026-12-20", sources=[], queries=[],
+                  result="internal", matches=[], note="Each statement uses reflexivity.")
+    return dict(schema_version="speckit.plan.v1", feature=feature, issue=issue, title="Facts",
+                workflow="research-task", tasks=tasks, units=units,
+                requirements=[dict(id="R1", statement="State each fact", acceptance="The proofs compile")],
+                milestones=[dict(id="v1.1", title="Facts", deliverable="Proofs", inspect="git log",
+                                 acceptance_cmd="just test", budget_hours=4)],
+                formalization_search=dict(sources=[], records=[search]))
 
-Paths: `{path}`
 
-- [ ] {task} id = "{task}"
-      prerequisites = {needs}
-      Agent: open-high.
+def receipt(task):
+    return (f"Deliver {task}\n\nSpec-Kit-Feature: specs/005-facts\nSpec-Kit-Unit: {task[1:]}\n"
+            f"Spec-Kit-Tasks: {task}\nSpec-Kit-Run: fixture\nSpec-Kit-Step: git-commit-execute")
 
-"""
-
-RECORD = """# {task}: State a fact
-
-## Write
-
-Create `{path}` with exactly this text. Replace each comment `-- to prove` by a proof.
-
-```lean
-/-- A fact. -/
-theorem fact{n} (a : Nat) :
-    a = a := by
-  -- to prove
-
-end
-```
-
-## Check
-
-Run at the root of the repository:
-
-```sh
-grep -q fact{n} {path}
-```
-"""
 
 PROVED = "/-- A fact. -/\ntheorem fact{n} (a : Nat) :\n    a = a := by\n  {proof}\n\nend\n"
 
@@ -60,12 +54,9 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.git("config", "user.name", "test")
         self.git("config", "user.email", "test@example.invalid")
         feature = self.root / "specs/005-facts"
-        (feature / "records/units").mkdir(parents=True)
-        needs = {1: [], 2: ["T1"], 3: []}
-        (feature / "tasks.md").write_text("https://github.com/o/r/issues/30\n\n" + "".join(
-            TASK.format(n=n, task=f"T{n}", path=f"Fact{n}.lean", needs=json.dumps(needs[n])) for n in needs))
-        for n in needs:
-            (feature / f"records/units/T{n}.md").write_text(RECORD.format(n=n, task=f"T{n}", path=f"Fact{n}.lean"))
+        feature.mkdir(parents=True)
+        self.plan = feature / "plan.json"
+        self.plan.write_text(json.dumps(facts()))
         (self.root / "justfile").write_text(
             "test-commit:\n    git diff --cached --quiet && exit 1 || true\n\ntest:\n    ! grep -rn breaks --include=*.lean .\n")
         self.git("add", ".")
@@ -97,7 +88,8 @@ class OpenUnitsCheckTest(unittest.TestCase):
         """Put the answers of the reviewers of a commit on the branch of records."""
         events = [{"what": "answer of the writer", "writers": writers}] + [
             {"what": "answer of the reviewer", "sha": sha, "model": model,
-             "text": f"I read it.\n\n```json\n{json.dumps({task: {'verdict': verdict, 'findings': ['line 1'], 'read': [{'line': line, 'means': 'the proof'}]}})}\n```"}
+             "text": json.dumps({task: {"verdict": verdict, "findings": ["line 1"],
+                                         "read": [{"line": line, "means": "the proof"}]}})}
             for model, verdict in answers]
         env = {**os.environ, "GIT_INDEX_FILE": str(self.root / ".git/records")}
         blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.root, check=True, capture_output=True, text=True,
@@ -128,9 +120,7 @@ class OpenUnitsCheckTest(unittest.TestCase):
             self.git("reset", "-q", "--hard", "HEAD~1")
 
     def test_check_accepts_a_file_name_with_a_letter_outside_ascii(self) -> None:
-        for path in ("tasks.md", "records/units/T1.md"):
-            text = self.root / "specs/005-facts" / path
-            text.write_text(text.read_text().replace("Fact1.lean", "Fact₁.lean"))
+        self.plan.write_text(self.plan.read_text().replace("Fact1.lean", "Fact₁.lean"))
         self.git("commit", "-qam", "another name")
         self.git("switch", "-q", "--detach", "main")
         (self.root / "Fact₁.lean").write_text(PROVED.format(n=1, proof="rfl"))
@@ -142,11 +132,13 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertEqual(got["status"], "passed", got)
 
     def test_a_table_of_a_review_unit_passes_by_the_command_of_its_record(self) -> None:
-        feature = self.root / "specs/005-facts"
-        text = (feature / "tasks.md").read_text()
-        (feature / "tasks.md").write_text(text.replace("Fact1.lean", "found.tsv").replace("Agent: open-high", "Role: review. Agent: open-high", 1))
-        (feature / "records/units/T1.md").write_text(
-            "# T1: Review the facts\n\n## Write\n\nWrite `found.tsv`, one row for each fact.\n\n## Check\n\n```sh\ngrep -q fact found.tsv\n```\n")
+        data = facts()
+        data["units"][0]["paths"] = ["found.tsv"]
+        data["tasks"][0].update(
+            checks=[[dict(command="grep -q fact found.tsv", expected=[])]],
+            brief=dict(kind="review", title="Review the facts", statement="Write one row for each fact.",
+                       templates=[], sources=[], hints=[]))
+        self.plan.write_text(json.dumps(data))
         self.git("commit", "-qam", "a review")
         for row, status in (("fact1\tnone\n", "passed"), ("nothing\n", "failed")):
             self.git("switch", "-q", "--detach", "main")
@@ -168,45 +160,41 @@ class OpenUnitsCheckTest(unittest.TestCase):
     def test_check_refuses_an_unproved_unit_another_file_and_a_failing_command(self) -> None:
         self.refused(PROVED.format(n=1, proof="sorry"), "avoids the kernel")
         self.refused(PROVED.format(n=1, proof="run_tac pure ()"), "runs a program")
-        self.refused(PROVED.format(n=1, proof="rfl"), "not under `Paths:`", justfile="test:\n    true\n")
-        record = self.root / "specs/005-facts/records/units/T1.md"
-        record.write_text(record.read_text().replace("grep -q fact1", "grep -q nothing"))
+        self.refused(PROVED.format(n=1, proof="rfl"), "undeclared files", justfile="test:\n    true\n")
+        self.plan.write_text(self.plan.read_text().replace("grep -q fact1", "grep -q nothing"))
         self.git("commit", "-qam", "another check")
         self.refused(PROVED.format(n=1, proof="rfl"), "exit status 1")
 
     def test_a_program_unit_uses_what_its_record_names(self) -> None:
-        change = "# T1\n\n## Change\n\n1. `clock` returns the time with `IO.ofExcept`.\n\n## Check\n\nNo `sorry`, no `run_cmd`.\n"
+        change = {"Reap.lean": "  IO.ofExcept (stamp out.stdout)"}
         patch = "+++ b/Reap.lean\n+  IO.ofExcept (stamp out.stdout)\n"
         self.assertIsNone(unchecked_line(patch, change))
-        self.assertEqual(unchecked_line(patch, RECORD), "  IO.ofExcept (stamp out.stdout)")
+        self.assertEqual(unchecked_line(patch, {}), "  IO.ofExcept (stamp out.stdout)")
         self.assertEqual(unchecked_line(patch + "+run_cmd IO.println 1\n", change), "run_cmd IO.println 1")
 
-    def test_a_forgotten_bracket_loses_no_verdict(self) -> None:
-        whole = {f"005/T{n}": {"verdict": v, "findings": [], "read": [{"line": "a [b", "means": "say \"c}\""}]}
-                 for n, v in ((705, "accept"), (706, "reject"), (716, "accept"))}
+    def test_only_a_complete_structured_reply_supplies_verdicts(self) -> None:
+        whole = {"005/T1": {"verdict": "accept", "findings": [], "read": [{"line": "a [b", "means": "proof"}]}}
         text = json.dumps(whole)
-        for block in (text, text[:-1], text[:-2], text.replace("}]}, ", "}], ")):
-            self.assertEqual(last_json(f"Read.\n```json\n{block}\n```\n"), whole)
-        self.assertNotIn("005/T716", last_json(f"```json\n{text[:-30]}\n```"))
-        lean = "The line is now:\n\n```lean\n  rfl\n```\n\nThe commands exit 0.\n\n"
-        self.assertEqual(last_json(f"{lean}```json\n{text}\n```"), whole)
-        self.assertEqual(last_json(lean), {})
+        self.assertEqual(answer_object(text), whole)
+        for malformed in (text[:-1], "Read.\n" + text, "[" + text + "]"):
+            self.assertEqual(answer_object(malformed), {})
 
     def test_a_bare_writer_reply_preserves_its_unit_result(self) -> None:
         reply = '{"013/T039": {"status": "complete", "report": ""}}\n'
-        self.assertEqual(last_json(reply), {"013/T039": {"status": "complete", "report": ""}})
+        self.assertEqual(answer_object(reply), {"013/T039": {"status": "complete", "report": ""}})
 
     def test_qualified_prerequisite_waits_only_until_its_own_task_is_done(self) -> None:
-        producer = self.root / "specs/005-facts/tasks.md"
         consumer = self.root / "specs/007-geometry"
-        (consumer / "records/units").mkdir(parents=True)
-        needs = ["o/r#30:T1", "o/r#30:T3", "other/r#30:T1", "o/r#99:T1"]
-        (consumer / "tasks.md").write_text("https://github.com/o/r/issues/39\n\n" +
-            TASK.format(n=4, task="T4", path="Fact4.lean", needs=json.dumps(needs)))
-        (consumer / "records/units/T4.md").write_text(RECORD.format(n=4, task="T4", path="Fact4.lean"))
-        self.assertEqual(read_units(self.root)["007/T4"].prerequisites, tuple(needs))
-        producer.write_text(producer.read_text().replace("- [ ] T1 ", "- [x] T1 "))
-        self.assertEqual(read_units(self.root)["007/T4"].prerequisites, tuple(needs[1:]))
+        consumer.mkdir()
+        refs = [("o/r#30", "T1"), ("o/r#30", "T3"), ("other/r#30", "T1"), ("o/r#99", "T1")]
+        needs = tuple(f"{issue}:{task}" for issue, task in refs)
+        plan = facts({4: [dict(issue=issue, task=task) for issue, task in refs]}, consumer.name, "o/r#39")
+        (consumer / "plan.json").write_text(json.dumps(plan))
+        self.git("add", str(consumer))
+        self.git("commit", "-qm", "Plan the consumer")
+        self.assertEqual(read_units(self.root)["007/T4"].prerequisites, needs)
+        self.git("commit", "--allow-empty", "-qm", receipt("T1"))
+        self.assertEqual(read_units(self.root)["007/T4"].prerequisites, needs[1:])
 
     def test_check_builds_a_unit_on_its_prerequisite(self) -> None:
         self.unit(1), self.unit(2)
@@ -222,21 +210,22 @@ class OpenUnitsCheckTest(unittest.TestCase):
                          {"005/T1": "passed", "005/T2": "passed", "005/T3": "failed"})
         self.assertEqual(self.git("log", "--format=%s", "-3").split("\n"),
                          ["State a fact (#30)", "State a fact (#30)", "plan"])
-        self.assertIn("- [x] T2 ", (self.root / "specs/005-facts/tasks.md").read_text())
-        self.assertIn("- [ ] T3 ", (self.root / "specs/005-facts/tasks.md").read_text())
+        units = read_units(self.root)
+        self.assertEqual(units["005/T2"].commit, self.git("rev-parse", "HEAD"))
+        self.assertFalse(units["005/T3"].done)
         self.assertIn("Written by A, reviewed by B.", self.git("log", "-1", "--format=%B"))
 
     def test_land_writes_a_generated_file_again_when_main_changed_it_meanwhile(self) -> None:
-        feature = self.root / "specs/005-facts"
         (self.root / ".gitattributes").write_text("/names linguist-generated merge=generated\n")
         (self.root / "names").write_text("")
         (self.root / "justfile").write_text(
             "test-commit:\n    git ls-files 'Fact*.lean' | diff - <(git show :names)\n\ntest:\n    true\n\n"
             "generate:\n    ls Fact*.lean > names\n\nset shell := ['bash', '-c']\n")
-        tasks = feature / "tasks.md"
-        tasks.write_text(tasks.read_text().replace(".lean`", ".lean`, `names`"))
-        for record in (feature / "records/units").iterdir():
-            record.write_text(record.read_text().replace("```sh\n", "```sh\njust generate\n"))
+        data = facts()
+        for unit, task in zip(data["units"], data["tasks"]):
+            unit["paths"].append("names")
+            task["checks"][0].insert(0, dict(command="just generate", expected=[]))
+        self.plan.write_text(json.dumps(data))
         self.git("add", ".")
         self.git("commit", "-qm", "a generated file")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
@@ -301,11 +290,11 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertIn("changes other lines", confirmed())
         forged("justfile", "true", "false")
         self.assertIn("changes other lines", confirmed())
-        forged("specs/005-facts/tasks.md", "- [ ] T3", "- [x] T3")
-        self.assertIn("changes more in", confirmed())
+        forged("specs/005-facts/plan.json", "Prove fact3.", "Change fact3.")
+        self.assertIn("changes other lines", confirmed())
         self.git("reset", "-q", "--hard", landed)
         self.git("commit", "-q", "--allow-empty", "-m", "Something else")
-        self.assertIn("belongs to no reviewed unit", confirmed())
+        self.assertIn("belongs to no unique planned unit", confirmed())
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import openmath_units as program
-from test_open_units_check import PROGRAM, PROVED, RECORD, TASK
+from test_open_units_check import PROGRAM, PROVED, facts, read_units, receipt
 
 FIRST, SECOND, THIRD = program.MODELS[:3]
 
@@ -113,7 +113,7 @@ class Agents:
             n = task[-1]
             self.files[f".scratch/units/{slot}/Fact{n}.lean"] = PROVED.format(n=n, proof=proof)
             answer = {task: {"status": status, "report": "Fact 1 has a counterexample"}}
-        held["reply"] = f"turn {held['turns']}\n```json\n{json.dumps(answer)}\n```"
+        held["reply"] = json.dumps(answer)
 
     def new(self, text: str, model: str) -> str:
         chat = f"chat-{len(self.chats)}"
@@ -160,13 +160,9 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.addCleanup(held.cleanup)
         self.folder, self.state, self.now = Path(held.name), {}, 0.0
         work = self.folder / "work"
-        records = work / "specs/005-facts/records/units"
-        records.mkdir(parents=True)
-        needs = {1: [], 2: ["T1"], 3: []}
-        (work / "specs/005-facts/tasks.md").write_text("https://github.com/o/r/issues/30\n\n" + "".join(
-            TASK.format(n=n, task=f"T{n}", path=f"Fact{n}.lean`, `specs/005-facts/tasks.md", needs=json.dumps(needs[n])) for n in needs))
-        for n in needs:
-            (records / f"T{n}.md").write_text(RECORD.format(n=n, task=f"T{n}", path=f"Fact{n}.lean"))
+        plan = work / "specs/005-facts/plan.json"
+        plan.parent.mkdir(parents=True)
+        plan.write_text(json.dumps(facts()))
         (work / "justfile").write_text("test-commit:\n    true\n\ntest:\n    ! grep -rn breaks --include=*.lean .\n")
         for args in (["init", "-q", "-b", "main"], ["add", "."],
                      ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "plan"],
@@ -179,14 +175,15 @@ class OpenMathUnitsTest(unittest.TestCase):
             self.now += 1000
             program.Lane(self.github, agents, self.state, self.now).step()
             self.state = json.loads(json.dumps(self.state))
-            if not self.state["units"] and "- [ ]" not in self.main("show", "main:specs/005-facts/tasks.md"):
+            if not self.state["units"] and self.checked() == ["T1", "T2", "T3"]:
                 return
 
     def main(self, *args: str) -> str:
         return subprocess.run(["git", *args], cwd=self.folder / "origin.git", check=True, capture_output=True, text=True).stdout
 
     def checked(self) -> list[str]:
-        return [line[6:8] for line in self.main("show", "main:specs/005-facts/tasks.md").splitlines() if line.startswith("- [x]")]
+        units = read_units(self.folder / "origin.git")
+        return sorted(key.split("/")[1] for key, unit in units.items() if unit.done)
 
     def test_every_unit_reaches_main_after_a_review_by_another_model(self) -> None:
         self.steps(Agents(proves, accepts), 12)
@@ -311,7 +308,7 @@ class OpenMathUnitsTest(unittest.TestCase):
 
     def test_a_parked_unit_starts_again_when_its_record_is_repaired_on_main(self) -> None:
         def writes(model: str, task: str, turn: int) -> tuple[str, str]:
-            repaired = "Repaired." in self.main("show", "main:specs/005-facts/records/units/T1.md")
+            repaired = "Repaired." in self.main("show", "main:specs/005-facts/plan.json")
             return ("complete", "rfl") if repaired or task != "005/T1" else ("false-statement", "sorry")
 
         agents = Agents(writes, accepts)
@@ -319,8 +316,10 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.assertEqual(self.state["units"]["005/T1"]["state"], "parked")
         clone = self.folder / "repair"
         subprocess.run(["git", "clone", "-q", str(self.folder / "origin.git"), str(clone)], check=True)
-        record = clone / "specs/005-facts/records/units/T1.md"
-        record.write_text(record.read_text() + "\nRepaired.\n")
+        record = clone / "specs/005-facts/plan.json"
+        data = json.loads(record.read_text())
+        data["tasks"][0]["brief"]["hints"].append("Repaired.")
+        record.write_text(json.dumps(data))
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "repair"], cwd=clone, check=True)
         subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], cwd=clone, check=True)
         self.assertIn("## Acceptance\n\n- [ ] The unit 005/T1 is done on main", self.github.issues[0][1])
@@ -403,9 +402,7 @@ class OpenMathUnitsTest(unittest.TestCase):
                   reviews=[{"commits": {unit.task: old}}])
         git("switch", "-q", "main")
         path.write_text("new heading\n" + middle + "old conclusion\n")
-        tasks = work / "specs/005-facts/tasks.md"
-        tasks.write_text(tasks.read_text().replace("- [ ] T1", "- [x] T1"))
-        git("commit", "-qam", "prerequisite")
+        git("commit", "-qam", receipt("T1"))
         git("push", "-q", "origin", "main")
         self.github.broken = True
         lane.step([unit.task])
@@ -533,7 +530,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         agents = Agents(proves, lambda model, task: {"verdict": "reject", "findings": ["line 1 is false"]})
         entry = self.until(agents, "005/T3", "reviewing")
         writer = agents.new("Write the unit 005/T3 [ -d .scratch/units/lane-9 ]", SECOND)
-        agents.chats[writer]["reply"] = '```json\n{"005/T3": {"verdict": "accept", "findings": []}}\n```'
+        agents.chats[writer]["reply"] = json.dumps({"005/T3": {"verdict": "accept", "findings": []}})
         for review in (
             {**entry["review"]},
             {**entry["review"], "chat": writer, "model": SECOND},
@@ -563,9 +560,7 @@ class OpenMathUnitsTest(unittest.TestCase):
 
     def put_on_main(self, task: str) -> None:
         folder = self.folder / "work"
-        tasks = folder / "specs/005-facts/tasks.md"
-        tasks.write_text(tasks.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
-        for args in (["commit", "-qam", f"{task}\n\n{task} of specs/005-facts. Written by A, reviewed by B."],
+        for args in (["commit", "--allow-empty", "-qm", receipt(task)],
                      ["push", "-q", str(self.folder / "origin.git"), "HEAD:main"]):
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=folder, check=True)
 
@@ -586,7 +581,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         entry = self.until(agents, "005/T3", "reviewing")
         request = self.github.start("land", ["005/T3"])
         self.assertIn("no review of this commit", self.github.runs[request]["005/T3"]["output"])
-        answer = "```json\n" + json.dumps({"005/T3": accepts(THIRD, "005/T3")}) + "\n```"
+        answer = json.dumps({"005/T3": accepts(THIRD, "005/T3")})
         self.github.record([{"unit": "005/T3", "what": "answer of the reviewer", "sha": entry["sha"], "model": THIRD, "text": answer}])
         self.github.start("land", ["005/T3"])
         self.assertEqual(self.checked(), ["T3"])

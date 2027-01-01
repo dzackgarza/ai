@@ -3,23 +3,22 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from task_fixture import REPOSITORY, TO_EXECUTE, TaskFixture, task_document, with_milestone
+from task_fixture import REPOSITORY, TO_EXECUTE, TaskFixture, task_document, write_commit
 
 
 class RefusedPushTest(TaskFixture):
     def test_milestone_push_publishes_its_units_together(self):
         feature = "specs/014-milestone"
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
         path.parent.mkdir()
         path.write_text(
-            with_milestone(
-                task_document(
-                    15,
-                    [
-                        ("T001", " ", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt"),
-                        ("T002", " ", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
-                    ],
-                )
+            task_document(
+                15,
+                [
+                    ("T001", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt"),
+                    ("T002", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
+                ],
+                feature=feature,
             )
         )
         self.env["SPECKIT_TRIVIAL"] = "1"
@@ -38,10 +37,8 @@ class RefusedPushTest(TaskFixture):
             self.assertEqual((unit["budget"]["milestone"], unit["budget"]["hours"]), ("v1.1", 2.0))
             (self.workspace / name).parent.mkdir(exist_ok=True)
             (self.workspace / name).write_text(text)
-            path.write_text(path.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
-            self.git("add", name, str(path))
-            (run / "commit-paths.txt").write_text(name + "\n")
-            (run / "commit-message.txt").write_text(f"Land {task}\n")
+            self.git("add", name)
+            write_commit(run, f"Land {task}", [name])
             _, state = self.flow("next", run.name)
             return self.flow("advance", run.name, state["occurrence_id"], verdict)
 
@@ -77,17 +74,16 @@ class RefusedPushTest(TaskFixture):
 
     def test_milestone_push_waits_in_a_run_started_on_its_issue(self):
         feature = "specs/016-issue-milestone"
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
         path.parent.mkdir()
         path.write_text(
-            with_milestone(
-                task_document(
-                    16,
-                    [
-                        ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
-                        ("T002", " ", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
-                    ],
-                )
+            task_document(
+                16,
+                [
+                    ("T001", "first.txt", [], "Write first.txt", "Read first.txt"),
+                    ("T002", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
+                ],
+                feature=feature,
             )
         )
         self.env["SPECKIT_TRIVIAL"] = "1"
@@ -110,10 +106,8 @@ class RefusedPushTest(TaskFixture):
         result, state = self.flow("resume", run.name)
         self.assertEqual(result.returncode, 0, state)
         (self.workspace / "first.txt").write_text("first\n")
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.git("add", "first.txt", str(path))
-        (run / "commit-paths.txt").write_text("first.txt\n")
-        (run / "commit-message.txt").write_text("Land T001\n")
+        self.git("add", "first.txt")
+        write_commit(run, "Land T001", ["first.txt"])
         _, state = self.flow("next", run.name)
         result, state = self.flow("advance", run.name, state["occurrence_id"], "task_done")
         self.assertEqual(result.returncode, 0, state)
@@ -156,12 +150,12 @@ class RefusedPushTest(TaskFixture):
         assigned=False,
     ):
         feature = "specs/013-push-correction"
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
         path.parent.mkdir()
-        rows = [("T001", " ", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt")]
+        rows = [("T001", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt")]
         if assigned:
-            rows.append(("T002", " ", "later/**", ["T001"], "Write later/b.txt", "Read later/b.txt"))
-        path.write_text(task_document(14, rows))
+            rows.append(("T002", "later/**", ["T001"], "Write later/b.txt", "Read later/b.txt"))
+        path.write_text(task_document(14, rows, feature=feature))
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
         lint = self.workspace / "lint/a.txt"
@@ -179,10 +173,7 @@ class RefusedPushTest(TaskFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
         lint.write_text(unit_text)
         self.git("add", "lint/a.txt")
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.git("add", str(path))
-        (run / "commit-paths.txt").write_text("lint/a.txt\n")
-        (run / "commit-message.txt").write_text("Land T001 in the push-correction feature\n")
+        write_commit(run, "Land T001 in the push-correction feature", ["lint/a.txt"])
         if remote_moves:
             self.advance_remote(*(("lint/a.txt", remote_moves) if isinstance(remote_moves, str) else ()))
         result, state = self.flow("next", run.name)
@@ -408,7 +399,7 @@ class RefusedPushTest(TaskFixture):
         lint.parent.mkdir()
         lint.write_text("unnormalized\n")
         self.git("add", "lint/a.txt")
-        (run / "commit-message.txt").write_text("Write the lint file\n")
+        write_commit(run, "Write the lint file", ["lint/a.txt"])
         result, state = self.flow("advance", state["run_id"], state["occurrence_id"], "executed")
         self.assertNotEqual(result.returncode, 0, state)
         unit = self.git("rev-parse", "HEAD")
@@ -421,8 +412,8 @@ class RefusedPushTest(TaskFixture):
 
     def commit_step_that_stopped(self, *, budget=None):
         feature = "specs/025-stopped-commit"
-        tasks = self.plan_unscoped_feature(
-            feature, [("T001", " ", "first/**", [], "Write first/a.txt", "Read first/a.txt")],
+        self.plan_unscoped_feature(
+            feature, [("T001", "first/**", [], "Write first/a.txt", "Read first/a.txt")],
             budget=budget,
         )
         run = self.native_run(
@@ -438,10 +429,7 @@ class RefusedPushTest(TaskFixture):
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("T001\n")
         self.git("add", "first/a.txt")
-        tasks.write_text(tasks.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.git("add", str(tasks))
-        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
-        (run / "commit-paths.txt").write_text("first/a.txt\n")
+        write_commit(run, "T001 Write first/a.txt", ["first/a.txt"])
         (run / "units.jsonl").mkdir()
         _, state = self.flow("next", run.name)
         result, stopped = self.flow("advance", run.name, state["occurrence_id"], "executed")
@@ -459,11 +447,11 @@ class RefusedPushTest(TaskFixture):
         self.assertEqual(self.git("rev-parse", "HEAD"), landed)
         rows = map(json.loads, (run / "units.jsonl").read_text().splitlines())
         self.assertEqual([row["sha"] for row in rows], [landed])
-        for name in ("binding.json", "commit-paths.txt", "commit-message.txt"):
+        for name in ("binding.json", "commit-paths.json", "commit-message.json"):
             self.assertFalse((run / name).exists(), name)
 
     def test_landed_unit_carries_its_hours(self):
-        run, binding, landed = self.commit_step_that_stopped(budget="2h")
+        run, binding, landed = self.commit_step_that_stopped(budget=2)
         lines = self.git("show", "-s", "--format=%B", landed).splitlines()
         self.assertEqual(lines[lines.index("Spec-Kit-Tasks: T001") + 1],
                          "Spec-Kit-Budget: v1.1 1.5h/2h")

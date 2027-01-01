@@ -42,13 +42,15 @@ private def inspectUnit (s : Snapshot) (row : Json) : Json :=
 
 private def sortedNames (xs : List String) := xs.eraseDups.mergeSort (· ≤ ·)
 
-def committedPlans (root : Root) (head : String) : IO (List PlanDocument) := do
+def committedFeatures (root : Root) (head : String) : IO (List String) := do
   let files ← git root ["ls-tree","-rz","--name-only",head,"--","specs"]
-  let features := (files.splitOn "\x00").filterMap fun file =>
+  return (files.splitOn "\x00").filterMap fun file =>
     match file.splitOn "/" with
     | ["specs",f,"plan.json"] => some f
     | _ => none
-  features.mapM (document root head)
+
+def committedPlans (root : Root) (head : String) : IO (List PlanDocument) := do
+  (← committedFeatures root head).mapM (document root head)
 
 def nextWork (name : String) : IO Json := do
   let root : Root := ← rev "." "--show-toplevel"

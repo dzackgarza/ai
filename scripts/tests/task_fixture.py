@@ -42,6 +42,23 @@ def with_milestone(document, budget=2):
     return change_plan(document, budget=budget)
 
 
+def insert_tasks(document, unit, members, *, before=None):
+    plan = json.loads(document)
+    added = json.loads(task_document(1, members, feature=plan["feature"]))
+    items = added["tasks"]
+    group = added["units"][0]
+    group["id"] = str(unit)
+    group["task_ids"] = [item["id"] for item in items]
+    group["paths"] = list(dict.fromkeys(path for part in added["units"] for path in part["paths"]))
+    units = plan["units"]
+    tasks = plan["tasks"]
+    position = next((i for i, u in enumerate(units) if before in u["task_ids"]), len(units))
+    offset = next((i for i, t in enumerate(tasks) if t["id"] == before), len(tasks))
+    units.insert(position, group)
+    tasks[offset:offset] = items
+    return json.dumps(plan) + "\n"
+
+
 def delivery(feature, unit, tasks, run="fixture"):
     return (f"Deliver {unit}\n\nSpec-Kit-Feature: {feature}\nSpec-Kit-Unit: {unit}\n"
             f"Spec-Kit-Tasks: {','.join(tasks)}\nSpec-Kit-Run: {run}\n"

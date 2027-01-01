@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from task_fixture import HELPER, TO_EXECUTE, TaskFixture
+from task_fixture import HELPER, TO_EXECUTE, TaskFixture, write_commit
 
 BASE_MACROS = """{
   "macros": {
@@ -116,14 +116,9 @@ class NativeConflictResolutionTest(TaskFixture):
         macro_path.write_text(LOCAL_MACROS)
         emit_path.write_text(LOCAL_EMIT)
         self.git("add", "vocabularies/macros.json", "tools/qualc/emit.py")
-        tasks_path = self.workspace / "specs/001-fixture/tasks.md"
-        tasks_path.write_text(
-            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
-        )
-        self.git("add", "specs/001-fixture/tasks.md")
-        (run / "commit-message.txt").write_text("Implement the local merge candidate\n")
-        (run / "commit-paths.txt").write_text(
-            "vocabularies/macros.json\ntools/qualc/emit.py\n"
+        write_commit(
+            run, "Implement the local merge candidate",
+            ["vocabularies/macros.json", "tools/qualc/emit.py"],
         )
 
         conflicted, failed = self.flow(
@@ -238,14 +233,9 @@ class NativeConflictResolutionTest(TaskFixture):
         macro_path.write_text(LOCAL_MACROS)
         emit_path.write_text(RACE_LOCAL_EMIT)
         self.git("add", "vocabularies/macros.json", "tools/qualc/emit.py")
-        tasks_path = self.workspace / "specs/001-fixture/tasks.md"
-        tasks_path.write_text(
-            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
-        )
-        self.git("add", "specs/001-fixture/tasks.md")
-        (run / "commit-message.txt").write_text("Implement the local merge candidate\n")
-        (run / "commit-paths.txt").write_text(
-            "vocabularies/macros.json\ntools/qualc/emit.py\n"
+        write_commit(
+            run, "Implement the local merge candidate",
+            ["vocabularies/macros.json", "tools/qualc/emit.py"],
         )
         conflicted, failed = self.flow(
             "advance", run_id, state["occurrence_id"], "executed"
@@ -406,14 +396,9 @@ class NativeConflictResolutionTest(TaskFixture):
         macro_path.write_text(LOCAL_MACROS)
         emit_path.write_text(LOCAL_EMIT)
         self.git("add", "vocabularies/macros.json", "tools/qualc/emit.py")
-        tasks_path = self.workspace / "specs/001-fixture/tasks.md"
-        tasks_path.write_text(
-            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
-        )
-        self.git("add", "specs/001-fixture/tasks.md")
-        (run / "commit-message.txt").write_text("Implement the local merge candidate\n")
-        (run / "commit-paths.txt").write_text(
-            "vocabularies/macros.json\ntools/qualc/emit.py\n"
+        write_commit(
+            run, "Implement the local merge candidate",
+            ["vocabularies/macros.json", "tools/qualc/emit.py"],
         )
         conflicted, failed = self.flow(
             "advance", run_id, state["occurrence_id"], "executed"

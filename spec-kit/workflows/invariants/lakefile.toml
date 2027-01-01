@@ -28,3 +28,8 @@ leanOptions = { warningAsError = true }
 [[lean_lib]]
 name = "Facts"
 leanOptions = { warningAsError = true }
+
+[[lean_exe]]
+name = "inventory"
+root = "Inventory"
+leanOptions = { warningAsError = true }

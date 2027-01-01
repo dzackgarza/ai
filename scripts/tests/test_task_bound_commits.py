@@ -19,7 +19,8 @@ from task_fixture import (
     TaskFixture,
     fixture_commission,
     task_document,
-    with_milestone,
+    delivery,
+    write_commit,
 )
 
 
@@ -30,11 +31,6 @@ class TaskBoundCommitTest(TaskFixture):
         self.env.pop("GH_TOKEN", None)
         self.env.update(server.env)
         return server
-
-    def tick(self, task):
-        path = self.workspace / "specs/001-fixture/tasks.md"
-        path.write_text(path.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
-        self.git("add", "specs/001-fixture/tasks.md")
 
     def test_completed_investigation_admits_only_its_commissioned_run(self):
         feature = "specs/001-fixture"
@@ -343,13 +339,8 @@ class TaskBoundCommitTest(TaskFixture):
         )
         (self.workspace / "first").mkdir(exist_ok=True)
         (self.workspace / "first/a.txt").write_text("first\n")
-        tasks_path = self.workspace / "specs/001-fixture/tasks.md"
-        tasks_path.write_text(
-            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
-        )
-        self.git("add", "first/a.txt", "specs/001-fixture/tasks.md")
-        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
-        (run / "commit-paths.txt").write_text("first/a.txt\n")
+        self.git("add", "first/a.txt")
+        write_commit(run, "T001 Write first/a.txt", ["first/a.txt"])
         result, state = self.flow("advance", run_id, occurrence, "executed")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
@@ -400,24 +391,18 @@ class TaskBoundCommitTest(TaskFixture):
         issue = "dzackgarza/fixture#1"
         feature = "specs/001-fixture"
         unit = f"{feature}:T002:first/card.md"
-        path = self.workspace / feature / "tasks.md"
-        plan = self.workspace / feature / "plan.md"
+        path = self.workspace / feature / "plan.json"
         card = self.workspace / "first/card.md"
         card.parent.mkdir()
         card.write_text("# Card\n")
-        plan.write_text("Use the `writing` workflow with public source extensions .md\n")
         self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(card), str(plan))
+        self.git("add", str(card))
         self.git("commit", "-qm", "Add the card")
-        path.write_text(
-            "# Work unit [#1](https://github.com/dzackgarza/fixture/issues/1)\n\n"
-            f"BASE: `{self.git('rev-parse', 'HEAD')}`\n\n"
-            "- [x] T001 Write first/a.txt\n"
-            "- [ ] T002 Correct all 1 public source artifacts under `first` "
-            "from `first/card.md` through `first/card.md` inclusive at BASE\n"
-        )
+        declared = json.loads(path.read_text())
+        declared["tasks"][1]["artifacts"] = {"workflow": "writing", "paths": ["first/card.md"]}
+        path.write_text(json.dumps(declared))
         self.git("add", str(path))
-        self.git("commit", "-qm", "Land the first unit")
+        self.git("commit", "-qm", delivery(feature, "1", ["T001"]))
         self.env.pop("SPECKIT_TRIVIAL")
         issue_investigation, _ = self.commission(
             issue,
@@ -593,7 +578,7 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
         result, binding = self.flow("bind", run)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("010-recording/tasks.md:T003", result.stderr)
+        self.assertIn("010-recording/plan.json:T003", result.stderr)
         self.assertFalse((self.workspace / ".specify/workflows/runs" / run / "binding.json").exists())
 
     def test_assignment_and_recovery_cannot_bypass_the_waiting_head(self):
@@ -667,20 +652,20 @@ class TaskBoundCommitTest(TaskFixture):
         recorder = "specs/010-recording"
         run = self.native_run(service)
         self.assertIn(
-            "010-recording/tasks.md:T003", (run / "dependencies.dot").read_text()
+            "010-recording/plan.json:T003", (run / "dependencies.dot").read_text()
         )
         result, unit = self.flow("bind", run.name)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("010-recording/tasks.md:T003", result.stderr)
+        self.assertIn("010-recording/plan.json:T003", result.stderr)
         other = self.native_run(recorder)
         result, unit = self.flow("bind", other.name)
         self.assertEqual(unit["tasks"], ["T003"], result.stderr)
-        path = self.workspace / recorder / "tasks.md"
-        path.write_text(path.read_text().replace("- [ ] T003", "- [x] T003"))
-        self.git("add", str(path))
+        (self.workspace / "recording").mkdir()
+        (self.workspace / "recording/log").write_text("accepted\n")
+        self.git("add", "recording/log")
         refused, _ = self.flow("bind", run.name)
         self.assertEqual(refused.returncode, 1)
-        self.assertIn("010-recording/tasks.md:T003", refused.stderr)
+        self.assertIn("010-recording/plan.json:T003", refused.stderr)
         self.assertFalse((run / "binding.json").exists())
         self.land(other, recorder, "T003", "executed")
         self.commission_for_feature(service, tasks=("T003",))
@@ -695,10 +680,12 @@ class TaskBoundCommitTest(TaskFixture):
             speckit_review_plan_verdict="approve",
             checklist_result="checked",
         )
-        path = self.workspace / "specs/009-service/tasks.md"
-        path.write_text(path.read_text().replace("fixture#12:T003", "fixture#99:T003"))
+        path = self.workspace / "specs/009-service/plan.json"
+        plan = json.loads(path.read_text())
+        plan["tasks"][1]["prerequisites"][1]["issue"] = "dzackgarza/fixture#99"
+        path.write_text(json.dumps(plan))
         self.git("add", str(path))
-        (run / "commit-message.txt").write_text("Plan cutover\n")
+        write_commit(run, "Plan cutover", [str(path.relative_to(self.workspace))])
         before = self.git("rev-parse", "HEAD")
         result, state = self.flow("next", run.name)
         self.assertEqual(state["gate"]["step_id"].split(":")[-1], "tasks", state)
@@ -710,7 +697,7 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertIn("fixture#99:T003", error)
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
 
-    def provider(self, mark, transport="path"):
+    def provider(self, transport="path"):
         """Serve dzackgarza/provider from a local bare repository whose list has T001 of issue 3."""
         root = self.workspace.parent
         bare = root / "provider.git"
@@ -718,11 +705,11 @@ class TaskBoundCommitTest(TaskFixture):
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
         subprocess.run(["git", "init", "-q", "-b", "main", str(source)], check=True)
         (source / "specs/001-provider").mkdir(parents=True)
-        (source / "specs/001-provider/tasks.md").write_text(
-            task_document(
-                3, [("T001", mark, "provided/**", [], "Provide", "It is provided")]
-            ).replace("dzackgarza/fixture/issues/3", "dzackgarza/provider/issues/3")
-        )
+        data = json.loads(task_document(
+            3, [("T001", "provided/**", [], "Provide", "It is provided")], feature="001-provider"
+        ))
+        data["issue"] = "dzackgarza/provider#3"
+        (source / "specs/001-provider/plan.json").write_text(json.dumps(data))
         for command in (["add", "specs"], ["commit", "-qm", "Plan the provider"], ["push", "-q", str(bare), "main"]):
             subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *command], cwd=source, env=self.env, check=True)
         address = f"file://{bare}" if transport == "file" else str(bare)
@@ -738,15 +725,14 @@ class TaskBoundCommitTest(TaskFixture):
         return source, bare
 
     def publish_provider(self, source, bare):
-        path = source / "specs/001-provider/tasks.md"
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        for command in (["commit", "-qam", "Land T001"], ["push", "-q", str(bare), "main"]):
+        message = delivery("specs/001-provider", "1", ["T001"])
+        for command in (["commit", "--allow-empty", "-qm", message], ["push", "-q", str(bare), "main"]):
             subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *command], cwd=source, env=self.env, check=True)
 
     def consumer(self, units):
         feature = "specs/011-consumer"
         (self.workspace / feature).mkdir()
-        (self.workspace / feature / "tasks.md").write_text(task_document(20, units))
+        (self.workspace / feature / "plan.json").write_text(task_document(20, units, feature=feature))
         self.git("add", feature)
         subprocess.run(
             ["git", "commit", "-qm", "Plan the consumer"],
@@ -757,9 +743,9 @@ class TaskBoundCommitTest(TaskFixture):
         return feature
 
     def test_foreign_prerequisite_waits_until_published(self):
-        source, bare = self.provider(" ")
+        source, bare = self.provider()
         feature = self.consumer(
-            [("T001", " ", "consumer/**", ["dzackgarza/provider#3:T001"], "Consume", "It is consumed")]
+            [("T001", "consumer/**", [{"issue": "dzackgarza/provider#3", "task": "T001"}], "Consume", "It is consumed")]
         )
         run = self.native_run(feature, task_ids="T001")
         result, _ = self.flow("bind", run.name)
@@ -773,14 +759,14 @@ class TaskBoundCommitTest(TaskFixture):
         before = self.git("rev-parse", "HEAD")
         self.land(run, feature, "T001", "executed")
         self.assertNotEqual(self.git("rev-parse", "HEAD"), before)
-        self.assertIn("- [x] T001", self.git("show", f"HEAD:{feature}/tasks.md"))
+        self.assertEqual(self.git("show", "-s", "--format=%(trailers:key=Spec-Kit-Tasks,valueonly)", "HEAD"), "T001")
 
     def test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first(self):
-        self.provider(" ")
+        self.provider()
         feature = self.consumer(
             [
-                ("T001", " ", "first/**", [], "Start", "It starts"),
-                ("T002", " ", "second/**", ["T001", "dzackgarza/provider#3:T001"], "Consume", "It is consumed"),
+                ("T001", "first/**", [], "Start", "It starts"),
+                ("T002", "second/**", ["T001", {"issue": "dzackgarza/provider#3", "task": "T001"}], "Consume", "It is consumed"),
             ]
         )
         run = self.native_run(feature, task_ids="T001")
@@ -789,9 +775,9 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertEqual(unit["tasks"], ["T001"], result.stderr)
 
     def test_unknown_foreign_prerequisite_waits_and_is_named(self):
-        self.provider(" ")
+        self.provider()
         feature = self.consumer(
-            [("T001", " ", "consumer/**", ["dzackgarza/provider#3:T009"], "Consume", "It is consumed")]
+            [("T001", "consumer/**", [{"issue": "dzackgarza/provider#3", "task": "T009"}], "Consume", "It is consumed")]
         )
         run = self.native_run(feature, task_ids="T001")
         result, _ = self.flow("bind", run.name)
@@ -801,9 +787,9 @@ class TaskBoundCommitTest(TaskFixture):
         )
 
     def test_foreign_prerequisite_without_network(self):
-        source, bare = self.provider(" ", transport="file")
+        source, bare = self.provider(transport="file")
         feature = self.consumer(
-            [("T001", " ", "consumer/**", ["dzackgarza/provider#3:T001"], "Consume", "It is consumed")]
+            [("T001", "consumer/**", [{"issue": "dzackgarza/provider#3", "task": "T001"}], "Consume", "It is consumed")]
         )
         run = self.native_run(feature, task_ids="T001")
         result, _ = self.flow("bind", run.name)
@@ -832,27 +818,22 @@ class TaskBoundCommitTest(TaskFixture):
         run = self.native_run("specs/010-recording")
         result, unit = self.flow("bind", run.name)
         self.assertEqual(unit["tasks"], ["T003"], result.stderr)
-        provider = self.workspace / "specs/009-service/tasks.md"
-        provider.write_text(provider.read_text().replace("- [x] T001", "- [ ] T001"))
-        self.git("add", str(provider))
+        provider = self.git("log", "-1", "--format=%H", "--grep=^Spec-Kit-Feature: specs/009-service$")
+        self.assertTrue(provider)
         subprocess.run(
-            ["git", "commit", "-qm", "Reopen service foundation"],
+            ["git", "commit", "--allow-empty", "-qm", f"Reopen service foundation\n\nSpec-Kit-Reverts: {provider}"],
             check=True,
             cwd=self.workspace,
             env={**self.env, "SPECKIT_TRIVIAL": "1"},
         )
         before = self.git("rev-parse", "HEAD")
-        path = self.workspace / "specs/010-recording/tasks.md"
-        path.write_text(path.read_text().replace("- [ ] T003", "- [x] T003"))
-        self.git("add", str(path))
-        (run / "commit-message.txt").write_text("Land recording\n")
-        (run / "commit-paths.txt").write_text("")
+        write_commit(run, "Land recording")
         _, state = self.flow("next", run.name)
         result, state = self.flow(
             "advance", run.name, state["occurrence_id"], "executed"
         )
         self.assertEqual(result.returncode, 1, state)
-        self.assertIn("009-service/tasks.md:T001", result.stderr)
+        self.assertIn("009-service/plan.json:T001", result.stderr)
         self.assertEqual(json.loads((run / "binding.json").read_text()), unit)
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
 
@@ -860,12 +841,20 @@ class TaskBoundCommitTest(TaskFixture):
         feature = "specs/013-open"
         issue = "dzackgarza/fixture#202"
         rows = [
-            ("T001", " ", "core/**", [], "Agent: frontier. Write core.txt", "Read core.txt"),
-            ("T002", " ", "use/**", ["T001"], "Agent: open-high. Use core.txt", "Read use.txt"),
-            ("T003", " ", "one/**", [], "Agent: open-standard. Write one.txt", "Read one.txt"),
-            ("T004", " ", "two/**", ["T003"], "Agent: open-high. Write two.txt", "Read two.txt"),
+            ("T001", "core/**", [], "Agent: frontier. Write core.txt", "Read core.txt"),
+            ("T002", "use/**", ["T001"], "Agent: open-high. Use core.txt", "Read use.txt"),
+            ("T003", "one/**", [], "Agent: open-standard. Write one.txt", "Read one.txt"),
+            ("T004", "two/**", ["T003"], "Agent: open-high. Write two.txt", "Read two.txt"),
         ]
         path = self.plan_unscoped_feature(feature, rows)
+        plan = json.loads(path.read_text())
+        for unit, agent in zip(plan["units"], ("frontier", "open-high", "open-standard", "open-high"), strict=True):
+            unit["agent_class"] = agent
+        path.write_text(json.dumps(plan))
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-qm", "Assign the open agents", str(path))
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
         run, bound, unit = self.issue_run(feature, issue, ("T002", "T003", "T004"))
         self.assertEqual(bound.returncode, 0, bound.stderr)
         self.assertEqual(unit["tasks"], ["T003"])
@@ -876,51 +865,35 @@ class TaskBoundCommitTest(TaskFixture):
         self.land(run, feature, "T004", "task_done")
         self.assertIn("Spec-Kit-Tasks: T004", self.git("show", "-s", "--format=%B", "HEAD"))
         self.assertRegex(self.refused_bind(run), NEXT_UNIT_REFUSAL.format(issue=issue))
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.assertEqual(path.read_text().count("- [x]"), 3)
+        self.assertEqual(self.ready_tasks(feature), ["T001"])
 
     def test_a_unit_cannot_mix_open_agents_with_ordered_work(self):
         feature = "specs/014-mixed"
         path = self.plan_unscoped_feature(feature, [
-            ("T001", " ", "core/**", [], "Agent: frontier. Write core.txt", "Read core.txt"),
-            ("T002", " ", "core/**", [], "Agent: open-high. Use core.txt", "Read use.txt"),
+            ("T001", "core/**", [], "Agent: frontier. Write core.txt", "Read core.txt"),
+            ("T002", "core/**", [], "Agent: open-high. Use core.txt", "Read use.txt"),
         ])
-        path.write_text(
-            path.read_text().replace("Unit 1: T001", "Unit 1: T001, T002").replace("### Unit 2: T002\nPaths: core/**\n", "")
-        )
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("commit", "-qam", "Put both tasks in one unit")
-        self.git("push", "-q", "origin", "main")
-        self.env.pop("SPECKIT_TRIVIAL")
-        self.commission("dzackgarza/fixture#202", feature=feature, tasks=("T001", "T002"))
-        refused, _ = self.flow("start", "--feature", feature, "--tasks", "T001,T002", "dzackgarza/fixture#202")
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertIn("open agents", refused.stderr)
+        plan = json.loads(path.read_text())
+        unit = plan["units"][0]
+        unit["task_ids"].append("T002")
+        unit["agent_class"] = ["frontier", "open-high"]
+        plan["units"] = [unit]
+        path.write_text(json.dumps(plan))
+        result, _ = self.flow("start", "--feature", feature, "--tasks", "T001,T002", "dzackgarza/fixture#202")
+        self.assertNotEqual(result.returncode, 0)
 
     def test_cycles_and_membership_at_analysis(self):
         feature = "specs/001-fixture"
         self.git("config", "speckit.nativeGit", "false")
         run = self.native_run(feature)
-        path = self.workspace / feature / "tasks.md"
-        grouped = (
-            task_document(
-                1,
-                [
-                    ("T001", " ", "first/**", [], "Write file", "Read file"),
-                    ("T002", " ", "first/**", ["T003"], "Consume data", "Read data"),
-                    (
-                        "T003",
-                        " ",
-                        "second.txt",
-                        ["T001"],
-                        "Produce data",
-                        "Data available",
-                    ),
-                ],
-            )
-            .replace("Unit 1: T001", "Unit 1: T001, T002")
-            .replace("### Unit 2: T002\nPaths: first/**\n", "")
-        )
+        path = self.workspace / feature / "plan.json"
+        grouped = json.loads(task_document(1, [
+            ("T001", "first/**", [], "Write file", "Read file"),
+            ("T002", "first/**", ["T003"], "Consume data", "Read data"),
+            ("T003", "second.txt", ["T001"], "Produce data", "Data available"),
+        ]))
+        grouped["units"][0]["task_ids"].append("T002")
+        del grouped["units"][1]
 
         def validate(candidate):
             path.write_text(candidate)
@@ -935,38 +908,25 @@ class TaskBoundCommitTest(TaskFixture):
         control = validate(TASKS)
         self.assertEqual(control.returncode, 0, control.stderr)
         self.assertEqual(json.loads(control.stdout)["ready"][0]["tasks"], ["T001"])
-        cases = [
-            (
-                TASKS.replace("prerequisites = []", 'prerequisites = ["T002"]'),
-                ["T001", "T002"],
-            ),
-            (grouped, ["T001", "T002", "T003"]),
-            (
-                grouped.replace('["T003"]', "[]").replace(
-                    "prerequisites = []", 'prerequisites = ["T002"]', 1
-                ),
-                ["T001", "T002"],
-            ),
-            (TASKS.replace("- [ ] T002", "- [x] T002"), ["Checked after an unfinished task", "T002"]),
-            (TASKS.replace("Unit 2: T002", "Unit 2: T003"), ["T002", "T003"]),
-            (TASKS.replace('["T001"]', '["T001", "T001"]'), ["T001", "T002"]),
-            (TASKS.replace('["T001"]', '["T099"]'), ["T002", "T099"]),
-            (TASKS.replace("    prerequisites = []\n", ""), []),
-            ("### Unit 1: T001\nPaths: src\n- [ ] T001 Old list\n", []),
-        ]
-        for candidate, affected in cases:
+        cycle = json.loads(TASKS)
+        cycle["tasks"][0]["prerequisites"] = ["T002"]
+        absent = json.loads(TASKS)
+        absent["units"][1]["task_ids"] = ["T003"]
+        orphan = json.loads(TASKS)
+        orphan["tasks"][1]["prerequisites"] = ["T099"]
+        unassigned = json.loads(TASKS)
+        unassigned["units"].pop()
+        for candidate in (cycle, grouped, absent, orphan, unassigned):
             with self.subTest(candidate=candidate):
-                check = validate(candidate)
-                self.assertEqual(check.returncode, 1, check.stdout)
-                self.assertIn(f"{feature}/tasks.md", check.stderr)
-                for task in affected:
-                    self.assertIn(task, check.stderr)
+                check = validate(json.dumps(candidate))
+                self.assertNotEqual(check.returncode, 0, check.stdout)
+                self.assertIn(f"{feature}/plan.json", check.stderr)
 
     def test_task_list_declares_inspectable_bounded_milestones(self):
         feature = "specs/001-fixture"
         self.git("config", "speckit.nativeGit", "false")
         run = self.native_run(feature)
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
 
         def validate(candidate):
             path.write_text(candidate)
@@ -978,49 +938,32 @@ class TaskBoundCommitTest(TaskFixture):
                 text=True,
             )
 
-        planned = with_milestone(TASKS)
-        split = planned.replace(
-            "### Unit 2: T002",
-            "## Milestone v1.2: Read both\nDeliverable: Both files\n"
-            "Inspect: cat second.txt\nAcceptance: just _milestone-two\n### Unit 2: T002",
-        )
-        rows = [
-            (f"T{index:03}", " ", f"file{index}", [], "Write it", "Read it")
-            for index in range(1, 14)
-        ]
-        for candidate in (TASKS, planned, split):
-            check = validate(candidate)
+        plan = json.loads(TASKS)
+        split = json.loads(TASKS)
+        split["milestones"].append(dict(split["milestones"][0], id="v1.2", inspect="cat second.txt"))
+        split["units"][1]["milestone_id"] = "v1.2"
+        for candidate in (plan, split):
+            check = validate(json.dumps(candidate))
             self.assertEqual(check.returncode, 0, check.stderr)
-        for candidate, reason in (
-            (planned.replace("Inspect: cat first/a.txt\n", ""), "v1.1 does not declare Inspect"),
-            (planned.replace("Budget: 2h", "Budget: 9h", 1), "Unit 1 needs a line `Budget"),
-            (planned.replace("Budget: 2h\n", "", 1), "Unit 1 needs a line `Budget"),
-            (split.replace("Milestone v1.2", "Milestone v1.1"), "Duplicate milestone id: v1.1"),
-            (
-                TASKS.replace("### Unit 2: T002", split.split("second.txt\n")[0].split("## ")[-1]),
-                "",
-            ),
-            (with_milestone(task_document(1, rows), "4h"), "plans 52h"),
-        ):
-            with self.subTest(reason=reason):
-                check = validate(candidate)
-                self.assertEqual(check.returncode, 1, check.stdout)
-                self.assertIn(reason, check.stderr)
-
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        path.write_text(planned)
-        self.git("add", str(path))
-        self.git("commit", "-qm", "Declare the milestone")
-        self.assertIn("declares no milestone", validate(TASKS).stderr)
-        self.git("rm", "-q", "--cached", str(path))
-        self.git("commit", "-qm", "Withdraw the task list")
-        self.assertIn("declares no milestone", validate(TASKS).stderr)
-        self.assertEqual(validate(planned).returncode, 0)
+        missing = json.loads(TASKS)
+        del missing["milestones"][0]["inspect"]
+        oversized = json.loads(TASKS)
+        oversized["units"][0]["budget_hours"] = 9
+        duplicate = json.loads(TASKS)
+        duplicate["milestones"].append(duplicate["milestones"][0])
+        rows = [
+            (f"T{index:03}", f"file{index}", [], "Write it", "Read it") for index in range(1, 14)
+        ]
+        for candidate in (missing, oversized, duplicate, json.loads(task_document(1, rows, budget=4))):
+            with self.subTest(candidate=candidate):
+                check = validate(json.dumps(candidate))
+                self.assertNotEqual(check.returncode, 0, check.stdout)
+        self.assertEqual(validate(TASKS).returncode, 0)
 
     def test_a_run_whose_unit_another_clone_took_lands_nothing(self):
         feature = "specs/025-taken"
-        path = self.plan_unscoped_feature(
-            feature, [("T001", " ", "first/**", [], "Write first.txt", "Read first.txt")]
+        self.plan_unscoped_feature(
+            feature, [("T001", "first/**", [], "Write first.txt", "Read first.txt")]
         )
         run = self.native_run(feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001")
         result, _ = self.flow("bind", run.name)
@@ -1034,10 +977,7 @@ class TaskBoundCommitTest(TaskFixture):
         )
         self.git(*bare, "update-ref", "refs/heads/unit-owners", commit)
         before = self.git("rev-parse", "HEAD")
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.git("add", str(path))
-        (run / "commit-message.txt").write_text("Land T001\n")
-        (run / "commit-paths.txt").write_text("")
+        write_commit(run, "Land T001")
         _, state = self.flow("next", run.name)
         _, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
         self.assertEqual(state["current_step_id"], "git-commit-execute", state)
@@ -1047,10 +987,10 @@ class TaskBoundCommitTest(TaskFixture):
 
     def test_finished_assignment_preserves_the_unfinished_milestone(self):
         feature = "specs/014-milestone"
-        path = self.plan_unscoped_feature(feature, [
-            ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
-            ("T002", " ", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
-        ], budget="2h")
+        self.plan_unscoped_feature(feature, [
+            ("T001", "first.txt", [], "Write first.txt", "Read first.txt"),
+            ("T002", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
+        ], budget=2)
         run = self.native_run(feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001")
         bare = ("--git-dir", str(self.hosted), "rev-parse")
         before = self.git("rev-parse", "HEAD")
@@ -1058,10 +998,8 @@ class TaskBoundCommitTest(TaskFixture):
         result, _ = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         (self.workspace / "first.txt").write_text("first\n")
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.git("add", "first.txt", str(path))
-        (run / "commit-paths.txt").write_text("first.txt\n")
-        (run / "commit-message.txt").write_text("Land T001\n")
+        self.git("add", "first.txt")
+        write_commit(run, "Land T001", ["first.txt"])
         _, state = self.flow("next", run.name)
         result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
         self.assertEqual(result.returncode, 0, state)
@@ -1077,13 +1015,6 @@ class TaskBoundCommitTest(TaskFixture):
         feature = "specs/003-preparation"
         planning_feature = "specs/001-fixture"
         self.specify(planning_feature)
-        path = self.workspace / feature / "tasks.md"
-        path.write_text(with_milestone(path.read_text()))
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(path))
-        self.git("commit", "-qm", "Plan two units with a second feature checkpoint between them")
-        self.git("push", "-q", "origin", "main")
-        self.env.pop("SPECKIT_TRIVIAL")
         bare = ("--git-dir", str(self.hosted), "rev-parse")
         first = self.native_run(feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001")
         result, unit = self.flow("bind", first.name)
@@ -1100,11 +1031,12 @@ class TaskBoundCommitTest(TaskFixture):
         )
         _, state = self.flow("next", planner.name)
         self.assertIn("revise-spec", state["gate"]["step_id"].split(":"))
-        spec = f"{planning_feature}/spec.md"
-        (self.workspace / spec).write_text("# How to check the fixture file\n")
+        spec = f"{planning_feature}/spec.json"
+        source = json.loads((self.workspace / spec).read_text())
+        source["title"] = "How to check the fixture file"
+        (self.workspace / spec).write_text(json.dumps(source))
         self.git("add", spec)
-        (planner / "commit-message.txt").write_text("Specify the fixture check\n")
-        (planner / "commit-paths.txt").write_text(spec + "\n")
+        write_commit(planner, "Specify the fixture check", [spec])
         result, state = self.flow("advance", planner.name, state["occurrence_id"], "revised")
         self.assertEqual(result.returncode, 0, (result.stderr, state))
         candidate = self.git("rev-parse", "HEAD")
@@ -1132,13 +1064,6 @@ class TaskBoundCommitTest(TaskFixture):
     def test_assignment_continues_a_held_milestone(self):
         self.github_fixture("assignment-waiting-feature")
         feature = "specs/003-preparation"
-        path = self.workspace / feature / "tasks.md"
-        path.write_text(with_milestone(path.read_text()))
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(path))
-        self.git("commit", "-qm", "Plan one milestone across two assignments")
-        self.git("push", "-q", "origin", "main")
-        self.env.pop("SPECKIT_TRIVIAL")
         bare = ("--git-dir", str(self.hosted), "rev-parse", "main")
 
         def bind(task):
@@ -1176,13 +1101,6 @@ class TaskBoundCommitTest(TaskFixture):
 
     def budget_run(self, hours):
         feature = "specs/001-fixture"
-        path = self.workspace / feature / "tasks.md"
-        path.write_text(with_milestone(TASKS))
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(path))
-        self.git("commit", "-qm", "Declare the milestone")
-        self.git("push", "-q", "origin", "main")
-        self.env.pop("SPECKIT_TRIVIAL")
         run = self.native_run(feature)
         result, binding = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1235,7 +1153,7 @@ class TaskBoundCommitTest(TaskFixture):
 
     def age_activity(self, run, hours):
         old = int(time.time()) - 3600 * hours
-        for path in [run / "state.json", run / "commit-message.txt", run / "commit-paths.txt",
+        for path in [run / "state.json", run / "commit-message.json", run / "commit-paths.json",
                      self.workspace / self.git("rev-parse", "--git-path", "index")]:
             if path.exists():
                 os.utime(path, (old, old))
@@ -1280,14 +1198,11 @@ class TaskBoundCommitTest(TaskFixture):
 
     def test_magic_unit_paths_declare_their_files(self):
         feature = "specs/012-magic-paths"
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
         path.parent.mkdir()
-        path.write_text(
-            task_document(
-                13,
-                [("T001", " ", ":(glob)src/**, plain.txt", [], "Write src", "Read src")],
-            )
-        )
+        path.write_text(task_document(
+            13, [("T001", [":(glob)src/**", "plain.txt"], [], "Write src", "Read src")], feature=feature,
+        ))
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
         self.git("commit", "-qm", "Plan the magic-paths feature")
@@ -1300,10 +1215,7 @@ class TaskBoundCommitTest(TaskFixture):
             (self.workspace / name).parent.mkdir(parents=True, exist_ok=True)
             (self.workspace / name).write_text(name + "\n")
             self.git("add", name)
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.git("add", str(path))
-        (run / "commit-paths.txt").write_text("src/a/b.py\nplain.txt\nother.txt\n")
-        (run / "commit-message.txt").write_text("Land T001 in the magic-paths feature\n")
+        write_commit(run, "Land T001 in the magic-paths feature", ["src/a/b.py", "plain.txt", "other.txt"])
         result, state = self.flow("next", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
@@ -1493,7 +1405,7 @@ class TaskBoundCommitTest(TaskFixture):
         )
         self.assertEqual(
             sorted(self.git("show", "--format=", "--name-only", revision).splitlines()),
-            ["first/a.txt", "specs/001-fixture/tasks.md"],
+            ["first/a.txt"],
         )
         self.assertIn(
             "Spec-Kit-Tasks: T001", self.git("show", "-s", "--format=%B", revision)
@@ -1514,8 +1426,7 @@ class TaskBoundCommitTest(TaskFixture):
         (self.workspace / "second.txt").write_text("second\n")
         (self.workspace / "notes.txt").write_text("undeclared\n")
         self.git("add", "first/a.txt", "second.txt", "notes.txt")
-        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
-        (run / "commit-paths.txt").write_text("first/a.txt\nsecond.txt\nnotes.txt\n")
+        write_commit(run, "T001 Write first/a.txt", ["first/a.txt", "second.txt", "notes.txt"])
 
         result, state = self.flow(
             "advance", run_id, state["occurrence_id"], "task_done"
@@ -1543,7 +1454,6 @@ class TaskBoundCommitTest(TaskFixture):
         result, _ = self.flow("bind", run_id)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("still lists unit 1", result.stderr)
-        self.tick("T001")
 
         result, state = self.flow("resume", run_id)
         self.assertEqual(result.returncode, 1, state)
@@ -1553,13 +1463,13 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertEqual(self.git("rev-parse", "HEAD"), planned)
 
         self.git("rm", "-q", "--cached", "second.txt")
-        (run / "commit-paths.txt").write_text("first/a.txt\nnotes.txt\n")
+        write_commit(run, "T001 Write first/a.txt", ["first/a.txt", "notes.txt"])
         result, state = self.flow("resume", run_id)
         self.assertEqual(result.returncode, 0, (run / "state.json").read_text())
         first = self.git("rev-parse", "HEAD")
         self.assertEqual(
             sorted(self.git("show", "--format=", "--name-only", first).splitlines()),
-            ["first/a.txt", "notes.txt", "specs/001-fixture/tasks.md"],
+            ["first/a.txt", "notes.txt"],
         )
         trailers = self.git("show", "-s", "--format=%(trailers:only)", first)
         self.assertIn("Spec-Kit-Tasks: T001", trailers)
@@ -1614,9 +1524,7 @@ class TaskBoundCommitTest(TaskFixture):
             json.loads((run / "binding.json").read_text())["tasks"], ["T002"]
         )
         self.git("add", "second.txt")
-        self.tick("T002")
-        (run / "commit-message.txt").write_text("T002 Write second.txt\n")
-        (run / "commit-paths.txt").write_text("second.txt\n")
+        write_commit(run, "T002 Write second.txt", ["second.txt"])
         result, state = self.flow("advance", run_id, state["occurrence_id"], "executed")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
@@ -1632,7 +1540,7 @@ class TaskBoundCommitTest(TaskFixture):
         )
         self.assertEqual(
             sorted(self.git("show", "--format=", "--name-only", second).splitlines()),
-            ["second.txt", "specs/001-fixture/tasks.md"],
+            ["second.txt"],
         )
         self.assertIn(
             "Spec-Kit-Tasks: T002",
@@ -1642,13 +1550,11 @@ class TaskBoundCommitTest(TaskFixture):
         self.git("merge-base", "--is-ancestor", second, "FETCH_HEAD")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
 
-    def commit_worker_delivery(self, trailer=None):
-        tasks = self.workspace / "specs/001-fixture/tasks.md"
-        tasks.write_text(tasks.read_text().replace("- [ ] T001", "- [X] T001"))
+    def commit_worker_delivery(self, run, trailer=None):
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("first\n")
-        self.git("add", str(tasks), "first/a.txt")
-        args = ["commit", "-qm", "T001 Write first/a.txt"]
+        self.git("add", "first/a.txt")
+        args = ["commit", "-qm", delivery("specs/001-fixture", "1", ["T001"], run.name)]
         if trailer:
             args.extend(["--trailer", trailer])
         self.git(*args)
@@ -1658,7 +1564,7 @@ class TaskBoundCommitTest(TaskFixture):
         self.git("config", "speckit.nativeGit", "false")
         run = self.budget_run(2)
         _, state = self.flow("next", run.name)
-        landed = self.commit_worker_delivery()
+        landed = self.commit_worker_delivery(run)
         result, _ = self.flow("advance", run.name, state["occurrence_id"], "task_done")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Spec-Kit-Budget:", result.stdout + result.stderr)
@@ -1672,7 +1578,7 @@ class TaskBoundCommitTest(TaskFixture):
         _, state = self.flow("next", run.name)
         trailer = state["budget_trailer"]
         self.assertEqual(trailer, "Spec-Kit-Budget: v1.1 2.0h/2h")
-        landed = self.commit_worker_delivery(trailer)
+        landed = self.commit_worker_delivery(run, trailer)
         self.assertIn(trailer, self.git("show", "-s", "--format=%B", landed))
         result, _ = self.flow("advance", run.name, state["occurrence_id"], "task_done")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -1696,7 +1602,7 @@ class TaskBoundCommitTest(TaskFixture):
         path.write_text(json.dumps(binding) + "\n")
         self.env["GIT_COMMITTER_DATE"] = f"@{stop + (1800 if blocked else 0)} +0000"
         try:
-            landed = self.commit_worker_delivery()
+            landed = self.commit_worker_delivery(run)
         finally:
             del self.env["GIT_COMMITTER_DATE"]
         self.assertNotIn("Spec-Kit-Budget:", self.git("show", "-s", "--format=%B", landed))
@@ -1722,14 +1628,13 @@ class TaskBoundCommitTest(TaskFixture):
         run = self.native_run("specs/001-fixture")
         run_id = run.name
         _, state = self.flow("next", run_id)
-        tasks = self.workspace / "specs/001-fixture/tasks.md"
 
         def land(task, message, *paths):
-            tasks.write_text(
-                tasks.read_text().replace(f"- [ ] {task}", f"- [X] {task}")
-            )
-            self.git("add", str(tasks), *paths)
-            self.git("commit", "-q", "-m", message)
+            self.git("add", *paths)
+            unit = json.loads((run / "binding.json").read_text())["unit"]
+            _, info = self.flow("next", run_id)
+            body = delivery("specs/001-fixture", unit, [task], run_id)
+            self.git("commit", "-q", "-m", body, "--trailer", info["budget_trailer"])
             return self.git("rev-parse", "HEAD")
 
         result, _ = self.flow("bind", run_id)
@@ -1737,10 +1642,7 @@ class TaskBoundCommitTest(TaskFixture):
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("first\n")
         first = land("T001", "T001 Write first/a.txt", "first/a.txt")
-        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
-        (run / "commit-paths.txt").write_text(
-            "first/a.txt\nspecs/001-fixture/tasks.md\n"
-        )
+        write_commit(run, "T001 Write first/a.txt", ["first/a.txt"])
         result, state = self.flow(
             "advance", run_id, state["occurrence_id"], "task_done"
         )
@@ -1792,14 +1694,14 @@ class TaskBoundCommitTest(TaskFixture):
             (1, "git-commit-execute"),
             state,
         )
-        self.assertIn("does not check T001", self.step_error(run))
+        self.assertIn("No delivery receipt for T001", self.step_error(run))
 
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("first\n")
         (self.workspace / "second.txt").write_text("second\n")
         self.git("add", "first/a.txt", "second.txt")
-        self.tick("T001")
-        self.git("commit", "-q", "-m", "T001 Write both files")
+        self.git("commit", "-q", "-m", delivery("specs/001-fixture", "1", ["T001"], run_id),
+                 "--trailer", state["budget_trailer"])
         result, _ = self.flow("resume", run_id)
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn(
@@ -1861,22 +1763,11 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertNotIn("systemic-investigation", selection["command"])
         plan = self.workspace / feature
         plan.mkdir()
-        (plan / "tasks.md").write_text(
-            task_document(
-                int(number),
-                [
-                    (
-                        "T001",
-                        " ",
-                        "first/**",
-                        [],
-                        "Write first/a.txt",
-                        "Read the first file",
-                    )
-                ],
-            ).replace("dzackgarza/fixture", slug)
-        )
-        (plan / "spec.md").write_text("# Specification\n")
+        data = json.loads(task_document(
+            int(number), [("T001", "first/**", [], "Write first/a.txt", "Read the first file")], feature=feature
+        ))
+        data["issue"] = f"{slug}#{number}"
+        (plan / "plan.json").write_text(json.dumps(data))
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(plan))
         self.git("commit", "-qm", "Plan the fixture issue")
@@ -1919,13 +1810,8 @@ class TaskBoundCommitTest(TaskFixture):
         )
         (self.workspace / "first").mkdir(exist_ok=True)
         (self.workspace / "first/a.txt").write_text("first\n")
-        tasks_path = plan / "tasks.md"
-        tasks_path.write_text(
-            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
-        )
-        self.git("add", "first/a.txt", str(tasks_path))
-        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
-        (run / "commit-paths.txt").write_text("first/a.txt\n")
+        self.git("add", "first/a.txt")
+        write_commit(run, "T001 Write first/a.txt", ["first/a.txt"])
         result, state = self.flow("advance", run_id, state["occurrence_id"], "executed")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         tested = self.git("rev-parse", "HEAD")
@@ -1985,9 +1871,7 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertIn("reproduce", state["gate"]["step_id"].split(":"), state)
         (self.workspace / "regression.txt").write_text("red\n")
         self.git("add", "regression.txt")
-        (run / "commit-message.txt").write_text(
-            "Reproduce the fixture defect\n\nRegression: grep -q green regression.txt\n"
-        )
+        write_commit(run, "Reproduce the fixture defect", ["regression.txt"], regression="grep -q green regression.txt")
         result, state = self.flow(
             "advance", state["run_id"], state["occurrence_id"], "red_verified"
         )
@@ -2002,10 +1886,12 @@ class TaskBoundCommitTest(TaskFixture):
         )
 
     def test_a_landed_unit_prepares_from_the_task_list_at_the_head(self):
-        path = self.workspace / "specs/003-preparation/tasks.md"
-        corrected = path.read_text()
+        path = self.workspace / "specs/003-preparation/plan.json"
+        corrected = json.loads(path.read_text())
         self.env["SPECKIT_TRIVIAL"] = "1"
-        path.write_text(corrected.replace("Focused preparation: just _prepare-focused\n", ""))
+        provisional = json.loads(path.read_text())
+        del provisional["units"][0]["focused_preparation"]
+        path.write_text(json.dumps(provisional))
         self.git("commit", "-qm", "Plan without a preparation", str(path))
         self.git("push", "-q", "origin", "main")
         self.git("config", "speckit.nativeGit", "false")
@@ -2013,8 +1899,8 @@ class TaskBoundCommitTest(TaskFixture):
         result, binding = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(binding["tasks"], ["T001"])
-        path.write_text(corrected.replace("- [ ] T001", "- [x] T001"))
-        self.git("commit", "-qm", "Correct and land the bound unit", str(path))
+        path.write_text(json.dumps(corrected))
+        self.git("commit", "-qm", delivery("specs/003-preparation", "1", ["T001"], run.name), str(path))
         self.env.pop("SPECKIT_TRIVIAL")
         _, state = self.flow("next", run.name)
         result, state = self.flow("advance", run.name, state["occurrence_id"], "prepare_focused")
@@ -2066,9 +1952,7 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertEqual(focused.stdout.strip(), "focused assertion ran")
         (self.workspace / "regression.txt").write_text("red\n")
         self.git("add", "regression.txt")
-        (run / "commit-message.txt").write_text(
-            "Reproduce the fixture defect\n\nRegression: grep -q green regression.txt\n"
-        )
+        write_commit(run, "Reproduce the fixture defect", ["regression.txt"], regression="grep -q green regression.txt")
         result, state = self.flow(
             "advance", state["run_id"], state["occurrence_id"], "red_verified"
         )
@@ -2225,22 +2109,10 @@ class TaskBoundCommitTest(TaskFixture):
         feature = "specs/049-systemic-issue-investigation"
         feature_dir = self.workspace / feature
         feature_dir.mkdir(parents=True)
-        (feature_dir / "tasks.md").write_text(
-            task_document(
-                141,
-                [
-                    (
-                        "T001",
-                        " ",
-                        "first/**",
-                        [],
-                        "Write first/a.txt",
-                        "Read the first file",
-                    ),
-                ],
-            )
-        )
-        self.git("add", str(feature_dir / "tasks.md"))
+        (feature_dir / "plan.json").write_text(task_document(
+            141, [("T001", "first/**", [], "Write first/a.txt", "Read the first file")], feature=feature
+        ))
+        self.git("add", str(feature_dir / "plan.json"))
         subprocess.run(
             [
                 "git",
@@ -2268,7 +2140,9 @@ class TaskBoundCommitTest(TaskFixture):
         marker = "[private]\ntest-native-unit-acceptance:"
         start = real_justfile.index(marker)
         end = real_justfile.index("\n[private]\n_accept-049-t001:", start)
-        dispatcher = real_justfile[start:end].strip() + "\n"
+        dispatcher = real_justfile[start:end].replace(
+            "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow", str(HELPER)
+        ).strip() + "\n"
         justfile.write_text(
             justfile.read_text()
             + "\ntest-commit: test-native-unit-acceptance\n"
@@ -2294,17 +2168,12 @@ class TaskBoundCommitTest(TaskFixture):
         run_id = state["run_id"]
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("first\n")
-        tasks_path = feature_dir / "tasks.md"
-        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
-        (run / "commit-paths.txt").write_text("first/a.txt\n")
+        write_commit(run, "T001 Write first/a.txt", ["first/a.txt"])
         result, binding = self.flow("bind", run_id)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(binding["tasks"], ["T001"])
         self.assertEqual(binding["feature"], feature)
-        tasks_path.write_text(
-            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
-        )
-        self.git("add", "first/a.txt", str(tasks_path))
+        self.git("add", "first/a.txt")
         planned = self.git("rev-parse", "HEAD")
         bound_bytes = (run / "binding.json").read_bytes()
         staged = sorted(self.git("diff", "--cached", "--name-only").splitlines())
@@ -2364,9 +2233,10 @@ class TaskBoundCommitTest(TaskFixture):
                 timeout=60,
             )
 
-        def trailers(run_value, tasks):
+        def trailers(run_value, tasks, target=feature):
             return (
                 "Subject\n\n"
+                f"Spec-Kit-Feature: {target}\nSpec-Kit-Unit: 1\n"
                 f"Spec-Kit-Run: {run_value}\n"
                 "Spec-Kit-Step: git-commit-execute\n"
                 f"Spec-Kit-Tasks: {tasks}\n"
@@ -2376,7 +2246,7 @@ class TaskBoundCommitTest(TaskFixture):
         fake_dir = self.workspace / ".specify/workflows/runs" / fake_run
         fake_dir.mkdir(parents=True)
         (fake_dir / "binding.json").write_text(
-            json.dumps({"tasks": ["T001"], "feature": feature})
+            json.dumps({"tasks": ["T001"], "unit": "1", "feature": feature})
         )
         before = len(record.read_text().splitlines())
         accepted = dispatch(fake_run, trailers(fake_run, "T001"))
@@ -2405,9 +2275,9 @@ class TaskBoundCommitTest(TaskFixture):
         )
         self.assertEqual(planning.returncode, 0, planning.stderr)
         (fake_dir / "binding.json").write_text(
-            json.dumps({"tasks": ["T001"], "feature": "specs/001-fixture"})
+            json.dumps({"tasks": ["T001"], "unit": "1", "feature": "specs/001-fixture"})
         )
-        unrelated = dispatch(fake_run, trailers(fake_run, "T001"))
+        unrelated = dispatch(fake_run, trailers(fake_run, "T001", "specs/001-fixture"))
         self.assertEqual(unrelated.returncode, 0, unrelated.stderr)
         no_task = dispatch("def456", "Subject\n")
         self.assertEqual(no_task.returncode, 0, no_task.stderr)

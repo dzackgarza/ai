@@ -454,6 +454,7 @@ def landing_failure(unit: Unit, reviewed: str, landed: str, git=lambda *args: gi
 
 def confirm(units: dict[str, Unit], base: str) -> str | None:
     """Require an exact reviewed change and a unique new receipt for every landing."""
+    base = git("rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").stdout.strip()
     original = read_units(Path("."), base)
     commits = git("rev-list", "--reverse", f"{base}..HEAD").stdout.split()
     for landed in commits:
@@ -482,6 +483,8 @@ def main() -> None:
         sys.exit("The checkout has changes; run this in a clean one.")
     units = read_units(Path("."))
     if args.action == "confirm":
+        if not args.base:
+            parser.error("confirm needs --base")
         sys.exit(confirm(units, args.base))
     results = {t: {"status": "failed", "output": "No unit has this name on main."} for t in args.tasks if t not in units}
     chosen = in_order(units, [t for t in args.tasks if t in units])

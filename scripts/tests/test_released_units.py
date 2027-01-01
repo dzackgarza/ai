@@ -2,7 +2,13 @@ import json
 import subprocess
 import unittest
 
-from task_fixture import TaskFixture, task_document, with_milestone
+from task_fixture import TaskFixture, delivery, insert_tasks, task_document, write_commit
+
+
+def update(document, table, index, **fields):
+    plan = json.loads(document)
+    plan[table][index].update(fields)
+    return json.dumps(plan) + "\n"
 
 
 class ReleasedUnitTest(TaskFixture):
@@ -43,20 +49,22 @@ class ReleasedUnitTest(TaskFixture):
         return revision
 
     def bound_returned_unit(self, feature):
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
         path.parent.mkdir()
         path.write_text(
             task_document(
                 202,
                 [
-                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
-                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+                    ("T000", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                    ("T009", "later/**", [], "Write later.txt", "Read later.txt"),
                 ],
+                feature=feature,
             )
         )
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
         self.git("commit", "-qm", f"Plan {feature}")
+        self.git("commit", "--allow-empty", "-qm", delivery(feature, "1", ["T000"]))
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
         run = self.native_run(
@@ -74,18 +82,10 @@ class ReleasedUnitTest(TaskFixture):
         path.write_text(planned)
         return run, unit
 
-    def returned_unit_text(self, text):
-        returned = (
-            task_document(
-                202, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
-            )
-            .split("<!-- itree-task-document:v1:start -->\n", 1)[1]
-            .split("<!-- itree-task-document:v1:end", 1)[0]
-            .replace("### Unit 1: T010", "### Unit 3: T010")
-            .replace("order = 0", "order = 1")
-        )
-        later = text.index("### Unit 2: T009")
-        return text[:later] + returned + text[later:].replace("order = 1", "order = 2")
+    def returned_unit_text(self, text, unit=3):
+        return insert_tasks(text, unit, [
+            ("T010", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")
+        ], before="T009")
 
     def release(self, run, verdict, revision, authority):
         result, state = self.flow("next", run.name)
@@ -128,9 +128,7 @@ class ReleasedUnitTest(TaskFixture):
         revision = self.planner_commit(
             f"Replace unit {unit['unit']} of {feature}",
             {
-                f"{feature}/tasks.md": lambda text: self.returned_unit_text(text).replace(
-                    "### Unit 3: T010", "### Unit 4: T010"
-                ),
+                f"{feature}/plan.json": lambda text: self.returned_unit_text(text, 4),
             },
         )
         result, state = self.release(run, "executed", revision, authority)
@@ -149,16 +147,14 @@ class ReleasedUnitTest(TaskFixture):
             },
         )
         self.assertIn("timestamp", events[0])
-        for name in ("binding.json", "commit-paths.txt", "commit-message.txt"):
+        for name in ("binding.json", "commit-paths.json", "commit-message.json"):
             self.assertFalse((run / name).exists(), name)
         self.assertFalse((run / "units.jsonl").exists())
         results = json.loads((run / "state.json").read_text())["step_results"]
         printed = results["git-commit-execute"]["output"]["stdout"].strip().splitlines()[-1]
         self.assertEqual(json.loads(printed), {"commit": None, "plan_revision": revision})
         self.assertEqual(self.git("rev-parse", "HEAD"), revision)
-        self.assertIn(
-            "- [ ] T010 ", (self.workspace / feature / "tasks.md").read_text()
-        )
+        self.assertIn("T010", self.ready_tasks(feature))
         self.assertEqual(
             self.git("ls-remote", "origin", "refs/heads/main").split()[0],
             self.git("rev-parse", "HEAD"),
@@ -171,8 +167,8 @@ class ReleasedUnitTest(TaskFixture):
         path = self.plan_unscoped_feature(
             feature,
             [
-                ("T001", " ", "first/**", [], "Write first.txt", "Read first.txt"),
-                ("T002", " ", "later/**", ["T001"], "Write later.txt", "Read later.txt"),
+                ("T001", "first/**", [], "Write first.txt", "Read first.txt"),
+                ("T002", "later/**", ["T001"], "Write later.txt", "Read later.txt"),
             ],
         )
         run = self.native_run(
@@ -182,12 +178,9 @@ class ReleasedUnitTest(TaskFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
         revision = self.planner_commit(
             f"Correct the paths of T001 in {feature}",
-            {f"{feature}/tasks.md": lambda text: text.replace("first/**", "first/**, extra/**", 1)},
+            {f"{feature}/plan.json": lambda text: update(text, "units", 0, paths=["first/**", "extra/**"])},
         )
-        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
-        self.git("add", str(path))
-        (run / "commit-message.txt").write_text("Land T001\n")
-        (run / "commit-paths.txt").write_text("")
+        write_commit(run, "Land T001")
         result, state = self.flow("next", run.name)
         result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
         self.assertEqual(result.returncode, 1, state)
@@ -212,18 +205,16 @@ class ReleasedUnitTest(TaskFixture):
     def test_planning_revision_rebinds_a_corrected_record(self):
         feature = "specs/022-corrected-record"
         authority = "https://github.com/dzackgarza/fixture/issues/210#issuecomment-1"
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
         path.parent.mkdir()
         path.write_text(
-            with_milestone(
-                task_document(
-                    210,
-                    [
-                        ("T001", " ", "first/**", [], "Write first.txt", "Read first.txt"),
-                        ("T002", " ", "later/**", ["T001"], "Write later.txt", "Read later.txt"),
-                    ],
-                ),
-                "1h",
+            task_document(
+                210,
+                [
+                    ("T001", "first/**", [], "Write first.txt", "Read first.txt"),
+                    ("T002", "later/**", ["T001"], "Write later.txt", "Read later.txt"),
+                ],
+                feature=feature, budget=1,
             )
         )
         self.env["SPECKIT_TRIVIAL"] = "1"
@@ -241,7 +232,7 @@ class ReleasedUnitTest(TaskFixture):
         (run / "binding.json").write_text(json.dumps(binding) + "\n")
         unchanged = self.planner_commit(
             f"Note the plan of {feature}",
-            {f"{feature}/plan.md": lambda text: text + "A note.\n"},
+            {f"{feature}/design.json": lambda text: update(text, "decisions", 0, evidence="A note.")},
         )
         with self.subTest("an unchanged record is not released"):
             result, state = self.release(run, "task_done", unchanged, authority)
@@ -251,8 +242,8 @@ class ReleasedUnitTest(TaskFixture):
         revision = self.planner_commit(
             f"Correct the record of unit {unit['unit']} of {feature}",
             {
-                f"{feature}/tasks.md": lambda text: text.replace(
-                    "Paths: first/**\nBudget: 1h", "Paths: first/**, extra/**\nBudget: 3h", 1
+                f"{feature}/plan.json": lambda text: update(
+                    text, "units", 0, paths=["first/**", "extra/**"], budget_hours=3
                 ),
             },
         )
@@ -265,7 +256,7 @@ class ReleasedUnitTest(TaskFixture):
             self.assertEqual(events[0]["plan_revision"], revision)
             self.assertAlmostEqual(events[0]["used_hours"], 2.0, delta=0.1)
             self.assertFalse((run / "binding.json").exists())
-            self.assertIn("- [ ] T001 ", path.read_text())
+            self.assertIn("T001", self.ready_tasks(feature))
         result, rebound = self.flow("bind", run.name)
         with self.subTest("the corrected record is bound again with the earlier hours"):
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -296,8 +287,8 @@ class ReleasedUnitTest(TaskFixture):
         self.plan_unscoped_feature(
             feature,
             [
-                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
-                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+                ("T000", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                ("T009", "later/**", [], "Write later.txt", "Read later.txt"),
             ],
         )
         run, bound, unit = self.issue_run(feature, issue, ("T000",))
@@ -309,8 +300,8 @@ class ReleasedUnitTest(TaskFixture):
         revision = self.planner_commit(
             f"Correct the plan of {feature}",
             {
-                f"{feature}/tasks.md": lambda text: text.replace(
-                    '"Write later.txt"', '"Write later.txt and its index"'
+                f"{feature}/plan.json": lambda text: update(
+                    text, "tasks", 1, description="Write later.txt and its index"
                 ),
             },
         )
@@ -337,14 +328,14 @@ class ReleasedUnitTest(TaskFixture):
         )
         own = self.planner_commit(
             f"Correct the plan of {feature}\n\nSpec-Kit-Run: {run.name}",
-            {f"{feature}/plan.md": lambda text: "own run\n"},
+            {f"{feature}/design.json": lambda text: update(text, "decisions", 0, evidence="Own run")},
         )
         revision = self.planner_commit(
             f"Land the returned unit of {feature}",
-            {f"{feature}/tasks.md": self.returned_unit_text},
+            {f"{feature}/plan.json": self.returned_unit_text},
         )
         stray = self.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Not on main")
-        tasks = self.workspace / feature / "tasks.md"
+        tasks = self.workspace / feature / "plan.json"
 
         def refused(fact, revision, authority=authority, verdict="executed"):
             result, state = self.release(run, verdict, revision, authority)
@@ -380,11 +371,11 @@ class ReleasedUnitTest(TaskFixture):
         )
 
         other = "specs/023-unbound-revision"
-        path = self.workspace / other / "tasks.md"
+        path = self.workspace / other / "plan.json"
         path.parent.mkdir()
         path.write_text(
             task_document(
-                203, [("T001", " ", "first/**", [], "Write first.txt", "Read first.txt")]
+                203, [("T001", "first/**", [], "Write first.txt", "Read first.txt")], feature=other
             )
         )
         self.env["SPECKIT_TRIVIAL"] = "1"
@@ -397,7 +388,7 @@ class ReleasedUnitTest(TaskFixture):
         )
         corrected = self.planner_commit(
             f"Correct the plan of {other}",
-            {f"{other}/tasks.md": lambda text: text.replace('"Write first.txt"', '"Write first.txt again"')},
+            {f"{other}/plan.json": lambda text: update(text, "tasks", 0, description="Write first.txt again")},
         )
         result, state = self.release(unbound, "executed", corrected, authority)
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -414,7 +405,7 @@ class ReleasedUnitTest(TaskFixture):
     def test_a_changed_plan_of_a_bound_unit_names_its_release(self):
         feature = "specs/024-changed-paths"
         tasks = self.plan_unscoped_feature(
-            feature, [("T001", " ", "first/**", [], "Write first.txt", "Read first.txt")]
+            feature, [("T001", "first/**", [], "Write first.txt", "Read first.txt")]
         )
         run = self.native_run(
             feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001"
@@ -424,8 +415,8 @@ class ReleasedUnitTest(TaskFixture):
         revision = self.planner_commit(
             f"Correct the paths of {feature}",
             {
-                f"{feature}/tasks.md": lambda text: text.replace(
-                    "Paths: first/**", "Paths: first/**, extra/**"
+                f"{feature}/plan.json": lambda text: update(
+                    text, "units", 0, paths=["first/**", "extra/**"]
                 )
             },
         )
@@ -451,7 +442,7 @@ class ReleasedUnitTest(TaskFixture):
         planned = tasks.read_text()
         tasks.write_text(planned + "\n")
         refused(
-            ["tasks.md differs from HEAD", "Restore", named],
+            ["plan.json differs from HEAD", "Restore", named],
             self.release(run, "task_done", revision, authority),
         )
         tasks.write_text(planned)
