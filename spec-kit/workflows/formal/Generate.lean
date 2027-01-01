@@ -203,10 +203,14 @@ def registered (repo : System.FilePath) : IO Unit := do
   unless (← stems (formal repo / "Definitions")) == sorted (catalog.map (·.1))
       && (← stems (formal repo / "Extensions")) == sorted (extra.map (·.1)) do
     throw (IO.userError "Generate.catalog or Generate.extra differs from the modules in Definitions/ and Extensions/")
-  let roots ← IO.ofExcept (Json.parse (← call (formal repo) "yq"
-    ["-p=toml", "-o=json", "-I=0", ".lean_lib[0].roots", "lakefile.toml"]))
-  let declared := ((rows roots).map text).filter fun root => !["Definitions", "Extensions"].contains root
-  unless sorted (declared ++ ["Regression", "Flow", "ClerkMain", "FlowFixture", "Stop", "StopCheck", "FlowCheck"]).eraseDups == (← stems (formal repo)) do
+  let lake ← IO.ofExcept (Json.parse (← call (formal repo) "yq"
+    ["-p=toml", "-o=json", "-I=0", ".", "lakefile.toml"]))
+  let localTargets := fun key => (rows (get lake key)).filter fun t =>
+    ["", "."].contains (text (get t "srcDir"))
+  let libraries := (localTargets "lean_lib").flatMap (listed · "roots")
+  let declared := libraries.filter fun root => !["Definitions", "Extensions"].contains root
+  let executables := (localTargets "lean_exe").map fun t => text (get t "root")
+  unless sorted (declared ++ executables ++ ["Regression"]).eraseDups == (← stems (formal repo)) do
     throw (IO.userError "Unregistered Lean proof module in formal/")
 
 def certify (repo out : System.FilePath) : IO Unit := do

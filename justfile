@@ -399,8 +399,8 @@ _accept-000-t004:
     run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
     run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
     run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
-    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
-    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
+    run_case checkpoint-writes-no-record just test-native-timing-publication NativeTimingPublicationTest.test_checkpoint_writes_no_record_into_the_checkout
+    run_case fresh-checkout-reads-archived-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_archived_records
     run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
     run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
     run_case native-failure-output just test-task-bound-commits TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
@@ -431,8 +431,8 @@ _accept-000-t011:
     run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
     run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
     run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
-    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
-    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
+    run_case checkpoint-writes-no-record just test-native-timing-publication NativeTimingPublicationTest.test_checkpoint_writes_no_record_into_the_checkout
+    run_case fresh-checkout-reads-archived-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_archived_records
     run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
     run_case published-head-skips-the-push just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_published_head_skips_the_push
     run_case outgoing-commit-pushes-through-the-hook just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_outgoing_commit_pushes_through_the_hook
@@ -1028,7 +1028,8 @@ test-task-bound-commits case="":
 
 [doc("Exercise native Git publication of timing records or one exact case.")]
 test-native-timing-publication case="":
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/spec-kit/workflows/test_native_timing_publication.py" {{ case }}
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet flow native-cases)
+    @timeout --signal=TERM --kill-after=5s 60s {{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/native-cases")}} timing {{quote(justfile_directory())}} {{if case == "" { "" } else { quote(case) }}}
 
 [doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
 test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
@@ -1238,10 +1239,16 @@ searxng-measure *engines:
 test-searxng-measure case="":
     python3 "{{ repo }}/scripts/tests/test_searxng_measure.py" {{ case }}
 
+[doc("Install one generated workflow with the native Spec Kit parser.")]
+test-workflow-install id:
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet native-cases)
+    @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/native-cases")}} validate {{quote(justfile_directory())}} {{quote(id)}}
+
 [doc("Validate shared Spec Kit workflow definitions with the native parser.")]
 [private]
 test-speckit-flow:
-    python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
+    @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet native-cases)
+    @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/native-cases")}} validate {{quote(justfile_directory())}}
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 [private]
