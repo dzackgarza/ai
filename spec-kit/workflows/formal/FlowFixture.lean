@@ -38,6 +38,17 @@ def main (arguments : List String) : IO UInt32 := do
     clerk := act "counter", pause := 50, patience := 30000 }
   OpenMath.Clerk.trusted.set trust
   match arguments with
+  | ["refusal", run, result] =>
+    let state ← OpenMath.Stage.stateOf run
+    let step := OpenMath.Wire.text (OpenMath.Wire.get state "current_step_id")
+    let gate := (step.splitOn ":").getLast?.getD ""
+    let some kind := OpenMath.Contribution.documents.find? (·.gate == gate)
+      | throw (IO.userError s!"Expected a document review gate, found {step}")
+    match ← (OpenMath.Contribution.requireDocuments run kind result).toBaseIO with
+    | .ok _ => throw (IO.userError s!"The register allowed {result} at {gate}")
+    | .error err =>
+      IO.println (toJson (toString err)).compress
+      return 0
   | ["respond", number] =>
     let some n := number.toNat? | throw (IO.userError "Expected a request number")
     Fixture.respond place n

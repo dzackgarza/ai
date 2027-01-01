@@ -15,8 +15,9 @@ BINARY = FORMAL / ".lake/build/bin/flow-fixture"
 
 def fixture(*args, workspace=None, body="", env=None):
     """Call the test executable built with this checkout."""
+    command = args if args[0] == "refusal" else ("setup", *args)
     result = subprocess.run(
-        [BINARY, "setup", *args], cwd=workspace, env=env, input=body, capture_output=True, text=True,
+        [BINARY, *command], cwd=workspace, env=env, input=body, capture_output=True, text=True,
         timeout=120,
     )
     if result.returncode:
