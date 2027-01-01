@@ -516,6 +516,9 @@ steps:
                         f"--justfile {primary}/justfile {recipe}"
                         for recipe in (
                             "_link-opencode-home",
+                            "_install-uv-launcher",
+                            "_update-uv",
+                            "_install-production-python-host",
                             "install-safety-net",
                             "_update-shell-rc",
                             "_install-skill-cli",
