@@ -118,6 +118,8 @@ input as the evidence becomes available. Include retained plans. Reuse
 the accepted design and spec. For each story record the actor, real
 starting data, trigger, steps, friction and intended experience through
 the visible result. Link each feature to a step.
+Where the solution is open, identify the obstacle and the observation
+that would change the choice of solution.
 
 ### Phase 0: Research and reuse
 
@@ -126,12 +128,17 @@ tools, platform, libraries and comparable products. Cite what fits,
 what can be removed, and why any new code, state, dependencies or
 maintenance are necessary. Look for measures and published baselines
 under comparable conditions. Record the sources in `research.md`.
+Search for the effect under other names and settings. Compare direct
+use, extension and composition against the actual cost of ownership.
 
 For a UI, collect and inspect reference images of the same journeys in
 premium iOS apps before settling the design. Record app, screen, source
 and image link or local capture. Explain what the hierarchy, typography,
 navigation and feedback teach and which choices follow. Reuse the
 product research where it covers these states. Skip for nonvisual work.
+For a redesign, preserve evidence of the current state. Use stills for
+layout and a sequence of states for claims about interaction. Identify
+what works today and what the reference would change.
 
 1. **Extract unknowns from Technical Context** above:
    - For each NEEDS CLARIFICATION → research task
@@ -193,6 +200,9 @@ target, including conditions and why it applies. A benchmark alone
 does not create a requirement. Replace unsupported claims with grounded
 behaviour or remove them throughout the spec, plan and checks. Revisit
 the earliest affected decision and repeat the audit after edits.
+Check the reverse direction too. Find the demonstration for every
+original obligation. Separate deferred work from discarded ideas.
+Reject a proxy that can pass while the user's actual journey fails.
 
 ## Key rules
 
