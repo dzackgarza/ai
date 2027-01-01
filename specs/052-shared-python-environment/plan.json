@@ -212,6 +212,14 @@
       "inspect": "On bahamut: scripts/production-python --sources prints one line for each checkout that cannot follow its branch; git -C ~/Dropbox/repos/flowmark status -sb shows no commit behind origin/main. On rack: du -sh ~/.local/share/production-python/sources/new-qual-site/.git stays near the size of the files of one commit after a new commit of its branch.",
       "acceptance_cmd": "just test-production-python",
       "budget_hours": 4
+    },
+    {
+      "id": "v1.13",
+      "title": "The documents say what the code does",
+      "deliverable": "SOURCES holds an entry for each directory of the members file and no other, and spec.md, plan.md and data-model.md state what the recipes do.",
+      "inspect": "On bahamut: ls ~/.local/share/production-python/sources lists 18 entries and no zotero-library; plan.md names 24 members.",
+      "acceptance_cmd": "just test-production-python",
+      "budget_hours": 2
     }
   ],
   "units": [
@@ -512,6 +520,23 @@
         "T019",
         "T020"
       ]
+    },
+    {
+      "id": "U19",
+      "milestone_id": "v1.13",
+      "paths": [
+        "scripts/production-python",
+        "scripts/tests/test_production_python.py",
+        "specs/052-shared-python-environment/spec.md",
+        "specs/052-shared-python-environment/plan.md",
+        "specs/052-shared-python-environment/data-model.md",
+        "specs/052-shared-python-environment/research.md",
+        "specs/052-shared-python-environment/contracts/recipes.md"
+      ],
+      "budget_hours": 2,
+      "task_ids": [
+        "T021"
+      ]
     }
   ],
   "tasks": [
@@ -790,6 +815,19 @@
       ],
       "description": "A clone on the lock host takes the files of a whole commit again at each new commit of its branch. Convergence finding, measured on rack on 2027-01-01: `bring_the_clone_to_the_published_commit` fetches with `--depth 1`, and GitHub answers a shallow fetch of a new commit with every file of that commit and not with the difference. After two commits of its branch the clone of new-qual-site held four packs of 353 MB each (10:20 to 10:47 UTC; `.git` 1.4 GB on a disk with 2.5 GB free), and the clone of math-pdf-reader two packs of 16 MB. Measured again on bahamut against dzackgarza/math-pdf-reader by the planner and by the reviewer of this task, with `du -sk .git`: the fetch of the committed form takes a clone of 16.2 MB to 32.1 MB at the next commit of the branch, in two packs of 16.2 MB; a fetch without `--depth` in that shallow clone takes 899 commits and 76 MB, because a merge brings history from outside the shallow boundary; the committed fetch with `--filter=blob:none` added takes a clone of 16.4 MB to 16.5 MB after the checkout, and does the same in a clone that was made without the filter. (1) The fetch of a clone on the lock host asks for no blob (`--filter=blob:none`) and keeps `--depth 1`, the URL of `production-python/repositories` and the forced detached checkout, which fetches the blobs that the commit needs and the clone lacks. A clone that exists needs no replacement. (2) A fetch or a checkout that fails is still `production-python: cannot fetch DIRECTORY from URL` and status 1. (3) A case with real Git, on a source that is read through `file://` and allows a filter (`uploadpack.allowFilter`), with a file large enough to tell: after a second commit of the published branch that changes a small file, `--sources` on the lock host brings the clone to that commit and the object store of the clone grows by less than the large file; the case fails on the committed form. (4) research.md R25 holds the measurement; contracts/recipes.md and data-model.md say what a clone holds. The task changes no package of the lock.",
       "acceptance": "```console\n$ just test-production-python\n$ scripts/production-python --lock-check\n```",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+    },
+    {
+      "id": "T021",
+      "prerequisites": [
+        "T020"
+      ],
+      "requirements": [
+        "FR-002",
+        "FR-006"
+      ],
+      "description": "SOURCES keeps the entry of a project that left the members, and seven lines of the documents state what the code does not do. Convergence finding, read on 2027-01-01 at 1ffb5e32: (1) `data-model.md` line 9 and `contracts/recipes.md` give the content of SOURCES as one entry for each DIRECTORY of the members file, and `write_the_sources` of `scripts/production-python` only adds or replaces entries: on bahamut SOURCES has 19 entries for 18 directories, and the extra one is `zotero-library`, which left the members in T019. `--sources` removes an entry whose directory the members file no longer names: it unlinks a link, and a clone goes to the trash. A case removes a member, runs `--sources` and provisions again (the edge case 'A project stops being a member' of spec.md), on a host with links and on the lock host. (2) `plan.md` line 33 says 25 members and line 53 eighteen member checkouts of other repositories; the members file has 24 and 17. (3) `spec.md` line 159 promises uv's message for an absent checkout; the generator stops first with `PATH: no pyproject.toml`, which `plan.md` and the case `test_an_absent_checkout` expect: the spec names that line. (4) `spec.md` line 58 says that a failed validation has removed nothing; the recipe removes the validation record, as its contract requires: the spec says so. (5) `plan.md` line 23 says that `systemctl`, `hostname` and the network side of uv are stubs on PATH; research.md says that no program is replaced, and the test file has none: the sentence states what the cases do. (6) `plan.md` line 153 gives the linking of the units of the lock job and the enabling of the timer to `_install-production-python-host`; the recipe `install` does both: the clause moves. (7) The source tree of `plan.md` lacks `production-python/repositories`, `production-python/lock-host` and `production-python-lock.path`. (8) `data-model.md` line 5 names two readers of `lock-host`; `scripts/production-python` and the recipe `install` read it too. (9) Two cases that the same read found missing: a clone of a member imports its own code and not the member's checkout (User Story 2 scenario 6, SC-008), where today the case clones a project that is no member and checks only `sys.prefix`; and no `.venv` exists in a selected checkout after `uv run --with` and `uv run --script` (User Story 2 scenario 3), where today the cases check only the package list of HOST_ENV. Each new case is run once red where the code can fail it. The test file stays under 40 s on a loaded machine.",
+      "acceptance": "```console\n$ just test-production-python\n$ test -z \"$(grep -n -F -e '25 members' -e 'eighteen member checkouts' specs/052-shared-python-environment/plan.md)\"\n$ scripts/production-python --sources\n$ test ! -L /home/dzack/.local/share/production-python/sources/zotero-library\n$ scripts/production-python --lock-check\n```",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
   ]
