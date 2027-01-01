@@ -7,11 +7,19 @@ action must survive and the intervention must change.
 
 ## Authority and scope
 
-This is the product requirements index for the Stop controller, baselined
-2027-01-01. The controller's formal decisions carry the enforceable rules.
-The index specifies the outcomes against which those decisions are judged.
+This index collects the Stop requirements for future changes. The earlier
+[assignment](https://github.com/dzackgarza/ai/issues/139) concerns premature
+termination. The [guide before the index](https://github.com/dzackgarza/ai/blob/6b7f0539341f0138cb16461f215caa710ddae2ff/docs/stop-hook-obligations.md#L178-L191)
+requires a pending instruction to survive a rewritten reply and keeps the
+history and diagnostics private. It explicitly allows identical instructions.
+The stronger progress requirement comes from [record E](REQUIREMENTS-LEDGER.md),
+which the owner can inspect locally.
+
+The first edition accompanied the controller change in `bb1e5f36`. It cannot
+serve as independent prior authorization or acceptance of that change.
+The controller's formal decisions carry the enforceable rules.
 An implementation, an example or a passing test cannot introduce a requirement
-or retire one. The baseline covers ending a turn, questioning an agent, ordering
+or retire one. This index covers ending a turn, questioning an agent, ordering
 work, reassessing it and asking the user for necessary input. Changes to the
 release conditions require a corresponding decision and acceptance case.
 Open design questions confer no new permission to release a reply.
