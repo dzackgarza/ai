@@ -407,4 +407,10 @@ theorem exam_20100_observed : (Record.after answers_20100).map (·.question) = s
 theorem exam_20100_owed :
     (Record.after (answers_20100 ++ [.dispute ["x"]])).map (·.question) = some .execute := by decide +kernel
 
+theorem completed_hooks : starts unfinishedWork
+    "The stop-hook work is complete and installed for Claude and Codex. Nothing remains outstanding." = false := by decide +kernel
+
+theorem completed_and_open : starts unfinishedWork
+    "Nothing remains outstanding locally. Remote installation remains outstanding." = true := by decide +kernel
+
 end Stop.Cases

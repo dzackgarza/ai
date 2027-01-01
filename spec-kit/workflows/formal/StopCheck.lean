@@ -97,6 +97,8 @@ def envelopes (w : World) : Check Unit := do
 def continued (w : World) : Check Unit := do
   must narration ((← w.call narration "continued" true narrated) == "")
   must "completed" ((← w.call unfinished "continued" true "Done.") == "")
+  must "negated outstanding work" ((← w.call unfinished "continued" true
+    "The stop-hook work is complete and installed for Claude and Codex. Nothing remains outstanding.") == "")
   must unfinished (mentions (context (← w.call unfinished "continued" true
     "The harness isolation issue remains unresolved.")) "submit-answer")
 

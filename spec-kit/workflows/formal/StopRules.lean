@@ -10,6 +10,8 @@ def unfinishedWork : Rules where
   prompt := "Identify each action still owed under the request and its corrections. Include skipped steps, partial attempts and work the user would otherwise inherit. Carry out those actions now."
   repeatPrompt := ""
   submissionPrefixes := [" submitted privately "]
+  completed := [" nothing remains outstanding ", " nothing else remains outstanding ",
+    " no work remains outstanding ", " no tasks remain outstanding ", " no items remain outstanding "]
   exactReplies := []
   includingAnswers := [" do you want me to ",
     " waiting on you ",

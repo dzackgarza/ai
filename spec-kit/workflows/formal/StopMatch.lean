@@ -135,6 +135,7 @@ structure Rules where
   exactReplies : List String := []
   includingAnswers : List String
   snippets : List String
+  completed : List String := []
   pairs : List Pair := []
   /-- A heading or a bold opening of a line with one of these phrases starts the handler, in an answer too. -/
   labels : List String := []
@@ -143,10 +144,21 @@ structure Rules where
   /-- Words of the owner's request that make the name of a commit a part of the answer. -/
   commitRequests : List String := []
 
+def maskCompleted (phrases : List String) (s : Text) : Text :=
+  if phrases.isEmpty then s else
+  let patterns := phrases.map String.toList
+  s.foldr (fun c tail =>
+    let line := c :: tail
+    if c != ' ' then line else
+    match patterns.find? (·.isPrefixOf line) with
+    | none => line
+    | some p => ' ' :: line.drop (p.length - 1)) []
+
 /-- The phrase lists match the reply. An answer is exempt from the ordinary phrases. -/
 def Reading.starts (rules : Rules) (answer : Bool) (r : Reading) : Bool :=
   exactly rules.exactReplies r.output || among rules.includingAnswers r.output ||
-    r.openings.any (among rules.labels) || (!answer && among rules.snippets r.output)
+    r.openings.any (among rules.labels) ||
+    (!answer && among rules.snippets (maskCompleted rules.completed r.output))
 
 /-- The tag makes a reply an answer only when the reply restates a question of the owner's last request.
     Without it an agent can read any message as a question and put a report under the tag. -/

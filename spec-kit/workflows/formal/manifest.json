@@ -513,15 +513,15 @@
     "Stop.lean":
       "c53266d53ed58a6e23826a5dcb2c9e7ec15a1b47ab31912488dbecbabe56c97e",
     "StopCases.lean":
-      "5f7e637fba4db2320f17543d044de439112d957ccb9ca4328c272ce41772de5c",
+      "dd1b262ad04391476997360dc95a5aa6d84dd7c41124bd74a94cfed3122833e4",
     "StopCheck.lean":
-      "368bf8bde7c0ed84d95a0384e884f91f72c8f1210e10f4b5a4da4fc37ba00337",
+      "1e1c71186dd042c9a8f31bdca3cf992e014af25fe0639c75a0cc56416020a35b",
     "StopMatch.lean":
-      "83b7d9435fe6b0b7be2f716b8fa8bd94b930b61eadf1ec8979f567a6f5842d8f",
+      "3ea9417c24b808f09e71870d164daefe1c6ed3abe7701dda9a1730f567de33c5",
     "StopReplies.lean":
       "67e3e43632d138b4f1971c377308f1a9253c9a696aee3b191e6317749963ffca",
     "StopRules.lean":
-      "4fc03aefb4844a812f0807046691bdf56a7b1073353d822e63e36227164f686f",
+      "147708285aae2578d4f2007932c35a47d2249e158a8056b0948032fe85939d68",
     "StopTurns.lean":
       "f87ae237c5d4a6ecb4ffbe258b53cce10f4b79ccbb722db60a795e0bdf049ab0",
     "Successor.lean":
