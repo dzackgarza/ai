@@ -1,6 +1,19 @@
 This is the review of a plan, before any task is generated from it. The files
 are the plan and the documents of its feature.
 
+- Reconstruct the actual user's journey from the evidence. Which feature
+  serves no step or required contract? Which existing facility would remove
+  code, state or dependencies the plan proposes to own?
+- For a UI, inspect the cited images of comparable premium iOS apps. Which
+  interaction or layout decisions follow from what the images show?
+- Check the concrete source types and module owners against real inputs
+  before code. Does the first slice connect the minimal architecture and
+  interface to current data? What delays the normal path or an observed
+  blocker for tuning or a case this user never encounters?
+- Trace every requirement and acceptance check to its authority. For
+  each empirical target open the cited measurement or publication. Do the
+  value, units, conditions and reason for adopting it match? Hold the
+  plan for unsupported obligations, including those copied from the spec.
 - Do the units deliver everything that the standard and the specification ask
   for? What is dropped and not assigned to a version?
 - Take the units in the order in which they will land. For each one trace its

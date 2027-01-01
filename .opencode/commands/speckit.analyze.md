@@ -120,6 +120,14 @@ Create internal representations (do not include raw artifacts in output):
 
 Focus on high-signal findings. Limit to 50 findings total; aggregate remainder in overflow summary.
 
+Trace each feature and task back to its story and source. Flag unsupported
+requirements, including numbers copied from examples. Verify that each
+proposed target cites a measurement or publication under comparable
+conditions. Report tuning or hypothetical errors that delay the actual
+journey. Check that the plan models real inputs and assigns responsibilities
+before code. A UI plan needs inspected premium iOS reference images from
+comparable flows and the decisions they informed.
+
 #### A. Duplication Detection
 
 - Identify near-duplicate requirements

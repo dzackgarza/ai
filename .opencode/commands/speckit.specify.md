@@ -120,7 +120,7 @@ Given that feature description, do this:
     2. Extract key concepts from description
        Identify: actors, actions, data, constraints
     3. For unclear aspects:
-       - Make informed guesses based on context and industry standards
+       - Resolve from the request, actual usage, source data and binding contracts
        - Only mark with [NEEDS CLARIFICATION: specific question] if:
          - The choice significantly impacts feature scope or user experience
          - Multiple reasonable interpretations exist with different implications
@@ -131,10 +131,10 @@ Given that feature description, do this:
        If no clear user flow: ERROR "Cannot determine user scenarios"
     5. Generate Functional Requirements
        Each requirement must be testable
-       Use reasonable defaults for unspecified details (document assumptions in Assumptions section)
+       Explain delegated choices separately. Omit unsupported requirements.
     6. Define Success Criteria
        Create measurable, technology-agnostic outcomes
-       Include both quantitative metrics (time, performance, volume) and qualitative measures (user satisfaction, task completion)
+       A user or a test can observe success. Give a quantitative target only with its source and applicable conditions.
        Each criterion must be verifiable without implementation details
     7. Identify Key Entities (if data involved)
     8. Return: SUCCESS (spec ready for planning)
@@ -166,7 +166,7 @@ Given that feature description, do this:
       - [ ] Success criteria are measurable
       - [ ] Success criteria are technology-agnostic (no implementation details)
       - [ ] All acceptance scenarios are defined
-      - [ ] Edge cases are identified
+      - [ ] Failures on real paths and required boundaries are identified
       - [ ] Scope is clearly bounded
       - [ ] Dependencies and assumptions identified
 
@@ -198,7 +198,7 @@ Given that feature description, do this:
 
       - **If [NEEDS CLARIFICATION] markers remain**:
         1. Extract all [NEEDS CLARIFICATION: ...] markers from the spec
-        2. **LIMIT CHECK**: If more than 3 markers exist, keep only the 3 most critical (by scope/security/UX impact) and make informed guesses for the rest
+        2. **LIMIT CHECK**: If more than 3 markers exist, keep only the 3 most critical (by scope/security/UX impact) and resolve the rest from evidence or leave them out of the requirements
         3. For each clarification needed (max 3), present options to user in this format:
 
            ```markdown
@@ -294,8 +294,8 @@ Report completion to the user with:
 
 When creating this spec from a user prompt:
 
-1. **Make informed guesses**: Use context, industry standards, and common patterns to fill gaps
-2. **Document assumptions**: Record reasonable defaults in the Assumptions section
+1. **Use evidence**. For each story, follow the user's current data from trigger to visible outcome. Explain the experience each feature supports. Separate immediate blockers from hypothetical failures. Defer tuning and rare cases. Cite the authority for each requirement. Remove unsupported defaults. A proposed numeric target needs a cited measurement or published figure, comparable conditions and a reason it applies. Keep explicit owner constraints distinct from empirical findings.
+2. **Document assumptions**: Explain each necessary assumption and its basis
 3. **Limit clarifications**: Maximum 3 [NEEDS CLARIFICATION] markers - use only for critical decisions that:
    - Significantly impact feature scope or user experience
    - Have multiple reasonable interpretations with different implications
@@ -307,34 +307,30 @@ When creating this spec from a user prompt:
    - User types and permissions (if multiple conflicting interpretations possible)
    - Security/compliance requirements (when legally/financially significant)
 
-**Examples of reasonable defaults** (don't ask about these):
-
-- Data retention: Industry-standard practices for the domain
-- Performance targets: Standard web/mobile app expectations unless specified
-- Error handling: User-friendly messages with appropriate fallbacks
-- Authentication method: Standard session-based or OAuth2 for web apps
-- Integration patterns: Use project-appropriate patterns (REST/GraphQL for web services, function calls for libraries, CLI args for tools, etc.)
+Inspect actual conventions before choosing details such as authentication,
+data retention or recovery. Do not fill an absent performance target.
 
 ### Success Criteria Guidelines
 
 Success criteria must be:
 
-1. **Measurable**: Include specific metrics (time, percentage, count, rate)
+1. **Observable**. A user or a test can observe success. Give a quantitative target only with its source and applicable conditions.
 2. **Technology-agnostic**: No mention of frameworks, languages, databases, or tools
 3. **User-focused**: Describe outcomes from user/business perspective, not system internals
 4. **Verifiable**: Can be tested/validated without knowing implementation details
 
 **Good examples**:
 
-- "Users can complete checkout in under 3 minutes"
-- "System supports 10,000 concurrent users"
-- "95% of searches return results in under 1 second"
-- "Task completion rate improves by 40%"
+- "After checkout, the buyer sees the order and its items in purchase history."
+- "Opening a saved draft restores the last saved text."
 
-**Bad examples** (implementation-focused):
+**Unsupported examples**:
 
-- "API response time is under 200ms" (too technical, use "Users see results instantly")
-- "Database can handle 1000 TPS" (implementation detail, use user-facing metric)
+- "Most searches must complete in one second" without an applicable source.
+- "The service must handle ten thousand users" without a real workload or mandate.
+
+**Implementation details**:
+
 - "React components render efficiently" (framework-specific)
 - "Redis cache hit rate above 80%" (technology-specific)
 

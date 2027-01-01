@@ -181,7 +181,7 @@ Given that feature description, do this:
        State each default as its concrete content. "Industry standard", "standard expectations" and "as X does" state no content
     6. Define Success Criteria
        Create measurable, technology-agnostic outcomes
-       State outcomes that a user or a test can observe. Give a number for time, volume or rate only when the request gives that number
+       A user or a test can observe success. Give a quantitative target only with its source and applicable conditions.
        Each criterion must be verifiable without implementation details
     7. Identify Key Entities (if data involved)
     8. Return: SUCCESS (spec ready for planning)
@@ -331,13 +331,13 @@ When creating this spec from a user prompt:
 - Wrong: "Data retention: industry standard."
 - Right: "The app keeps each export until the user deletes it."
 
-**The long tail** (do not decide these and do not ask): runtime timing limits, timeouts, retries, performance targets, load and scale targets, rate limits, hardening. The specification states one only when the request states it (runbook, Constitution defaults, *Order of development*). A feature whose behaviour has not landed has no runtime timing requirement. The feedback loop of work on the repository has its own specification (runbook, Constitution defaults, *Feedback-loop specification*).
+For each story, follow the user's current data from trigger to visible outcome. Explain the experience each feature supports. Separate immediate blockers from hypothetical failures. Defer tuning and rare cases. Cite the authority for each requirement. Remove unsupported defaults. A proposed numeric target needs a cited measurement or published figure, comparable conditions and a reason it applies. Keep explicit owner constraints distinct from empirical findings.
 
 ### Success Criteria Guidelines
 
 Success criteria must be:
 
-1. **Observable**: A user or a test can tell that the outcome holds. A metric (time, percentage, count, rate) only when the request gives it
+1. **Observable**: A user or a test can observe success. Give a quantitative target only with its source and applicable conditions.
 2. **Technology-agnostic**: No mention of frameworks, languages, databases, or tools
 3. **User-focused**: Describe outcomes from user/business perspective, not system internals
 4. **Verifiable**: Can be tested/validated without knowing implementation details
@@ -355,8 +355,8 @@ Success criteria must be:
 
 **Bad examples** (invented numbers):
 
-- "95% of searches return results in under 1 second" (the request gave no time)
-- "System supports 10,000 concurrent users" (the request gave no load)
+- "95% of searches return results in under 1 second" (unsupported target)
+- "System supports 10,000 concurrent users" (unsupported target)
 - "The send times out after 30 seconds" (the request gave no timeout, and the send does not exist yet)
 
 ## Done When

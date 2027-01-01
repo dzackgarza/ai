@@ -1207,6 +1207,102 @@ reviews before their next feature planning or implementation action and apply
 the same correction standard. Do not treat a previously accepted internally
 consistent spec as evidence of a reviewed product design.
 
+## Software planning decisions
+
+Use the [planning tree](formal/Planning.lean) for a new plan and when
+checking a plan you intend to keep. Start with the specification and
+the [product design](#product-design) where one exists. In `owner-sdd`,
+run `speckit-flow planning show RUN_ID` from the repository. Write the
+evidence in the existing feature documents. File the displayed JSON
+form with `speckit-flow planning answer RUN_ID` on standard input.
+Use exact excerpts for the text fields so a reviewer can find each
+decision. Each answer brings up the next question.
+
+### Journeys and scope
+
+Follow a real item from the moment the user needs something to the
+moment they can tell it worked. Name the actor, trigger, steps, friction
+and intended experience. For a personal tool, start with the owner's
+current practice and data. Use a private reference for sensitive items.
+State what would change for the user. Link each proposed feature to a
+step and its acceptance check. A technical prerequisite inherits the
+story of its first consumer. Remove additions with no such connection.
+Preserve explicit work and required contracts even on an infrequent path.
+
+### Research and reuse
+
+Search for the whole solution first. Inspect the owner's existing code,
+tools and data, native platform services, maintained libraries and
+comparable products. Follow their sources for partial solutions,
+standards, published figures and ways to measure the outcome. Cite what
+you inspected in `research.md` or the plan. Compare fit, integration
+cost, dependencies, duplicate state, maintenance and new code to own.
+Prefer using an existing facility directly. Explain the observed gap
+that warrants each adapter or new responsibility. Drop work that an
+existing system already does.
+
+For a graphical interface, collect and open reference images **before
+choosing the interaction**. Use the best comparable apps in the premium
+iOS ecosystem as the quality bar, including on other platforms. Compare
+the same journey and states. Keep the app, screen, source link and a
+direct image link or permitted local capture with the research. Explain
+what the images show about hierarchy, typography, density, navigation
+and feedback. Name the choice each observation changes and why it fits
+the target platform. A list of brands, a mood board without the workflow
+or a generated illustration cannot establish prior art. Reuse images
+already inspected during product design. Skip image collection for
+nonvisual work.
+
+### What comes first
+
+Model inputs **before writing code**. Read actual records and the schema
+or API that supplies them. Record concrete types, identifiers, optional
+fields, units and transformations at the boundary. Assign responsibility
+for parsing, state, persistence and presentation to the modules that
+own them. Reuse existing boundaries where they fit.
+
+Start implementation with the smallest architecture and, for UI work,
+the screen and navigation skeleton needed for the first story. Connect
+real data immediately. Deliver the normal journey end to end. Fix a
+failure that blocks it now, even if the input looks unusual. Order the
+remaining work by prerequisites and value to the actual user. Check
+the [order that will run](#execution-order-check).
+
+For example, if the owner reads papers from an existing library, model
+the actual identifiers and missing titles first. Connect the library to
+the list and open a paper. A missing title that breaks that list today
+belongs in this slice. A sorting defect that requires fabricated records
+in a view the owner never uses need not become work. Check for shared
+effects such as damage to the library before dismissing it. Defer
+justified tuning and rare cases until the journey works. A slow operation
+that prevents the user from finishing is already a blocker.
+
+### Audit before review
+
+Read back every requirement, default, assumption, acceptance check and
+planned unit, including inherited ones. Trace it to the story and the
+request, contract, observed behaviour or cited evidence that warrants it.
+A design choice needs a reason and stays a choice. A template example,
+a previous agent's claim or a plausible industry norm supplies no evidence.
+
+For a runtime target cite the actual measurement record with the action,
+start and end events, environment, data and result, or the publication
+with a precise locator, figure and comparable conditions. Explain why
+the figure applies. A baseline describes what happened. Turning it into
+an acceptance limit needs a separate reason. Preserve an explicit owner
+constraint as a constraint and identify its authority. Never present it
+as a measurement. Without support for a proposed deadline on opening a
+paper, check that the selected paper opens. Delete the deadline from
+the spec, plan, checks and tasks. Recheck the order after each removal.
+
+Use `speckit-flow planning revise RUN_ID QUESTION` to reopen a decision
+and all later ones. The private run keeps the answers in `planning.json`.
+Plan review replays them against the feature texts. An edited source
+can reopen the first missing excerpt. Changes to the planning documents
+reopen the final audit. The program checks order, story references and
+the presence of excerpts. The reviewer independently checks omissions,
+whether an image was inspected and whether a source supports the claim.
+
 ## Plan review
 
 `owner-sdd` extends Spec Kit's [review-plan gate](https://github.com/github/spec-kit/blob/v1.4.4/workflows/speckit/workflow.yml#L57-L73)
@@ -3116,26 +3212,17 @@ A Spec Kit constitution should normally include:
 - **Feedback-loop specification.** Each Spec Kit setup has one specification for the
   feedback loop of work on the repository: what the focused loop runs, its process bound,
   how each run records its timing, and the triage of a loop that gets slow. This is the one
-  specification that states timing. A feature specification states runtime timing only for
-  an observed performance problem.
+  specification for development timing. Product measurements belong with their sources.
 - **Feedback cadence.** Keep builds, installs, live-service campaigns, full suites and corpus
   scans out of focused loops and checkpoint hooks. Prepare invalidated inputs explicitly;
   run required broader acceptance once at the planned milestone or in CI. Diagnose slow
   setup and retained failure output before rerunning. Repair expensive hooks at their owner.
-- **Order of development.** A feature first lands its behaviour: each user story works end
-  to end through the real path. Runtime timing limits, timeouts, retries, performance
-  targets, load and scale targets, rate limits, hardening, and recovery from a failure that
-  nobody has seen are the long tail. They come after the behaviour has landed, and they have two
-  sources only: the owner's request states one, or a measurement or an observed failure of
-  the landed feature shows one. Before that, the specification has no requirement for
-  them, the success criteria have no number for them, the plan has no design for them, the
-  task list has no task for them, and no agent asks the owner about them. A number that
-  the owner did not give is invented. A long-tail item that the request does state goes
-  in the last phase of the task list, after each user story. E.g. a feature that extracts
-  records and sends them to a second program lands the extraction and the send first; a
-  timeout for the send is not a question until the send exists and has been seen to hang.
-  This rule covers what the app does for its users. The timing of the feedback loop is a
-  concern of work on the repository: see *Feedback-loop specification* and *Timing history*.
+- **Order of development.** Apply [software planning decisions](#software-planning-decisions)
+  from specification through task review. Model real inputs and ownership before code.
+  Build the minimal architecture and interface for the normal journey. Fix observed
+  blockers on current data immediately. Defer justified tuning, retries, hardening and
+  rare paths. Omit unsupported obligations. Cite measurements or publications for
+  proposed limits and distinguish owner constraints from empirical results.
 - **Complete planning.** All planning ends before implementation starts, in every
   repository of the owner that the work needs. Planning writes the interface, the
   specification and the milestone in the repository that owns them, and links to them

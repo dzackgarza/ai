@@ -13,6 +13,11 @@ before the first task is implemented.
   gives a way to it that fits the code in `before/`. A document that is older
   than a change of the standard, of the code or of another document, and that
   this change makes wrong, holds the work.
+- Trace tasks back to actual journeys and the evidence for each requirement.
+  Check cited figures and their conditions. Hold work that adds a target
+  without support or lets speculative polish delay a current blocker.
+  On a start at analysis, repeat the plan review of reuse, UI images,
+  actual source types, ownership and order.
 - Do the documents contradict each other in a term, a number, a type, a scope or
   an order?
 - Can each acceptance check fail? Does it name the command that runs it?
