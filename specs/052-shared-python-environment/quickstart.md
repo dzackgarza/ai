@@ -16,5 +16,6 @@ Prerequisites: bahamut or rack, on bahamut the member checkouts under `~/Dropbox
 | 10 | `just -g pin-check ~/ai` | no output; status 0 |
 | 11 | after step 2: `ls -l ~/.local/share/production-python/sources` | on rack a directory for each line of `production-python/repositories`, and a link into `~/Dropbox/repos` for `ai` and for `openmath-status`; on bahamut a link into `~/Dropbox/repos` for every entry |
 | 12 | on rack: `git -C ~/.local/share/production-python/sources/itree log -1 --format=%H; git ls-remote git@github.com:dzackgarza/itree.git refs/heads/main` | the same commit twice, after a run of `scripts/production-python --sources` |
+| 13 | on bahamut: `scripts/production-python --sources; echo $?; git -C ~/Dropbox/repos/itree status -sb` | one line `production-python: DIRECTORY stays as it is: CAUSE` for each checkout that cannot follow its published branch; `0`; itree is not behind `origin/main` unless such a line names it |
 
 Tests of the feature: `just test-production-python` runs the launcher, the generator, provisioning, retirement and the pin check against throwaway projects in a temporary home directory with the real uv.

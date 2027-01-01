@@ -2,11 +2,16 @@
 
 Each case works in a temporary home directory with throwaway member projects
 and the real uv, offline. The projects have no third-party requirement. The
-home directories lie in the user's cache directory, because /tmp is a small
-tmpfs on the owner's machines. On a machine that has the launcher, PATH finds
-the launcher, and the real uv lies in ~/.local/libexec/uv.
+home directories and the cache of uv lie in /dev/shm, so that a busy disk does
+not slow the cases. On a machine that has the launcher, PATH finds the
+launcher, and the real uv lies in ~/.local/libexec/uv.
+
+The home directory has the same path in every case of a run, because uv writes
+absolute paths into a lock and an environment. So the machine that a fixture
+prepares is made once, and each case starts from its own copy of it.
 """
 
+import functools
 import json
 import os
 import shutil
@@ -22,10 +27,41 @@ GENERATOR = SCRIPTS / "production_python_definition.py"
 UV_BEHIND_A_LAUNCHER = Path.home() / ".local/libexec/uv/uv"
 UV = UV_BEHIND_A_LAUNCHER if UV_BEHIND_A_LAUNCHER.exists() else Path(shutil.which("uv")).resolve()
 THIS_HOST = subprocess.run(["hostname"], check=True, capture_output=True, text=True).stdout.strip()
-GIT_IDENTITY = "[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n"
+GIT_IDENTITY = "[user]\n\tname = Tester\n\temail = tester@example.invalid\n[core]\n\tfsync = none\n[init]\n\tdefaultBranch = main\n"
 PROGRAM = "import sys\n\n\ndef main():\n    print(__file__)\n    sys.exit(0 if '--help' in sys.argv else 3)\n"
+RUN = {}
 
 
+def setUpModule():
+    RUN["directory"] = Path(tempfile.mkdtemp(prefix="production-python-test-", dir="/dev/shm")).resolve()
+
+
+def tearDownModule():
+    shutil.rmtree(RUN["directory"])
+
+
+def prepared_once(set_up):
+    """The first case runs SET_UP. Each later case gets a copy of the home directory and the attributes that it left."""
+    prepared = {}
+
+    @functools.wraps(set_up)
+    def start(self):
+        if prepared:
+            shutil.copytree(prepared["home"], RUN["directory"] / "home", symlinks=True)
+            self.addCleanup(shutil.rmtree, RUN["directory"] / "home")
+            vars(self).update(prepared["attributes"])
+            return
+        before = set(vars(self))
+        set_up(self)
+        home = RUN["directory"] / set_up.__qualname__
+        shutil.copytree(self.home, home, symlinks=True)
+        prepared["attributes"] = {name: value for name, value in vars(self).items() if name not in before}
+        prepared["home"] = home
+
+    return start
+
+
+@functools.cache
 def real(*arguments):
     return subprocess.run([UV, *arguments], check=True, capture_output=True, text=True).stdout.strip()
 
@@ -39,12 +75,16 @@ def toml(value):
 
 
 class Machine(unittest.TestCase):
-    """A home directory with member checkouts under Dropbox/repos and the real uv in .local/bin."""
+    """A home directory with member checkouts under Dropbox/repos and the real uv in .local/bin.
+
+    Its programs do not reach the systemd manager of the person who runs the cases: the variables that lead to
+    its bus are absent, and so is the wrapper of systemctl under /run/user that sets them in an agent's session.
+    """
 
     def setUp(self):
-        cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-        self.home = Path(tempfile.mkdtemp(prefix="production-python-test-", dir=cache)).resolve()
-        self.addCleanup(shutil.rmtree, self.home, True)
+        self.home = RUN["directory"] / "home"
+        self.home.mkdir()
+        self.addCleanup(shutil.rmtree, self.home)
         self.repos = self.home / "Dropbox/repos"
         self.bin = self.home / ".local/bin"
         self.state = self.home / ".local/share/production-python"
@@ -57,11 +97,13 @@ class Machine(unittest.TestCase):
         (self.bin / "uv").symlink_to(UV)
         (self.bin / "uvx").symlink_to(UV.with_name("uvx"))
         kept = {key: value for key, value in os.environ.items()
-                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "GIT_", "PYTHONPATH", "PYTHONHOME", "SPECKIT_"))}
+                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "XDG_RUNTIME_", "DBUS_", "GIT_",
+                                       "PYTHONPATH", "PYTHONHOME", "SPECKIT_"))}
+        programs = [directory for directory in os.environ["PATH"].split(":") if not directory.startswith("/run/user/")]
         self.env = kept | {
-            "HOME": str(self.home), "PATH": f"{self.bin}:{os.environ['PATH']}",
+            "HOME": str(self.home), "PATH": ":".join([str(self.bin), *programs]),
             "UV_OFFLINE": "1", "UV_NO_PROGRESS": "1",
-            "UV_CACHE_DIR": real("cache", "dir"), "UV_PYTHON_INSTALL_DIR": real("python", "dir"),
+            "UV_CACHE_DIR": str(RUN["directory"] / "uv-cache"), "UV_PYTHON_INSTALL_DIR": real("python", "dir"),
         }
 
     def run_in(self, where, *arguments, **changes):
@@ -211,6 +253,7 @@ PREFIX = "import sys; print(sys.prefix)"
 class TestLauncher(Machine):
     """contracts/launcher.md, by its numbered lines and the rows of its table."""
 
+    @prepared_once
     def setUp(self):
         super().setUp()
         self.alpha = self.member("alpha")
@@ -396,6 +439,7 @@ class Provisioned(Machine):
     relative to the directory of the lock.
     """
 
+    @prepared_once
     def setUp(self):
         super().setUp()
         self.alpha = self.member("alpha", commands=["alpha-tool"])
@@ -410,6 +454,8 @@ class Provisioned(Machine):
     def publish(self, *names, definition=None):
         """Moves checkouts to origin repositories and names these in the definition, with this host as the lock host.
 
+        Each has a file:// address and permits a filter on a fetch, as GitHub does.
+
         Dropbox/repos has no copy of them afterwards, so a member that is found comes from its clone.
         """
         definition = definition or self.definition
@@ -419,9 +465,11 @@ class Provisioned(Machine):
             origin = self.home / "origins" / name
             (self.repos / name).rename(origin)
             self.passed(self.run_in(origin, "git", "init", "--quiet"))
+            self.passed(self.run_in(origin, "git", "config", "uploadpack.allowFilter", "true"))
             self.commit(origin)
         (definition / "lock-host").write_text(THIS_HOST + "\n")
-        (definition / "repositories").write_text("".join(f"{name} {self.home}/origins/{name} main\n" for name in names))
+        (definition / "repositories").write_text(
+            "".join(f"{name} file://{self.home}/origins/{name} main\n" for name in names))
         return [self.home / "origins" / name for name in names]
 
     def commit(self, origin):
@@ -432,6 +480,14 @@ class Provisioned(Machine):
         files = {path.name: path.read_text() for path in (self.state / "members", self.state / "validated") if path.exists()}
         links = {path.name: str(path.readlink()) for path in self.bin.iterdir() if path.is_symlink()}
         return files, links
+
+    def assert_fails(self, lines, state):
+        """The failure lines, the list and the links as before, and no record of a pass."""
+        result = self.provision()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("failed: ")], lines)
+        files, links = state
+        self.assertEqual(self.machine_state(), ({name: text for name, text in files.items() if name != "validated"}, links))
 
 
 class TestProvisioning(Provisioned):
@@ -454,18 +510,6 @@ class TestProvisioning(Provisioned):
         self.assertEqual((self.state / "members").read_text(),
                          f"{self.home}/Elsewhere/repos/alpha\n{self.home}/Elsewhere/repos/bare\n")
 
-    def test_a_virtual_member_brings_its_requirements_and_is_not_installed_or_imported(self):
-        self.passed(self.provision())
-        names = [line.split()[0] for line in self.packages().splitlines()[2:]]
-        self.assertEqual(names, ["alpha", "beta"])
-
-    def test_a_second_run_changes_no_package(self):
-        self.passed(self.provision())
-        before, state = self.packages(), self.machine_state()
-        self.assertEqual(self.passed(self.provision()).splitlines()[-1],
-                         f"production-python: {self.host}, 2 members, 1 commands linked")
-        self.assertEqual((self.packages(), self.machine_state()), (before, state))
-
     def test_the_hash_follows_the_lock_the_members_file_and_each_member(self):
         first = self.passed(self.provision("--hash"))
         self.assertRegex(first, r"^[0-9a-f]{64}\n$")
@@ -481,21 +525,6 @@ class TestProvisioning(Provisioned):
         self.assertFalse((self.state / "members").exists())
         self.assertFalse(self.host.exists())
 
-    def assert_fails(self, lines, state):
-        """The failure lines, the list and the links as before, and no record of a pass."""
-        result = self.provision()
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("failed: ")], lines)
-        files, links = state
-        self.assertEqual(self.machine_state(), ({name: text for name, text in files.items() if name != "validated"}, links))
-
-    def test_a_command_that_fails_and_a_module_that_does_not_import(self):
-        self.passed(self.provision())
-        state = self.machine_state()
-        (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
-        (self.beta / "src/beta/__init__.py").write_text("import absent_module\n")
-        self.assert_fails(["failed: alpha-tool --help", "failed: import beta (beta)"], state)
-
     def test_a_first_run_that_fails_leaves_the_machine_not_provisioned(self):
         (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
         self.assert_fails(["failed: alpha-tool --help"], ({}, {"uv": str(UV), "uvx": str(UV.with_name("uvx"))}))
@@ -506,32 +535,6 @@ class TestProvisioning(Provisioned):
         state = self.machine_state()
         self.assert_fails(["failed: ~/.local/bin/alpha-tool is not a link"], state)
         self.assertEqual((self.bin / "alpha-tool").read_text(), "#!/bin/sh\n")
-
-    def test_a_selected_member_that_the_published_lock_lacks(self):
-        self.passed(self.provision())
-        state = self.machine_state()
-        self.member("gamma")
-        with self.members.open("a") as file:
-            file.write("gamma\n")
-        self.assert_fails(["failed: gamma is not in the published lock"], state)
-
-    def test_an_absent_checkout(self):
-        self.passed(self.provision())
-        state = self.machine_state()
-        shutil.rmtree(self.bare)
-        result = self.provision()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stderr.strip(), "bare: no pyproject.toml")
-        self.assertEqual(self.machine_state(), state)
-
-    def test_a_lock_that_is_behind_a_member(self):
-        self.passed(self.provision())
-        before, state = self.packages(), self.machine_state()
-        text = (self.alpha / "pyproject.toml").read_text()
-        (self.alpha / "pyproject.toml").write_text(text.replace("dependencies = []", 'dependencies = ["beta"]'))
-        result = self.provision()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual((self.packages(), self.machine_state()), (before, state))
 
     def test_validate_only_installs_elsewhere_and_writes_nothing_else(self):
         candidate = self.state / "venv.next"
@@ -554,6 +557,54 @@ class TestProvisioning(Provisioned):
         result = self.run_in(self.home, SCRIPTS / "production-python", "--definition", elsewhere)
         self.assertEqual(self.passed(result).splitlines()[-1],
                          f"production-python: {self.host}, 2 members, 1 commands linked")
+
+
+class TestProvisionedMachine(Provisioned):
+    """What a further run does on a machine that a first run has provisioned."""
+
+    @prepared_once
+    def setUp(self):
+        super().setUp()
+        self.passed(self.provision())
+
+    def test_a_virtual_member_brings_its_requirements_and_is_not_installed_or_imported(self):
+        names = [line.split()[0] for line in self.packages().splitlines()[2:]]
+        self.assertEqual(names, ["alpha", "beta"])
+
+    def test_a_second_run_changes_no_package(self):
+        before, state = self.packages(), self.machine_state()
+        self.assertEqual(self.passed(self.provision()).splitlines()[-1],
+                         f"production-python: {self.host}, 2 members, 1 commands linked")
+        self.assertEqual((self.packages(), self.machine_state()), (before, state))
+
+    def test_a_command_that_fails_and_a_module_that_does_not_import(self):
+        state = self.machine_state()
+        (self.alpha / "src/alpha/__init__.py").write_text("def main():\n    raise SystemExit(5)\n")
+        (self.beta / "src/beta/__init__.py").write_text("import absent_module\n")
+        self.assert_fails(["failed: alpha-tool --help", "failed: import beta (beta)"], state)
+
+    def test_a_selected_member_that_the_published_lock_lacks(self):
+        state = self.machine_state()
+        self.member("gamma")
+        with self.members.open("a") as file:
+            file.write("gamma\n")
+        self.assert_fails(["failed: gamma is not in the published lock"], state)
+
+    def test_an_absent_checkout(self):
+        state = self.machine_state()
+        shutil.rmtree(self.bare)
+        result = self.provision()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stderr.strip(), "bare: no pyproject.toml")
+        self.assertEqual(self.machine_state(), state)
+
+    def test_a_lock_that_is_behind_a_member(self):
+        before, state = self.packages(), self.machine_state()
+        text = (self.alpha / "pyproject.toml").read_text()
+        (self.alpha / "pyproject.toml").write_text(text.replace("dependencies = []", 'dependencies = ["beta"]'))
+        result = self.provision()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.packages(), self.machine_state()), (before, state))
 
 
 class TestSources(Provisioned):
@@ -598,11 +649,113 @@ class TestSources(Provisioned):
         self.commit(beta)
         result = self.write_sources()
         self.assertEqual(result.returncode, 1)
-        self.assertIn(f"production-python: cannot fetch alpha from {alpha}\n", result.stderr)
+        self.assertIn(f"production-python: cannot fetch alpha from file://{alpha}\n", result.stderr)
         self.assertEqual((self.sources / "beta/src/beta/__init__.py").read_text(), "VERSION = 2\n")
+
+    def test_a_new_commit_brings_the_clone_only_the_files_that_it_changes(self):
+        """The files are more than fetch.unpackLimit, so Git keeps the pack of a fetch as it came, and no maintenance
+        folds the packs together before they are measured."""
+        origin, = self.publish("alpha")
+        with (self.home / ".gitconfig").open("a") as file:
+            file.write("[maintenance]\n\tauto = false\n")
+        large = 1_000_000
+        (origin / "large").write_bytes(os.urandom(large))
+        for number in range(120):
+            (origin / f"small-{number}").write_text(f"{number}\n")
+        self.commit(origin)
+        self.passed(self.write_sources())
+        clone = self.sources / "alpha"
+        self.assertEqual((clone / "large").read_bytes(), (origin / "large").read_bytes())
+        before = self.size_of_the_object_store(clone)
+        (origin / "small-0").write_text("changed\n")
+        self.commit(origin)
+        self.passed(self.write_sources())
+        revisions = [self.passed(self.run_in(repository, "git", "rev-parse", "HEAD")) for repository in (clone, origin)]
+        self.assertEqual(revisions[0], revisions[1])
+        self.assertEqual((clone / "small-0").read_text(), "changed\n")
+        self.assertLess(self.size_of_the_object_store(clone) - before, large)
+
+    def size_of_the_object_store(self, clone):
+        return sum(path.stat().st_size for path in (clone / ".git/objects").rglob("*") if path.is_file())
+
+
+class TestCheckoutsThatFollow(Provisioned):
+    """A host that is not the lock host brings its checkouts forward to their published branches."""
+
+    def publish_with_checkouts(self, *names):
+        origins = self.publish(*names)
+        for name, origin in zip(names, origins):
+            self.passed(self.run_in(self.home, "git", "clone", "--quiet", origin, self.repos / name))
+        (self.definition / "lock-host").write_text("another-host\n")
+        return origins
+
+    def publish_a_new_version(self, *origins):
+        for origin in origins:
+            (origin / "src" / origin.name / "__init__.py").write_text("VERSION = 2\n")
+            self.commit(origin)
+
+    def revision(self, repository, name="HEAD"):
+        return self.passed(self.run_in(repository, "git", "rev-parse", name)).strip()
+
+    def test_a_checkout_behind_its_branch_is_brought_forward_and_keeps_its_own_work(self):
+        alpha, beta = self.publish_with_checkouts("alpha", "beta")
+        self.publish_a_new_version(alpha)
+        (self.alpha / "pyproject.toml").write_text("a local change\n")
+        (self.beta / "own.txt").write_text("not yet published\n")
+        self.commit(self.beta)
+        own = self.revision(self.beta)
+        result = self.write_sources()
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(self.revision(self.alpha), self.revision(alpha))
+        self.assertEqual((self.sources / "alpha/src/alpha/__init__.py").read_text(), "VERSION = 2\n")
+        self.assertEqual((self.alpha / "pyproject.toml").read_text(), "a local change\n")
+        self.assertEqual(self.revision(self.beta), own)
+
+    def test_a_checkout_that_cannot_follow_stays_as_it_is_and_is_named_with_the_cause(self):
+        origins = self.publish_with_checkouts("alpha", "bare", "beta")
+        self.passed(self.run_in(self.alpha, "git", "switch", "--quiet", "--create", "topic"))
+        (self.bare / "own.txt").write_text("not yet published\n")
+        self.commit(self.bare)
+        changed = self.beta / "src/beta/__init__.py"
+        changed.write_text("a local change\n")
+        checkouts = (self.alpha, self.bare, self.beta)
+        before = [self.revision(checkout) for checkout in checkouts]
+        self.publish_a_new_version(*origins)
+        result = self.write_sources()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([line for line in result.stderr.splitlines() if line.startswith("production-python: ")],
+                         ["production-python: alpha stays as it is: on topic, not on main",
+                          "production-python: bare stays as it is: 1 commits of its own beside 1 new of origin/main",
+                          "production-python: beta stays as it is: local changes stand in the way of origin/main"])
+        self.assertEqual([self.revision(checkout) for checkout in checkouts], before)
+        self.assertEqual(changed.read_text(), "a local change\n")
+        self.assertEqual([self.revision(checkout, "origin/main") for checkout in checkouts],
+                         [self.revision(origin) for origin in origins])
+
+    def test_a_checkout_without_a_reachable_repository_is_named_and_the_others_still_follow(self):
+        alpha, bare, beta = self.publish_with_checkouts("alpha", "bare", "beta")
+        self.publish_a_new_version(beta)
+        shutil.rmtree(alpha)
+        shutil.rmtree(self.bare / ".git")
+        result = self.write_sources()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([line for line in result.stderr.splitlines() if line.startswith("production-python: ")],
+                         [f"production-python: alpha stays as it is: cannot fetch main from file://{alpha}",
+                          "production-python: bare stays as it is: no Git checkout"])
+        self.assertEqual(self.revision(self.beta), self.revision(beta))
+
+    def test_a_checkout_that_the_definition_does_not_name_is_not_fetched(self):
+        origin, = self.publish_with_checkouts("alpha")
+        (self.definition / "repositories").write_text("")
+        before = self.revision(self.alpha)
+        self.publish_a_new_version(origin)
+        result = self.write_sources()
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual([self.revision(self.alpha, name) for name in ("HEAD", "origin/main")], [before, before])
 
 
 class TestRetirement(Provisioned):
+    @prepared_once
     def setUp(self):
         super().setUp()
         self.tools = self.home / ".local/share/uv/tools"
@@ -811,6 +964,7 @@ class TestInstallAndSync(Published):
 class TestLockJob(Published):
     """The job runs from a checkout of a repository that holds the scripts and the definition."""
 
+    @prepared_once
     def setUp(self):
         super().setUp()
         (self.home / ".gitconfig").write_text(GIT_IDENTITY)

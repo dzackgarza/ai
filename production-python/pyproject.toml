@@ -5,7 +5,6 @@ requires-python = ">=3.14"
 dependencies = [
     "ai-review-ci",
     "automated-reviews[webapp-testing]",
-    "book-finder",
     "cas-leaf-contracts",
     "chatgpt-web-export",
     "extract-unresolved-issues",
@@ -85,7 +84,6 @@ package = false
 override-dependencies = [
     "ai-review-ci",
     "automated-reviews[webapp-testing]",
-    "book-finder",
     "cas-leaf-contracts",
     "chatgpt-web-export",
     "extract-unresolved-issues",
@@ -113,7 +111,6 @@ override-dependencies = [
 [tool.uv.sources]
 ai-review-ci = { path = "/home/dzack/.local/share/production-python/sources/ai-review-ci", editable = true }
 automated-reviews = { path = "/home/dzack/.local/share/production-python/sources/automated-reviews", editable = true }
-book-finder = { path = "/home/dzack/.local/share/production-python/sources/zotero-library/lib/book_finder", editable = true }
 cas-leaf-contracts = { path = "/home/dzack/.local/share/production-python/sources/lean-cas-dsl-leaf-contracts", package = false }
 chatgpt-web-export = { path = "/home/dzack/.local/share/production-python/sources/agent-conversations", editable = true }
 extract-unresolved-issues = { path = "/home/dzack/.local/share/production-python/sources/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues", editable = true }

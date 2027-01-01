@@ -24,6 +24,9 @@ names, sources/DIRECTORY is a clone of each repository that DIR/repositories nam
 one for each line as "DIRECTORY URL BRANCH", at the newest commit of BRANCH; a local
 change there is lost. Every other entry is a link to ~/Dropbox/repos/DIRECTORY.
 A repository that cannot be fetched is named, and the status is not zero.
+A linked checkout whose repository DIR/repositories names is brought forward to the
+newest commit of BRANCH with a fast-forward. One that cannot follow stays as it is and
+is named with the cause, and the status stays zero.
 
 uv reads and writes the lock in a copy of the definition beside the environment
 (ENVIRONMENT.definition), because the lock holds paths relative to its directory.
@@ -70,8 +73,28 @@ bring_the_clone_to_the_published_commit() {
     local clone="$sources/$1" url=$2 branch=$3
     if [[ -L $clone ]]; then rm "$clone"; fi
     git init --quiet "$clone" &&
-        git -C "$clone" fetch --quiet --depth 1 "$url" "refs/heads/$branch" &&
+        git -C "$clone" fetch --quiet --depth 1 --filter=blob:none "$url" "refs/heads/$branch" &&
         git -C "$clone" checkout --quiet --force --detach FETCH_HEAD
+}
+bring_the_checkout_to_its_published_branch() {
+    local directory=$1 url=$2 branch=$3 checkout="$HOME/Dropbox/repos/$1" current own new cause=""
+    if [[ ! -e $checkout/.git ]]; then
+        cause="no Git checkout"
+    elif ! git -C "$checkout" fetch --quiet "$url" "refs/heads/$branch:refs/remotes/origin/$branch"; then
+        cause="cannot fetch $branch from $url"
+    else
+        current=$(git -C "$checkout" symbolic-ref --quiet --short HEAD || echo "no branch")
+        own=$(git -C "$checkout" rev-list --count "refs/remotes/origin/$branch..HEAD")
+        new=$(git -C "$checkout" rev-list --count "HEAD..refs/remotes/origin/$branch")
+        if [[ $current != "$branch" ]]; then
+            cause="on $current, not on $branch"
+        elif ((own && new)); then
+            cause="$own commits of its own beside $new new of origin/$branch"
+        elif ((new)) && ! git -C "$checkout" merge --quiet --ff-only "refs/remotes/origin/$branch"; then
+            cause="local changes stand in the way of origin/$branch"
+        fi
+    fi
+    if [[ -n $cause ]]; then echo "production-python: $directory stays as it is: $cause" >&2; fi
 }
 write_the_sources() {
     local directories directory line url branch status=0
@@ -79,15 +102,14 @@ write_the_sources() {
     directories=$(awk '$1 && $1 !~ /^#/ { sub("/.*", "", $1); print $1 }' "$definition/members" | sort -u)
     for directory in $directories; do
         line=""
-        if on_the_lock_host && [[ -r $definition/repositories ]]; then
+        if [[ -r $definition/repositories ]]; then
             line=$(awk -v directory="$directory" '$1 == directory { print $2, $3 }' "$definition/repositories")
         fi
-        if [[ -z $line ]]; then
-            link_to_the_checkout "$directory"
-            continue
-        fi
         read -r url branch <<<"$line"
-        if ! bring_the_clone_to_the_published_commit "$directory" "$url" "$branch"; then
+        if [[ -z $line ]] || ! on_the_lock_host; then
+            link_to_the_checkout "$directory"
+            if [[ -n $line ]]; then bring_the_checkout_to_its_published_branch "$directory" "$url" "$branch"; fi
+        elif ! bring_the_clone_to_the_published_commit "$directory" "$url" "$branch"; then
             echo "production-python: cannot fetch $directory from $url" >&2
             status=1
         fi

@@ -11,7 +11,6 @@ math-pdf-reader git@github.com:dzackgarza/math-pdf-reader.git main
 mathread git@github.com:dzackgarza/mathread.git main
 new-qual-site git@github.com:dzackgarza/new-qual-site.git main
 project-management git@github.com:dzackgarza/project-management.git main
-spec-kit git@github.com:dzackgarza/spec-kit.git dzack
+spec-kit git@github.com:dzackgarza/spec-kit.git main
 usage-limits git@github.com:dzackgarza/usage-limits.git main
 user-emulator git@github.com:dzackgarza/user-emulator.git main
-zotero-library git@github.com:dzackgarza/zotero-library.git main

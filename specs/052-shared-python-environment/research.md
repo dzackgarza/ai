@@ -209,3 +209,59 @@ Measured on 2027-01-01, bahamut against rack, with the SHA-256 of every file of 
   - A module of a member is imported from a path under `sources` on both hosts. On bahamut that path resolves to the file in the checkout.
   - A clone of depth 1 has no tags. flowmark takes its version from Git: measured on 2027-01-01, such a clone gives `0.0.1.dev1` and the checkout on bahamut gives `0.7.1.dev330`. The lock holds no version for it, and no member states a bound on flowmark.
 - **Alternatives considered**: wait for the daemon (it did not answer, and its queue grew between the two readings); a clone of every member on bahamut too (an edit in the owner's checkout would reach HOST_ENV only after a push).
+
+## R24. The checkouts on bahamut follow their published branches
+
+Measured on bahamut on 2027-01-01, after a fetch of each repository of `production-python/repositories`:
+
+- R23 has the differences between the checkouts and the published branches that matter for the lock: flowmark (17 commits behind, which add `pebble` and `pygls`), spec-kit (on the merged and deleted branch `dzack`) and `zotero-library/lib/book_finder` (not published). A lock that rack makes from the published branches does not fit bahamut while its checkouts are elsewhere.
+- `git push --dry-run origin main` in `~/Dropbox/repos/zotero-library` at 10:15 UTC ended with "ai-review-ci push gate failed: just test-push". This is why the four commits with `lib/book_finder` were not published until then. They were published later that day: `origin/main` has the directory at b261e32d.
+- At 10:25 UTC spec-kit was switched to `main` and brought to `origin/main` (50d5b04e). The local branch `dzack` is kept; its tip is an ancestor of `origin/main`.
+- The first run of `scripts/production-python --sources` with the fast-forward, directly after that, ended with status 0. It brought itree forward by 4 commits. Seven checkouts had nothing to fetch: agent-conversations, ai-review-ci, automated-reviews, github-summary and spec-kit were at `origin/main`, and mathread and project-management had only commits of their own beyond it. Eight checkouts stayed as they were at that run:
+
+| Checkout | Behind | Cause |
+| --- | --- | --- |
+| flowmark | 17 | local changes in `README.md`, `docs/shared/flowmark-readme-shared.md`, `src/flowmark/lint_authoring.py` and `tests/test_lint_authoring.py` |
+| lean-cas-dsl-leaf-contracts | 75 | two untracked `plan.json` files that the branch has too |
+| lean-jupyter-kernel | 35 | local changes in seven files, and an untracked `plan.json` that the branch has too |
+| lean-sage-port | 6 | five untracked `plan.json` files that the branch has too |
+| user-emulator | 6 | an untracked `plan.json` that the branch has too |
+| math-pdf-reader | 22 | one commit of its own |
+| new-qual-site | 11 | one commit of its own |
+| usage-limits | 5 | one commit of its own |
+
+- Of these eight, only flowmark differed from its branch in a requirement or a version.
+- Later on 2027-01-01 the work that blocked these eight was committed and merged with `origin/main`. At 10:47 UTC `--sources` printed no line. Every checkout that the repositories file names was level with its branch except mathread (one commit of its own) and project-management (six): both repositories are archived on GitHub, so these commits cannot be pushed. They have nothing to fetch and get no line.
+- The lock of this change was made after that, so it holds `pebble` and `pygls`.
+
+- **Decision**: on a host that is not the lock host, `scripts/production-python --sources` brings each linked checkout that `production-python/repositories` names forward to its published branch, with a fetch and `git merge --ff-only`. A checkout that cannot follow stays as it is and is named with the cause, and the status stays zero. spec-kit follows `main`. `zotero-library/lib/book_finder` leaves the member list, which has 24 members since then, and zotero-library leaves the repositories file. It was not published when this was decided; both lines return with dzackgarza/ai#234. The line of coordinator returns with dzackgarza/coordinator#25 (R18).
+- **Rationale**: one lock serves both hosts only while both read the same revision of each member. A fast-forward loses nothing: Git refuses it when it would overwrite a local change, and it is not tried when the checkout has commits of its own beside new ones. The lock check already decides whether a host can install, so a checkout that stays behind does not stop the other members.
+- **Correction of R11**: R11 left out a fast-forward of the other repositories, because most checkouts hold uncommitted changes and no requirement needed it. An uncommitted change stops a fast-forward only where the new commits change the same file, and the common lock needs it since rack reads the published branches.
+- **Corrections of R23**: a checkout on bahamut no longer changes only when somebody pulls or merges in it. The line of spec-kit in `production-python/repositories` names `main`, so it can be fetched.
+- **Consequence**: while a checkout on bahamut stays behind a change of a requirement or a version on its branch, a lock that rack makes does not fit it, and the lock check on bahamut fails. The installed environment stays as it was until the checkout follows.
+- **Alternatives considered**: a stash or a forced checkout (it would move or lose the owner's work); a status other than zero for a checkout that stays (every pass of the sync would fail for work in progress in any one repository).
+
+## R25. A clone on the lock host takes only the files that it lacks
+
+Measured on rack on 2027-01-01. `scripts/production-python --sources` fetched each clone with `--depth 1`, and GitHub answers a shallow fetch of a new commit with every file of that commit, not with the difference:
+
+- After two commits of its branch the clone of new-qual-site held four packs of 353 MB each (10:20 to 10:47 UTC). Its `.git` had 1.4 GB, on a disk with 2.5 GB free.
+- The clone of math-pdf-reader held two packs of 16 MB.
+
+Measured on bahamut on the same day against dzackgarza/math-pdf-reader, with `du -sk .git`:
+
+| Fetch of the next commit | Before | After |
+| --- | --- | --- |
+| `--depth 1` | 16.2 MB | 32.1 MB, in two packs of 16.2 MB |
+| without `--depth`, in a shallow clone | 15.9 MB | 76 MB, with 899 commits, because a merge brings history from outside the shallow boundary |
+| `--depth 1 --filter=blob:none`, after the checkout | 16.4 MB | 16.5 MB, also in a clone that was made without the filter |
+
+Measured on bahamut with Git 2.56.1 and a local source that is read through `file://`, with one file of 1 MB and 121 small ones:
+
+- `git upload-pack` sends the whole commit too: after a second commit that changes one small file the object store grew from 987 KB to 1973 KB, and with the filter from 998 KB to 1002 KB.
+- With fewer than 100 objects (`fetch.unpackLimit`) the growth does not show, because Git unpacks the fetch into loose objects and the second copy of a file falls together with the first. The case of this behavior therefore has more files.
+- The maintenance that Git starts in the background after a fetch folded the two packs into one within three seconds there. It does not save the download, and the packs of new-qual-site on rack were not folded.
+
+- **Decision**: the fetch of a clone on the lock host keeps `--depth 1`, the URL and the forced detached checkout, and asks for no blob with `--filter=blob:none`. The checkout fetches the files that the commit needs and the clone lacks. A clone that exists stays and needs no replacement.
+- **Rationale**: the filter is the one change that removes the repeated download, and it works in the clones that rack has.
+- **Alternatives considered**: a fetch without `--depth` (the second row of the table); a new partial clone with the whole history of the branch in place of each present one (every clone would be downloaded once more, and the earlier ones would fill the trash of rack).
