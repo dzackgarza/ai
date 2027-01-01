@@ -88,4 +88,21 @@ theorem no_skipped_question (q : Question) (receipt attempted : Bool)
     disposition q receipt attempted = .repeatPrompt := by
   cases q <;> first | rfl | contradiction
 
+/-- A reply that still reports open work after the questions found none is not delivered: what it
+    reports is owed. -/
+theorem dispute_is_not_delivered (r : Record) (action : String) (rest : List String) :
+    (r.take (.dispute (action :: rest))).question ≠ .reply := by
+  apply no_reply_with_work
+  simp [Record.take, Record.work, Record.obligations]
+
+/-- In a first pass the next instruction after such a reply is the order to do that work. -/
+theorem dispute_orders_the_work (r : Record) (delivered : r.question = .reply)
+    (first : r.returning = false) (inputs : r.needs = none) (action : String) (rest : List String) :
+    (r.take (.dispute (action :: rest))).question = .execute := by
+  have survey := ((reply_iff r).mp delivered).1
+  refine (first_order_iff _ (by simpa [Record.take] using first) (by simpa [Record.take] using inputs)).mpr ⟨?_, ?_⟩
+  · obtain ⟨a, b, c, d, e, _⟩ := survey
+    simp [Record.surveyed, Record.take, a, b, c, d, e]
+  · simp [Record.take, Record.work, Record.obligations]
+
 end Policy.Socratic

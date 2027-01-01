@@ -93,10 +93,12 @@ def envelopes (w : World) : Check Unit := do
     must s!"{script} adds context" (!(context (← w.call script ("context-" ++ script) false (first script))).isEmpty)
     must s!"{script} blocks" (pick (← w.call script ("block-" ++ script) false (first script) true) ["decision"] == "block")
 
-/-- A turn that a handler already continued, with nothing on record, ends. -/
+/-- Narration cannot silence a newly reported failure. -/
 def continued (w : World) : Check Unit := do
-  for script in [narration, unfinished] do
-    must script ((← w.call script ("continued-" ++ script) true (first script)) == "")
+  must narration ((← w.call narration "continued" true narrated) == "")
+  must "completed" ((← w.call unfinished "continued" true "Done.") == "")
+  must unfinished (mentions (context (← w.call unfinished "continued" true
+    "The harness isolation issue remains unresolved.")) "submit-answer")
 
 /-- The reply that started a handler, sent again, gets the repeat prompt once. -/
 def repeated (w : World) : Check Unit := do
@@ -197,6 +199,57 @@ def World.answer (w : World) (asked lines : String) : IO IO.Process.Output :=
     cmd := w.stop, args := #[token asked],
     env := #[("TMPDIR", some w.state), ("XDG_STATE_HOME", some w.state)] } (some lines)
 
+def interrupted (w : World) : Check Unit := do
+  let path ← w.record "interrupt.jsonl" [
+    json% {"type": "event_msg", "payload": {"type": "turn_aborted"}},
+    json% {"type": "event_msg", "payload": {"type": "task_started"}}, said "Why?"]
+  must "interrupted" (mentions (reason (← w.call unfinished "interrupt" false
+    "No. I believe you." true (some path))) "submit-answer")
+
+def delivery (w : World) : Check Unit := do
+  for (session, reply) in [("closed", "Done."), ("open", "The harness isolation issue remains unresolved.")] do
+    let path ← w.record (session ++ ".jsonl") [said "Repair the harness."]
+    let mut asked := reason (← w.call unfinished session false stoppedEarly true (some path))
+    for lines in ["Task: Repair the harness.", "None", "None", "None", "None",
+        "Task: Check isolation.", "None"] do
+      let out ← w.answer asked lines
+      must lines (out.exitCode == 0)
+      asked := out.stdout
+    must "ready to deliver" (mentions asked "Give the user the requested result")
+    let out ← w.call unfinished session true reply true (some path)
+    if session == "closed" then
+      must "delivered" out.isEmpty
+      must "no second exam" ((← w.call unfinished session true stoppedEarly true (some path)).isEmpty)
+    else
+      must "reopened" (mentions (reason out) "Complete the following work now." && mentions (reason out) reply)
+
+def asking (w : World) : Check Unit := do
+  let path ← w.record "ask.jsonl" [said "Repair the export."]
+  let ask := w.feed w.stop #["hooks/" ++ unfinished, "--ask"]
+    (json% {"session_id": "ask", "transcript_path": $path})
+  let denied ← ask
+  must "deny" (pick denied ["hookSpecificOutput", "permissionDecision"] == "deny")
+  let prompt := pick denied ["hookSpecificOutput", "permissionDecisionReason"]
+  must "same question" (!(token prompt).isEmpty && (← ask) == denied)
+  must "stop retains question" (token (context (← w.call unfinished "ask" false "Done." false (some path))) == token prompt)
+  let mut asked := prompt
+  for lines in ["Task: Repair the export.", "None", "Items: 1", "None", "None"] do
+    asked := (← w.answer asked lines).stdout
+  let call := fun (name : String) => IO.FS.withFile path .append fun file => file.putStr ("\n" ++
+    (json% {"type": "response_item", "payload": {"type": "function_call", "call_id": $name, "name": $name}}).compress ++ "\n" ++
+    (json% {"type": "response_item", "payload": {"type": "function_call_output", "call_id": $name}}).compress ++ "\n")
+  call "request_user_input"
+  must "denied question is not an attempt" (mentions (← ask) "Complete the following work now.")
+  call "shell"
+  asked := pick (← ask) ["hookSpecificOutput", "permissionDecisionReason"]
+  for lines in ["Items: 1", "None", "None", "Item: 1\nKind: 1\nNeed: The destination address.",
+      "Action: Read the address book.", "None", "None", "None"] do
+    let out ← w.answer asked lines
+    must lines (out.exitCode == 0)
+    asked := out.stdout
+  must "missing input" (mentions asked "Ask the user for the following inputs.")
+  must "allow once" ((← ask).isEmpty && !(← ask).isEmpty)
+
 /-- A hold for the user that names a push is refused with the same question, and the push as its own
     entry is ordered. -/
 def refusal (w : World) : Check Unit := do
@@ -247,11 +300,16 @@ def installer (w : World) : Check Unit := do
   let groups := ((registered.getObjValD "hooks").getObjValD "Stop").getArr?.toOption.getD #[]
   let commands := groups.toList.map fun g =>
     (((g.getObjValD "hooks").getArr?.toOption.getD #[])[0]?.getD Json.null).getObjValD "command"
+  for (file, matcher) in [(".claude/settings.json", "AskUserQuestion"),
+      (".codex/hooks.json", "request_user_input|message_user")] do
+    let data ← IO.FS.readFile (home / file)
+    must file ((data.splitOn "--ask").length == 2 && mentions data matcher)
   IO.FS.removeDirAll home
   must "each handler is registered once, after the command of another program" (commands ==
     [other, s!"{w.stop} {w.hooks}/unfinished-work.json --codex", s!"{w.stop} {w.hooks}/process-narration.json --codex"].map Json.str)
 
 def all : List (String × (World → Check Unit)) := [
+  ("asking", asking), ("delivery", delivery), ("interrupted", interrupted),
   ("rewording", rewording), ("together", together), ("taskAlone", taskAlone), ("envelopes", envelopes),
   ("continued", continued), ("repeated", repeated), ("renewed", renewed), ("deferrals", deferrals),
   ("narrations", narrations), ("earlier", earlier), ("corrections", corrections), ("toolOutput", toolOutput),

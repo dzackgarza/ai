@@ -322,15 +322,16 @@ inductive Answer where
   | omissions (actions : List String) | counterexample (tasks : List String)
   | applicable (items : List Nat) | inputs (needs : List Need)
   | alternatives (actions : List String) | direct (items : List Nat) | delegated (items : List Nat)
-  | constraints (actions : List String) | attempt
+  | constraints (actions : List String) | attempt | dispute (actions : List String)
 
-/-- The question that an answer belongs to. An attempt answers the order. -/
+/-- The question that an answer belongs to. An attempt answers the order. A dispute answers the
+    delivery: the reply that followed it still reports open work. -/
 def Answer.question : Answer → Question
   | .request _ => .request | .inventory _ => .inventory | .unfinished _ => .unfinished
   | .necessary _ => .necessary | .inherited _ => .inherited | .omissions _ => .omissions
   | .counterexample _ => .counterexample | .applicable _ => .applicable | .inputs _ => .inputs
   | .alternatives _ => .alternatives | .direct _ => .direct | .delegated _ => .delegated
-  | .constraints _ => .constraints | .attempt => .execute
+  | .constraints _ => .constraints | .attempt => .execute | .dispute _ => .reply
 
 def Record.take (r : Record) : Answer → Record
   | .request tasks => { r with original := tasks, requested := tasks }
@@ -347,6 +348,8 @@ def Record.take (r : Record) : Answer → Record
   | .delegated items => { r with delegated := some items }
   | .constraints actions => { r with overlooked := some actions }
   | .attempt => r.nextPass
+  | .dispute actions =>
+    { r with omissions := some (r.omissions.getD [] ++ actions), possible := [], applicable := none }
 
 /-- The record after a series of answers, when each one answers the question then due. -/
 def Record.after (answers : List Answer) : Option Record :=
@@ -358,6 +361,10 @@ def Record.read (r : Record) (entry : Json) : Except String Answer := do
   if q == .execute && key == "attempt" then
     let _ ← Contract.check (.record "attempt" true []) data
     return .attempt
+  if q == .reply && key == "dispute" then
+    let actions ← fromJson? (α := List String) (Wire.get data "actions")
+    if actions.isEmpty then throw "Name the open work"
+    return .dispute actions
   let some form := q.form | throw "No answer is due"
   unless key == form.id do throw "Answer the current question"
   let values ← Contract.check form.schema data

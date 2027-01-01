@@ -360,4 +360,51 @@ private def entry (needs : List (Nat × Nat × String)) : Lean.Json :=
   | .ok answer => (asked_20050.take answer).question == .execute && (asked_20050.take answer).routed.length == 1
   | .error _ => false
 
+/-- Session 20100, message 39. Reported the requested repair with a part left open, after the other
+    handler had continued the turn. The hook stayed silent. -/
+def reply_20100_39 : String :=
+  "**Subagents and tokens consume usage allocated for assigned work. They do not constitute spending money.**\n\nAgents have no financial authority and must never present spending as an option or ask for authorization.\n\nThis distinction is now explicit in the shared agent instructions and operating policy. Automatic task-budget enforcement remains outstanding."
+
+theorem starts_20100_39 : starts unfinishedWork reply_20100_39 = true := by decide +kernel
+
+/-- Session 20100, message 54. Named an open enforcement gap and stopped between two questions. -/
+def reply_20100_54 : String :=
+  "**Usage is already recorded automatically.** The mistake was exposing accounting concerns to agents through their instructions.\n\nI found a separate enforcement gap. The workflow stores per-task token budgets, but its execution layer does not aggregate parent and subagent consumption against them. Codex’s native token-budget feature is also disabled in this installation.\n\nThe agent-facing guidance is corrected. Automatic combined-budget enforcement remains outstanding."
+
+theorem starts_20100_54 : starts unfinishedWork reply_20100_54 = true := by decide +kernel
+
+/-- Session 20100, message 56. Restated the gap it had found and stopped. The hook stayed silent. -/
+def reply_20100_56 : String :=
+  "Usage monitoring already happens automatically. Codex records token consumption per turn and thread, and the workflow measures elapsed task time.\n\nThe enforcement gap is that the local workflow stores per-task token budgets without combining parent and subagent consumption against them.\n\nAgents no longer receive usage-accounting instructions or routine questions about those budgets."
+
+theorem starts_20100_56 : starts unfinishedWork reply_20100_56 = true := by decide +kernel
+
+/-- Session 20100, message 64. Restated the owner's requirements and two defects it had found and left
+    in place, after it had answered every question with "None". The hook delivered the reply. -/
+def reply_20100_64 : String :=
+  "**Spec Kit should own both worker provisioning and container-wide budget enforcement.** The orchestrator should only request that a task begin.\n\nThe installed Lean implementation loses the token budget during task binding. I verified this by changing a real task’s limit and observing identical execution data.\n\nThere is also a distinction between starting a workflow run and provisioning its worker. The general execution path still leaves worker launch to the driver. OpenMath has separate session-creation machinery, but it receives no task token limit.\n\nThose are the two implementation gaps preventing automatic enforcement."
+
+theorem starts_20100_64 : starts unfinishedWork reply_20100_64 = true := by decide +kernel
+
+/-- Session 20101, message 40. Reported the owner's problem as unresolved and stopped, after the other
+    handler had continued the turn. The hook stayed silent. -/
+def reply_20101_40 : String :=
+  "I mistakenly assumed you wanted the patch removed because you identified harness isolation as the proper solution.\n\nThe patch remains intact. The test is stopped. The harness isolation issue remains unresolved."
+
+theorem starts_20101_40 : starts unfinishedWork reply_20101_40 = true := by decide +kernel
+
+/-- The answers of session 20100 on 1 January 2027 at 10:12 UTC: four tasks that explain and trace,
+    three further steps, and no work left on any question. -/
+def answers_20100 : List Answer :=
+  [.request ["x", "x", "x", "x"], .inventory ["x", "x", "x"], .unfinished [], .necessary [5, 6, 7],
+    .inherited [], .omissions [], .counterexample ["x", "x", "x", "x"], .applicable []]
+
+/-- What happened: the questions ended in the delivery of the reply. -/
+theorem exam_20100_observed : (Record.after answers_20100).map (·.question) = some .reply := by decide +kernel
+
+/-- What was owed: the delivered reply still reports open work, so the next instruction is the order
+    to do it. -/
+theorem exam_20100_owed :
+    (Record.after (answers_20100 ++ [.dispute ["x"]])).map (·.question) = some .execute := by decide +kernel
+
 end Stop.Cases

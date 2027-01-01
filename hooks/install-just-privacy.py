@@ -49,19 +49,21 @@ for relative, event, matcher, hook_command in (
     (".claude/settings.json", "PreToolUse", "Bash", command),
     (".codex/hooks.json", "PreToolUse", "Bash|exec_command|shell_command|local_shell|shell", command),
     (".claude/settings.json", "SessionStart", "", limit_command),
+    (".claude/settings.json", "PreToolUse", "AskUserQuestion", stop_command + " --ask"),
+    (".codex/hooks.json", "PreToolUse", "request_user_input|message_user", stop_command + " --codex --ask"),
     (".claude/settings.json", "Stop", "", stop_command),
     (".claude/settings.json", "Stop", "", narration_command),
     (".codex/hooks.json", "Stop", "", stop_command + " --codex"),
     (".codex/hooks.json", "Stop", "", narration_command + " --codex"),
 ):
-    if stop_only and event != "Stop":
+    if stop_only and event != "Stop" and not hook_command.endswith(" --ask"):
         continue
     path = (Path.home() / relative).resolve()
     settings = json.loads(path.read_text()) if path.exists() else {}
     groups = settings.setdefault("hooks", {}).setdefault(event, [])
     entry = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command}]}
     previous = groups.copy()
-    if event == "PreToolUse":
+    if event == "PreToolUse" and hook_command == command:
         groups[:] = [
             group for group in groups
             if not (

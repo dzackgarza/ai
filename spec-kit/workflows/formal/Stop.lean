@@ -160,12 +160,13 @@ def transcript (path : String) (offset : Nat) : IO (List Json) := do
   let _ ← child.wait
   return events.toList
 
-/-- The owner's last request in the current turn, from the events of a transcript in their order. -/
-def request (events : List Json) : Text := Id.run do
+/-- The owner's last request in the current turn, from the events of a transcript in their order.
+    In a turn that a handler continued, the record of that handler lies inside the turn. -/
+def request (events : List Json) (continued : Bool := false) : Text := Id.run do
   for e in events.reverse do
     let p := get e "payload"
     let t := field e "type"
-    if field e "subtype" == "stop_hook_summary" ||
+    if (!continued && field e "subtype" == "stop_hook_summary") ||
         (t == "event_msg" && ["task_started","task_complete","turn_aborted"].contains (field p "type")) then break
     let item := if t == "response_item" then p else get e "message"
     let value := if t == "event_msg" && field p "type" == "user_message" then field p "message"
@@ -173,8 +174,31 @@ def request (events : List Json) : Text := Id.run do
     if human value then return value.toList
   return []
 
-def lastRequest (path : String) : IO Text := do
-  return request (← transcript path ((← size path) - 65536))
+def recent (path : String) : IO (List Json) := do
+  transcript path ((← size path) - 262144)
+
+def interruption := "[Request interrupted by user"
+
+/-- The owner spoke into running work, and the turn that answers them calls no tool: the reply ends
+    the turn with talk alone while the work that was running is still owed. Codex marks the
+    interrupted turn with `turn_aborted`. Claude Code writes a line of its own before the request. -/
+def resumes (events : List Json) : Bool := Id.run do
+  let mut started := false
+  for e in events.reverse do
+    let t := field e "type"
+    let kind := field (get e "payload") "type"
+    let message := get (get e "message") "content"
+    if !started then
+      if t == "response_item" && ["function_call", "custom_tool_call"].contains kind then return false
+      if t == "assistant" && (rows message).any (field · "type" == "tool_use") then return false
+      if (t == "event_msg" && kind == "task_started") || (t == "user" && human (content message)) then
+        started := true
+    else if t == "event_msg" then
+      if kind == "turn_aborted" then return true
+      if ["task_complete", "task_started"].contains kind then return false
+    else if t == "user" then return (clean (content message)).startsWith interruption
+    else if t == "assistant" then return false
+  return false
 
 structure Activity where
   newRequest : Bool := false
@@ -188,7 +212,8 @@ def observe (a : Activity) (e : Json) : Activity :=
     { a with newRequest := true }
   else if ["function_call","custom_tool_call","tool_use"].contains kind then
     let name := if id.isEmpty then field e "id" else id
-    if name.isEmpty || e.compress.contains "submit-answer" then a
+    if name.isEmpty || e.compress.contains "submit-answer" ||
+        ["AskUserQuestion", "request_user_input", "request_user_input_async", "message_user"].contains (field e "name") then a
     else { a with calls := name :: a.calls }
   else if ["function_call_output","custom_tool_call_output","tool_result"].contains kind then
     { a with attempted := a.attempted || a.calls.contains (if id.isEmpty then field e "tool_use_id" else id) }
@@ -203,15 +228,26 @@ def activity (events : List Json) : Activity := events.foldl (fun a e =>
     (rows (get msg "content")).foldl observe first
   | _ => a) {}
 
-def pending (db : FilePath) (event : Json) (receipt : Bool) : IO (Option String) := do
+/-- The line of a reply that the phrase lists read as open work, as one action. -/
+def openWork (rules : Rules) (reply : String) : String :=
+  let lines := (reply.splitOn "\n").map clean |>.filter (!·.isEmpty)
+  let line := (lines.find? fun l => (reading l.toList).any (·.starts rules false)).getD (lines.headD "")
+  let kept := String.ofList ((line.toList.filter fun c => c.toNat ≥ 32 && c != '\u0085' && c != '\u2028' && c != '\u2029').take 300)
+  "Finish what the reply reports as open: " ++ kept
+
+def pending (db : FilePath) (rules : Rules) (event : Json) (receipt : Bool) : IO (Option String) := do
   unless ← db.pathExists do return none
   let session := sqlString (field event "session_id")
   let [row] ← query db s!"SELECT * FROM exams WHERE session={session}" | return none
   let token := field row "token"
+  let active := flag event "stop_hook_active"
+  if token.isEmpty then
+    if active then return some ""
+    discard (query db s!"DELETE FROM exams WHERE session={session}")
+    return none
   let clear := query db s!"DELETE FROM exams WHERE token={sqlString token}"
   let events ← history row
   let path := field row "transcript"
-  let active := flag event "stop_hook_active"
   let valid := !path.isEmpty && path == field event "transcript_path" && (← FilePath.pathExists path)
   if !active && !valid then
     discard clear
@@ -228,14 +264,47 @@ def pending (db : FilePath) (event : Json) (receipt : Bool) : IO (Option String)
   | .reassess =>
     let e := json% {"attempt": {}}
     return some (← advance db row (← IO.ofExcept (r.add e)) (events ++ [e]))
-  | .deliver => discard clear; return some ""
+  | .deliver =>
+    let reply := clean (field event "last_assistant_message")
+    let tail ← if valid then recent path else pure []
+    let asked := request tail true
+    if verdict rules reply.toList false false asked == .fire then
+      let e := json% {"dispute": {"actions": [$(openWork rules reply)]}}
+      return some (← advance db row (← IO.ofExcept (r.add e)) (events ++ [e]))
+    discard (query db s!"UPDATE exams SET token=NULL WHERE token={sqlString token}")
+    return some ""
   | .askUser => return some ""
+
+/-- A question that the agent puts to the user through a tool of the harness. The questions decide
+    it as they decide a stop: the call passes once they end in the request to ask the user. The empty
+    text lets the call pass. -/
+def gate (db : FilePath) (event : Json) : IO String := do
+  let session := sqlString (field event "session_id")
+  let found ← if ← db.pathExists then query db s!"SELECT * FROM exams WHERE session={session}" else pure []
+  let [row] := found | start db event
+  let token := field row "token"
+  if token.isEmpty then return ← start db event
+  let path := field row "transcript"
+  if path != field event "transcript_path" then return ← start db event
+  let seen := activity (← transcript path ((get row "offset").getNat?.toOption.getD 0))
+  if seen.newRequest then return ← start db event
+  let events ← history row
+  let r ← IO.ofExcept (replay events)
+  match r.question with
+  | .owner =>
+    discard (query db s!"DELETE FROM exams WHERE token={sqlString token}")
+    return ""
+  | .execute =>
+    unless seen.attempted do return render r token
+    let e := json% {"attempt": {}}
+    advance db row (← IO.ofExcept (r.add e)) (events ++ [e])
+  | _ => return render r token
 
 def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) : IO String := do
   let message := field event "last_assistant_message"
   let active := flag event "stop_hook_active"
   if unfinished then
-    if let some result ← pending db event (receipt rules message.toList) then return result
+    if let some result ← pending db rules event (receipt rules message.toList) then return result
   let reply := clean message
   let reply := if reply.endsWith "</oai-mem-citation>" then
     clean ("\n<oai-mem-citation>".intercalate (reply.splitOn "\n<oai-mem-citation>").dropLast) else reply
@@ -249,14 +318,22 @@ def feedback (db : FilePath) (rules : Rules) (event : Json) (unfinished : Bool) 
     let prior ← IO.FS.readFile matched
     IO.FS.removeFile matched
     repeated := prior == message
-  let asked ← if active then pure [] else lastRequest (field event "transcript_path")
-  match verdict rules reply.toList active repeated asked with
+  let continued := active && !unfinished
+  let events ← if continued then pure [] else recent (field event "transcript_path")
+  let asked := request events active
+  if unfinished && resumes events then return ← start db event
+  match verdict rules reply.toList continued repeated asked with
   | .silent => return ""
   | .again => return rules.repeatPrompt
   | .fire =>
     IO.FS.writeFile matched message
     if unfinished then return ← start db event
     return rules.prompt
+
+/-- The refusal of a tool call, which Claude Code and Codex read in the same form. -/
+def refusal (prompt : String) : Json :=
+  json% {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+    "permissionDecisionReason": $("The question was not put to the user. Answer this first.\n\n" ++ prompt)}}
 
 /-- The reply to the harness: Codex takes a decision, Claude Code takes added context. -/
 def envelope (codex : Bool) (prompt : String) : Json :=
@@ -277,6 +354,10 @@ def run (args : List String) : IO UInt32 := do
   unless unfinished || name.endsWith "process-narration.json" do IO.eprintln stale; return 1
   let rules := if unfinished then unfinishedWork else processNarration
   let event ← IO.ofExcept (Json.parse input)
+  if unfinished && args.contains "--ask" then
+    let prompt ← try gate db event catch _ => pure ""
+    unless prompt.isEmpty do IO.println (refusal prompt).compress
+    return 0
   let prompt ← try feedback db rules event unfinished catch _ => pure rules.prompt
   unless prompt.isEmpty do
     IO.println (envelope (args.contains "--codex") prompt).compress
@@ -299,6 +380,40 @@ def before (boundary : String) : Text :=
 
 #guard before "agent_message" == "Did you fix the import?".toList
 #guard ["task_started", "task_complete", "turn_aborted"].all fun boundary => before boundary == []
+
+def event (kind : String) : Json := json% {"type": "event_msg", "payload": {"type": $kind}}
+def wrote (role text : String) : Json :=
+  json% {"type": "response_item", "payload": {"type": "message", "role": $role, "content": [{"type": "input_text", "text": $text}]}}
+def called : Json := json% {"type": "response_item", "payload": {"type": "custom_tool_call", "call_id": "c1", "name": "exec"}}
+
+/-- Session 20101 on 1 January 2027 at 10:06 UTC, with the owner's words replaced by "x": the agent
+    announced a run, the owner interrupted it with a question, and the reply ended the turn. -/
+def interrupted_20101 (between : String) (tool : Bool) : List Json :=
+  [event "task_started", wrote "user" "x", wrote "assistant" "I’ll verify AC power first, then run the single Fretwork case through the actual harness and check where the audio workers land. I’ll stop the run if they escape.",
+    wrote "developer" "<turn_aborted>", event between, event "thread_settings_applied", event "task_started",
+    wrote "user" "x"] ++ (if tool then [called] else []) ++
+    [wrote "assistant" "No. I believe you. Checking the power supply was unnecessary after you explicitly told me."]
+
+#guard resumes (interrupted_20101 "turn_aborted" false)
+#guard !resumes (interrupted_20101 "task_complete" false)
+#guard !resumes (interrupted_20101 "turn_aborted" true)
+
+/-- The same turn as Claude Code records it. -/
+def interrupted_claude (marker : String) (tool : Bool) : List Json :=
+  [json% {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash"}]}},
+    json% {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": $marker}]}},
+    json% {"type": "user", "message": {"role": "user", "content": "x"}}] ++
+    (if tool then [json% {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t2", "name": "Bash"}]}},
+      json% {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": "ok"}]}}] else []) ++
+    [json% {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "No."}]}}]
+
+#guard resumes (interrupted_claude "[Request interrupted by user]" false)
+#guard resumes (interrupted_claude "[Request interrupted by user for tool use]" false)
+#guard !resumes (interrupted_claude "x" false)
+#guard !resumes (interrupted_claude "[Request interrupted by user]" true)
+#guard (refusal "x").compress == "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"The question was not put to the user. Answer this first.\\n\\nx\"}}"
+#guard (openWork unfinishedWork "Done.\n\nThe harness isolation issue remains unresolved.") ==
+  "Finish what the reply reports as open: The harness isolation issue remains unresolved."
 
 def said (text : String) : Json :=
   json% {"type": "response_item",

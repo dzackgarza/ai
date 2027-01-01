@@ -86,6 +86,11 @@ def unfinishedWork : Rules where
     " want both added ",
     " was incorrect no files changed "]
   snippets := [" which option do you want ",
+    " remains outstanding ",
+    " remain outstanding ",
+    " implementation gap ",
+    " implementation gaps ",
+    " enforcement gap ",
     " which do you want ",
     " i need you to ",
     " not repaired ",
