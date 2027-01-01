@@ -36,17 +36,18 @@ instance : FromJson Need where
     let some kind := Input.ofNat? ((j.getObjValAs? Nat "kind").toOption.getD 2) | throw "Use a listed kind"
     return { item, input, kind }
 
-/-- Words for an operation that the policy router decides: a commit, a push or a publication, an
-    installation or a download, and a timer. -/
+/-- Words that ask for an operation that the policy router decides: a commit, a push or a
+    publication, an installation or a download, and a timer. A past form or a bare noun, as in
+    "the session that pushed" or "the paths that a commit may change", names no such request. -/
 def decided : List String :=
-  [" push ", " pushes ", " pushed ", " pushing ", " commit ", " commits ", " committed ", " committing ",
-    " publish ", " publishes ", " published ", " publishing ", " publication ",
-    " install ", " installs ", " installed ", " installing ", " installation ",
-    " download ", " downloads ", " downloaded ", " downloading ",
+  [" push ", " pushes ", " pushing ", " to commit ", " committing ",
+    " publish ", " publishes ", " publishing ", " publication ",
+    " install ", " installs ", " installing ", " installation ",
+    " download ", " downloads ", " downloading ",
     " timer ", " timers ", " recurring job ", " cron "]
 
 /-- An issue names such an operation only beside a word for filing it. -/
-def filing : List String := [" file ", " files ", " filing ", " post ", " posting ", " create ", " creating "]
+def filing : List String := [" to file ", " to post ", " filing ", " posting "]
 
 /-- A hold for the user whose words name an operation that the policy router decides. -/
 def Need.mixed (n : Need) : Bool :=

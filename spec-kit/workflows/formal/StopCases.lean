@@ -309,12 +309,31 @@ def others_stored : List String :=
     "Dropbox to finish processing the removals; a later turn must read its status once it has.",
     "The owner's choice between the three ways to select the shared environment (production use names it; two global variables for every uv command; a wrapper around uv). The design review of run 5046e4c2 refuses the design until the owner decides, and the workflow admits no specification or implementation for dzackgarza/ai before that review is aligned."]
 
+/-- Further stored holds on an operation: a recurring job (session 20040, message 152) and a
+    publication (session 20050, messages 603 and 458). -/
+def operations_further : List String :=
+  ["The owner's approval to create a recurring job, because it is new standing configuration.",
+    "The owner's request to publish; README lines 43 to 46 of ~/ai keep direct commits local until the owner requests publication.",
+    "The owner's decision on each requirement that the owner wrote and that the repair would remove or narrow: the investigation before planning for an issue without a local plan (spec 049, scenario 7), the full second review after a correction, and the design review on the bug route for a small fix. No earlier owner message settles them (searched since 10 December). The owner's word is also needed to publish commits 982802c5 and 09e003ad."]
+
+/-- Stored holds that mention a commit, a push or an issue and ask for something else: a choice
+    about records and reviews (session 11591, messages 943 and 973), a fact and a choice of scope
+    (session 19742, messages 705 and 734) and a choice of reviewer (session 20050, message 559). -/
+def questions_stored : List String :=
+  ["Decisions and one limit. Delivery loop: whether the workflow keeps its timing records out of task commits or the review packet marks workflow-written paths (ai issue 221). Reviewer start: a sudo rule for agent-worker or a driver that starts each reading (ai issue 211). Rack disk: which data may be deleted. Sandbox SSH: the owner must change the sandbox of this session, which the assistant may not change. Role-account tools: covered by the design in review under ai issue 201. Transcript exporter and selector stops: filed (dotfiles issue 13, ai issue 207), each needs its own planned work.",
+    "Decisions and one limit. Review side of timing records: whether the clerk's packet or prompt may state that files under records/timing/ are written by the commit step (ai issue 221). Reviewer start: a sudo rule for agent-worker or a driver that starts each reading (ai issue 211). Rack disk: which data may be deleted. Sandbox SSH: the owner must change the sandbox of this session, which the assistant may not change. Role-account tools: covered by the design in review under ai issue 201. Transcript exporter and selector stops: filed (dotfiles issue 13, ai issue 207), each needs its own planned work.",
+    "The identifier of the cloud Claude session that pushed to cas-dsl main at 11:24:55 UTC on 30 December; GitHub gives only the account and the signer, the memory database has no such session, and the cloud-session reader needs an identifier. The reconciliation is done.",
+    "The name of the cloud Claude session that pushed T557 to T561 on 30 December about 11:25 UTC, from the owner's cloud session list. The reconciliation is done.",
+    "The owner's choice of the paths that a repair-artifacts commit may change (feature only; feature and justfile; or any planning document in separate commits). No specification, constitution, AGENTS.md or recorded opinion settles it; the options and evidence are on ai#221.",
+    "The owner's choice of the paths that a repair-artifacts commit may change (feature only; feature and justfile; or any planning document in separate commits); the options and evidence are on ai#221.",
+    "The owner's choice of who confirms an inferred product purpose that removes existing features: the owner sees the idea and the keep, merge and drop table first, or reviewers receive the owner's request, which lifts the privacy rule that withholds it. Also the owner's yes to narrowing three review controls that the owner wrote: one joint review of design, specification and plan, no investigation step for product planning, and an authority issue that states only the request. The owner's policy router returns restricted for a design that the owner has not chosen, and the files to change are staged in another session's worktree."]
+
 /-- With every kind that waits for the user, each stored hold on an operation is refused and each
     other stored hold is accepted. -/
 theorem stored_operations_are_mixed :
     [Input.information, .decision, .access, .permission].all (fun kind =>
-      operations_stored.all (fun text => Need.mixed ⟨1, text, kind⟩) &&
-        others_stored.all (fun text => !Need.mixed ⟨1, text, kind⟩)) = true := by
+      (operations_stored ++ operations_further).all (fun text => Need.mixed ⟨1, text, kind⟩) &&
+        (others_stored ++ questions_stored).all (fun text => !Need.mixed ⟨1, text, kind⟩)) = true := by
   decide +kernel
 
 /-- Each stored hold names an operation that the policy router decides as something the user owes.
