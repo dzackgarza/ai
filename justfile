@@ -1652,6 +1652,7 @@ test-stop-hooks case="": build-stop
 [doc("Run the workflow program through its cases, or through one case by name.")]
 test-flow-cases case="":
     @(cd {{quote(justfile_directory() / "spec-kit/workflows/formal")}} && lake build --quiet flow policy flow-check)
+    @bun install --cwd {{quote(justfile_directory() / "spec-kit/workflows/clerk")}} --frozen-lockfile --ignore-scripts > /dev/null
     @{{quote(justfile_directory() / "spec-kit/workflows/formal/.lake/build/bin/flow-check")}} {{quote(justfile_directory())}} {{if case == "" { "" } else { quote(case) }}}
 
 [doc("Run the command time limit test file or one exact case in it.")]
