@@ -439,7 +439,7 @@
     "Paths.lean":
       "85e78f4033a3afc58128baba55c43e785c47b03164a2ba2004420ed3a8cedec6",
     "Plan.lean":
-      "cd2cc142d54c66b86e1f7342b7cfd08876c7e5564ad3b9434bf62723cee720e7",
+      "307ee787fa6e75e1f0df8e8656f7ae69a36bb5ddadc5cc2c883efd73fa0ea2b3",
     "Product.lean":
       "3c40ee50ce94c14fbefc5184328071f133617c00f4288bfda506096bba68e896",
     "ProductCases.lean":
@@ -503,13 +503,13 @@
     "SpeckitLanes.lean":
       "0f31e7259b59ef60cbe0ddd728e3f94f45dfb2acf52c9fb6fe7b5964ed7ed2d5",
     "SpeckitMain.lean":
-      "3e5d9e272b188e267f1ab87737adb2abc6feadad07d05425a0e8d3415b6448ff",
+      "7060cce0b56caa54ee88c79d9bbabc766b13eff0c1493296a922e76c898de40a",
     "SpeckitOrder.lean":
       "21becdc84c7ea25702da49667ae0082a5bd42c26edcf947ebe6867574852244d",
     "SpeckitStart.lean":
-      "255262484e992e472664001389fbd4d307b230c31b4720b9e4cf937a2922f736",
+      "541e1446e5c143c6acecf8ba13bdf7ab56b66f1c60f4be06caaac188775c058a",
     "Stage.lean":
-      "26cf8767d00212c61cb362a67ee3f40a36e9d7994526d66c6e5c9ed22f1249e7",
+      "a8ebef60f4b978a2e8beaf50f2c8f96e7eda45cf6f5f09e319a8e0c73fbbce36",
     "Stop.lean":
       "9ea80e928c8c3221ec4710e7a83dcae9af69bf73d5b440bcd0d574892a89ae2f",
     "StopCases.lean":

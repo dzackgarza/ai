@@ -105,6 +105,7 @@ structure TaskDef where
   requirements : List String
   acceptance : String
   expected_evidence : String
+  token_budget : Option Nat := none
   deriving BEq, Repr, FromJson, ToJson
 
 structure PlanDocument where
@@ -132,7 +133,11 @@ instance : FromJson PlanDocument where
     let requirements ← j.getObjValAs? (List Requirement) "requirements"
     let milestones ← j.getObjValAs? (List Milestone) "milestones"
     let units ← j.getObjValAs? (List UnitDef) "units"
-    let tasks ← j.getObjValAs? (List TaskDef) "tasks"
+    let tasks ← (← j.getObjValAs? (List Json) "tasks").mapM fun raw => do
+      let task ← fromJson? (α := TaskDef) raw
+      if (raw.getObjVal? "token_budget").isOk && task.token_budget.getD 0 == 0 then
+        throw s!"{task.id} requires a positive integer token_budget"
+      return task
     return { schema_version, feature, title, issue, workflow, requirements, milestones, units, tasks }
 
 def uniqueIds (kind : String) (ids : List String) : Except String Unit := do

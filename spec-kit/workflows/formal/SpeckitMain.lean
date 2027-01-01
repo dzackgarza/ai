@@ -227,6 +227,14 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     let verdict := text (get found "verdict_input")
     let id := text (get found "id")
     if command == "advance" then
+      if id == "execute" && workflow == "owner-sdd" then
+        if ← Stage.isFile (directory / "binding.json") then
+          let bound ← loadJson (directory / "binding.json")
+          if Reap.has (get bound "budget") "token_limits" then
+            let worker ← taskWorker run "status"
+            if worker == "running" then refused "The implementation worker is still active."
+            if ["task_done", "executed"].contains result && worker != "finished" then
+              refused "The implementation is incomplete. Preserve the outstanding acceptance and return the task for planning."
       if Contribution.gates.contains id then
         if result == "findings_applied" then
           refused s!"A corrected contribution takes a new review: speckit-flow review {run}."
@@ -333,6 +341,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     let passed := set (inputs.map fun (name, _) => (name, "")) "unit_landed_result" "next_unit"
     resumed ← engine (["resume", run] ++ options passed)
   if stopped resumed then disown workflow run
+  enterExecution resumed
   output (← describe resumed true)
 
 def drive (args : Args) : IO Unit := do
@@ -539,7 +548,10 @@ def dispatch (arguments : List String) : IO Unit := do
       let named := (feature.bind Stage.filled).orElse fun _ => claim.feature
       let wanted := ((tasks.bind Stage.filled).map fun listed => listed.splitOn ",").getD stated
       discard <| Stage.requireCommission true { claim with feature := named, tasks := wanted } s!"speckit-flow bind {run}"
-    let bind := stage ["bind", run, feature.getD "", tasks.getD ""]
+    let bind := do
+      let code ← stage ["bind", run, feature.getD "", tasks.getD ""]
+      if code == 0 then enterExecution state
+      pure code
     if (tasks.bind Stage.filled).isSome then
       locked false none do halt (← bind)
     halt (← bind)

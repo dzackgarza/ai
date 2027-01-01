@@ -513,6 +513,7 @@ structure Planned where
   paths : List String
   preparation : Option String
   members : List String
+  limits : List (String × Nat) := []
 
 def Planned.json (unit : Planned) : Json :=
   Json.mkObj ([("unit", Json.str unit.name), ("tasks", toJson unit.tasks), ("paths", toJson unit.paths)]
@@ -523,8 +524,10 @@ def commas (value : String) : List String := (value.splitOn ",").map strip
 def planned (text : String) : Except String (List Planned) := do
   if (strip text).startsWith "{" then
     let doc ← OpenMath.Plan.parseText text
+    let limits := doc.tasks.filterMap fun t => t.token_budget.map (t.id, ·)
     return doc.units.map fun u =>
-      { name := u.id, tasks := u.task_ids, paths := u.paths, preparation := none, members := u.task_ids }
+      { name := u.id, tasks := u.task_ids, paths := u.paths, preparation := none, members := u.task_ids,
+        limits := limits.filter fun pair => u.task_ids.contains pair.1 }
   let mut found : List Planned := []
   for line in lines text do
     if let some (name, tasks) := unitHeading line then
@@ -540,6 +543,15 @@ def planned (text : String) : Except String (List Planned) := do
       else if line.startsWith "Focused preparation:" then
         if last.preparation.isSome then throw "Declare one focused preparation recipe per planned unit."
         found := found.dropLast ++ [{ last with preparation := some (strip ((after "Focused preparation:" line).getD "")) }]
+      else if line.startsWith "Token budget" then
+        let [label, value] := line.splitOn ":" | throw "Malformed token budget"
+        let some limit := (strip value).toNat? | throw "Expected a positive token budget"
+        let named := last.tasks.filter fun tid =>
+          label == s!"Token budget ({tid})" || label == "Token budget"
+        let [tid] := named | throw s!"Name one task for the token budget in {last.name}"
+        if limit == 0 || (last.limits.lookup tid).isSome then
+          throw s!"Expected one positive token budget for {tid}"
+        found := found.dropLast ++ [{ last with limits := (tid, limit) :: last.limits }]
   for unit in found do
     if unit.members != unit.tasks || unit.paths.isEmpty then
       throw s!"Check paths and task membership in unit {unit.name} {quoted unit.tasks}, found {quoted unit.members}"
@@ -664,7 +676,15 @@ def unitMilestone (text unit : String) : Except String (Option Milestone) :=
 def plannedBudget (text unit : String) : Except String (List (String × Json)) := do
   let some entry ← unitMilestone text unit | return []
   let hours := ((entry.budgets.find? (·.1 == unit)).map (·.2)).getD ⟨0, 0⟩
-  return [("milestone", Json.str entry.id), ("hours", hours.json)]
+  let terms := [("milestone", Json.str entry.id), ("hours", hours.json)]
+  let some selected := (← planned text).find? (·.name == unit) | throw s!"Unknown unit {unit}"
+  if selected.limits.isEmpty then return terms
+  return terms ++ [("token_limits", Json.mkObj (selected.limits.map fun (id, n) => (id, toJson n)))]
+
+def workerBinding (record : Json) : Json :=
+  let budget := get record "budget"
+  if !Reap.has budget "token_limits" then record else
+    record.setObjVal! "budget" (Json.mkObj ((entries budget).filter (·.1 != "token_limits")))
 
 def unchecked (text : String) : List String :=
   unique (((lines text).filterMap boxed).filter (·.mark == ' ') |>.map (·.id))
@@ -1928,7 +1948,9 @@ def planOf (state binding : Json) : IO UnitLife.Plan := do
   let present ← IO.ofExcept (units committed)
   if present.contains (unbound binding) then
     let budget ← IO.ofExcept (plannedBudget committed (text (get binding "unit")))
-    return if budget.all fun (key, value) => get (get binding "budget") key == value then .listed else .revised
+    let issued := get binding "budget"
+    return if (budget.lookup "token_limits") == (issued.getObjVal? "token_limits").toOption &&
+        budget.all (fun (key, value) => get issued key == value) then .listed else .revised
   if Reap.has binding "returned" then return .revised
   return if ← replacedByDecomposition state binding feature present then .split else .replaced
 
@@ -2310,7 +2332,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
       pure [("workflow_run_id", Json.str rid)]
   let record := native.mergeObj (Json.mkObj wfRunField)
   discard <| performWrites run (return .null) taken.writes { binding := record }
-  IO.println (dumps record)
+  IO.println (dumps (workerBinding record))
 
 
 def pushedTogether (run : String) (state : Json) (unit : String) : IO (List String × List String) := do

@@ -156,6 +156,40 @@ def reviewsOf (run workflow step : String) (taken : Bool) : List (String × Json
     else if clerk.contains step then [("reviewer", Json.str (byClerk run))] else []
   ahead ++ here
 
+/-- Only an admitted execution gate may start a worker. Inspection is read-only. -/
+def taskWorker (run action : String) : IO String := do
+  let program := (← definitions) / "clerk" / "task_worker.py"
+  let child ← IO.Process.output {
+    cmd := "/usr/bin/python3",
+    args := #["-I", program.toString, action, run] }
+  if child.exitCode != 0 then refused s!"Worker unavailable for {run}: {child.stderr.trimAscii}"
+  return child.stdout.trimAscii.toString
+
+def enterExecution (state : Json) : IO Unit := do
+  unless get state "workflow_id" == .str "owner-sdd" && get state "status" == .str "paused" &&
+      ((text (get state "current_step_id")).splitOn ":").contains "execute" do return
+  let run := text (← needed state "run_id")
+  let file := (← runDirectory run) / "binding.json"
+  unless ← Stage.isFile file do
+    let inputs ← runInputs run
+    let feature := text (get inputs "feature_directory")
+    let tasks := Stage.listed (text (get inputs "task_ids"))
+    if feature.isEmpty || tasks.isEmpty then return
+    let path ← Stage.featurePlan feature
+    let source ← Stage.quietly ["show", "HEAD:" ++ path]
+    if source.exitCode != 0 then return
+    let raw := source.stdout
+    if !(raw.contains "token_budget" || raw.contains "Token budget") then return
+    let some unit := (← IO.ofExcept (Stage.planned raw)).find? (fun u => u.tasks == tasks) | return
+    if unit.limits.isEmpty then return
+    let child ← IO.Process.output {
+      cmd := (← IO.appPath).toString,
+      args := #["stage", "bind", run, "", ""] }
+    if child.exitCode != 0 then refused child.stderr
+  if ← Stage.isFile file then
+    let unit ← loadJson file
+    if Reap.has (get unit "budget") "token_limits" then discard <| taskWorker run "start"
+
 def describe (initial : Json) (context : Bool := false) (holder : String := "") : IO Json := do
   let mut state := initial
   let run := text (← needed state "run_id")
@@ -211,8 +245,10 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
   state := state.mergeObj (Json.mkObj [("resume_context", resume)])
   if ← Stage.isFile (directory / "binding.json") then
     let unit ← loadJson (directory / "binding.json")
-    state := state.mergeObj (Json.mkObj [("bound_unit", unit)])
+    state := state.mergeObj (Json.mkObj [("bound_unit", Stage.workerBinding unit)])
     let budget := get unit "budget"
+    if Reap.has budget "token_limits" then
+      state := state.setObjVal! "worker" (.str (← taskWorker run "status"))
     if truthy budget then
       let now ← Reap.clock
       let used := Json.num ⟨Stage.Clock.tenths ((Stage.Clock.read budget).used now), 1⟩
@@ -399,6 +435,7 @@ def ownedRemote (workflow : String) : IO (Option String) := do
   | _ => return none
 
 def introduced (state : Json) (workflow holder : String) : IO Json := do
+  enterExecution state
   let shown ← describe state true holder
   return shown.mergeObj (Json.mkObj (reviewsOf (text (← needed state "run_id")) workflow "" true))
 
@@ -695,7 +732,9 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
         ++ "and a completed statement workflow.")
     if differs (← runInputs existing) binding then
       refused s!"Existing run {existing} has a different binding. Resume it at its actual native stage."
-    output (← describe (← current existing) true holder)
+    let live ← current existing
+    enterExecution live
+    output (← describe live true holder)
     return
   requireNativeMain attempted (workflowNativeMainApplies workflow)
   if workflow == "owner-sdd" && !binding.isEmpty then
