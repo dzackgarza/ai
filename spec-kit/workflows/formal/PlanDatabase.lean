@@ -7,15 +7,19 @@ namespace OpenMath.Plan
 inductive Backend where
   | sqlite (file : System.FilePath)
   | postgres (conn : String)
+  | rack
 
 def Backend.pg : Backend → Bool
-  | .postgres _ => true
-  | _ => false
+  | .sqlite _ => false
+  | _ => true
 
 def Backend.register (backend : Backend) : IO (Option System.FilePath) := do
-  if backend.pg then return some "/var/lib/clerk/entries"
-  let path := (← IO.getEnv "SPECKIT_REGISTER").getD ""
-  return if path.isEmpty then none else some path
+  match backend with
+  | .rack => return none
+  | .postgres _ => return some "/var/lib/clerk/entries"
+  | .sqlite _ =>
+    let path := (← IO.getEnv "SPECKIT_REGISTER").getD ""
+    return if path.isEmpty then none else some path
 
 private def schema := "
 CREATE TABLE IF NOT EXISTS plan_snapshots (
@@ -132,6 +136,9 @@ def withDb (backend : Backend) (action : Db → IO α) : IO α := do
       pure #["sqlite3","-batch","-bail","-init","/dev/null","-cmd",".timeout 5000",file.toString]
     | .postgres conn =>
       pure #["psql","-X","-qAtw","-v","ON_ERROR_STOP=1","-d",conn]
+    | .rack =>
+      pure #["ssh","-T","-C","-o","BatchMode=yes","-o","ClearAllForwardings=yes","rack",
+        "exec stdbuf -oL psql -X -qAtw -v ON_ERROR_STOP=1 -h /run/user/1000/memory-db -d memory"]
   let child ← IO.Process.spawn {
     cmd := "stdbuf", args := #["-oL"] ++ args, stdin := .piped, stdout := .piped }
   let (input, child) ← child.takeStdin
@@ -176,14 +183,21 @@ def Db.latest (db : Db) (repo : String := "") (feature : String := "") : IO (Lis
     unless p.feature == field r "feature" do throw (IO.userError "Mismatched indexed feature")
     return ⟨field r "repo",field r "git_sha",p⟩
 
-def Db.providersOutside (db : Db) (repo : String) : IO Providers := do
+def Db.providersOutside (db : Db) (repo : String) (plans : List Snapshot) : IO Providers := do
   if repo == "" then return {}
+  let mut needed : Std.HashSet String := {}
+  for s in plans do
+    for t in s.plan.tasks do
+      for p in t.prerequisites do
+        if let .crossRepo ref := p then needed := needed.insert ref.issue.toLower
+  if needed.isEmpty then return {}
+  let issues := ",".intercalate (needed.toList.map q)
   let ids := if db.backend.pg then
-    "ARRAY(SELECT t->>'id' FROM jsonb_array_elements(plan_json->'tasks') t)"
+    "jsonb_path_query_array(plan_json,'$.tasks[*].id')"
     else "(SELECT json_group_array(json_extract(value,'$.id')) FROM json_each(plan_json,'$.tasks'))"
   let sql := s!"SELECT repo,feature,issue_ref,{ids} AS ids FROM (SELECT *,row_number() OVER
     (PARTITION BY repo,feature ORDER BY loaded_at DESC) AS n FROM plan_snapshots
-    WHERE repo<>{q repo}) p WHERE n=1"
+    WHERE repo<>{q repo}) p WHERE n=1 AND lower(issue_ref) IN ({issues})"
   let mut index := {}
   for row in ← db.select ["repo","feature","issue_ref","ids"] sql do
     let tasks := (rows (← decode (get row "ids"))).map text

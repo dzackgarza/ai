@@ -109,25 +109,6 @@ def backend (args : Args) : IO (Option Backend) := do
       return some (.postgres s!"host={dir}/memory-db dbname=memory")
   return none
 
-def tunnel (act : Backend → IO α) : IO α := do
-  let dir ← IO.FS.createTempDir
-  try
-    let spec := s!"{dir}/.s.PGSQL.5432:/run/user/1000/memory-db/.s.PGSQL.5432"
-    let proc ← IO.Process.spawn {
-      cmd := "ssh", stdin := .piped, stdout := .piped
-      args := #["-S","none","-o","ExitOnForwardFailure=no","-o","BatchMode=yes","-L",spec,
-        "rack","echo ready && cat >/dev/null"] }
-    let (input, child) ← proc.takeStdin
-    try
-      unless strip (← child.stdout.getLine) == "ready" do
-        throw (IO.userError "Could not open the workflow database on rack")
-      let result ← act (.postgres s!"host={dir} dbname=memory")
-      input.flush
-      return result
-    finally
-      discard <| child.wait
-  finally IO.FS.removeDirAll dir
-
 def emit (j : Json) : IO UInt32 := do
   IO.println j.compress
   return 0
@@ -218,9 +199,7 @@ def request (a : Args) : IO Json := do
   let fallback := if ["ready","status"].contains a.command then here else ""
   let repo := if positional then a.arg 0 else a.opt "repo" fallback
   let feature := if positional then a.arg 1 else a.opt "feature"
-  let use := fun b => withDb b (stored a repo feature (repo != "" && repo == here))
-  if let some b ← backend a then return ← use b
-  tunnel use
+  withDb ((← backend a).getD .rack) (stored a repo feature (repo != "" && repo == here))
 
 def run (args : List String) : IO UInt32 := do
   try

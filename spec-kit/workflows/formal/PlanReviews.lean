@@ -35,16 +35,16 @@ def Db.completed (db : Db) : IO (Std.HashMap Node String) := do
   return Std.HashMap.ofList (data.map fun r => (recordKey r "task_id",field r "completed_sha"))
 
 def Db.reviews (db : Db) : IO (Std.HashMap Node Review) := do
-  if db.register.isNone then return {}
+  if !db.backend.pg && db.register.isNone then return {}
   let data ← db.select ["verdict_id","run_id","reviewer_model"]
     "SELECT * FROM verdicts WHERE verdict_id LIKE 'register-%'"
   let mut latest : Std.HashMap String (Nat × Decision) := {}
   for row in data do
     let some n := ((field row "verdict_id").splitOn "-")[1]?.bind String.toNat? | continue
     let id := field row "run_id"
-    let decision := match field row "reviewer_model" with
-      | "register:accepted" => Decision.accepted
-      | "register:adverse" => Decision.adverse
+    let decision := match (field row "reviewer_model").dropPrefix "register:" |>.toString with
+      | "accepted" => Decision.accepted
+      | "adverse" => Decision.adverse
       | _ => Decision.pending
     if latest[id]?.all (·.1 < n) then latest := latest.insert id (n,decision)
   let mut result : Std.HashMap Node Review := {}
@@ -57,9 +57,13 @@ def Db.reviews (db : Db) : IO (Std.HashMap Node Review) := do
 def Db.index (db : Db) (repo := "") (overlay : List Snapshot := []) (review := true) :
     IO Index := do
   let plans := overlay ++ (← db.latest repo).filter (fun s => !overlay.any (·.owner == s.owner))
-  let statuses ← db.select ["repo","feature","task_id","status"] "SELECT * FROM task_states"
+  let outside ← db.providersOutside repo plans
+  let owners := outside.toList.filterMap fun (_,owner) => owner.map Prod.fst
+  let scope := if repo == "" then "" else
+    " WHERE repo IN (" ++ ",".intercalate ((repo :: owners).eraseDups.map q) ++ ")"
+  let statuses ← db.select ["repo","feature","task_id","status"] ("SELECT * FROM task_states" ++ scope)
   let active ← db.select ["repo","feature","unit_id"] "SELECT * FROM runs WHERE active"
-  let issues := providers plans (← db.providersOutside repo)
+  let issues := providers plans outside
   let reviews ← if review then db.reviews else pure {}
   return {
     plans, issues, reviews

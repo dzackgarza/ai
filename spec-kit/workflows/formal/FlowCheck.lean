@@ -672,8 +672,59 @@ def stageEvidence (w : World) : Check Unit := do
   must "another task reopens coverage" !(← complete "tasks")
   must "a task edit leaves the specification alone" (← complete "spec")
 
+/-- A numbered owner decision settles an adverse review without rewriting it.
+    A later request for the same delivery can still hold up the next unit. -/
+def registerStatus (w : World) : Check Unit := do
+  let db := (w.workspace / "store.db").toString
+  let entries := w.workspace / "entries"
+  IO.FS.createDirAll entries
+  let status : IO Json := do
+    let out ← IO.Process.run {
+      cmd := w.root ++ "/scripts/speckit", cwd := some w.workspace,
+      args := #["--db","sqlite:///" ++ db,"status","--repo","reader/app"],
+      env := #[("SPECKIT_REGISTER", some entries.toString)] }
+    return ← IO.ofExcept (Json.parse out)
+  must "empty store" ((← status) == json% [])
+  let plan := json% {"schema_version":"speckit.plan.v1","feature":"reader","title":"Reader",
+    "workflow":"owner-sdd","requirements":[],
+    "milestones":[{"id":"v1","title":"Books","deliverable":"Reader","inspect":"Read",
+      "acceptance_cmd":"just read","budget_hours":2}],
+    "units":[{"id":"open","milestone_id":"v1","task_ids":["T001"],"paths":[],"budget_hours":1},
+      {"id":"read","milestone_id":"v1","task_ids":["T002"],"paths":[],"budget_hours":1}],
+    "tasks":[{"id":"T001","description":"Open","prerequisites":[],"requirements":[],
+      "acceptance":"Open book","expected_evidence":"Cover"},
+      {"id":"T002","description":"Read","prerequisites":["T001",{"issue":"Reader/Books#1","task":"T001"}],"requirements":[],
+      "acceptance":"Read book","expected_evidence":"Page"}]}
+  let sql := fun (s : String) => IO.Process.run { cmd := "sqlite3", args := #[db, s] }
+  discard <| sql s!"INSERT INTO plan_snapshots VALUES ('reader/app','reader','rev',NULL,'{plan.compress}','1');
+    INSERT INTO plan_snapshots SELECT 'reader/books',feature,git_sha,'reader/books#1',plan_json,loaded_at
+      FROM plan_snapshots WHERE repo='reader/app';
+    INSERT INTO task_states (repo,feature,task_id,status,completed_sha,updated_at)
+      SELECT repo,feature,'T001','completed',git_sha,'1' FROM plan_snapshots;
+    INSERT INTO runs (run_id,repo,feature,unit_id,workflow,stage,plan_sha,holder,lease_expires_at,active,created_at,updated_at)
+      VALUES ('run','reader/app','reader','open','owner-sdd','completed','rev','speckit-flow:reader','1',0,'1','1');"
+  let requestAt := fun (n : Nat) => IO.FS.writeFile (entries / s!"{n}.json")
+    (json% {"form":"request","number":$n,"subject":{"phase":"contribution","repository":"reader/app",
+      "runs":["reader"],"commits":["rev"],"revision":"rev"}}).compress
+  requestAt 8
+  IO.FS.writeFile (entries / "9.json") (json% {"form":"review","request":8,"outcome":"adverse"}).compress
+  let check : Json → Json → IO Bool := fun ready waiting => do
+    let #[row] ← IO.ofExcept (← status).getArr? | return false
+    return row.getObjValD "ready_units" == ready && row.getObjValD "awaiting_review" == waiting
+  let waitFor := fun (n : Nat) (label : String) => json% [{"repo":"reader/app","feature":"reader",
+    "task_id":"T001","request":$n,"state":$label}]
+  must "adverse review holds the reader" (← check (json% []) (waitFor 8 "adverse"))
+  discard <| sql "INSERT INTO verdicts VALUES ('register-9-run','run','rev','accepted','accepted','settled','owner','2');"
+  must "owner settlement releases the reader" (← check (json% ["read"]) (json% []))
+  discard <| sql "INSERT INTO plan_snapshots SELECT repo,feature,'rev2','reader/books#2',plan_json,'2'
+    FROM plan_snapshots WHERE repo='reader/books';"
+  must "a superseded issue cannot provide the book" (← check (json% []) (json% []))
+  requestAt 10
+  must "the latest request takes precedence" (← check (json% []) (waitFor 10 "pending"))
+
 def all : List (String × (World → Check Unit)) :=
-  [("stage-evidence", stageEvidence), ("plan-evidence", planEvidence), ("planning", planning), ("resume", resume),
+  [("register-status", registerStatus),
+   ("stage-evidence", stageEvidence), ("plan-evidence", planEvidence), ("planning", planning), ("resume", resume),
    ("queue", queue), ("sync", sync), ("reader", reader),
    ("request", request), ("material", material), ("told", told), ("copy", copy), ("session", session), ("limit", limit)]
 
