@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from test_orchestrator_permissions import check_orchestrator
+from test_orchestrator_permissions import check_orchestrator, resolve
 
 ROOT = Path(__file__).resolve().parents[2]
 OPENCODE = ROOT / "opencode"
@@ -55,6 +55,34 @@ class AgentInputs(unittest.TestCase):
     def test_declared_orchestrator_permissions(self):
         data = self.read_header(OPENCODE / "agents/orchestrator.md")
         check_orchestrator(self, data["permissions"], ROOT)
+
+    def test_planner_can_prepare_a_feature_without_implementing_it(self):
+        rules = self.read_header(OPENCODE / "agents/plan.md")["permissions"]
+        for action, resource in (
+            ("read", "src/reader.py"),
+            ("edit", "specs/001-reading/plan.json"),
+            ("edit", "specs/001-reading/tasks.md"),
+            ("edit", "specs/001-reading/contracts/api.yaml"),
+            ("edit", ".lavish/reading.html"),
+            ("shell", "speckit-flow planning show current"),
+            ("shell", ".specify/scripts/bash/setup-plan.sh --json"),
+            ("shell", "itree tree owner/project"),
+            ("shell", "itree work owner/project#1"),
+            ("shell", "lake --quiet exe policy route"),
+            ("subagent", "explore"),
+        ):
+            self.assertEqual(resolve(rules, action, resource), "allow", (action, resource))
+        for action, resource in (
+            ("edit", "src/reader.py"),
+            ("edit", "tests/test_reader.py"),
+            ("edit", "pyproject.toml"),
+            ("edit", ".github/workflows/tests.yml"),
+            ("shell", "git commit -m change"),
+            ("shell", "printf changed > reader.py"),
+            ("subagent", "general"),
+            ("opencode_api", "POST /api/session"),
+        ):
+            self.assertEqual(resolve(rules, action, resource), "deny", (action, resource))
 
     def test_repository_skill_triggers(self):
         vault = OPENCODE / "skills"
