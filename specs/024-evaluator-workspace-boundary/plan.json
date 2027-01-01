@@ -138,7 +138,6 @@
         "specs/024-evaluator-workspace-boundary/plan.md",
         "specs/024-evaluator-workspace-boundary/spec.md",
         "specs/024-evaluator-workspace-boundary/plan.json",
-        "specs/024-evaluator-workspace-boundary/tasks.md",
         "specs/024-evaluator-workspace-boundary/implementation.md"
       ],
       "budget_hours": 1,

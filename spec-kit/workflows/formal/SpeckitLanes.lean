@@ -314,7 +314,7 @@ def nativeMainReclaimReason (worktree : String) : IO (Option String) := do
     let directory := record.parent.getD "."
     let frozen := directory / "workflow.yml"
     let revisions ← deliveryRevisions directory state
-    let native ← if ← Stage.isFile frozen then pure (Stage.nativeSteps (← IO.FS.readFile frozen)) else pure false
+    let native ← if ← Stage.isFile frozen then Stage.nativeSteps frozen else pure false
     if !revisions.isEmpty || native then
       governed := true
       required := required ++ revisions

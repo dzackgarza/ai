@@ -16,7 +16,7 @@ def mergeTitle := "Merge remote main"
 def rules := json% {
   "planning_steps": $planning, "merge_subject": $mergeTitle, "timing": $(Stage.timing),
   "generated": $generated, "kinds": {
-    "unit": "delivers the bound tasks and checks their boxes in tasks.md",
+    "unit": "delivers the bound tasks and records their IDs in the execution receipt",
     "planning": "a planning step of the workflow, such as repair-artifacts",
     "correction": "the correction of a unit that the checks of the push refused",
     "merge": "the workflow merged the remote main, also to deliver a held unit",
@@ -40,10 +40,9 @@ inductive Source where
   | workflow | feature | other
   deriving BEq, DecidableEq
 
-def source (kind : Kind) (step feature status path : String) : Source :=
+def source (_kind : Kind) (step feature status path : String) : Source :=
   if generated.contains path ||
-      (!step.isEmpty && status == "A" && path.startsWith (Stage.timing ++ "/") && path.endsWith ".jsonl") ||
-      (kind == .unit && !feature.isEmpty && path == feature ++ "/tasks.md") then .workflow
+      (!step.isEmpty && status == "A" && path.startsWith (Stage.timing ++ "/") && path.endsWith ".jsonl") then .workflow
   else if !feature.isEmpty && path.startsWith (feature ++ "/") then .feature
   else .other
 

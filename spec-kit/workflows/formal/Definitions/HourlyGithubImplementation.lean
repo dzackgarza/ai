@@ -22,7 +22,7 @@ def workflow : Workflow := {
   inputs := [
     .required "work_unit" "Unique scheduled implementation assignment identity",
     .optional "supersedes",
-    .optional "resume_context" "work.md",
+    .optional "resume_context" "work.json",
     .optional "block_reason",
     .optional "block_resolution",
     .optional "recover_result",
@@ -40,8 +40,8 @@ def workflow : Workflow := {
       first := "ready",
       conduct := {
         outcomes := [.claim "ready"],
-        writes := ["request.md", "work.md"] },
-      brief := .text ("Recover the actual implementation assignment on rack. Claim the scheduled message's unique Core2 workstream before ordinary connector calls; use its returned ID throughout. Read the shared runbook, the authenticated GitHub identity and ~/.local/state/hourly-pr-review/state.json. Record the original acceptance standard in this native run's private request.md and actual current evidence in work.md. Recover unfinished implementation-owned child runs/checkouts and explicit transfers (owner=implementation with repair_issue and blocked_pr); verify live records, heads, dependencies and ownership. Skip reviewer-owned repairs and active authors. Recheck the exact prerequisite of previously blocked work; an unchanged unavailable credential, reviewer or service does not monopolize subsequent runs. Check available disk and required tools; use the existing safe cleanup and environment owners for genuine resource failures. Preserve unrelated work. Recover valid evidence and native occurrences; do not recreate plans, rerun unchanged tests or discard valid local commits. The goal is one complete tested non-draft closure-ready PR or transferred repair, not discovery or an audit. Advance ready after this check; block only if the entire assignment has an actual unmet dependency.")
+        writes := ["request.jsonl", "work.json"] },
+      brief := .text ("Recover the actual implementation assignment on rack. Claim the scheduled message's unique Core2 workstream before ordinary connector calls; use its returned ID throughout. Read the shared runbook, the authenticated GitHub identity and ~/.local/state/hourly-pr-review/state.json. Record the original acceptance standard in this native run's private request.jsonl and actual current evidence in work.json. Recover unfinished implementation-owned child runs/checkouts and explicit transfers (owner=implementation with repair_issue and blocked_pr); verify live records, heads, dependencies and ownership. Skip reviewer-owned repairs and active authors. Recheck the exact prerequisite of previously blocked work; an unchanged unavailable credential, reviewer or service does not monopolize subsequent runs. Check available disk and required tools; use the existing safe cleanup and environment owners for genuine resource failures. Preserve unrelated work. Recover valid evidence and native occurrences; do not recreate plans, rerun unchanged tests or discard valid local commits. The goal is one complete tested non-draft closure-ready PR or transferred repair, not discovery or an audit. Advance ready after this check; block only if the entire assignment has an actual unmet dependency.")
     },
     .loop "attempts" (condition! "{{ steps.select.output.choice == 'selected' and (steps.bind.output.data.ready != true or (steps.bind.output.data.ready == true and steps.retain.output.choice == 'deferred' and (steps.prepare.output.choice == 'blocked' or (steps.prepare.output.choice == 'prepared' and steps.execute.output.choice == 'blocked')))) }}") 100 [
       .gate "select" {
@@ -50,8 +50,8 @@ def workflow : Workflow := {
         alternatives := ["exhausted"],
         conduct := {
           outcomes := [.noted "selected" "bind" ["assignment.json"] .route, .setback "exhausted"],
-          writes := ["assignment.json", "work.md"] },
-        brief := .text ("Select one actionable existing issue, prioritizing verified explicit transfers and genuinely owned unfinished work whose blocker can be resolved. Discover all authenticated writable nonarchived repositories; use actual substantive landed work in the preceding 14 days and longer history or explicit owner direction to establish ongoing development. Maintenance, audit, CI, scaffold churn and isolated fixes by recurring workers do not reactivate a dormant project. Reuse previous evidence until its relevant inputs change. Among active projects follow their actual issue-tree/Spec Kit order and dependencies. Prefer bounded relevant defects with concrete acceptance. Read the selected complete issue, comments, related PRs/branches/claims, repository rules and governing artifacts. Do not duplicate active work or select a fragment of a larger issue. Do not demand advance certainty of implementation success. Select promptly when the first suitable issue is established. Write assignment.json in this run directory with issue (canonical GitHub issue URL), mode (fresh, owned or transfer), base (required integration branch), and existing_pr (canonical URL or null); for transfer also supply blocked_pr (canonical URL). Use the original shared state to establish ownership. The next shell step binds live GitHub evidence. Return selected; if there truly is no actionable candidate, record concrete exclusion evidence in work.md and return exhausted, which is a failed run, never a delivery.")
+          writes := ["assignment.json", "work.json"] },
+        brief := .text ("Select one actionable existing issue, prioritizing verified explicit transfers and genuinely owned unfinished work whose blocker can be resolved. Discover all authenticated writable nonarchived repositories; use actual substantive landed work in the preceding 14 days and longer history or explicit owner direction to establish ongoing development. Maintenance, audit, CI, scaffold churn and isolated fixes by recurring workers do not reactivate a dormant project. Reuse previous evidence until its relevant inputs change. Among active projects follow their actual issue-tree/Spec Kit order and dependencies. Prefer bounded relevant defects with concrete acceptance. Read the selected complete issue, comments, related PRs/branches/claims, repository rules and governing artifacts. Do not duplicate active work or select a fragment of a larger issue. Do not demand advance certainty of implementation success. Select promptly when the first suitable issue is established. Write assignment.json in this run directory with issue (canonical GitHub issue URL), mode (fresh, owned or transfer), base (required integration branch), and existing_pr (canonical URL or null); for transfer also supply blocked_pr (canonical URL). Use the original shared state to establish ownership. The next shell step binds live GitHub evidence. Return selected; if there truly is no actionable candidate, record concrete exclusion evidence in work.json and return exhausted, which is a failed run, never a delivery.")
       },
       .branch "selected-issue" (condition! "{{ steps.select.output.choice == 'selected' }}") [
         .shell "bind" {
@@ -68,8 +68,8 @@ def workflow : Workflow := {
             first := "retry",
             conduct := {
               outcomes := [.route "retry"],
-              writes := ["work.md"] },
-            brief := .text ("Read bind output and correct the actual invalid assignment or choose another eligible issue. Do not retry an unchanged rejected candidate. Record the exact reason and next action in work.md. Return retry to the selection gate.")
+              writes := ["work.json"] },
+            brief := .text ("Read bind output and correct the actual invalid assignment or choose another eligible issue. Do not retry an unchanged rejected candidate. Record the exact reason and next action in work.json. Return retry to the selection gate.")
           }
         ] [],
         .branch "bound-issue" (condition! "{{ steps.bind.output.data.ready == true }}") [
@@ -79,8 +79,8 @@ def workflow : Workflow := {
             alternatives := ["blocked"],
             conduct := {
               outcomes := [.claim "prepared", .setback "blocked"],
-              writes := ["work.md"] },
-            brief := .text ("Use the bound issue and integration branch from bind. Claim the exact issue by its repository convention and coordinate the existing PR branch for an explicit transfer. Use an isolated checkout in an approved directory, retaining an existing valid owned checkout when present; never touch another worker's dirty tree. Start or recover its actual native work-unit workflow (owner-sdd, writing, or an authentically assigned research-task as the repository requires). Follow the global trivial-task exception only where it genuinely applies. Record the checkout, exact baseline, native run and occurrence and claim in work.md and the existing shared ownership state. Preserve the original acceptance. Resolve actual tool/environment failures; if an external prerequisite still prevents preparation, return blocked with the exact attempted command and evidence. No code changes before the governing work-unit intake and required reproduction. Advance prepared only after the actual executable route is ready.")
+              writes := ["work.json"] },
+            brief := .text ("Use the bound issue and integration branch from bind. Claim the exact issue by its repository convention and coordinate the existing PR branch for an explicit transfer. Use an isolated checkout in an approved directory, retaining an existing valid owned checkout when present; never touch another worker's dirty tree. Start or recover its actual native work-unit workflow (owner-sdd, writing, or an authentically assigned research-task as the repository requires). Follow the global trivial-task exception only where it genuinely applies. Record the checkout, exact baseline, native run and occurrence and claim in work.json and the existing shared ownership state. Preserve the original acceptance. Resolve actual tool/environment failures; if an external prerequisite still prevents preparation, return blocked with the exact attempted command and evidence. No code changes before the governing work-unit intake and required reproduction. Advance prepared only after the actual executable route is ready.")
           },
           .branch "execute-prepared" (condition! "{{ steps.prepare.output.choice == 'prepared' }}") [
             .loop "submission-loop" (condition! "{{ steps.execute.output.choice == 'submitted' and steps.verify-publication.output.data.verified != true }}") 10 [
@@ -136,8 +136,8 @@ def workflow : Workflow := {
               first := "cleaned",
               conduct := {
                 outcomes := [.claim "cleaned"],
-                writes := ["work.md"] },
-              brief := .text ("The shell guard has verified the exact tested non-draft GitHub delivery for the bound issue. Release only this worker's issue/branch claim, clean its disposable isolated checkout and scratch files after verifying remote persistence, preserve the remote branch and unrelated work, and update the existing shared ownership state atomically under its established lock. For a transferred repair, hand the actual tested new head back to the reviewer; leave merge and closure to the maintainer. Record the verified PR, SHA, tests and cleanup in work.md. Return cleaned only after the actual checks; then release the Core2 workstream and report the verified outcome. Do not count an incomplete or draft PR as delivery.")
+                writes := ["work.json"] },
+              brief := .text ("The shell guard has verified the exact tested non-draft GitHub delivery for the bound issue. Release only this worker's issue/branch claim, clean its disposable isolated checkout and scratch files after verifying remote persistence, preserve the remote branch and unrelated work, and update the existing shared ownership state atomically under its established lock. For a transferred repair, hand the actual tested new head back to the reviewer; leave merge and closure to the maintainer. Record the verified PR, SHA, tests and cleanup in work.json. Return cleaned only after the actual checks; then release the Core2 workstream and report the verified outcome. Do not count an incomplete or draft PR as delivery.")
             }
           ] []
         ] []

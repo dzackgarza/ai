@@ -34,6 +34,33 @@ def Row.read (line : String) : Option Row :=
   | [law, workflow, gate, detail, state, step] => some ⟨law, workflow, gate, detail, state == "breach", step⟩
   | _ => none
 
+def Row.currentRecord (r : Row) : Row :=
+  if r.law != "L18" then r else
+    {r with detail := match r.detail with
+    | "commit-message.txt" => "commit-message.json"
+    | "commit-paths.txt" => "commit-paths.json"
+    | "commits.txt" => "commits.json"
+    | "completion.txt" => "completion.json"
+    | "too-large-TASKS.md" => "too-large-TASKS.json"
+    | "too-large-unit.md" => "too-large-unit.json"
+    | "request.md" => "request.jsonl"
+    | "work.md" => "work.json"
+    | "drive.md" => "drive.json"
+    | "stores.md" => "stores.json"
+    | "attempts.md" => "attempts.json"
+    | "falsification.md" => "falsification.json"
+    | "scout.md" => "scout.json"
+    | "product-design.md" => "product.json"
+    | "decomposition.md" => "decomposition.json"
+    | name => name}
+
+theorem Row.sameObligation (r : Row) :
+    r.currentRecord.law = r.law ∧ r.currentRecord.workflow = r.workflow ∧
+    r.currentRecord.gate = r.gate ∧ r.currentRecord.broken = r.broken ∧
+    r.currentRecord.step = r.step := by
+  unfold currentRecord
+  split <;> simp
+
 def gates (w : Workflow) : List (String × Conduct) :=
   w.nodes.filterMap fun s => match s with
     | .gate id g => some (id, g.conduct)
@@ -177,7 +204,6 @@ def repaired (before after : Reading) (w : Workflow) (now : List Row) (gone : Ro
     let filed := fun (choice : String) => conduct.outcomes.any fun o =>
       o.choice == choice && o.basis matches .filed _
     if reviewLaws.contains gone.law then
-      -- The law is now broken in the list, or the author names what keeps it.
       let brief := fun (r : Reading) => (r.briefs.lookup gone.gate).getD ""
       let entered := conduct.outcomes.any fun o => match o.basis with
         | .filed form => (brief after).contains form.id && !(brief before).contains form.id

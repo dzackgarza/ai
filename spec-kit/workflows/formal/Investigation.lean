@@ -1,3 +1,4 @@
+import Records
 import Contract
 import Orchestrator
 
@@ -187,13 +188,13 @@ def prepare (run request : System.FilePath) : IO Unit := do
   IO.FS.createDirAll request
   let written := record.pretty ++ "\n"
   IO.FS.writeFile (request / "causal-record.json") written
-  IO.FS.writeBinFile (request / "original-request.md") (← IO.FS.readBinFile (run / "request.md"))
+  IO.FS.writeBinFile (request / "original-request.jsonl") (← IO.FS.readBinFile (run / "request.jsonl"))
   let directory := (← IO.FS.realPath request).toString
   let bound ← IO.ofExcept (check causalRequest (Json.mkObj [("run_id", .str (name run)), ("phase", "causal"),
     ("binding", Json.mkObj [("domain", "software")]), ("workflow_id", "systemic-investigation"),
     ("directory", .str directory),
     ("files", Json.mkObj [("causal-record.json", .str (← sha256 written)),
-      ("original-request.md", .str (← fileDigest (request / "original-request.md")))]),
+      ("original-request.jsonl", .str (← fileDigest (request / "original-request.jsonl")))]),
     ("claim", get record "claim"), ("owner", get record "owner"), ("evidence", get record "evidence")]))
   store (request / "request.json") bound
   IO.println (Json.mkObj [("directory", .str directory),
@@ -212,7 +213,6 @@ def close (run : System.FilePath) : IO Unit := do
   if voided == some digest || (← (earlier digest).pathExists) then
     throw (IO.userError "Counterevidence voided this commission. Change commission-input.json and seal again")
   store (run / "commission.json") (Json.mkObj [("commission", order), ("sha256", .str digest)])
-  -- The invalidation keeps its name until the new commission is stored, so no stop revives the old one.
   if let some old := voided then IO.FS.rename current (earlier old)
   IO.println (Json.mkObj [("sha256", .str digest)]).compress
 
@@ -279,26 +279,14 @@ def reported (operation : String) (action : IO Unit) : IO UInt32 := do
     IO.eprintln s!"Systemic investigation {operation} failed: {error}"
     return 1
 
-def passage (source first last : String) : Except String String := do
-  let (_, tail) ← match source.splitOn first with
-    | head :: rest@(_ :: _) => pure (head, first ++ first.intercalate rest)
-    | _ => throw s!"The procedure has no section {first}"
-  match tail.splitOn last with
-  | body :: _ :: _ => pure (strip body)
-  | _ => throw s!"The procedure has no section {last} after {first}"
-
-theorem passage_starts {source first last body : String} (found : passage source first last = .ok body) :
-    (source.splitOn first).length > 1 := by
-  unfold passage at found
-  split at found <;> simp_all [bind, Except.bind]
-
 def authority (run : String) : IO Unit := do
-  let stated := (run : System.FilePath) / "request.md"
-  let request ← if ← System.FilePath.pathExists stated then pure (strip (← IO.FS.readFile stated)) else pure ""
+  let stated := (run : System.FilePath) / "request.jsonl"
+  let request ← if ← stated.pathExists then Records.readRequest stated else pure []
   let skill := ((← IO.getEnv "HOME").getD "") ++ "/ai/opencode/skills/systematic-debugging"
-  let procedure ← IO.ofExcept (passage (← IO.FS.readFile (skill ++ "/SKILL.md")) "## Iron Law" "## Supporting References")
-  let deduction ← IO.FS.readFile (skill ++ "/references/deductive-reasoning.md")
-  IO.println (Json.mkObj [("request", .str request), ("procedure", .str procedure), ("deduction", .str deduction)]).compress
+  let ref := fun (path : String) => do
+    pure (Json.mkObj [("path",.str path),("sha256",.str (← fileDigest path))])
+  IO.println (Json.mkObj [("request",toJson request),("procedure",← ref (skill ++ "/SKILL.md")),
+    ("deduction",← ref (skill ++ "/references/deductive-reasoning.md"))]).compress
 
 def main : List String → IO UInt32
   | ["authority", run] => reported "authority" (authority run)

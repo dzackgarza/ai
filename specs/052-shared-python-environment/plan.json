@@ -232,8 +232,7 @@
         "production-python/uv.lock",
         "scripts/production_python_definition.py",
         "scripts/tests/test_production_python.py",
-        "justfile",
-        "specs/052-shared-python-environment/tasks.md"
+        "justfile"
       ],
       "budget_hours": 3,
       "task_ids": [
@@ -247,8 +246,7 @@
         "production-python/uv-launcher",
         "justfile",
         "scripts/tests/test_production_python.py",
-        ".github/workflows/tests.yml",
-        "specs/052-shared-python-environment/tasks.md"
+        ".github/workflows/tests.yml"
       ],
       "budget_hours": 4,
       "task_ids": [
@@ -261,8 +259,7 @@
       "paths": [
         "scripts/production-python",
         "home-justfile",
-        "scripts/tests/test_production_python.py",
-        "specs/052-shared-python-environment/tasks.md"
+        "scripts/tests/test_production_python.py"
       ],
       "budget_hours": 4,
       "task_ids": [
@@ -277,8 +274,7 @@
         "home-justfile",
         "scripts/tests/test_production_python.py",
         "scripts/tests/test_production_python_service.py",
-        "justfile",
-        "specs/052-shared-python-environment/tasks.md"
+        "justfile"
       ],
       "budget_hours": 4,
       "task_ids": [
@@ -292,8 +288,7 @@
         "justfile",
         "scripts/production-sync",
         "scripts/tests/test_production_sync.py",
-        "scripts/tests/test_production_python.py",
-        "specs/052-shared-python-environment/tasks.md"
+        "scripts/tests/test_production_python.py"
       ],
       "budget_hours": 3,
       "task_ids": [
@@ -307,8 +302,7 @@
         "justfile",
         "FREE_VISION_MODELS.md",
         "opencode/skills/code-patterns/python/references/python-patterns.md",
-        "docs/operating-constraints.md",
-        "specs/052-shared-python-environment/tasks.md"
+        "docs/operating-constraints.md"
       ],
       "budget_hours": 3,
       "task_ids": [
@@ -325,8 +319,7 @@
         "dotfiles/systemd/production-python-lock.timer",
         "scripts/production-sync",
         "scripts/tests/test_production_sync.py",
-        "scripts/tests/test_production_python.py",
-        "specs/052-shared-python-environment/tasks.md"
+        "scripts/tests/test_production_python.py"
       ],
       "budget_hours": 4,
       "task_ids": [
@@ -338,8 +331,7 @@
       "milestone_id": "v1.3",
       "paths": [
         "justfile",
-        "scripts/tests/test_production_python.py",
-        "specs/052-shared-python-environment/tasks.md"
+        "scripts/tests/test_production_python.py"
       ],
       "budget_hours": 2,
       "task_ids": [
@@ -352,8 +344,7 @@
       "paths": [
         "scripts/pin_check.py",
         "home-justfile",
-        "scripts/tests/test_production_python.py",
-        "specs/052-shared-python-environment/tasks.md"
+        "scripts/tests/test_production_python.py"
       ],
       "budget_hours": 3,
       "task_ids": [
@@ -372,8 +363,7 @@
         ".specify/extensions/mathematical-research/uv.lock",
         "spec-kit/workflows/pyproject.toml",
         "spec-kit/workflows/uv.lock",
-        "justfile",
-        "specs/052-shared-python-environment/tasks.md"
+        "justfile"
       ],
       "budget_hours": 3,
       "task_ids": [

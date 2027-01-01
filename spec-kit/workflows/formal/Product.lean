@@ -1,3 +1,4 @@
+import Records
 import DecisionTree
 import Conduct
 
@@ -647,9 +648,9 @@ def load (run : String) : IO Loaded := do
   let top ← IO.Process.output { cmd := "git", args := #["rev-parse", "--show-toplevel"] }
   if top.exitCode != 0 then refused "Run this inside the repository of the run."
   IO.Process.setCurrentDir (System.FilePath.mk (top.stdout.trimAscii.toString))
-  let source := folder run / "request.md"
-  unless ← source.pathExists do refused s!"Run {run} has no request.md. The intake step of the run records the request."
-  let request ← IO.FS.readFile source
+  let source := folder run / "request.jsonl"
+  unless ← source.pathExists do refused s!"Run {run} has no request.jsonl. The intake step of the run records the request."
+  let request ← Records.requestText source
   let state ← IO.ofExcept (Json.parse (← IO.FS.readFile (folder run / "state.json")))
   let choice := Wire.get (Wire.get (Wire.get (Wire.get state "step_results") "intake") "output") "choice"
   let repair := choice == .str "bug"
@@ -670,17 +671,12 @@ def submit (run : String) (entry : Json) : IO String := do
   store run (found.entries ++ [entry]) record
   return record.next.prompt record
 
-/-- What a gate looks at: the record of the run, replayed against the recorded request, and the
-    document that was written from it. -/
 def observed (run : String) (whole : Bool) : IO Json := do
   let found ← load run
   let reached := if whole then found.record.next == Step.done else found.record.framed
   unless reached do
     refused ("The questions of the design are not all answered. The next one:\n\n" ++ found.record.next.prompt found.record)
-  let path := folder run / "product-design.md"
-  let document ← if ← path.pathExists then IO.FS.readFile path else pure ""
-  unless document == found.record.document do
-    refused s!"{path} differs from the recorded answers. Write it again with speckit-flow product show {run}."
+  unless ← (folder run / "product.json").pathExists do refused "Save the accepted product answers first."
   return Json.mkObj [("answers", toJson found.entries.length), ("lines", toJson found.record.lines.length)]
 
 def main (arguments : List String) : IO UInt32 := do

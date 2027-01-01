@@ -20,8 +20,8 @@ own files and of the commit that delivers the task:
 - A new file `records/timing/**/*.jsonl` in a commit of the workflow. Every commit
   step publishes the timing records of the checkout with `git add -f`. The author
   cannot leave them out. Do not ask to remove them.
-- In the commit of a unit, the checked boxes of its tasks in `tasks.md`, or the
-  section of the unit that the same commit delivers.
+- The commit trailers that bind the execution to its run, feature, unit and tasks.
+  The committed plan defines the assignment. Git supplies the receipt.
 - `spec-kit/workflows/formal/manifest.json`, `breaches.tsv` and `run-laws.tsv`
   beside a change of the Lean sources or the workflow definitions. The generator
   writes them, and the commit check refuses the change without them.

@@ -12,7 +12,7 @@ import clerk_fixture
 from intake_fixture import observe_route
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
+HELPER = REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow"
 NEXT_UNIT_REFUSAL = (
     r"no matching valid commission admits owner-sdd for {issue}\. "
     r"The commission of run [0-9a-f]+ does not admit it: it assigns another feature or other tasks\. .*"
@@ -40,36 +40,50 @@ TO_EXECUTE = (
 )
 
 
-def task_document(issue, rows):
-    lines = [
-        f"# Work unit [#{issue}](https://github.com/dzackgarza/fixture/issues/{issue})",
-        "<!-- itree-task-document:v1:start -->",
-    ]
-    for index, (task, mark, path, needs, action, acceptance) in enumerate(rows):
-        lines.extend(
-            [
-                f"### Unit {index + 1}: {task}",
-                f"Paths: {path}",
-                f'- [{mark}] {task} id = "{task}"',
-                f"    order = {index}",
-                f"    prerequisites = {json.dumps(needs)}",
-                "    requirements = []",
-                '    evidence = {"pending":"service exercise"}',
-                "    goals = []",
-                f"    description = {json.dumps(action)}",
-                f"    acceptance = {json.dumps(acceptance)}",
-            ]
-        )
-    return "\n".join([*lines, "<!-- itree-task-document:v1:end -->", ""])
+def task_document(issue, rows, *, feature="001-fixture", budget=2, preparation=None):
+    """Build the plan committed to the fixture's ordinary Git repository."""
+    units, tasks = [], []
+    for index, (task, paths, needs, action, acceptance) in enumerate(rows, start=1):
+        unit = dict(id=str(index), milestone_id="v1.1", task_ids=[task],
+                    paths=[paths] if isinstance(paths, str) else paths, budget_hours=budget)
+        if preparation and task in preparation:
+            unit["focused_preparation"] = preparation[task]
+        units.append(unit)
+        tasks.append(dict(id=task, prerequisites=needs, requirements=["FR1"],
+                          description=action, acceptance=acceptance,
+                          expected_evidence="Service exercise"))
+    return json.dumps(dict(
+        schema_version="speckit.plan.v1", feature=Path(feature).name, title="Read the files",
+        issue=f"dzackgarza/fixture#{issue}", workflow="owner-sdd",
+        requirements=[dict(id="FR1", statement="Write the files", acceptance="Read the files")],
+        milestones=[dict(id="v1.1", title="Read the files", deliverable="The written files",
+                         inspect="cat first/a.txt", acceptance_cmd="just _milestone-one", budget_hours=48)],
+        units=units, tasks=tasks,
+    )) + "\n"
 
 
-def with_milestone(document, budget="2h"):
-    return re.sub(r"(?m)^(Paths: .+)$", rf"\1\nBudget: {budget}", document).replace(
-        "### Unit 1:",
-        "## Milestone v1.1: Read the files\nDeliverable: The written files\n"
-        "Inspect: cat first/a.txt\nAcceptance: just _milestone-one\n### Unit 1:",
-        1,
-    )
+def change_plan(document, *, feature=None, issue=None, budget=None, **changes):
+    plan = json.loads(document)
+    if feature is not None:
+        plan["feature"] = Path(feature).name
+    if issue is not None:
+        plan["issue"] = f"dzackgarza/fixture#{issue}"
+    if budget is not None:
+        for unit in plan["units"]:
+            unit["budget_hours"] = budget
+    plan.update(changes)
+    return json.dumps(plan) + "\n"
+
+
+def delivery(feature, unit, tasks, run="fixture"):
+    return (f"Deliver {unit}\n\nSpec-Kit-Feature: {feature}\nSpec-Kit-Unit: {unit}\n"
+            f"Spec-Kit-Tasks: {','.join(tasks)}\nSpec-Kit-Run: {run}\n"
+            "Spec-Kit-Step: git-commit-execute")
+
+
+def write_commit(run, message, paths=(), **fields):
+    (run / "commit-message.json").write_text(json.dumps(dict(message=message, **fields)))
+    (run / "commit-paths.json").write_text(json.dumps(list(paths)))
 
 
 def fixture_commission(
@@ -91,7 +105,7 @@ def fixture_commission(
         "premise": f"The {workflow} repair for {issue} is owned by its declared workflow",
         "conclusion": f"Commission {workflow} for {issue}",
     }
-    owner = {"kind": "workflow", "locator": f"{feature}/tasks.md" if feature else issue}
+    owner = {"kind": "workflow", "locator": f"{feature}/plan.json" if feature else issue}
     commission = {
         "issue": issue,
         "assignment": {"issue": issue, "feature": feature, "tasks": list(tasks)},
@@ -130,16 +144,17 @@ def fixture_commission(
 TASKS = task_document(
     1,
     [
-        ("T001", " ", "first/**", [], "Write first/a.txt", "Read the first file"),
-        ("T002", " ", "second.txt", ["T001"], "Write second.txt", "Read both files"),
+        ("T001", "first/**", [], "Write first/a.txt", "Read the first file"),
+        ("T002", "second.txt", ["T001"], "Write second.txt", "Read both files"),
     ],
 )
 SUFFIXED_TASKS = task_document(
     2,
     [
-        ("T000b", " ", "first/**", [], "Prepare first/a.txt", "Read the first file"),
-        ("T000", " ", "second.txt", ["T000b"], "Write second.txt", "Read both files"),
+        ("T000b", "first/**", [], "Prepare first/a.txt", "Read the first file"),
+        ("T000", "second.txt", ["T000b"], "Write second.txt", "Read both files"),
     ],
+    feature="002-suffixed",
 )
 
 
@@ -204,32 +219,32 @@ class TaskFixture(unittest.TestCase):
         self.git("remote", "add", "origin", "git@github.com:dzackgarza/fixture.git")
         (self.workspace / ".git/info/exclude").write_text(".specify/\n")
         (self.workspace / "specs/001-fixture").mkdir(parents=True)
-        (self.workspace / "specs/001-fixture/tasks.md").write_text(TASKS)
+        (self.workspace / "specs/001-fixture/plan.json").write_text(TASKS)
         (self.workspace / "specs/002-suffixed").mkdir(parents=True)
-        (self.workspace / "specs/002-suffixed/tasks.md").write_text(SUFFIXED_TASKS)
+        (self.workspace / "specs/002-suffixed/plan.json").write_text(SUFFIXED_TASKS)
         preparation = self.workspace / "specs/003-preparation"
         preparation.mkdir(parents=True)
-        (preparation / "tasks.md").write_text(
+        (preparation / "plan.json").write_text(
             task_document(
                 3,
                 [
                     (
                         "T001",
-                        " ",
-                        "source.c\nFocused preparation: just _prepare-focused",
+                        "source.c",
                         [],
                         "Use just test-focused",
                         "Pass within its original 60-second bound",
                     ),
                     (
                         "T002",
-                        " ",
-                        "other.c\nFocused preparation: just _prepare-other",
+                        "other.c",
                         [],
                         "Prepare the other target",
                         "Read other-prepared",
                     ),
                 ],
+                feature=preparation,
+                preparation={"T001": "just _prepare-focused", "T002": "just _prepare-other"},
             )
         )
         (self.workspace / "justfile").write_text(
@@ -247,20 +262,17 @@ class TaskFixture(unittest.TestCase):
         )
         returned = self.workspace / "specs/004-returned"
         returned.mkdir()
-        (returned / "tasks.md").write_text(
-            SUFFIXED_TASKS.replace("issues/2", "issues/4")
-            .replace("[#2]", "[#4]")
-            .replace("- [ ]", "- [x]")
+        (returned / "plan.json").write_text(
+            change_plan(SUFFIXED_TASKS, feature=returned, issue=4)
         )
         service = self.workspace / "specs/009-service"
         service.mkdir()
-        (service / "tasks.md").write_text(
+        (service / "plan.json").write_text(
             task_document(
                 8,
                 [
                     (
                         "T001",
-                        "x",
                         "service/**",
                         [],
                         "Run the service",
@@ -268,49 +280,51 @@ class TaskFixture(unittest.TestCase):
                     ),
                     (
                         "T003",
-                        " ",
                         "hosts/**",
-                        ["T001", "dzackgarza/fixture#12:T003"],
+                        ["T001", {"issue": "dzackgarza/fixture#12", "task": "T003"}],
                         "Retire old hosts",
                         "Existing callers record commands",
                     ),
                     (
                         "T004",
-                        " ",
                         "controls/**",
                         ["T001"],
                         "Expose controls",
                         "A client connects",
                     ),
                 ],
+                feature=service,
             )
         )
         recorder = self.workspace / "specs/010-recording"
         recorder.mkdir()
-        (recorder / "tasks.md").write_text(
+        (recorder / "plan.json").write_text(
             task_document(
                 12,
                 [
                     (
                         "T003",
-                        " ",
                         "recording/**",
-                        ["dzackgarza/fixture#8:T001"],
+                        [{"issue": "dzackgarza/fixture#8", "task": "T001"}],
                         "Record live operations",
                         "A receipt survives restart",
                     ),
                 ],
+                feature=recorder,
             )
         )
         self.git("add", "specs", "justfile", "Makefile", "source.c")
         self.git("commit", "-q", "-m", "Plan the fixture feature")
+        for name, unit, task in (("004-returned", "1", "T000b"), ("004-returned", "2", "T000"),
+                                 ("009-service", "1", "T001")):
+            self.git("commit", "-q", "--allow-empty", "-m", delivery("specs/" + name, unit, [task]))
         self.git("push", "-q", "origin", "main")
         hooks = self.workspace / ".git/hooks"
         (hooks / "pre-commit").write_text(
-            f"#!/bin/sh\nexec python3 '{HELPER}' guard-commit\n"
+            f"#!/bin/sh\nexec '{HELPER}' stage guard-commit\n"
         )
         (hooks / "pre-push").write_text(
-            f'#!/bin/sh\nrefs=$(mktemp)\ncat > "$refs"\nexec python3 \'{HELPER}\' guard-push "$2" "$refs"\n'
+            f'#!/bin/sh\nrefs=$(mktemp)\ncat > "$refs"\nexec \'{HELPER}\' stage guard-push "$2" "$refs"\n'
         )
         for hook in ("pre-commit", "pre-push"):
             (hooks / hook).chmod(0o755)
@@ -376,12 +390,22 @@ class TaskFixture(unittest.TestCase):
 
     def specify(self, feature):
         """A run that retains the specification needs one at HEAD."""
-        paths = [f"{feature}/{name}" for name in ("spec.md", "plan.md")]
-        paths = [path for path in paths if not (self.workspace / path).exists()]
+        plan = json.loads((self.workspace / feature / "plan.json").read_text())
+        records = {
+            "spec": dict(title=plan["title"], issue=plan["issue"], requirements=plan["requirements"]),
+            "design": dict(decisions=[dict(issue="Output", choice="File", evidence="Read it")],
+                           milestones=plan["milestones"]),
+        }
+        paths = []
+        for kind, body in records.items():
+            path = f"{feature}/{kind}.json"
+            if (self.workspace / path).exists():
+                continue
+            paths.append(path)
+            (self.workspace / path).write_text(json.dumps(dict(
+                schema_version=f"speckit.{kind}.v1", feature=plan["feature"], **body)))
         if not paths:
             return
-        for path in paths:
-            (self.workspace / path).write_text(f"# {path}\n")
         self.git("add", *paths)
         self.git("commit", "-q", "--no-verify", "-m", "Specify the feature", "--", *paths)
         self.git("push", "-q", "--no-verify", "origin", "main")
@@ -433,10 +457,7 @@ class TaskFixture(unittest.TestCase):
         )
 
     def issue_for_feature(self, feature):
-        text = (self.workspace / feature / "tasks.md").read_text()
-        match = re.search(r"github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)", text)
-        self.assertIsNotNone(match, text[:200])
-        return f"{match[1].lower()}#{int(match[2])}"
+        return json.loads((self.workspace / feature / "plan.json").read_text())["issue"]
 
     def commission(
         self,
@@ -504,73 +525,15 @@ class TaskFixture(unittest.TestCase):
         return investigation_id, sealed
 
     def ready_tasks(self, feature):
-        documents = {}
-        for path in sorted((self.workspace / "specs").glob("*/tasks.md")):
-            text = path.read_text()
-            match = re.search(
-                r"github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)", text
-            )
-            issue = f"{match[1].lower()}#{int(match[2])}" if match else None
-            documents[str(path.parent.relative_to(self.workspace))] = (issue, text)
-
-        def task_marks(text):
-            marks = {}
-            prerequisites = {}
-            current = None
-            for line in text.splitlines():
-                box = re.match(r"- \[([ xX])\] \**(T\d+[a-z]?)\b", line)
-                if box:
-                    current = box[2]
-                    marks[current] = box[1] != " "
-                    prerequisites[current] = []
-                    continue
-                found = re.search(r"prerequisites\s*=\s*(\[.*?\])", line)
-                if found and current:
-                    prerequisites[current] = json.loads(found[1])
-            return marks, prerequisites
-
-        parsed = {name: task_marks(text) for name, (_, text) in documents.items()}
-
-        def complete(owner_feature, members):
-            def done(feature_name, task):
-                marks, _ = parsed.get(feature_name, ({}, {}))
-                return marks.get(task, False)
-
-            for ref in members:
-                if ":" in ref and "#" in ref:
-                    ref_issue, ref_task = ref.rsplit(":", 1)
-                    owner = next(
-                        (
-                            name
-                            for name, (issue, _) in documents.items()
-                            if issue == ref_issue.lower()
-                        ),
-                        None,
-                    )
-                    if owner is None or not done(owner, ref_task):
-                        return False
-                elif not done(owner_feature, ref):
-                    return False
-            return True
-
-        marks, prerequisites = parsed.get(feature, ({}, {}))
-        text = documents.get(feature, (None, ""))[1]
-        for line in text.splitlines():
-            heading = re.match(r"### Unit \S+: (.+)", line)
-            if not heading:
-                continue
-            members = [part.strip() for part in heading[1].split(",")]
-            if any(marks.get(task, True) for task in members):
-                continue
-            needed = [
-                ref
-                for task in members
-                for ref in prerequisites.get(task, [])
-                if ref not in members and not (":" not in ref and ref in members)
-            ]
-            if complete(feature, needed):
-                return members
-        return []
+        result = subprocess.run(
+            [HELPER, "structured", "next", feature], cwd=self.workspace,
+            env=self.env, check=True, capture_output=True, text=True,
+        )
+        rows = json.loads(result.stdout)["features"]
+        if not rows or not rows[0]["ready"]:
+            return []
+        plan = json.loads((self.workspace / feature / "plan.json").read_text())
+        return next(unit["task_ids"] for unit in plan["units"] if unit["id"] == rows[0]["ready"][0])
 
     def investigations_in_order(self, later, earlier):
         started = []
@@ -589,11 +552,7 @@ class TaskFixture(unittest.TestCase):
         return self.commission(issue, workflow=workflow, feature=feature, tasks=tasks)
 
     def land(self, run, feature, task, verdict):
-        path = self.workspace / feature / "tasks.md"
-        path.write_text(path.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
-        self.git("add", str(path))
-        (run / "commit-message.txt").write_text(f"Land {task} in {feature}\n")
-        (run / "commit-paths.txt").write_text("")
+        write_commit(run, f"Land {task} in {feature}")
         result, state = self.flow("next", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         result, state = self.flow("advance", run.name, state["occurrence_id"], verdict)
@@ -604,10 +563,9 @@ class TaskFixture(unittest.TestCase):
         return [row for row in json.loads(shown) if not row["identity"].startswith("investigation of ")]
 
     def plan_unscoped_feature(self, feature, rows, *, budget=None):
-        path = self.workspace / feature / "tasks.md"
+        path = self.workspace / feature / "plan.json"
         path.parent.mkdir()
-        content = task_document(202, rows)
-        path.write_text(with_milestone(content, budget) if budget else content)
+        path.write_text(task_document(202, rows, feature=feature, budget=budget or 2))
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
         self.git("commit", "-qm", f"Plan {feature}")

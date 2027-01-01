@@ -123,8 +123,7 @@
       "id": "U06",
       "milestone_id": "v1.1",
       "paths": [
-        "scripts/tests/test_task_bound_commits.py",
-        "specs/002-task-bound-commits/tasks.md"
+        "scripts/tests/test_task_bound_commits.py"
       ],
       "budget_hours": 2,
       "agent_class": "standard",
@@ -138,8 +137,7 @@
       "paths": [
         "spec-kit/workflows/formal/Stage.lean",
         "spec-kit/workflows/formal/SpeckitMain.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/002-task-bound-commits/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 4,
       "agent_class": "standard",
@@ -154,8 +152,7 @@
         "spec-kit/workflows/formal/Definitions/OwnerSdd.lean",
         "spec-kit/workflows/owner-sdd.yml",
         "spec-kit/workflows/formal/manifest.json",
-        "spec-kit/workflows/README.md",
-        "specs/002-task-bound-commits/tasks.md"
+        "spec-kit/workflows/README.md"
       ],
       "budget_hours": 2,
       "agent_class": "standard",
@@ -169,8 +166,7 @@
       "paths": [
         "justfile",
         "spec-kit/workflows/README.md",
-        "AGENTS.md",
-        "specs/002-task-bound-commits/tasks.md"
+        "AGENTS.md"
       ],
       "budget_hours": 1,
       "agent_class": "standard",
@@ -181,9 +177,7 @@
     {
       "id": "U05",
       "milestone_id": "v1.1",
-      "paths": [
-        "specs/002-task-bound-commits/tasks.md"
-      ],
+      "paths": [],
       "budget_hours": 1,
       "agent_class": "standard",
       "task_ids": [
@@ -308,7 +302,7 @@
       "requirements": [
         "FR-009"
       ],
-      "acceptance": "`just _accept-002 T006`: in the mirror of chat-on-steroids under `SPECKIT_MIRRORS`, `specs/016-install-without-app/tasks.md` on `main` has T001 and T002 checked.",
+      "acceptance": "The mirror of dzackgarza/chat-on-steroids has execution receipts on main for T001 and T002 of 016-install-without-app. Record both commit IDs and the inspection result on issue 50.",
       "expected_evidence": "Output of the acceptance commands at the commit of this task."
     }
   ],

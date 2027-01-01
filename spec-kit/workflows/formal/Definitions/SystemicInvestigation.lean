@@ -37,13 +37,14 @@ def workflow : Workflow := {
         alternatives := ["prepare_focused"],
         conduct := {
           outcomes := [.noted "recorded" "bind-intake" ["intake.json"], .route "prepare_focused"],
-          writes := ["intake.json", "request.md"] },
+          writes := ["intake.json", "request.jsonl"],
+          uses := ["focused-preparation.jsonl"] },
         brief := .text ("Bind the work unit {{ inputs.work_unit }} before any causal claim. Write intake.json in this run's directory with the\n" ++
             "requested behavior, the actual symptom, the original operation, the environment, the starting Git revision, the\n" ++
             "ownership locator and the primary evidence locators. For a reported defect, reproduce it through the real affected\n" ++
             "boundary and record a reproduced locator, or record the decisive reason that a new failing regression is not\n" ++
             "appropriate. Do not invent a test merely because an edit was requested. Record the original request and corrections\n" ++
-            "in request.md in this run's directory. Choose recorded only when intake.json holds every binding. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-intake; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a reproduction.")
+            "in request.jsonl in this run's directory. Choose recorded only when intake.json holds every binding. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-intake; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a reproduction.")
       },
       .branch "prepare-if-requested-intake" (condition! "{{ steps.intake.output.choice == 'prepare_focused' }}") [
         .shell "prepare-focused-intake" {
@@ -90,7 +91,8 @@ def workflow : Workflow := {
               .noted "counterevidence" "evaluate-predicate" ["counterevidence.json"] .setback,
               .route "prepare_focused"],
             writes := ["incident.json", "configuration.json", "claim.json", "owner.json",
-              "causal-record.json", "diagnosis.json", "counterevidence.json"] },
+              "causal-record.json", "diagnosis.json", "counterevidence.json"],
+            uses := ["focused-preparation.jsonl"] },
           brief := .text ("Isolate the root cause of {{ inputs.work_unit }} from raw evidence only. Write typed incident.json,\n" ++
               "configuration.json, claim.json and owner.json in this run's directory: the actual tool invocation, modal or\n" ++
               "operation outcome and completed-child records; the effective agent configuration with its locator; the canonical\n" ++

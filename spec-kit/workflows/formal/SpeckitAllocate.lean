@@ -106,17 +106,15 @@ def decompositionUnit (parent : String) : IO (Option (String × String)) := do
     let route := get (get (get (get state "step_results") "intake") "output") "choice"
     if truthy (get (get state "inputs") "task_ids") || taskRoutes.contains (text route) then
       refused "Bind the first unfinished committed unit before requesting decomposition."
-    let report := directory / "too-large-unit.md"
-    if (Orchestrator.strip (← Driver.readText report)).isEmpty then
-      refused s!"Record the failed work unit and its evidence in {report} before requesting decomposition."
+    let report := directory / "too-large-unit.json"
+    Records.oversized report []
     return none
   let bound ← IO.ofExcept (Json.parse (← IO.FS.readFile bindingPath))
   let feature := text (← needed bound "feature")
   let ids := ",".intercalate (Reap.names (← needed bound "tasks"))
   if !featureNamed feature || !taskIds ids then refused "The bound unit has no valid feature and task identifiers."
-  let report := directory / s!"too-large-{ids}.md"
-  if (Orchestrator.strip (← Driver.readText report)).isEmpty then
-    refused s!"Record the failed unit and its evidence in {report} before requesting decomposition."
+  let report := directory / s!"too-large-{ids}.json"
+  Records.oversized report (Reap.names (get bound "tasks"))
   let path := feature ++ "/plan.json"
   let committed ← shownAt (← here) path
   let working ← if ← Stage.isFile path then pure (some (← IO.FS.readFile path)) else pure none

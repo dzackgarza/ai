@@ -168,10 +168,16 @@ def atReview (route phase : String) : Option Page :=
 theorem analysis_only (phase : String) : atReview "analyze" phase = none := by
   simp [atReview]
 
-#guard atReview "feature" "spec" == some .spec
-#guard atReview "tasks" "analysis" == some .tasks
-#guard atReview "feature" "plan" == none
-#guard atReview "bug" "spec" == none
+theorem atReview_iff (route phase : String) (page : Page) :
+    atReview route phase = some page ↔
+      ["feature", "revise", "plan", "checklist", "tasks"].contains route = true ∧
+        ((phase = "spec" ∧ .spec = page) ∨ (phase = "analysis" ∧ .tasks = page)) := by
+  unfold atReview
+  split <;> rename_i hr
+  · simp_all
+  · split <;> rename_i hp
+    · simp_all <;> grind
+    · split <;> simp_all <;> grind
 
 inductive Point where
   | obligations | scenarios | slices | checks

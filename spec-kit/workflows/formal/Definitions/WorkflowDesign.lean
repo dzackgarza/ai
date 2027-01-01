@@ -20,7 +20,7 @@ def workflow : Workflow := {
   inputs := [
     .required "work_unit",
     .optional "supersedes",
-    .optional "resume_context" "work.md",
+    .optional "resume_context" "work.json",
     .optional "block_reason",
     .optional "block_resolution",
     .optional "frame_result",
@@ -37,12 +37,12 @@ def workflow : Workflow := {
       first := "framed",
       conduct := {
         outcomes := [.claim "framed"],
-        writes := ["request.md"] },
+        writes := ["request.jsonl"] },
       brief := .text ("What recurring decision is yours to improve? A failed invocation and a supervisor that repeatedly leaves failures unattended have different owners. Preserve the operational assignment and its driver. Use the coordinator constitution and procedure-enforcement. Identify the actual caller and its authority.\n" ++
           "\n" ++
-          "Record the original request, starting revision and corrections privately in request.md. For a cited discussion, use reading-transcripts on the actual user turns and surrounding exchange. Record locators, verified decisions and any missing source. Treat a summary as a lead.\n" ++
+          "Record the original request, starting revision and corrections privately in request.jsonl. For a cited discussion, use reading-transcripts on the actual user turns and surrounding exchange. Record locators, verified decisions and any missing source. Treat a summary as a lead.\n" ++
           "\n" ++
-          "Recover the feature's spec.md, research.md and plan.md. For new work establish the scope, governing sources, owners and acceptance in spec.md. Compare the full objective with the proposed intervention. A sandbox repair alone cannot cover fleet utilization. Identify what finishes this attempt. Limit work to intake and primary evidence.")
+          "Recover the feature's spec.json, research.json and design.json. For new work establish the scope, governing sources, owners and acceptance in spec.json. Compare the full objective with the proposed intervention. A sandbox repair alone cannot cover fleet utilization. Identify what finishes this attempt. Limit work to intake and primary evidence.")
     },
     .loop "design" (condition! "{{ (steps.plan.output.choice == 'change' and steps.implement.output.choice == 'replan') or steps.evaluate.output.choice == 'revise' }}") 3 [
       .shell "authority" {
@@ -57,10 +57,10 @@ def workflow : Workflow := {
         first := "recorded",
         conduct := {
           outcomes := [.shown "recorded" "observations"],
-          uses := ["state.json", "commit-message.txt"] },
+          uses := ["state.json", "commit-message.json"] },
         brief := .text ("Trace a stalled assignment in the frozen workflow.yml and state.json from its last useful result to the first decision permitting drift. Compare a success and a failed remedy where available. For new work, state the predicted recurrence. Compare the actual caller's prompt and mandate below with its decision.\n" ++
             "\n" ++
-            "Record the evidence in research.md under stable finding IDs; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.\n" ++
+            "Record the evidence as a findings array of objects with stable id fields in research.json; stage it and write the message field of commit-message.json in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.\n" ++
             "\n" ++
             "{{ steps.authority.output.data.principles }}")
       },
@@ -85,7 +85,7 @@ def workflow : Workflow := {
         json := true,
         env := [
           ("RUN", "{{ context.run_id }}"),
-          ("DOCUMENT", "research.md")
+          ("DOCUMENT", "research.json")
         ],
         run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design document \"$RUN\" \"$DOCUMENT\""
       },
@@ -120,7 +120,7 @@ def workflow : Workflow := {
         json := true,
         env := [
           ("RUN", "{{ context.run_id }}"),
-          ("DOCUMENT", "spec.md")
+          ("DOCUMENT", "spec.json")
         ],
         run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design document \"$RUN\" \"$DOCUMENT\""
       },
@@ -129,19 +129,19 @@ def workflow : Workflow := {
         first := "change",
         alternatives := ["reuse"],
         conduct := {
-          outcomes := [.noted "change" "proposal" ["work.md"],
-            .noted "reuse" "proposal" ["work.md"]],
-          writes := ["work.md"],
-          uses := ["request.md", "commit-message.txt"] },
-        brief := .text ("Reconcile the objective below with request.md and later corrections. Compare changing the workflow with reuse and simplification. A requirement to message every idle author would violate an owner pause. Preserve permissions and identify independent work.\n" ++
+          outcomes := [.noted "change" "proposal" ["work.json"],
+            .noted "reuse" "proposal" ["work.json"]],
+          writes := ["work.json"],
+          uses := ["request.jsonl", "commit-message.json"] },
+        brief := .text ("Reconcile the objective below with request.jsonl and later corrections. Compare changing the workflow with reuse and simplification. A requirement to message every idle author would violate an owner pause. Preserve permissions and identify independent work.\n" ++
             "\n" ++
-            "Write plan.md against the findings in {{ steps.observations.output.data.path }} before implementation; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.\n" ++
+            "Write design.json against the findings in {{ steps.observations.output.data.path }} before implementation; stage it and write the message field of commit-message.json in this run's directory, and the workflow commits and pushes it. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.\n" ++
             "\n" ++
-            "Record 'Finding: ID' per finding in work.md. Bind the actual decision with 'Workflow: NAME' and 'Decision: STEP_ID' on separate lines. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.\n" ++
+            "In work.json set workflow to the installed name, decision to the step ID and findings to the distinct IDs from research.json. Reference the same IDs in design.json under findings. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.\n" ++
             "\n" ++
             "{{ steps.authority.output.data.questions }}\n" ++
             "\n" ++
-            "Answer these in plan.md for each step that it adds or changes. For the bound decision also record in work.md, on separate lines, 'Shortcut: SENTENCE' with what the hurried agent does instead, 'Refused by: STEP_ID' with the program step that refuses it, 'Not done: RESULT' with the result of that decision by which the agent says so, and 'Standard: SENTENCE' with the known mechanism that the design uses, or with those you looked at and what each lacks. A mechanism that is made up for one workflow repeats mistakes that the known one removed. Write none for a check or a result that does not exist. The installed definition is compared with both names, so a planned name has to exist after delivery.\n" ++
+            "Answer these in design.json for each step that it adds or changes. Record shortcut, refused_by, not_done and standard in work.json. Describe the shortcut and the standard used. Give the step that refuses the shortcut and the result used to report it. Write none for a check or a result that does not exist. The installed definition is compared with both names, so a planned name has to exist after delivery.\n" ++
             "\n" ++
             "{{ steps.objective.output.data.content }}\n" ++
             "\n" ++
@@ -169,7 +169,7 @@ def workflow : Workflow := {
         json := true,
         env := [
           ("RUN", "{{ context.run_id }}"),
-          ("DOCUMENT", "plan.md"),
+          ("DOCUMENT", "design.json"),
           ("RESEARCH", "{{ steps.observations.output.data.path }}")
         ],
         run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design proposal \"$RUN\" \"$DOCUMENT\" \"$RESEARCH\""
@@ -244,14 +244,14 @@ def workflow : Workflow := {
               bound := some "installed",
               attempts := .clerk,
               recorded := true },
-            uses := ["request.md"] },
+            uses := ["request.jsonl"] },
           brief := .text ("Read the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++
               "\n" ++
               "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }}\n" ++
               "\n" ++
               "{{ steps.installed.output.data.after }}\n" ++
               "\n" ++
-              "Compare the delivery with the plan, the recorded case and the latest request.md. For a gap that you see yourself select revise. It needs no review, and the next pass takes the gap up.\n" ++
+              "Compare the delivery with the plan, the recorded case and the latest request.jsonl. For a gap that you see yourself select revise. It needs no review, and the next pass takes the gap up.\n" ++
               "\n" ++
               "You wrote the definition, so you don't judge it. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program gives the clerk the definition before and after the change, the rows that the build computes for it and the answers of your plan on the decision. A reviewer that you do not brief judges each new step by the four questions of docs/workflow-laws.md, and each row that only your declaration closes. The command waits and prints the filed answer; run it again when your shell stops first. Select complete only when the form contribution-review is filed as aligned for the definition as it is installed now: the program reads the register and refuses the word otherwise. After an adverse review select revise, and record its holding findings in {{ steps.observations.output.data.path }} at the next pass. When no review can be had, record the reason with speckit-flow block.\n" ++
               "\n" ++
@@ -265,7 +265,7 @@ def workflow : Workflow := {
     ],
     .branch "incomplete-delivery" (condition! "{{ (steps.plan.output.choice == 'change' and steps.implement.output.choice == 'replan') or steps.evaluate.output.choice == 'revise' }}") [
       .halt "incomplete-delivery-failure"
-        "Three passes ended without a design that its own evaluation accepted. The run is not complete; a successor run takes the work up from research.md and plan.md"
+        "Three passes ended without a design that its own evaluation accepted. The run is not complete; a successor run takes the work up from research.json and design.json"
         false true
     ] []
   ]

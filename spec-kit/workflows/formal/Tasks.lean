@@ -10,6 +10,40 @@ namespace OpenMath.Tasks
 
 open Wire
 
+/-- Review covers all proposed plan files, including changed dependencies in other features. -/
+structure Division where
+  outcome : String
+  tasks : List String
+  plans : Json
+  original_acceptance : String
+  evidence : String
+  deriving FromJson
+
+def Division.parse (raw : Json) : Except String Division := do
+  unless Plan.exactFields raw ["outcome","tasks","plans","original_acceptance","evidence"] [] do
+    throw "Expected a division with outcome, tasks, plans, original_acceptance and evidence"
+  let d : Division ← fromJson? raw
+  let proposed ← d.plans.getObj?
+  if blank d.original_acceptance || blank d.evidence then throw "Give the original acceptance and evidence"
+  if d.outcome == "planning_flaw" then
+    unless proposed.isEmpty && d.tasks.isEmpty do throw "A planning flaw proposes no tasks"
+    return d
+  unless d.outcome == "decomposed" && !proposed.isEmpty && !d.tasks.isEmpty &&
+      d.tasks.all Plan.taskId && d.tasks.eraseDups == d.tasks do
+    throw "A decomposition needs ordered distinct replacement IDs and their plans"
+  for (path, value) in proposed.toList do
+    let p ← Plan.parseText value.compress
+    unless path == s!"specs/{p.feature}/plan.json" do throw s!"Invalid proposed plan path {path}"
+  return d
+
+def Division.agrees (d : Division) (staged : Json) (ids : List String) : Bool :=
+  d.outcome == "decomposed" && d.plans == staged && d.tasks == ids
+
+theorem Division.reviewed_plans {d : Division} {staged : Json} {ids : List String}
+    (h : d.agrees staged ids = true) : (d.plans == staged) = true ∧ d.tasks = ids := by
+  simp only [Division.agrees, Bool.and_eq_true, beq_iff_eq (a := d.tasks)] at h
+  exact ⟨h.1.2, h.2⟩
+
 structure Ref where
   task : String
   issue : Option String

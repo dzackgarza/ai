@@ -225,16 +225,16 @@ end Outcome
 
 /-- Files that belong to the project and not to the records of a run. -/
 def projectFiles : List String :=
-  ["AGENTS.md", "AGENTS.global.md", "spec.md", "research.md", "plan.md", "tasks.md"]
+  ["AGENTS.md", "AGENTS.global.md", "spec.json", "design.json", "plan.json", "research.json", "review.json"]
 
-/-- A name such as `work.md`, alone or below the directory of the run. -/
+/-- A name such as `work.json`, alone or below the directory of the run. -/
 def recordFile (token : String) : Option String :=
   let kept := String.ofList (token.toList.reverse.dropWhile (!·.isAlphanum)).reverse
   let name := match kept.splitOn "/" with
     | [name] => name
     | parts => if ["}}/", ".specify/workflows/runs/"].any fun start => kept.startsWith start
         then parts.getLastD "" else ""
-  if [".md", ".json", ".txt", ".tsv"].any (fun e => name.endsWith e && name.length > e.length)
+  if [".md", ".json", ".jsonl", ".txt", ".tsv"].any (fun e => name.endsWith e && name.length > e.length)
       && !projectFiles.contains name then some name else none
 
 def recordFiles (brief : String) : List String :=

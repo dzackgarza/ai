@@ -98,10 +98,8 @@ earlier review. A new finding holds the work only when a changed line causes
 it. Report a defect in unchanged text that the earlier review did not report
 with `holding` false.
 
-End your answer with exactly one fenced block of this form, and nothing after
-it:
+Return one JSON object as the whole answer. Use the fields below and omit code fences.
 
-```json
 {
   "assessment": "the judgement of the whole, written before the parts",
   "verdict": "aligned or tasks_appended",
@@ -136,7 +134,6 @@ it:
     }
   ]
 }
-```
 
 The verdict is `aligned` only when you completed the review, no requirement is
 `unmet`, no finding is holding and each earlier holding finding is settled.

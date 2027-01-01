@@ -16,7 +16,7 @@ observer proves nothing. The message of the next commit names only the command t
 namespace OpenMath.Observe
 
 open Lean (Json toJson)
-open Wire (dumps get text)
+open Wire (dumps get text rows)
 open Orchestrator (strip)
 open Stage
 
@@ -62,11 +62,15 @@ def retained (run file : String) : IO Json := do
     throw (IO.userError (s!"Run {run} names no feature directory, so no {file} can have been retained. "
       ++ "Start the run again with the input feature_directory, or answer that the file changed."))
   let blobs ← found.mapM fun feature => do
-    let path := feature ++ "/" ++ file
-    let seen ← kept path
+    let primary := feature ++ "/" ++ file
+    let first ← kept primary
+    let path := if first.blob.isNone && Wire.blank first.changes then feature ++ "/plan.json" else primary
+    let seen ← if path == primary then pure first else kept path
     if let some reason := seen.refusal then
       throw (IO.userError (s!"{path} {reason}. Restore the version at HEAD and resume the run, "
         ++ "or start the run again and answer that the file changed."))
+    if path.endsWith "/plan.json" then discard <| Plan.loadFile path
+    else discard <| IO.ofExcept (Json.parse (← IO.FS.readFile path) >>= Json.getObj?)
     return (path, Json.str (seen.blob.getD ""))
   return Json.mkObj [("retained", Json.mkObj blobs)]
 
@@ -202,20 +206,15 @@ def performed (block : List Demand) : IO (List (Nat × List String)) := do
   let (found, held) := (out.stdout.splitOn "\n").foldl step ([], ([] : List String))
   return found ++ (if found.length < block.length then [(out.exitCode.toNat, held)] else [])
 
-/-- The command of a defect's failing test, from the message of the commit that brings the test. -/
-def regressionOf (message : String) : Option String :=
-  (lines message).findSome? fun line => (after "Regression: " (strip line)).bind (filled ∘ strip)
-
 /-- A failing test must have run: the shell answers 126 or 127 for a command that it cannot start, and
 `timeout` answers 124 for one that did not finish. -/
 def failed (code : Nat) : Bool := code != 0 && ![124, 126, 127].contains code
 
-/-- The regression that the message of the next commit names, or else the newest one that is committed. -/
-def regression (run : String) : IO (Option String) := do
-  let message := runs / run / "commit-message.txt"
-  if ← message.pathExists then
-    if let some next := regressionOf (← IO.FS.readFile message) then return some next
-  return regressionOf (← git ["log", "-1", "--format=%B", "--grep=^Regression: "])
+def regression (run : String) : IO String := do
+  let path := runs / run / "commit-message.json"
+  let command := strip (text (get (← Records.object path) "regression"))
+  if command.isEmpty || command.contains '\x00' then throw (IO.userError s!"Supply the regression command in {path}")
+  return command
 
 def witnessed (command : String) (holds : Nat → Bool) (want : String) : IO Json := do
   let some (code, printed) := (← performed [⟨command, []⟩]).head?
@@ -226,21 +225,13 @@ def witnessed (command : String) (holds : Nat → Bool) (want : String) : IO Jso
 
 /-- The agent says that a test shows the defect: the program runs it before the correction. -/
 def reproduced (run : String) : IO Json := do
-  let some command ← regression run
-    | throw (IO.userError ("No commit names the failing test. Write the one command that runs it as the line "
-        ++ s!"`Regression: COMMAND` in the message of its commit and run speckit-flow resume {run}."))
+  let command ← regression run
   return Json.mkObj [("reproduced", ← witnessed command failed
     ("A test that shows the defect runs and fails before the correction. Correct the test or the command, "
       ++ s!"stage the correction and run speckit-flow resume {run}."))]
 
-/-- The agent says that a defect is repaired already: the program runs the test that would show it. Only the
-line that this run writes counts, because the newest commit with such a line can belong to another defect. -/
 def repaired (run : String) : IO Json := do
-  let message := runs / run / "commit-message.txt"
-  let written ← if ← message.pathExists then IO.FS.readFile message else pure ""
-  let some command := regressionOf written
-    | throw (IO.userError ("No command shows that the defect is repaired. Write the one command that runs its test as "
-        ++ s!"the line `Regression: COMMAND` in {message} and run speckit-flow resume {run}."))
+  let command ← regression run
   return Json.mkObj [("repaired", ← witnessed command (· == 0)
     s!"The test of a repaired defect must succeed. Correct the command and run speckit-flow resume {run}, or stop the run and report the defect as present.")]
 
@@ -251,7 +242,12 @@ def choiceOf (state : Json) (step : String) : Json :=
 def corrected (run : String) (state : Json) : IO Json := do
   if choiceOf state "execute" != .str "executed"
       || !["red_verified", "red_committed"].contains (text (choiceOf state "reproduce")) then return .null
-  let some command := regressionOf (← git ["log", "-1", "--format=%B", "--grep=^Regression: "]) | return .null
+  let observed := get (get (get (get state "step_results") "witness-defect") "output") "data"
+  let proof := get observed "reproduced"
+  let some command := filled (text (get proof "command"))
+    | throw (IO.userError s!"Run {run} has no recorded defect command")
+  unless (get proof "status").getNat?.toOption.any failed do
+    throw (IO.userError s!"Run {run} has no failing observation of the defect")
   witnessed command (· == 0) ("The test that showed the defect must succeed now. Correct the unit, stage the "
     ++ s!"correction and run speckit-flow resume {run}.")
 
@@ -297,6 +293,31 @@ def unfinished (run : String) (state : Json) : IO (Option String) := do
   return if left.isEmpty then none else some (s!"Use task_done: the work of this run in {path} still has the open tasks "
     ++ s!"{", ".intercalate left}. The commit lands this unit, and the gate then returns for the next one.")
 
+def fulfil (run task : String) (blocks : List (List Demand)) : IO Unit := do
+  for block in blocks do
+    let completed ← performed block
+    unless completed.length == block.length do
+      throw (IO.userError s!"The shell stopped before all commands of {task} ran")
+    for (demand, code, printed) in block.zip completed do
+      IO.eprintln s!"$ {demand.command}\n{"\n".intercalate printed}\nexit status {code}"
+      if !Demand.met demand code printed then
+        throw (IO.userError (s!"The acceptance of {task} is not met by `{demand.command}`. The plan shows "
+          ++ (if demand.expected.isEmpty then "no output, so the command must succeed" else
+            "these lines:\n" ++ "\n".intercalate demand.expected)
+          ++ s!"\nThe output is above. Correct the unit, stage the correction and run speckit-flow resume {run}. "
+          ++ "When the acceptance itself is wrong, its planner corrects it (runbook, Planning revision)."))
+
+def openUnit (key : String) : IO UInt32 := do
+  let some unit := (← OpenUnits.catalog "." "HEAD").find? (fun entry => get entry "task" == .str key)
+    | throw (IO.userError s!"No planned open unit {key}")
+  unless get unit "done" == .bool false && (rows (get unit "prerequisites")).isEmpty do
+    throw (IO.userError s!"The unit {key} is completed or waiting")
+  let task := get (get unit "contract") "task"
+  let blocks ← IO.ofExcept (task.getObjValAs? (List (List Demand)) "checks")
+  if blocks.isEmpty then throw (IO.userError s!"No acceptance commands for {key}")
+  fulfil key key blocks
+  return 0
+
 /-- The agent says that the bound unit is done: the acceptance that planning committed is carried out.
 A task whose acceptance shows no command is named in the result, so that its reviewer knows. -/
 def accepted (run : String) : IO Json := do
@@ -312,58 +333,16 @@ def accepted (run : String) : IO Json := do
   let mut seen : List (String × Json) := []
   for task in Reap.names (get binding "tasks") do
     let blocks ← IO.ofExcept (acceptanceOf plan task)
-    for block in blocks do
-      for (demand, code, printed) in block.zip (← performed block) do
-        IO.eprintln s!"$ {demand.command}\n{"\n".intercalate printed}\nexit status {code}"
-        if !Demand.met demand code printed then
-          throw (IO.userError (s!"The acceptance of {task} is not met by `{demand.command}`. The plan shows "
-            ++ (if demand.expected.isEmpty then "no output, so the command must succeed" else
-              "these lines:\n" ++ "\n".intercalate demand.expected)
-            ++ s!"\nThe output is above. Correct the unit, stage the correction and run speckit-flow resume {run}. "
-            ++ "When the acceptance itself is wrong, its planner corrects it (runbook, Planning revision)."))
+    fulfil run task blocks
     seen := seen ++ [(task, toJson (blocks.flatten.map (·.command)))]
   return Json.mkObj [("accepted", Json.mkObj seen), ("corrected", corrected)]
-
-/-- A Python fixture can pin a commit that it makes in a temporary repository. Recognize
-only the literal chain from TemporaryDirectory to a child path, git -C and rev-parse.
-An unknown target, a rebound argument list or a second HEAD still fails planning. -/
-private def fixtureRevision (command : String) : Option Unit := do
-  let [before, tail] := command.splitOn "HEAD" | none
-  guard (tail.startsWith "\"],")
-  let first :: body := lines before | none
-  let [_, endTag] := first.splitOn "<<'" | none
-  let tag := (endTag.dropSuffix "'").toString
-  guard (!tag.isEmpty && tag.toList.all (fun c => c.isAlphanum || c == '_'))
-  guard (first.endsWith ("python3 - <<'" ++ tag ++ "'"))
-  let pin :: earlier := body.reverse | none
-  let [result, invocation] := (strip pin).splitOn " = subprocess.run([*" | none
-  let [argv, ""] := invocation.splitOn ", \"rev-parse\", \"" | none
-  guard (named result && named argv)
-  let inside := earlier.takeWhile fun line => line.isEmpty || line.startsWith " "
-  let some opening := earlier[inside.length]? | none
-  let binder ← after "with tempfile.TemporaryDirectory() as " opening
-  let [temp, ""] := binder.splitOn ":" | none
-  guard (named temp)
-  let used := inside.takeWhile fun line => !(strip line).startsWith (argv ++ " = ")
-  guard (used.all fun line => !(line.contains argv) || (strip line).startsWith ("subprocess.run([*" ++ argv ++ ", "))
-  let gitLine :: path :: prior := inside.drop used.length | none
-  guard (prior.all fun line => !(line.contains temp) || line.contains ("Path(" ++ temp ++ ")"))
-  let [dir, child] := (strip path).splitOn (" = Path(" ++ temp ++ ") / \"") | none
-  let [name, ""] := child.splitOn "\"" | none
-  guard (named dir && named name && name != "." && name != "..")
-  let options ← after (argv ++ " = [\"git\", \"-C\", str(" ++ dir ++ ")") (strip gitLine)
-  guard (options.endsWith "]")
-  let "" :: settings := (options.dropEnd 1).toString.splitOn ", \"-c\", \"" | none
-  guard (settings.all fun option =>
-    (option.startsWith "user.name=" || option.startsWith "user.email=") &&
-      option.endsWith "\"" && (option.dropEnd 1).toString.all (fun c => word c || c == '@' || c == '='))
 
 /-- A command cannot read the pending unit at `HEAD`: it is examined before its commit. -/
 def early (list : String) : IO (List String) := do
   let doc ← IO.ofExcept (Plan.parseText list)
   let checks := doc.tasks.flatMap fun t => (t.checks.getD []).flatten
   return checks.filterMap fun demand =>
-    if demand.command.contains "HEAD" && (fixtureRevision demand.command).isNone then some demand.command else none
+    if demand.command.contains "HEAD" then some demand.command else none
 
 /-- The task list that a run has planned, after the checks of `stage validate-tasks`. -/
 def planned (run : String) : IO Json := do
@@ -425,8 +404,8 @@ def run (arguments : List String) : IO Json := do
   if !currentRun name then throw (IO.userError "An observer needs the current native run.")
   IO.Process.setCurrentDir (← git ["rev-parse", "--show-toplevel"])
   match arguments with
-  | ["retained", "spec"] => retained name "spec.md"
-  | ["retained", "plan"] => retained name "plan.md"
+  | ["retained", "spec"] => retained name "spec.json"
+  | ["retained", "plan"] => retained name "design.json"
   | ["published"] => published
   | ["accepted"] => accepted name
   | ["planned"] => planned name

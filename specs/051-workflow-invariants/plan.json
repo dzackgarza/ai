@@ -74,8 +74,7 @@
       "id": "U01",
       "milestone_id": "v1.1",
       "paths": [
-        "spec-kit/workflows/invariants/Invariants/W5_032a.lean",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/invariants/Invariants/W5_032a.lean"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -87,8 +86,7 @@
       "id": "U02",
       "milestone_id": "v1.1",
       "paths": [
-        "spec-kit/workflows/invariants/Invariants/W5_032b.lean",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/invariants/Invariants/W5_032b.lean"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -100,8 +98,7 @@
       "id": "U03",
       "milestone_id": "v1.1",
       "paths": [
-        "spec-kit/workflows/invariants/Invariants/W5_032c.lean",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/invariants/Invariants/W5_032c.lean"
       ],
       "budget_hours": 4,
       "agent_class": "open-high",
@@ -113,8 +110,7 @@
       "id": "U04",
       "milestone_id": "v1.1",
       "paths": [
-        "spec-kit/workflows/invariants/Invariants/W1_084a.lean",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/invariants/Invariants/W1_084a.lean"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -128,8 +124,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_087a.lean",
         "spec-kit/workflows/formal/Reap.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -143,8 +138,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_079.lean",
         "spec-kit/workflows/formal/Reap.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -158,8 +152,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W5_054a.lean",
         "spec-kit/workflows/formal/Returns.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -171,8 +164,7 @@
       "id": "U08",
       "milestone_id": "v1.1",
       "paths": [
-        "specs/051-workflow-invariants/reviews/decide.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/decide.tsv"
       ],
       "budget_hours": 4,
       "agent_class": "open-high",
@@ -186,8 +178,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_060.lean",
         "spec-kit/workflows/formal/Investigation.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -201,8 +192,7 @@
       "paths": [
         "scripts/tests/test_new_observation_ends_the_assessment.py",
         "spec-kit/workflows/formal/Investigation.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -217,8 +207,7 @@
         "spec-kit/workflows/invariants/Cases/W6_003.lean",
         "spec-kit/workflows/formal/Definitions/SystemicInvestigation.lean",
         "spec-kit/workflows/systemic-investigation.yml",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-high",
@@ -235,8 +224,7 @@
         "scripts/tests/fixtures/reduction/lean-toolchain",
         "scripts/tests/fixtures/reduction/Fix/Sol.lean",
         "scripts/tests/test_lean_reduction.py",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-high",
@@ -250,8 +238,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W4_105.lean",
         "spec-kit/workflows/formal/Receiving.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -265,8 +252,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_077.lean",
         "spec-kit/workflows/formal/Reap.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -281,8 +267,7 @@
         "scripts/tests/test_unread_runs_are_no_progress.py",
         "spec-kit/workflows/formal/Monitor.lean",
         "spec-kit/workflows/formal/Program.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -295,8 +280,7 @@
       "milestone_id": "v1.2",
       "paths": [
         "scripts/tests/test_home_trash_module.py",
-        "scripts/home-clean",
-        "specs/051-workflow-invariants/tasks.md"
+        "scripts/home-clean"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -315,8 +299,7 @@
         "spec-kit/extensions/mathematical-research/workflows/campaign.yml",
         ".specify/extensions/mathematical-research/workflows/campaign.yml",
         ".specify/workflows/mr-campaign/workflow.yml",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -334,8 +317,7 @@
         "spec-kit/extensions/mathematical-research/workflows/exposition.yml",
         ".specify/extensions/mathematical-research/workflows/exposition.yml",
         ".specify/workflows/mr-exposition/workflow.yml",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -350,8 +332,7 @@
         "spec-kit/workflows/invariants/Cases/W6_078.lean",
         "spec-kit/workflows/formal/Contract.lean",
         "spec-kit/workflows/formal/Reap.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -366,8 +347,7 @@
         "spec-kit/workflows/invariants/Cases/W6_024.lean",
         "scripts/tests/test_coordinate_checks.py",
         "spec-kit/workflows/formal/Coordinate.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -381,8 +361,7 @@
       "paths": [
         "scripts/tests/test_disk_repair.py",
         "spec-kit/workflows/formal/Disk.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -396,8 +375,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W6_076.lean",
         "spec-kit/workflows/formal/Occurrence.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -410,8 +388,7 @@
       "milestone_id": "v1.3",
       "paths": [
         "scripts/tests/test_production_sync.py",
-        "scripts/production-sync",
-        "specs/051-workflow-invariants/tasks.md"
+        "scripts/production-sync"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -424,8 +401,7 @@
       "milestone_id": "v1.3",
       "paths": [
         "scripts/tests/test_check_workflow_release.py",
-        "scripts/check_workflow_release.py",
-        "specs/051-workflow-invariants/tasks.md"
+        "scripts/check_workflow_release.py"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -438,8 +414,7 @@
       "milestone_id": "v1.3",
       "paths": [
         "scripts/tests/test_production_sync.py",
-        "scripts/production-sync",
-        "specs/051-workflow-invariants/tasks.md"
+        "scripts/production-sync"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -465,8 +440,7 @@
         "spec-kit/workflows/research-task.yml",
         "spec-kit/workflows/systemic-investigation.yml",
         "spec-kit/workflows/formal/Table.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -480,8 +454,7 @@
       "paths": [
         "spec-kit/extensions/mathematical-research/scripts/check_contracts.py",
         "spec-kit/workflows/formal/Research.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -495,8 +468,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Cases/W7_014.lean",
         "spec-kit/workflows/formal/Author.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -510,8 +482,7 @@
       "paths": [
         "spec-kit/workflows/invariants/Invariants/W6_085.lean",
         "spec-kit/workflows/formal/Occurrence.lean",
-        "spec-kit/workflows/formal/manifest.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/formal/manifest.json"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -523,8 +494,7 @@
       "id": "U30",
       "milestone_id": "v1.3",
       "paths": [
-        "spec-kit/workflows/invariants/Invariants/W4_110.lean",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/invariants/Invariants/W4_110.lean"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -536,8 +506,7 @@
       "id": "U31",
       "milestone_id": "v1.3",
       "paths": [
-        "spec-kit/workflows/invariants/Invariants/W5_020.lean",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/invariants/Invariants/W5_020.lean"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -549,8 +518,7 @@
       "id": "U32",
       "milestone_id": "v1.3",
       "paths": [
-        "spec-kit/workflows/invariants/Invariants/W7_063.lean",
-        "specs/051-workflow-invariants/tasks.md"
+        "spec-kit/workflows/invariants/Invariants/W7_063.lean"
       ],
       "budget_hours": 2,
       "agent_class": "open-standard",
@@ -562,8 +530,7 @@
       "id": "U33",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/register.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/register.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -575,8 +542,7 @@
       "id": "U34",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/contribution.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/contribution.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -588,8 +554,7 @@
       "id": "U35",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/observe.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/observe.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -601,8 +566,7 @@
       "id": "U36",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/unitlife.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/unitlife.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -614,8 +578,7 @@
       "id": "U37",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/stage-pathOf.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/stage-pathOf.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -627,8 +590,7 @@
       "id": "U38",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/stage-capCheck.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/stage-capCheck.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -640,8 +602,7 @@
       "id": "U39",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/stage-landedResult.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/stage-landedResult.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -653,8 +614,7 @@
       "id": "U40",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/owners.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/owners.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -666,8 +626,7 @@
       "id": "U41",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/speckitstart.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/speckitstart.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -679,8 +638,7 @@
       "id": "U42",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/speckitlanes.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/speckitlanes.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -692,8 +650,7 @@
       "id": "U43",
       "milestone_id": "v1.4",
       "paths": [
-        "specs/051-workflow-invariants/reviews/speckitorder.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/speckitorder.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -705,8 +662,7 @@
       "id": "U44",
       "milestone_id": "v1.5",
       "paths": [
-        "specs/051-workflow-invariants/reviews/speckitbase.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/speckitbase.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -718,8 +674,7 @@
       "id": "U45",
       "milestone_id": "v1.5",
       "paths": [
-        "specs/051-workflow-invariants/reviews/researchreview.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/researchreview.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -731,8 +686,7 @@
       "id": "U46",
       "milestone_id": "v1.5",
       "paths": [
-        "specs/051-workflow-invariants/reviews/research.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/research.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -744,8 +698,7 @@
       "id": "U47",
       "milestone_id": "v1.5",
       "paths": [
-        "specs/051-workflow-invariants/reviews/proof.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/proof.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -757,8 +710,7 @@
       "id": "U48",
       "milestone_id": "v1.5",
       "paths": [
-        "specs/051-workflow-invariants/reviews/tasks.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/tasks.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -770,8 +722,7 @@
       "id": "U49",
       "milestone_id": "v1.5",
       "paths": [
-        "specs/051-workflow-invariants/reviews/contract.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/contract.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -783,8 +734,7 @@
       "id": "U50",
       "milestone_id": "v1.5",
       "paths": [
-        "specs/051-workflow-invariants/reviews/returns.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/returns.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -796,8 +746,7 @@
       "id": "U51",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/driver.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/driver.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -809,8 +758,7 @@
       "id": "U52",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/orchestrator.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/orchestrator.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -822,8 +770,7 @@
       "id": "U53",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/collect.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/collect.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -835,8 +782,7 @@
       "id": "U54",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/dispatch.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/dispatch.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -848,8 +794,7 @@
       "id": "U55",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/reap.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/reap.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -861,8 +806,7 @@
       "id": "U56",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/coordinate.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/coordinate.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -874,8 +818,7 @@
       "id": "U57",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/hourly.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/hourly.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -887,8 +830,7 @@
       "id": "U58",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/install.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/install.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -900,8 +842,7 @@
       "id": "U59",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/disk.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/disk.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -913,8 +854,7 @@
       "id": "U60",
       "milestone_id": "v1.6",
       "paths": [
-        "specs/051-workflow-invariants/reviews/generate.tsv",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/reviews/generate.tsv"
       ],
       "budget_hours": 3,
       "agent_class": "frontier",
@@ -938,8 +878,7 @@
         "spec-kit/workflows/workflow-design.yml",
         "specs/051-workflow-invariants/invariants.md",
         "specs/051-workflow-invariants/invariants.tsv",
-        "specs/051-workflow-invariants/plan.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/plan.json"
       ],
       "budget_hours": 6,
       "agent_class": "open-high",
@@ -958,8 +897,7 @@
         "spec-kit/workflows/formal/manifest.json",
         "specs/051-workflow-invariants/invariants.md",
         "specs/051-workflow-invariants/invariants.tsv",
-        "specs/051-workflow-invariants/plan.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/plan.json"
       ],
       "budget_hours": 3,
       "agent_class": "open-high",
@@ -984,8 +922,7 @@
         "spec-kit/workflows/invariants/Cases/W6_037.lean",
         "specs/051-workflow-invariants/invariants.md",
         "specs/051-workflow-invariants/invariants.tsv",
-        "specs/051-workflow-invariants/plan.json",
-        "specs/051-workflow-invariants/tasks.md"
+        "specs/051-workflow-invariants/plan.json"
       ],
       "budget_hours": 5,
       "agent_class": "open-high",
@@ -1359,43 +1296,135 @@
     },
     {
       "id": "T036",
-      "description": "Find the missing invariants of the states of one unit in a run. Role: review. Agent: open-high. Proves: review of UnitLife.lean. Full text: [records/units/T036.md](records/units/T036.md).",
+      "description": "Review the unnamed functions of UnitLife.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review unitlife unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of UnitLife",
+        "statement": "Identify missing workflow invariants for all functions in UnitLife.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/unitlife.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/UnitLife.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review unitlife unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T037",
-      "description": "Find the missing invariants of the choice of a unit and its budget. Role: review. Agent: open-high. Proves: review of Stage.lean, from pathOf to assignBudget. Full text: [records/units/T037.md](records/units/T037.md).",
+      "description": "Review the unnamed functions of Stage from pathOf through trailerHours.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review stage unnamed pathOf assignBudget\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Stage from pathOf through trailerHours",
+        "statement": "Identify missing workflow invariants for all functions in Stage.lean from pathOf through trailerHours that the existing register does not name. Write specs/051-workflow-invariants/reviews/stage-pathOf.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Stage.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review stage unnamed pathOf trailerHours",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T038",
-      "description": "Find the missing invariants of the binding, the steps and the commit of a unit. Role: review. Agent: open-high. Proves: review of Stage.lean, from capCheck to commitRecord. Full text: [records/units/T038.md](records/units/T038.md).",
+      "description": "Review the unnamed functions of Stage from capCheck through commitRecord.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review stage unnamed capCheck commitRecord\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Stage from capCheck through commitRecord",
+        "statement": "Identify missing workflow invariants for all functions in Stage.lean from capCheck through commitRecord that the existing register does not name. Write specs/051-workflow-invariants/reviews/stage-capCheck.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Stage.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review stage unnamed capCheck commitRecord",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T039",
-      "description": "Find the missing invariants of the landing and the publication of a unit. Role: review. Agent: open-high. Proves: review of Stage.lean, from landedResult to publishedPlanning. Full text: [records/units/T039.md](records/units/T039.md).",
+      "description": "Review the unnamed functions of Stage from landedResult through publishedPlanning.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review stage unnamed landedResult publishedPlanning\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Stage from landedResult through publishedPlanning",
+        "statement": "Identify missing workflow invariants for all functions in Stage.lean from landedResult through publishedPlanning that the existing register does not name. Write specs/051-workflow-invariants/reviews/stage-landedResult.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Stage.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review stage unnamed landedResult publishedPlanning",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T040",
@@ -1409,235 +1438,822 @@
     },
     {
       "id": "T041",
-      "description": "Find the missing invariants of the start and the recovery of a run. Role: review. Agent: open-high. Proves: review of SpeckitStart.lean. Full text: [records/units/T041.md](records/units/T041.md).",
+      "description": "Review the unnamed functions of SpeckitStart.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review speckitstart unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of SpeckitStart",
+        "statement": "Identify missing workflow invariants for all functions in SpeckitStart.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/speckitstart.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/SpeckitStart.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review speckitstart unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T042",
-      "description": "Find the missing invariants of the published list of lanes. Role: review. Agent: open-high. Proves: review of SpeckitLanes.lean. Full text: [records/units/T042.md](records/units/T042.md).",
+      "description": "Review the unnamed functions of SpeckitLanes.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review speckitlanes unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of SpeckitLanes",
+        "statement": "Identify missing workflow invariants for all functions in SpeckitLanes.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/speckitlanes.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/SpeckitLanes.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review speckitlanes unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T043",
-      "description": "Find the missing invariants of the order of the units and the reasons for a refusal. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of SpeckitOrder.lean. Full text: [records/units/T043.md](records/units/T043.md).",
+      "description": "Review the unnamed functions of SpeckitOrder.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review speckitorder unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of SpeckitOrder",
+        "statement": "Identify missing workflow invariants for all functions in SpeckitOrder.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/speckitorder.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/SpeckitOrder.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review speckitorder unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T044",
-      "description": "Find the missing invariants of the common reads of a run. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of SpeckitBase.lean. Full text: [records/units/T044.md](records/units/T044.md).",
+      "description": "Review the unnamed functions of SpeckitBase.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review speckitbase unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of SpeckitBase",
+        "statement": "Identify missing workflow invariants for all functions in SpeckitBase.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/speckitbase.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/SpeckitBase.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review speckitbase unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T045",
-      "description": "Find the missing invariants of the reviews of research work. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of ResearchReview.lean. Full text: [records/units/T045.md](records/units/T045.md).",
+      "description": "Review the unnamed functions of ResearchReview.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review researchreview unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of ResearchReview",
+        "statement": "Identify missing workflow invariants for all functions in ResearchReview.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/researchreview.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/ResearchReview.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review researchreview unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T046",
-      "description": "Find the missing invariants of the research tasks and their premises. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Research.lean. Full text: [records/units/T046.md](records/units/T046.md).",
+      "description": "Review the unnamed functions of Research.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review research unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Research",
+        "statement": "Identify missing workflow invariants for all functions in Research.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/research.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Research.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review research unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T047",
-      "description": "Find the missing invariants of the checks of a formal proof. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Proof.lean. Full text: [records/units/T047.md](records/units/T047.md).",
+      "description": "Review the unnamed functions of Proof.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review proof unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Proof",
+        "statement": "Identify missing workflow invariants for all functions in Proof.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/proof.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Proof.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review proof unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T048",
-      "description": "Find the missing invariants of the reading of a task list. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Tasks.lean. Full text: [records/units/T048.md](records/units/T048.md).",
+      "description": "Review the unnamed functions of Tasks.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review tasks unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Tasks",
+        "statement": "Identify missing workflow invariants for all functions in Tasks.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/tasks.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Tasks.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review tasks unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T049",
-      "description": "Find the missing invariants of the schemas of the records. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Contract.lean. Full text: [records/units/T049.md](records/units/T049.md).",
+      "description": "Review the unnamed functions of Contract.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review contract unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Contract",
+        "statement": "Identify missing workflow invariants for all functions in Contract.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/contract.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Contract.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review contract unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T050",
-      "description": "Find the missing invariants of the results that a worker returns. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Returns.lean. Full text: [records/units/T050.md](records/units/T050.md).",
+      "description": "Review the unnamed functions of Returns.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review returns unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Returns",
+        "statement": "Identify missing workflow invariants for all functions in Returns.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/returns.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Returns.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review returns unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T051",
-      "description": "Find the missing invariants of the cycle of the orchestrator. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Driver.lean. Full text: [records/units/T051.md](records/units/T051.md).",
+      "description": "Review the unnamed functions of Driver.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review driver unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Driver",
+        "statement": "Identify missing workflow invariants for all functions in Driver.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/driver.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Driver.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review driver unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T052",
-      "description": "Find the missing invariants of the choice of chats for work. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Orchestrator.lean. Full text: [records/units/T052.md](records/units/T052.md).",
+      "description": "Review the unnamed functions of Orchestrator.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review orchestrator unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Orchestrator",
+        "statement": "Identify missing workflow invariants for all functions in Orchestrator.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/orchestrator.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Orchestrator.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review orchestrator unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T053",
-      "description": "Find the missing invariants of the observations that a cycle collects. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Collect.lean. Full text: [records/units/T053.md](records/units/T053.md).",
+      "description": "Review the unnamed functions of Collect.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review collect unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Collect",
+        "statement": "Identify missing workflow invariants for all functions in Collect.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/collect.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Collect.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review collect unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T054",
-      "description": "Find the missing invariants of the messages to a chat and their proof of delivery. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Dispatch.lean. Full text: [records/units/T054.md](records/units/T054.md).",
+      "description": "Review the unnamed functions of Dispatch.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review dispatch unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Dispatch",
+        "statement": "Identify missing workflow invariants for all functions in Dispatch.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/dispatch.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Dispatch.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review dispatch unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T055",
-      "description": "Find the missing invariants of the removal of old sessions and workspaces. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Reap.lean. Full text: [records/units/T055.md](records/units/T055.md).",
+      "description": "Review the unnamed functions of Reap.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review reap unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Reap",
+        "statement": "Identify missing workflow invariants for all functions in Reap.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/reap.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Reap.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review reap unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T056",
-      "description": "Find the missing invariants of the workflow that coordinates several repositories. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Coordinate.lean. Full text: [records/units/T056.md](records/units/T056.md).",
+      "description": "Review the unnamed functions of Coordinate.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review coordinate unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Coordinate",
+        "statement": "Identify missing workflow invariants for all functions in Coordinate.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/coordinate.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Coordinate.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review coordinate unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T057",
-      "description": "Find the missing invariants of the hourly cycle of a repository's issues. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Hourly.lean. Full text: [records/units/T057.md](records/units/T057.md).",
+      "description": "Review the unnamed functions of Hourly.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review hourly unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Hourly",
+        "statement": "Identify missing workflow invariants for all functions in Hourly.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/hourly.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Hourly.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review hourly unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T058",
-      "description": "Find the missing invariants of the installation of the programs on a machine. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Install.lean. Full text: [records/units/T058.md](records/units/T058.md).",
+      "description": "Review the unnamed functions of Install.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review install unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Install",
+        "statement": "Identify missing workflow invariants for all functions in Install.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/install.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Install.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review install unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T059",
-      "description": "Find the missing invariants of the limits of disk space. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Disk.lean. Full text: [records/units/T059.md](records/units/T059.md).",
+      "description": "Review the unnamed functions of Disk.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review disk unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Disk",
+        "statement": "Identify missing workflow invariants for all functions in Disk.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/disk.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Disk.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review disk unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T060",
-      "description": "Find the missing invariants of the generator of the workflow definitions and proofs. Role: review. Agent: frontier. Deferred: no worker takes it, because the laws become theorems about every workflow of a typed step language, and this list of single invariants ends with it. Proves: review of Generate.lean. Full text: [records/units/T060.md](records/units/T060.md).",
+      "description": "Review the unnamed functions of Generate.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just check-review generate unnamed\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "The review covers the unnamed functions in scope, links each covered property to an existing invariant and quotes a source line for each new one.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "review",
+        "title": "Review the unnamed functions of Generate",
+        "statement": "Identify missing workflow invariants for all functions in Generate.lean that the existing register does not name. Write specs/051-workflow-invariants/reviews/generate.tsv with one or more rows for each such function.",
+        "sources": [
+          "spec-kit/workflows/formal/Generate.lean",
+          "specs/051-workflow-invariants/invariants.tsv",
+          "spec-kit/workflows/invariants/review.py"
+        ],
+        "hints": [
+          "Use the tab-separated columns function, line, severity, covered_by, property and law in that order.",
+          "In covered_by give existing invariant IDs, new for an uncovered obligation, or none with an explanation. Give the failure that an omitted property would permit. Keep the production source unchanged."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just check-review generate unnamed",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T062",
-      "description": "A changed workflow definition is reviewed before it reaches main. Role: repair. Agent: open-high. Proves: L1-02. Full text: [records/units/T062.md](records/units/T062.md).",
+      "description": "Require review before a workflow definition reaches main.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just generate-workflows\n$ just check-invariants L1-02\n$ just test-file scripts/tests/test_reviewed_planning.py\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "Enforce L1-02 at the workflow boundary and show the property against the running implementation.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "repair",
+        "title": "Require review before a workflow definition reaches main",
+        "statement": "Require review before a workflow definition reaches main. Address the registered failures of L1-02. Preserve the original obligation and all other gates.",
+        "sources": [
+          "specs/051-workflow-invariants/invariants.tsv",
+          "specs/051-workflow-invariants/failure-records.tsv"
+        ],
+        "hints": [
+          "Use the exact registered property and evidence. Regenerate the affected workflows from their Lean definitions and record the proof or remaining obligation."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just generate-workflows",
+            "expected": []
+          }
+        ],
+        [
+          {
+            "command": "just check-invariants L1-02",
+            "expected": []
+          }
+        ],
+        [
+          {
+            "command": "just test-file scripts/tests/test_reviewed_planning.py",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T063",
-      "description": "A reviewed workflow definition changes on main only with a new review. Role: repair. Agent: open-high. Proves: L1-02. Full text: [records/units/T063.md](records/units/T063.md).",
+      "description": "Require a fresh review after a definition changes.",
       "prerequisites": [
         "T062"
       ],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just generate-workflows\n$ just check-invariants L1-02\n$ just test-file scripts/tests/test_reviewed_planning.py\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "Enforce L1-02 at the workflow boundary and show the property against the running implementation.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "repair",
+        "title": "Require a fresh review after a definition changes",
+        "statement": "Require a fresh review after a definition changes. Address the registered failures of L1-02. Preserve the original obligation and all other gates.",
+        "sources": [
+          "specs/051-workflow-invariants/invariants.tsv",
+          "specs/051-workflow-invariants/failure-records.tsv"
+        ],
+        "hints": [
+          "Use the exact registered property and evidence. Regenerate the affected workflows from their Lean definitions and record the proof or remaining obligation."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just generate-workflows",
+            "expected": []
+          }
+        ],
+        [
+          {
+            "command": "just check-invariants L1-02",
+            "expected": []
+          }
+        ],
+        [
+          {
+            "command": "just test-file scripts/tests/test_reviewed_planning.py",
+            "expected": []
+          }
+        ]
+      ]
     },
     {
       "id": "T064",
-      "description": "A program observes that a driven session started and ended. Role: repair. Agent: open-high. Proves: W6-033, W6-034, W6-037. Full text: [records/units/T064.md](records/units/T064.md).",
+      "description": "Observe the start and end of the driven session.",
       "prerequisites": [],
       "requirements": [
         "R1"
       ],
-      "acceptance": "```console\n$ just generate-workflows\n$ just check-invariants W6-037 W6-033 W6-034\n$ just test-file scripts/tests/test_session.py\n```",
-      "expected_evidence": "Output of the acceptance commands at the commit of this task."
+      "acceptance": "Enforce W6-037 W6-033 W6-034 at the workflow boundary and show the property against the running implementation.",
+      "expected_evidence": "Output of the acceptance commands at the commit of this task.",
+      "brief": {
+        "kind": "repair",
+        "title": "Observe the start and end of the driven session",
+        "statement": "Observe the start and end of the driven session. Address the registered failures of W6-037 W6-033 W6-034. Preserve the original obligation and all other gates.",
+        "sources": [
+          "specs/051-workflow-invariants/invariants.tsv",
+          "specs/051-workflow-invariants/failure-records.tsv"
+        ],
+        "hints": [
+          "Use the exact registered property and evidence. Regenerate the affected workflows from their Lean definitions and record the proof or remaining obligation."
+        ],
+        "templates": []
+      },
+      "checks": [
+        [
+          {
+            "command": "just generate-workflows",
+            "expected": []
+          }
+        ],
+        [
+          {
+            "command": "just check-invariants W6-037 W6-033 W6-034",
+            "expected": []
+          }
+        ],
+        [
+          {
+            "command": "just test-file scripts/tests/test_session.py",
+            "expected": []
+          }
+        ]
+      ]
     }
-  ]
+  ],
+  "formalization_search": {
+    "sources": [],
+    "records": [
+      {
+        "tasks": [
+          "T062",
+          "T063"
+        ],
+        "searched_on": "2027-01-02",
+        "sources": [],
+        "queries": [],
+        "result": "internal",
+        "matches": [],
+        "note": "These tasks concern the local definition review protocol in Contribution.lean and Definitions/WorkflowDesign.lean. The existing register checks and the source digest of the approved definition are the relevant evidence."
+      },
+      {
+        "tasks": [
+          "T064"
+        ],
+        "searched_on": "2027-01-02",
+        "sources": [],
+        "queries": [],
+        "result": "internal",
+        "matches": [],
+        "note": "The start and end events belong to this repository's driven session protocol in Definitions/DriveAgent.lean and SpeckitMain.lean. The source of the observations is the local session record."
+      }
+    ]
+  }
 }

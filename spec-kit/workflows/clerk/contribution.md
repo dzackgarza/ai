@@ -77,10 +77,8 @@ a finding. A finding holds the work only when the result fails to do a thing
 that the standard asks or does a thing that the standard forbids, and its
 correction changes what is built, tested or told to a reader.
 
-End your answer with exactly one fenced block of this form, and nothing after
-it:
+Return one JSON object as the whole answer. Use the fields below and omit code fences.
 
-```json
 {
   "verdict": "aligned or tasks_appended",
   "requirements": [
@@ -114,7 +112,6 @@ it:
     }
   ]
 }
-```
 
 The verdict is `aligned` only when you completed the review, no requirement is
 `unmet`, no finding is holding and each earlier holding finding is settled.

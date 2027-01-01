@@ -1,3 +1,4 @@
+import Records
 import RegisterDesk
 import SpeckitOrder
 import Investigation
@@ -91,7 +92,7 @@ def privateRun (run : String) : IO String := do
   let path ← runPath run
   demand (← System.FilePath.isDir path) "Native run directory missing"
   demand ((← git ["ls-files", String.ofList ['-', '-'], runs]).isEmpty) "Native run evidence must not be tracked"
-  if !(← passes ["check-ignore", "-q", path ++ "/request.md"]) then
+  if !(← passes ["check-ignore", "-q", path ++ "/request.jsonl"]) then
     let exclude := strip (← git ["rev-parse", "--git-path", "info/exclude"])
     let stream ← IO.FS.Handle.mk exclude .append
     stream.putStr ("\n/" ++ runs ++ "/\n")
@@ -227,21 +228,22 @@ def capture (run : String) : IO Unit := do
   let directory ← privateRun run
   let bound ← binding
   let predecessor := (← IO.getEnv "REVIEW_PREDECESSOR").getD ""
-  let request := directory ++ "/request.md"
-  let original := directory ++ "/original-request.md"
+  let request := directory ++ "/request.jsonl"
+  let original := directory ++ "/original-request.jsonl"
   let planner := get bound "role" == .str "planner"
   if !predecessor.isEmpty then
     if !(← System.FilePath.pathExists request) then
-      let old := (← runPath predecessor) ++ "/request.md"
+      let old := (← runPath predecessor) ++ "/request.jsonl"
       if ← Stage.isFile old then
         copy old request
         if planner then copy old original
   if planner then
     if !(← System.FilePath.pathExists request) then
-      IO.FS.writeFile request ("Assigned planning authority: " ++ text (get bound "authority") ++ "\n")
+      IO.FS.writeFile request ((Json.mkObj [("kind",.str "authority"),("text",get bound "authority")]).compress ++ "\n")
   if !planner then
     if !(← System.FilePath.pathExists original) then
-      appended request ("\nAssigned native task authority\n" ++ encode bound ++ "Starting commit: " ++ (← head) ++ "\n")
+      appended request ((Json.mkObj [("kind",.str "binding"),("binding",bound),
+        ("revision",.str (← head))]).compress ++ "\n")
       copy request original
   let home := (← IO.getEnv "HOME").getD ""
   let digest ← if planner then pure Json.null else do pure (Json.str (← fileDigest original))
@@ -250,9 +252,10 @@ def capture (run : String) : IO Unit := do
 
 def freeze (run : String) : IO Unit := do
   let directory ← privateRun run
-  let request ← IO.FS.readBinFile (directory ++ "/request.md")
+  let request ← IO.FS.readBinFile (directory ++ "/request.jsonl")
   demand (!empty request) "Original assignment is missing"
-  let original := directory ++ "/original-request.md"
+  discard <| Records.readRequest (directory ++ "/request.jsonl")
+  let original := directory ++ "/original-request.jsonl"
   if ← System.FilePath.pathExists original then
     demand (begins request (← IO.FS.readBinFile original)) "Original assignment was rewritten"
   else IO.FS.writeBinFile original request
@@ -273,12 +276,12 @@ def requireCurrent (candidate : Json) : IO Unit := do
   if let some reason ← current candidate then refused reason
 
 def scopedCandidate (directory : String) : IO Json := do
-  let record := directory ++ "/commits.txt"
+  let record := directory ++ "/commits.json"
   demand (← Stage.isFile record)
-    "Record attributable commits in commits.txt (empty only for evidence-only work or a result verified at another owner)"
-  let mut commits : List String := []
-  for line in (← IO.FS.readFile record).splitOn "\n" do
-    if !blank line then commits := commits ++ [← commit (strip line)]
+    "Record attributable commits in commits.json (empty only for evidence-only work or a result verified at another owner)"
+  let listedCommits ← IO.ofExcept (Json.parse (← IO.FS.readFile record) >>= fromJson? (α := List String))
+  unless listedCommits.all Plan.isSha do refused "Use full commit IDs in commits.json"
+  let commits ← listedCommits.mapM commit
   demand (commits.eraseDups.length == commits.length) "Duplicate candidate commit"
   let mut paths : List (String × Json) := []
   let mut previous : Option String := none
@@ -397,7 +400,7 @@ def verdictOf (record : Json) (selected : List Json) (judged : Json) : IO Json :
   validateVerdict verdict phase (text (get (get record "binding") "domain"))
   return verdict
 
-def withheld : List String := ["request.md", "original-request.md"]
+def withheld : List String := ["request.jsonl", "original-request.jsonl"]
 
 /-- The form that asks for the review of a frozen directory. The program computes each field from the
 frozen record, so a request for less than the record does not serve the record. -/
@@ -509,20 +512,21 @@ def prepare (run phase : String) : IO Unit := do
   demand (phases.contains phase) "Unknown review phase"
   let directory ← privateRun run
   let bound ← binding
-  let request ← IO.FS.readBinFile (directory ++ "/request.md")
-  let original := directory ++ "/original-request.md"
+  let request ← IO.FS.readBinFile (directory ++ "/request.jsonl")
+  let original := directory ++ "/original-request.jsonl"
   demand (begins request (← IO.FS.readBinFile original) && (← fileDigest original) == (← setting "REVIEW_ORIGINAL_SHA"))
     "Original request changed"
   if (get bound "tasks") != .null then
     demand ((← planCheck bound none false).isEmpty) "Plan changed; return to its planning owner"
-  demand (!blank (← IO.FS.readFile (directory ++ "/work.md"))) "Record actual task and acceptance evidence before review"
+  let work ← Records.object (directory ++ "/work.json")
+  demand ((Records.evidence work).toOption.any (!·.isEmpty)) "Record actual task and acceptance evidence before review"
   let candidate ← scopedCandidate directory
   let mathematical := Proof.domains.contains (text (get bound "domain"))
   if get bound "role" == .str "task" then
     demand (!plans bound candidate) "Task candidate modified its governing planning artifacts"
   let review := directory ++ "/reviews/" ++ (← identifier)
   IO.FS.createDirAll review
-  for name in ["request.md", "original-request.md", "work.md", "workflow.yml"] do
+  for name in ["request.jsonl", "original-request.jsonl", "work.json", "workflow.yml"] do
     copy (directory ++ "/" ++ name) (review ++ "/" ++ name)
   patched candidate (review ++ "/candidate.patch")
   let mut statement : Option Json := none
@@ -569,8 +573,8 @@ def prepare (run phase : String) : IO Unit := do
   emit (Json.mkObj [("directory", .str review), ("request_sha256", .str (← fileDigest (review ++ "/request.json")))])
 
 def authorityKept (record : Json) : IO Bool := do
-  let request := (← runPath (text (get record "run_id"))) ++ "/request.md"
-  return (← fileDigest request) == text (get (get record "files") "request.md")
+  let request := (← runPath (text (get record "run_id"))) ++ "/request.jsonl"
+  return (← fileDigest request) == text (get (get record "files") "request.jsonl")
 
 def findings (verdict reason : String) : Json :=
   Json.mkObj [("verdict", .str verdict), ("findings", toJson [reason])]
@@ -669,7 +673,7 @@ def complete (directory : String) : IO Unit := do
       && get delivery "candidate" == get record "candidate") "Required external delivery is not independently accepted"
     demand (get (get delivery "files") "accepted-result.json" == .str (← fileDigest (directory ++ "/request.json")))
       "External delivery reviewed a different result"
-    demand (get (get delivery "files") "request.md" == get (get record "files") "request.md")
+    demand (get (get delivery "files") "request.jsonl" == get (get record "files") "request.jsonl")
       "External delivery reviewed different authority"
   emit (← checkCompletion (text (get record "run_id")) bound (get record "candidate") (get verdict "publication"))
 
@@ -677,9 +681,9 @@ def completeMathematical (run : String) : IO Unit := do
   let directory ← privateRun run
   let bound ← binding
   let (proof, _, prior) ← mathematicalResult run true
-  let original := directory ++ "/original-request.md"
+  let original := directory ++ "/original-request.jsonl"
   demand ((← fileDigest original) == (← setting "REVIEW_ORIGINAL_SHA")
-    && begins (← IO.FS.readBinFile (directory ++ "/request.md")) (← IO.FS.readBinFile original))
+    && begins (← IO.FS.readBinFile (directory ++ "/request.jsonl")) (← IO.FS.readBinFile original))
     "Original mathematical assignment changed"
   let candidate ← scopedCandidate directory
   demand (!plans bound candidate) "Mathematical task candidate modified its governing planning artifacts"
@@ -694,7 +698,7 @@ def completeMathematical (run : String) : IO Unit := do
         ("native-proof-check.json", directory ++ "/published-proof-check.json"),
         ("native-proof-check.log", directory ++ "/published-proof-check.log"),
         ("accepted-statement.json", prior ++ "/request.json"),
-        ("accepted-statement-receipt.json", prior ++ "/receipt.json"), ("request.md", directory ++ "/request.md")] do
+        ("accepted-statement-receipt.json", prior ++ "/receipt.json"), ("request.jsonl", directory ++ "/request.jsonl")] do
       demand (get (get delivery "files") delivered == .str (← fileDigest actual))
         ("Required delivery reviewed different mathematical evidence: " ++ delivered)
   emit (← checkCompletion run bound candidate (get proof "publication"))

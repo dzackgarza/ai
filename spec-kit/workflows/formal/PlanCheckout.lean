@@ -42,19 +42,23 @@ private def inspectUnit (s : Snapshot) (row : Json) : Json :=
 
 private def sortedNames (xs : List String) := xs.eraseDups.mergeSort (· ≤ ·)
 
-def nextWork (name : String) : IO Json := do
-  let root : Root := ← rev "." "--show-toplevel"
-  let head ← rev root
+def committedPlans (root : Root) (head : String) : IO (List PlanDocument) := do
   let files ← git root ["ls-tree","-rz","--name-only",head,"--","specs"]
   let features := (files.splitOn "\x00").filterMap fun file =>
     match file.splitOn "/" with
     | ["specs",f,"plan.json"] => some f
     | _ => none
+  features.mapM (document root head)
+
+def nextWork (name : String) : IO Json := do
+  let root : Root := ← rev "." "--show-toplevel"
+  let head ← rev root
+  let plans ← committedPlans root head
+  let features := plans.map (·.feature)
   let selected := ((name.dropSuffix "/plan.json").dropSuffix "/").toString
   if name != "" && !features.any (fun f => "specs/" ++ f == selected) then
     throw (IO.userError s!"No committed plan for {name}")
   if features.isEmpty then throw (IO.userError "No committed feature plans")
-  let plans ← features.mapM (document root head)
   let snapshots := plans.map fun p => Snapshot.mk "" head p
   let index := providers snapshots
   let (proofs, ambiguous) ← receipts root head plans selected

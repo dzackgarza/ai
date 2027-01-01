@@ -532,8 +532,6 @@ theorem checked_session {s : Session} {input output : Json}
       simp [checkSessionJSON,parsed,checked] at ok
       exact ⟨b,rfl,ok.symm,seal_sound checked⟩
 
-/- The fixture uses a real managed transition and exercises the wire codec.
-   No worker, checker, publication adapter or orchestration job is invoked. -/
 def exampleSubject : Subject where
   ticket := ⟨⟨"run", "example", "1", "T001", "owner"⟩, some "author", 2, [], ""⟩
   repository := "example"
@@ -550,7 +548,7 @@ def exampleSubject : Subject where
   publisher := "provider"
   executor := "consumer"
   route := .provider
-  request := ⟨["request.md"],"request-hash"⟩
+  request := ⟨["request.jsonl"],"request-hash"⟩
   paths := [["Proof.lean"],["spec.md"]]
   inputs := [⟨"source","source-v1","lean"⟩]
   candidate := ⟨"commit", [⟨["Proof.lean"],"proof-hash"⟩,⟨["spec.md"],"spec-hash"⟩]⟩
@@ -619,7 +617,7 @@ def regressions : Except String Unit := do
     if accept q c then throw "evidence crossed subject boundary"
   for q in [{p with reviewer := "author"}, {p with inputs := [⟨"T001","rev","lean"⟩]},
             {p with paths := [["Proof.lean"]]}, {p with paths := []},
-            {p with request := ⟨["..","request.md"],p.correction⟩}] do
+            {p with request := ⟨["..","request.jsonl"],p.correction⟩}] do
     if accept q (fixture q (protocol q c.message)) then
       throw "invalid subject accepted by self-consistent observations"
 

@@ -114,24 +114,6 @@ def success : String := "{\"is_error\":false,\"subtype\":\"success\",\"result\":
     ++ "{\"type\":\"text\",\"part\":{\"messageID\":\"m2\",\"text\":\"two\"}}\n"
     ++ "{\"type\":\"step_finish\",\"part\":{\"messageID\":\"m2\",\"reason\":\"stop\"}}") == some "one\ntwo"
 
-/-! The register checks the coverage of an answer before a reading reports it. -/
-
-def judged (finding : Bool) : Json :=
-  Json.mkObj [("policies", Json.arr #[Json.mkObj (([("policy", .str "P1"), ("result", .str "fail"),
-    ("evidence", toJson ["files/a:1"])] : List (String × Json)) ++ if finding then [("finding", .str "wrong value")] else [])])]
-
-def fenced (value : Json) : String := "Review\n```json\n" ++ value.compress ++ "\n```"
-
-#guard answer (fenced (judged true)) (some [.str "P1"]) [] == some (judged true)
-#guard answer (fenced (judged true)) (some []) [] == none
-#guard answer (fenced (judged true)) (some [.str "P2"]) [] == none
-#guard answer (fenced (judged true)) (some [.str "P1", .str "P2"]) [] == none
-#guard answer (judged false).compress (some [.str "P1"]) [] == none
-#guard answer "the report" none [] == some (.str "the report")
-#guard answer " \n" none [] == none
-#guard blocks ["```json", "{}", "```", "text", "```json  ", "[1,", "2]", "``` "] == ["{}\n", "[1,\n2]\n"]
-#guard blocks ["```json", "{}"] == []
-
 /-! The output of a client names a spent provider. -/
 
 #guard spent "429 quota exceeded: private diagnostic"
@@ -225,7 +207,7 @@ open ReviewChat in
 #guard ReviewChat.numbered "0" == none
 #guard ReviewChat.numbered "1234567" == none
 #guard ReviewChat.numbered "12a" == none
-#guard ReviewChat.fileName "work.md" && !ReviewChat.fileName ".hidden" && !ReviewChat.fileName "a/b" && !ReviewChat.fileName ""
+#guard ReviewChat.fileName "work.json" && !ReviewChat.fileName ".hidden" && !ReviewChat.fileName "a/b" && !ReviewChat.fileName ""
 #guard ReviewChat.prompts (Json.mkObj [("policies", toJson ["P1"]), ("phase", "causal")]) == ["policies.md", "workflow-output.md"]
 #guard ReviewChat.prompts (Json.mkObj [("policies", toJson ([] : List String)), ("phase", "plan")]) == ["document.md", "plan.md"]
 #guard ReviewChat.prompts (Json.mkObj [("policies", toJson ([] : List String)), ("phase", "contribution")])

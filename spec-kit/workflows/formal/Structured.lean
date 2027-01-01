@@ -1,5 +1,6 @@
-import PlanCheckout
+import Cut
 import PlanRefresh
+import Feature
 
 open Lean OpenMath.Wire OpenMath.Plan
 
@@ -7,8 +8,15 @@ namespace OpenMath.Structured
 
 def usage := "Usage: speckit [--db sqlite:///PATH|postgresql://…] COMMAND
 
+  feature [--short-name NAME] [--number N|--timestamp] [--allow-existing] [--dry-run] TITLE
+  prerequisites [--feature NAME] [--require-spec] [--require-review] [--require-tasks] [--include-tasks] [--paths-only] [--template NAME]
+  template spec-template|plan-template|tasks-template|review-template
+  setup-plan [--feature NAME]
+  setup-tasks [--feature NAME]
   validate PLAN
   next [specs/FEATURE]
+  cut PROPOSAL.json [--limit N] [--write]
+  open-units [--root DIRECTORY] [--sha COMMIT]
   load PLAN|- --repo OWNER/REPO --sha HEAD
   ready [--repo OWNER/REPO] [--feature NAME] [--holder NAME]
   bind REPO FEATURE UNIT --holder NAME [--ttl SECONDS] [--binding JSON]
@@ -42,13 +50,22 @@ def parseArgs (raw : List String) : Except String Args := do
     else if part.startsWith "--" then
       let key := ((part.drop 2).toString.splitOn "=").headD ""
       if part.contains '=' then opts := (key,(part.drop (key.length+3)).toString) :: opts
+      else if ["require-spec","require-review","require-tasks","include-tasks","paths-only","json","dry-run",
+          "allow-existing","timestamp","write"].contains key then opts := (key,"true") :: opts
       else pending := some key
     else args := args.push part
   if let some k := pending then throw s!"Missing value for --{k}"
   let cmd :: rest := args.toList | throw usage
   let a : Args := ⟨cmd,rest,opts⟩
   let (n,required,optional) ← match cmd with
+    | "feature" => pure (rest.length,[],["short-name","number","timestamp","allow-existing","dry-run","json"])
+    | "template" => pure (1,[],["json"])
+    | "setup-plan" | "setup-tasks" => pure (0,[],["json","feature"])
+    | "prerequisites" => pure (0,[],["json","feature","require-spec","require-review","require-tasks",
+        "include-tasks","paths-only","template"])
     | "validate" | "release" => pure (1,[],[])
+    | "cut" => pure (1,[],["limit","write"])
+    | "open-units" => pure (0,[],["root","sha"])
     | "next" => pure (min 1 rest.length,[],[])
     | "load" => pure (1,["repo","sha"],[])
     | "ready" => pure (0,[],["repo","feature","holder"])
@@ -116,6 +133,11 @@ def emit (j : Json) : IO UInt32 := do
 def validateFile (a : Args) : IO UInt32 := do
   let path : Root := a.arg 0
   let p ← loadFile path
+  if path.fileName == some "plan.json" then
+    let dir := path.parent.getD "."
+    if dir.parent.bind (·.fileName) == some "specs" && dir.fileName != some p.feature then
+      throw (IO.userError s!"Feature mismatch in {path}")
+    Feature.checkBundle dir p.feature "worktree" (some p)
   let states ← completionStates path p
   let done := (entries states).map Prod.fst
   let gaps := p.units.flatMap fun u => p.search.gaps u.paths u.task_ids done
@@ -204,7 +226,19 @@ def run (args : List String) : IO UInt32 := do
       IO.println usage
       return 0
     let a ← IO.ofExcept (parseArgs args)
+    if a.command == "template" then
+      return ← emit (← IO.ofExcept (Feature.template (a.arg 0) "" "" []))
+    if a.command == "feature" then return ← emit (← Feature.create (← Feature.project)
+      (" ".intercalate a.args) (fun k => a.opt k))
+    if ["prerequisites","setup-plan","setup-tasks"].contains a.command then
+      return ← emit (← Feature.inspect a.command (fun k => a.opt k))
     if a.command == "validate" then return ← validateFile a
+    if a.command == "cut" then
+      let limit := (a.opt "limit").toNat?
+      if a.opt "limit" != "" && limit.getD 0 == 0 then throw (IO.userError "Use a positive limit")
+      return ← emit (← Cut.plan (a.arg 0) limit (a.opt "write" != ""))
+    if a.command == "open-units" then
+      return ← emit (toJson (← OpenUnits.catalog (a.opt "root" ".") (a.opt "sha" "HEAD")))
     if a.command == "next" then return ← emit (← nextWork (a.arg 0))
     if a.command == "render" then
       if a.arg 0 == "workstreams" then

@@ -13,7 +13,9 @@ units which land at the same time do not edit one table.
 """
 
 import csv
+import json
 import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -61,9 +63,12 @@ def record() -> None:
         reader = csv.DictReader(source, delimiter="\t", quoting=csv.QUOTE_NONE)
         fields = list(reader.fieldnames or [])
         rows = list(reader)
-    done = re.findall(r"^- \[x\] (T\d+)", (LIST / "tasks.md").read_text(), re.M)
+    catalog = subprocess.check_output(
+        [HERE.parent / "formal/.lake/build/bin/flow", "structured", "open-units", "--root", LIST.parents[1]], text=True
+    )
     repaired = {
-        f"051/{task}" for task in done if "\nKind: repair." in (LIST / f"records/units/{task}.md").read_text()
+        record["task"] for record in json.loads(catalog)
+        if record["done"] and record["contract"]["task"].get("brief", {}).get("kind") == "repair"
     }
     modules = {path.stem.lower(): path.stem for path in (HERE.parent / "formal").glob("*.lean")}
     for path in sorted((LIST / "reviews").glob("*.tsv")):

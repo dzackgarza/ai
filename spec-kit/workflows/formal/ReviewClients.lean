@@ -127,21 +127,6 @@ def finalText (client model output : String) : Option String :=
       (get (get said "item") "text").getStr?.toOption
     else none
 
-/-- A line that opens or closes a block: the marks, the word, and then spaces alone. -/
-def fence (word line : String) : Bool :=
-  let marks := ("```" ++ word).toList
-  marks.isPrefixOf line.toList && (line.toList.drop marks.length).all fun c => c == ' ' || c == '\t'
-
-/-- The blocks of JSON in the lines of a text, in their order. A block that is not closed is none. -/
-def blocks (lines : List String) : List String := go none lines
-where
-  go : Option (List String) → List String → List String
-    | _, [] => []
-    | none, line :: rest => if fence "json" line then go (some []) rest else go none rest
-    | some body, line :: rest =>
-      if fence "" line then String.join (body.reverse.map (· ++ "\n")) :: go none rest
-      else go (some (line :: body)) rest
-
 /-- The answer has the list that its kind of request needs, and the register takes it: its form is
     right and it answers each finding that the reader handed over. -/
 def accepted (policies owed : List Json) (parsed : Json) : Bool :=
@@ -152,18 +137,28 @@ def accepted (policies owed : List Json) (parsed : Json) : Bool :=
       | .error _ => false
     | .error _ => false
 
-/-- The answer in the final text of a client. A session reviewer answers in prose, so its text is the
-    answer. A reader of the register answers in the last block of JSON, or in JSON alone. -/
+/-- Reviewers submit a single JSON value. No part of surrounding commentary is authoritative. -/
 def structured (text : String) (policies owed : List Json) : Option Json :=
-  match (Json.parse ((blocks ((Orchestrator.strip text).splitOn "\n")).getLast?.getD text)).toOption with
-  | some parsed => if accepted policies owed parsed then some parsed else none
-  | none => none
+  match Json.parse text with
+  | .ok parsed => if accepted policies owed parsed then some parsed else none
+  | .error _ => none
 
 def answer (text : String) (policies : Option (List Json)) (owed : List Json) : Option Json :=
   if blank text then none else
   match policies with
   | none => some (.str text)
   | some policies => structured text policies owed
+
+theorem whole_reply {text : String} {policies owed : List Json} {parsed : Json}
+    (given : structured text policies owed = some parsed) : Json.parse text = .ok parsed := by
+  unfold structured at given
+  cases h : Json.parse text with
+  | error e => simp [h] at given
+  | ok value =>
+    by_cases valid : accepted policies owed value
+    · simp [h, valid] at given
+      rw [given]
+    · simp [h, valid] at given
 
 theorem structured_accepted {text : String} {policies owed : List Json} {parsed : Json}
     (given : structured text policies owed = some parsed) : accepted policies owed parsed = true := by
@@ -182,6 +177,20 @@ theorem answer_accepted {text : String} {policies owed : List Json} {parsed : Js
   split at given
   · cases given
   · exact structured_accepted given
+
+/-- A policy answer succeeds exactly for a complete, accepted JSON reply. -/
+theorem answer_iff {text : String} {policies owed : List Json} {parsed : Json} :
+    answer text (some policies) owed = some parsed ↔
+      blank text = false ∧ Json.parse text = .ok parsed ∧ accepted policies owed parsed = true := by
+  constructor
+  · intro h
+    have valid := answer_accepted h
+    unfold answer at h
+    split at h
+    · cases h
+    · exact ⟨by simp_all, whole_reply h, valid⟩
+  · rintro ⟨present, raw, valid⟩
+    simp [answer, present, structured, raw, valid]
 
 def wordly (c : Option Char) : Bool := c.any fun c => c.isAlphanum || c == '_'
 
@@ -448,7 +457,8 @@ def copying : Problem := { reason := "Could not copy the review source. Check Gi
 def workspace (host : Host) (source target : System.FilePath) (run : Option String) : Reading Unit := do
   let env := (host.env.map fun (name, value) => (name, some value)).toArray
   let mut flags := ["-rltp", "--safe-links", "--chmod=Du+rwx,Fu+rw", "--exclude=.git", "--exclude=.env",
-    "--exclude=.env.*", "--exclude=.envrc", "--exclude=request.md", "--exclude=original-request.md"]
+    "--exclude=.env.*", "--exclude=.envrc", "--exclude=request.md", "--exclude=original-request.md",
+    "--exclude=request.jsonl", "--exclude=original-request.jsonl"]
   let mut paths := none
   if let some run := run then
     let listed ← IO.Process.binOutput {

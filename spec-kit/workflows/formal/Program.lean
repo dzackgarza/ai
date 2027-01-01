@@ -83,28 +83,10 @@ def matchesEpoch (input : Json) : Except String Json := do
   let actual ← input.getObjVal? "actual"
   return toJson (Supervision.matchesEpoch (Decide.projection expected) (Decide.projection actual))
 
-def taskClient (input : Json) : Except String Json := do
-  let client ← input.getObjValAs? String "client"
-  let model ← input.getObjValAs? String "model"
-  unless Reviewers.routes.any (fun r => r.client == client && r.model == model) do
-    throw "Unknown worker route"
-  if let .ok output := input.getObjValAs? String "output" then
-    let answer := ReviewClients.finalText client model output
-    return toJson (!((answer.getD "").trimAscii.isEmpty))
-  let prompt ← input.getObjValAs? String "prompt"
-  let some (_, login, domains) := ReviewClients.clients.find? (·.1 == client)
-    | throw "Unknown worker client"
-  let some (argv, body) := ReviewClients.command client model prompt
-    | throw "Missing worker command"
-  let config := if client == "opencode" then ReviewClients.openmath model "local" else []
-  return Json.mkObj [
-    ("argv", toJson argv), ("body", .str body), ("login", toJson login), ("domains", toJson domains),
-    ("mask", .str ReviewClients.secret), ("environment", Json.mkObj (config.map fun (k,v) => (k, .str v)))]
-
 def decisions : List (String × (Json → Except String Json)) :=
   [("socratic", Policy.Socratic.route),
    ("reviewers", Reviewers.plan),
-   ("task-client", taskClient),
+   ("task-client", Worker.plan),
    ("review-answer", fun input => do
      let found ← Clerk.checkAnswer (Wire.rows (Wire.get input "policies")) (Wire.get input "answer")
      Clerk.covers (Wire.rows (Wire.get input "owed")) found
@@ -239,6 +221,9 @@ def run : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
+  | ["record", run, file] => OpenMath.Records.check run file
+  | ["open-check", key] => OpenMath.Observe.reported (OpenMath.Observe.openUnit key)
+  | ["worker", run, key] => OpenMath.Worker.serveRun run key
   | "structured" :: arguments => OpenMath.Structured.run arguments
   | ["plan", "render", path] => OpenMath.Structured.run ["render", "tasks", path]
   | ["plan", "render", "--dot", path] => OpenMath.Structured.run ["render", "graph", path]
@@ -260,6 +245,10 @@ def run : List String → IO UInt32
       return 1
   | ["stage", "commit", "accepted"] => OpenMath.Observe.commit
   | ["stage", "validate-tasks", "accepted"] => OpenMath.Observe.validate
+  | ["stage", "commit"] => OpenMath.Observe.reported do
+    if (← IO.getEnv "SPECKIT_GIT_STEP") == some "git-commit-write-tasks" then
+      OpenMath.Contribution.requireDivision (← OpenMath.Stage.activeStage "commit").1
+    OpenMath.Stage.main ["commit"]
   | "stage" :: arguments => OpenMath.Stage.main arguments
   | "observe" :: arguments => OpenMath.Observe.main arguments
   | "speckit" :: arguments => OpenMath.Speckit.main arguments

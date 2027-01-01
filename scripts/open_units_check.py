@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Check finished units of open agents and commit the ones that pass, without a model.
 
-A unit is a task whose description says `Agent: open-standard` or `Agent: open-high`,
-with the complete statement in specs/FEATURE/records/units/TASK.md. Its finished text is
-the one commit of the branch `unit/NUMBER/TASK` of the same repository.
+The Lean planner supplies a committed unit, its declared paths, the fixed source templates,
+its outstanding prerequisites and the commit receipt. This adapter works on GitHub branches
+and runs the repository's build and review tools in a disposable checkout.
 
     open_units_check.py check TASK...           test each branch on the current commit
     open_units_check.py land --gate COMMAND TASK...
@@ -13,12 +13,12 @@ the one commit of the branch `unit/NUMBER/TASK` of the same repository.
 
 A unit passes when all of these hold:
 
-- the branch changes only the files under `Paths:` of the unit;
+- the branch changes only the files declared by the unit;
 - the file is the text of the record, with proofs in its gaps, and what is added beside
   the gaps is a private theorem;
 - no added line has `sorry`, an axiom, or another construct that avoids the kernel or runs
   a program while Lean reads the file;
-- every command of the record's `## Check` exits 0, and `just test-commit` passes;
+- the plan's execution checks succeed, and `just test-commit` passes;
 - the compiled module uses no axiom beyond the three of Lean's library.
 
 Nothing that the writer says is read: a report of an agent about its own work is a claim.
@@ -41,14 +41,15 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 
-FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
+FLOW = Path(os.environ.get("SPECKIT_FLOW_BIN", Path(__file__).resolve().parents[1] / "spec-kit/workflows/formal/.lake/build/bin/flow"))
 RECORDS = "origin/unit-records"
 UNRECORDED = "an unrecorded agent"
 ANEW = "written anew from the record"
@@ -101,6 +102,12 @@ class Unit:
     issue: str
     done: bool
     title: str
+    commit: str = ""
+    contract: dict = field(default_factory=dict)
+    trailers: tuple[str, ...] = ()
+
+    def material(self) -> str:
+        return json.dumps(self.contract, ensure_ascii=False, sort_keys=True)
 
 
 def git(*args: str, check: bool = True, **kw) -> subprocess.CompletedProcess:
@@ -111,100 +118,22 @@ def git(*args: str, check: bool = True, **kw) -> subprocess.CompletedProcess:
     return got
 
 
-def section(record: str, name: str) -> str:
-    held = FENCE.sub(lambda m: re.sub(r"[^\n]", "x", m[0]), record)
-    start = re.search(rf"^## {name}\s*$", held, re.MULTILINE)
-    if not start:
-        return ""
-    end = re.search(r"^## ", held[start.end():], re.MULTILINE)
-    return record[start.end(): start.end() + end.start() if end else len(record)]
-
-
-def read_units(root: Path) -> dict[str, Unit]:
-    """Every unit by `FEATURE-NUMBER/TASK`, with uniquely completed local prerequisites discharged."""
+def read_units(root: Path, revision: str = "HEAD") -> dict[str, Unit]:
+    """Use the same committed projection as the installed planner and the landing gate."""
+    output = subprocess.check_output(
+        [FLOW, "structured", "open-units", "--root", root, "--sha", revision], text=True
+    )
     units = {}
-    qualified: dict[str, list[bool]] = {}
-    owners: dict[str, str] = {}
-    for tasks in sorted(root.glob("specs/*/tasks.md")):
-        text, feature = tasks.read_text(), tasks.parent.name
-        paths: tuple[str, ...] = ()
-        blocks = re.split(r"(?m)^(?=### |- \[[ xX]\] )", text)
-        issue = re.search(r"issues/(\d+)", text) or re.search(r"issues/(\d+)", (tasks.parent / "spec.md").read_text())
-        checked = {m[1] for m in re.finditer(r"^- \[[xX]\] (T\d+\w*)", text, re.MULTILINE)}
-        authority = re.search(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)\b", text.partition("\n")[0])
-        if authority:
-            repo, number = authority.groups()
-            owners[feature] = repo
-            for mark, task in re.findall(r"^- \[([ xX])\] (T\d+\w*)\b", text, re.MULTILINE):
-                qualified.setdefault(f"{repo}#{number}:{task}", []).append(mark.lower() == "x")
-        for block in blocks:
-            if block.startswith("### "):
-                found = re.search(r"^Paths: (.*)$", block, re.MULTILINE)
-                named = [p.strip(" `") for p in found[1].split(",")] if found else []
-                paths = tuple(p for p in named if p != f"specs/{feature}/tasks.md")
-                continue
-            head = re.match(r"- \[([ xX])\] (T\d+\w*)", block)
-            agent = re.search(r"Agent: (open-standard|open-high)\b", block)
-            record = tasks.parent / "records" / "units" / f"{head[2]}.md" if head else None
-            if not head or not agent or not record.is_file():
-                continue
-            wanted = re.search(r"^\s*prerequisites = (\[.*?\])\s*$", block, re.MULTILINE)
-            title = record.read_text().split("\n", 1)[0].lstrip("# ").split(": ", 1)[-1].strip()
-            key = f"{feature.split('-')[0]}/{head[2]}"
-            units[key] = Unit(
-                key, feature, str(record.relative_to(root)), agent[1],
-                tuple(p for p in json.loads(wanted[1]) if p not in checked) if wanted else (),
-                paths, issue[1] if issue else "", head[2] in checked, title,
-            )
-    return {key: replace(unit, prerequisites=tuple(
-        p for p in unit.prerequisites
-        if not (unit.feature in owners and p.startswith(owners[unit.feature] + "#")
-                and qualified.get(p) == [True]))) for key, unit in units.items()}
+    for row in json.loads(output):
+        for key in ("paths", "prerequisites", "trailers"):
+            row[key] = tuple(row[key])
+        unit = Unit(**row)
+        units[unit.task] = unit
+    return units
 
 
 def branch(task: str) -> str:
     return f"unit/{task}"
-
-
-def wanted_text(record: str, before: dict[str, str]) -> dict[str, str] | None:
-    """The files that the record states, with its gaps. None when its form is not one of these."""
-    write = section(record, "Write")
-    pieces = FENCE.split(write)
-    prose, blocks = pieces[0::4], pieces[3::4]
-    create = re.search(r"Create `([^`]+)` with (?:this content|exactly this text)", prose[0])
-    if create:
-        return {create[1]: blocks[0]} if len(blocks) == 1 else None
-    change = re.search(r"Change `([^`]+)`\.|In `([^`]+)`(?:, section [\w-]+,)? (?:insert|replace)\b", prose[0])
-    path = change and (change[1] or change[2])
-    if path not in before:
-        return None
-    text, i = before[path], 0
-    while i < len(blocks):
-        say, block = prose[i].strip().split("\n\n")[-1], blocks[i]
-        after = re.search(r"[Ii]nsert directly after the line `(.*)`:$", say)
-        ahead = re.search(r"[Ii]nsert directly before the line `(.*)`, with one empty line between:$", say)
-        if after or ahead:
-            line = (after or ahead)[1] + "\n"
-            if text.count(line) != 1:
-                return None
-            text = text.replace(line, line + block if after else block.rstrip("\n") + "\n\n" + line)
-        elif re.search(r"replace$", say) and i + 1 < len(blocks) and prose[i + 1].strip() == "by":
-            places = [m.start() for m in re.finditer(re.escape(block), text)]
-            line = re.search(r"line (\d+)", say)
-            if not places or (len(places) > 1 and not line):
-                return None
-            line = int(line[1]) if line else 0
-            place = min(places, key=lambda p: abs(text.count("\n", 0, p) + 1 - line))
-            text = text[:place] + blocks[i + 1] + text[place + len(block):]
-            i += 1
-        elif say == "Delete these lines and one empty line after them:":
-            if text.count(block + "\n") != 1:
-                return None
-            text = text.replace(block + "\n", "")
-        else:
-            return None
-        i += 1
-    return {path: text}
 
 
 def first_difference(want: str, got: str, gap: str) -> str | None:
@@ -271,61 +200,36 @@ def shown(command: str) -> str:
     return re.sub(r"(<<'EOF').*?\nEOF\b", r"\1 …", command.strip(), flags=re.DOTALL)
 
 
-def record_commands(record: str) -> list[str]:
-    """The commands of `## Check`: its shell blocks, or the commands of its numbered points."""
-    check = section(record, "Check")
-    shell = [m[3] for m in FENCE.finditer(check) if m[2] in ("sh", "bash")]
-    if shell:
-        return shell
-    commands = []
-    for point in re.split(r"(?m)^(?=\d+\. )", check):
-        text = FENCE.sub("", point)
-        file = re.search(r"Write the text below to `([^`]+)`", text)
-        block = FENCE.search(point)
-        if file and block:
-            Path(file[1]).parent.mkdir(parents=True, exist_ok=True)
-            Path(file[1]).write_text(block[3])
-        commands += re.findall(r"`((?:just test-file|python3 -m) [^`]+)`", text)
-    return commands
-
-
 def failure(unit: Unit, ref: str) -> str | None:
     """Put the unit's change on the current commit and test it. None when it passes.
 
     Main keeps its own side of a conflict in a file that `.gitattributes` gives to the merge driver `generated`:
     two units that were written side by side both change such a file, and the commands of the record write it again.
     """
-    record = Path(unit.record).read_text()
-    changed = git("diff", "--name-only", f"{ref}^", ref).stdout.split()
-    tasks = f"specs/{unit.feature}/tasks.md"
-    outside = [p for p in changed if p not in unit.paths and p != tasks]
+    templates = unit.contract["task"]["brief"]["templates"]
+    own = git("diff", "--no-renames", "--name-only", "-z", f"{ref}^", ref).stdout.rstrip("\0").split("\0")
+    outside = [p for p in own if p not in unit.paths]
     if outside:
-        return "The branch changes files that are not under `Paths:` of the unit: " + ", ".join(outside)
-    own = [p for p in changed if p != tasks]
-    if not own:
+        return "The branch changes undeclared files: " + ", ".join(outside)
+    if not own or not own[0]:
         return "The branch changes no file of the unit."
-    before = {p: Path(p).read_text() for p in own if Path(p).is_file()}
     patch = git("diff", "--binary", f"{ref}^", ref, "--", *own).stdout
     applied = git("-c", "merge.generated.driver=true", "apply", "--3way", "--index", "-", input=patch, check=False)
     if applied.returncode:
         return "The change does not apply to the current main:\n" + applied.stderr
-    gap = re.search(r"Replace each comment `([^`]+)`", record)
-    marker = gap[1] if gap else "-- to prove"
-    want = wanted_text(record, before) or {}
-    for path, text in want.items():
-        if not Path(path).is_file():
-            return f"The branch does not have the file {path}."
-        found = first_difference(text, Path(path).read_text(), marker)
-        if found:
-            return f"{path} differs from the record.\n{found}"
-    line = unchecked_line(patch, record)
+    for item in templates:
+        path, want, marker = item["path"], item["content"], item["gap"]
+        if path not in own or not Path(path).is_file() or Path(path).is_symlink():
+            return f"The branch has no regular file at {path}."
+        got = Path(path).read_text()
+        if not marker and want != got:
+            return f"The file {path} differs from its fixed text."
+        if marker and (found := first_difference(want, got, marker)):
+            return f"{path} differs from the planned template.\n{found}"
+    line = unchecked_line(patch, {t["path"]: t["content"] for t in templates})
     if line:
         return f"An added line avoids the kernel's check or runs a program:\n{line}"
-    commands = record_commands(record)
-    exact = set(want) == set(own) and not any(marker in text for text in want.values())
-    if not commands and not exact:
-        return "The record has no command under `## Check`, so nothing decides whether the unit is right."
-    for command in commands + ["just test-commit"]:
+    for command in (shlex.join([str(FLOW), "open-check", unit.task]), "just test-commit"):
         if command == "just test-commit":
             stage_generated(ref, own)
         status, output = run(command)
@@ -359,20 +263,17 @@ def axiom_failure(path: str) -> str | None:
     return f"The axioms of {path}:\n{output[-OUTPUT_KEPT:]}" if status else None
 
 
-def unchecked_line(patch: str, record: str) -> str | None:
-    stated = {line.strip() for line in record.splitlines()}
-    change = record.partition("\n## Change\n")[2].partition("\n## ")[0]
-    named = {word for code in re.findall(r"`([^`\n]+)`", change) for word in AVOIDS_KERNEL.findall(code)}
+def unchecked_line(patch: str, templates: dict[str, str]) -> str | None:
+    stated = set()
     lean = False
     for line in patch.splitlines():
-        if line.startswith("+++ "):
-            lean = line.endswith(".lean")
-        elif (
-            lean
-            and line.startswith("+")
-            and line[1:].strip() not in stated
-            and set(AVOIDS_KERNEL.findall(line[1:].split("--")[0])) - named
-        ):
+        if line.startswith("diff --git "):
+            lean = False
+        elif not lean and line.startswith("+++ b/"):
+            path = line[6:]
+            lean = path.endswith(".lean")
+            stated = {item.strip() for item in templates.get(path, "").splitlines()}
+        elif lean and line.startswith("+") and line[1:].strip() not in stated and AVOIDS_KERNEL.search(line[1:].split("--")[0]):
             return line[1:]
     return None
 
@@ -382,32 +283,19 @@ def clean() -> None:
 
 
 def in_order(units: dict[str, Unit], names: list[str]) -> list[Unit]:
-    chosen, left = [], [units[n] for n in names if n in units]
-    while left:
-        waiting = {(u.feature, u.task.split("/")[1]) for u in left}
-        ready = [u for u in left if not any((u.feature, p) in waiting for p in u.prerequisites)]
-        ready = ready or left
-        chosen += ready
-        left = [u for u in left if u not in ready]
-    return chosen
+    return [unit for key, unit in units.items() if key in names]
 
 
 def commit(unit: Unit, review: dict | None) -> None:
-    task = unit.task.split("/")[1]
-    message = unit.title
+    candidate = git("rev-parse", f"origin/{branch(unit.task)}").stdout.strip()
+    message = unit.title + (f" (#{unit.issue})" if unit.issue else "")
     if review:
-        tasks = Path(f"specs/{unit.feature}/tasks.md")
-        text, count = re.subn(rf"(?m)^- \[ \] {task}\b", f"- [x] {task}", tasks.read_text())
-        if count != 1:
-            sys.exit(f"{tasks} has {count} open entries {task}")
-        tasks.write_text(text)
-        git("add", str(tasks))
-        message += (f" (#{unit.issue})" if unit.issue else "") + (
-            f"\n\n{task} of specs/{unit.feature}. Written by {' and '.join(review['writers']) or UNRECORDED}, "
+        message += (
+            f"\n\nWritten by {' and '.join(review['writers']) or UNRECORDED}, "
             f"reviewed by {' and '.join(review['reviewers'])}.\n"
-            f"The record of each attempt and review is {unit.task}.jsonl on the branch unit-records.\n"
-            f"Its stated text and the checks of {unit.record}\nwere tested by open_units_check.py.\n"
+            f"Evidence is in {unit.task}.jsonl on unit-records."
         )
+    message += "\n\n" + "\n".join((*unit.trailers, f"Spec-Kit-Run: {candidate}")) + "\n"
     git("-c", "user.name=github-actions[bot]",
         "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
         "-c", "core.hooksPath=/dev/null", "commit", "-q", "-F", "-", input=message)
@@ -424,7 +312,7 @@ def attempt(chosen: list[Unit], reviews: dict | None, before: frozenset[str] = f
         missing = [p for p in unit.prerequisites if f"{unit.task.split('/')[0]}/{p}" not in here]
         ref = f"origin/{branch(unit.task)}"
         if unit.done:
-            results[unit.task] = {"status": "done", "output": "The task is already checked."}
+            results[unit.task] = {"status": "done", "output": "The task already has a receipt."}
         elif missing:
             results[unit.task] = {"status": "waits", "output": "Open prerequisites: " + ", ".join(missing)}
         elif git("rev-parse", "-q", "--verify", f"{ref}^", check=False).returncode:
@@ -471,45 +359,13 @@ def land(chosen: list[Unit], reviews: dict, gate: str) -> dict:
     return results
 
 
-def last_json(text: str) -> dict:
-    """The last fenced JSON object or a message consisting entirely of a JSON object.
-
-    The end of a block in another language looks like the start of one without a language. So each fence is
-    tried as a start, because a finished unit with a Lean block in its report was read as not finished."""
-    blocks = re.findall(r"(?=```(?:json)?[ \t]*\n(.*?)\n[ \t]*```)", text, re.DOTALL)
-    for block in reversed(blocks or [text]):
-        try:
-            found = json.loads(block)
-        except ValueError:
-            found = entries(block) if blocks else {}
-        if found and isinstance(found, dict):
-            return found
-    return {}
-
-
-def entries(block: str) -> dict:
-    """The entry of each unit in a block with a forgotten bracket at the end of an entry.
-
-    Two models left one out in a long block, and eight finished reviews were asked for again. Each entry is
-    read alone, up to the next one, so that a forgotten bracket changes nothing in what the entry says."""
-    found = {}
-    parts = re.split(r'"(\d+/T\d+)"\s*:\s*(?=\{)', block)
-    for task, text in zip(parts[1::2], parts[2::2]):
-        open_ones, end = [], len(text)
-        for token in re.finditer(r'"(?:[^"\\]|\\.)*"|[][{}]', text):
-            if token[0] in "[{":
-                open_ones.append("]" if token[0] == "[" else "}")
-            elif token[0] in "]}":
-                if open_ones.pop() != token[0]:
-                    break
-                if not open_ones:
-                    end = token.end()
-                    break
-        try:
-            found[task] = json.loads(text[:end].rstrip().rstrip(",") + "".join(reversed(open_ones)))
-        except ValueError:
-            continue
-    return found
+def answer_object(text: str) -> dict:
+    """A response consists entirely of one JSON object."""
+    try:
+        answer = json.loads(text)
+    except (TypeError, ValueError):
+        return {}
+    return answer if isinstance(answer, dict) else {}
 
 
 def generated(sha: str, git=lambda *args: git(*args).stdout) -> list[str]:
@@ -549,7 +405,7 @@ def recorded_review(unit: Unit) -> dict:
     lines = git("show", f"{RECORDS}:{unit.task}.jsonl", check=False).stdout.splitlines()
     events = [json.loads(line) for line in lines]
     change = reviewed_change(sha) if sha else ""
-    answers = [(e["model"], last_json(e["text"]).get(unit.task) or {})
+    answers = [(e["model"], answer_object(e["text"]).get(unit.task) or {})
                for e in events if e["what"] == "answer of the reviewer" and e.get("sha") == sha]
     anew = max((n for n, e in enumerate(events) if e["what"] == ANEW), default=0)
     return {"sha": sha, "writers": sorted({w for e in events[anew:] for w in e.get("writers", [])}),
@@ -570,44 +426,48 @@ def review_failure(review: dict) -> str | None:
     return None
 
 
-def changed_lines(commit: str, tasks: str, git=lambda *args: git(*args).stdout) -> tuple[list[str], list[str]]:
-    """The lines that a commit adds and removes, with their files: those of the task list apart."""
-    lines: tuple[list[str], list[str]] = ([], [])
+def changed_lines(commit: str, git=lambda *args: git(*args).stdout) -> list[str]:
+    """Compare every changed line and mode, including files under specs/."""
+    lines = []
     path = ""
-    for line in git("diff", "--unified=0", "--no-renames", "--no-ext-diff", "--full-index", f"{commit}^", commit).splitlines():
+    in_hunk = False
+    binary = False
+    for line in git("diff", "--binary", "--unified=0", "--no-renames", "--no-ext-diff", "--full-index", f"{commit}^", commit).splitlines():
         if line.startswith("diff --git "):
-            path = line
-        elif line[:1] in "+-" and not line.startswith(("+++ ", "--- ")) or line.startswith(("new file", "new mode", "deleted", "Binary")):
-            lines[path.endswith(f" b/{tasks}")].append(f"{path}: {line}")
+            path, in_hunk, binary = line, False, False
+        elif line.startswith("@@ "):
+            in_hunk = True
+        elif line == "GIT binary patch":
+            binary = True
+        elif binary or (in_hunk and line[:1] in "+-\\") or line.startswith(("new file", "new mode", "old mode", "deleted")):
+            lines.append(f"{path}: {line}")
     return lines
 
 
 def landing_failure(unit: Unit, reviewed: str, landed: str, git=lambda *args: git(*args).stdout) -> str | None:
-    """Why `landed` is not the reviewed change with the task checked off, and nothing else."""
-    tasks, task = f"specs/{unit.feature}/tasks.md", unit.task.split("/")[1]
-    if changed_lines(landed, tasks, git)[0] != changed_lines(reviewed, tasks, git)[0]:
+    if unit.commit != landed:
+        return f"The plan has no execution receipt for {unit.task} at {landed}."
+    if changed_lines(landed, git) != changed_lines(reviewed, git):
         return f"The commit {landed} changes other lines than the reviewed commit {reviewed}."
-    marks = [line.split(": ", 1)[1] for line in changed_lines(landed, tasks, git)[1]]
-    if len(marks) != 2 or not marks[0].startswith(f"-- [ ] {task}") or marks[1] != marks[0].replace("-- [ ]", "+- [x]", 1):
-        return f"The commit {landed} changes more in {tasks} than the mark of {task}."
     return None
 
 
 def confirm(units: dict[str, Unit], base: str) -> str | None:
-    """Compare the new commits with the reviewed ones. The tests ran what agents wrote, so their result is a claim too."""
+    """Require an exact reviewed change and a unique new receipt for every landing."""
+    original = read_units(Path("."), base)
     commits = git("rev-list", "--reverse", f"{base}..HEAD").stdout.split()
-    seen = set()
     for landed in commits:
-        subject = git("show", "-s", "--format=%b", landed).stdout
-        named = re.search(r"^(T\d+\w*) of specs/(\d+)", subject, re.MULTILINE)
-        task = named and f"{named[2]}/{named[1]}"
-        if task not in units or task in seen:
-            return f"The commit {landed} belongs to no reviewed unit."
-        seen.add(task)
-        review = recorded_review(units[task])
-        why = review_failure(review) or landing_failure(units[task], review["sha"], landed)
+        matches = [u for u in units.values() if u.commit == landed]
+        if len(matches) != 1 or matches[0].task not in original:
+            return f"The commit {landed} belongs to no unique planned unit."
+        unit = matches[0]
+        prior = original[unit.task]
+        if prior.done or prior.contract != unit.contract:
+            return f"Unit {unit.task} was already completed or its contract changed."
+        review = recorded_review(unit)
+        why = review_failure(review) or landing_failure(unit, review["sha"], landed)
         if why:
-            return f"{task}: {why}"
+            return f"{unit.task}: {why}"
     return None
 
 

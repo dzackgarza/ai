@@ -302,7 +302,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     let stated := Orchestrator.strip result
     if command == "block" then
       if stated.isEmpty then refused "Specific blocking evidence is required."
-      if get saved "resume_context" == .str "work.md" then requireWorkContext run place "blocked"
+      if get saved "resume_context" == .str "work.json" then requireWorkContext run place "blocked"
       inputs := set (set (set inputs "block_reason" stated) "block_resolution" "") verdict "reject"
     else if command == "unblock" then
       if stated.isEmpty then
@@ -311,7 +311,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     else
       let options := Reap.names (get gate "options")
       if !options.contains result then refused s!"Invalid result; expected one of {quotedList options}."
-      if get saved "resume_context" == .str "work.md" && result != "reject" then requireWorkContext run place result
+      if get saved "resume_context" == .str "work.json" && result != "reject" then requireWorkContext run place result
       inputs := set inputs verdict result
   if !paths.isEmpty || message.isSome then
     if paths.isEmpty || !(message.bind Stage.filled).isSome then
@@ -437,6 +437,9 @@ def checkoutAssignment (feature : String) : IO (List String) := do
   return ["start", "--feature", path, "--tasks", tasks, path ++ ":" ++ tasks]
 
 def dispatch (arguments : List String) : IO Unit := do
+  if arguments == ["public-register"] then
+    IO.println (← Clerk.publicRegister).compress
+    return
   let arguments ← match arguments with
     | ["resume", feature] => do
       if !feature.startsWith "specs/" then pure arguments else

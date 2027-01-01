@@ -159,14 +159,6 @@ def destinationRemote : IO (Option String) := do
 def currentBranch : IO String := do
   return Orchestrator.strip (← IO.Process.output { cmd := "git", args := #["symbolic-ref", "--short", "HEAD"] }).stdout
 
-partial def graphHasNativeGitSteps : Json → Bool
-  | .obj fields =>
-    let value := Json.obj fields
-    (get value "type" == .str "shell" && Stage.nativeSteps (text (get value "run")))
-      || fields.toList.any fun pair => graphHasNativeGitSteps pair.2
-  | .arr items => items.toList.any graphHasNativeGitSteps
-  | _ => false
-
 def definition (run : String) : IO Json := do
   match (← engine ["definition", run]).getObjVal? "definition" with
   | .ok found => return found
@@ -175,12 +167,12 @@ def definition (run : String) : IO Json := do
 def runNativeMainApplies (run : String) : IO Bool := do
   if (← destinationRemote).isNone then return false
   let frozen := (← runDirectory run) / "workflow.yml"
-  if ← Stage.isFile frozen then return Stage.nativeSteps (← IO.FS.readFile frozen)
-  return graphHasNativeGitSteps (get (← definition run) "steps")
+  if ← Stage.isFile frozen then return ← Stage.nativeSteps frozen
+  return Stage.graphHasNativeGitSteps (get (← definition run) "steps")
 
 def workflowNativeMainApplies (workflow : String) : IO Bool := do
   if (← destinationRemote).isNone then return false
-  return Stage.nativeSteps (← IO.FS.readFile (← definitionFile workflow))
+  Stage.nativeSteps (← definitionFile workflow)
 
 def requireNativeMain (attempted : String) (applies : IO Bool) : IO Unit := do
   let branch ← currentBranch
@@ -282,7 +274,7 @@ def delegationContract (state : Json) (holder : String) (closed : Json) : IO Jso
   let log := s!".specify/workflows/runs/{run}/state.json"
   let order := Json.mkObj [("kind", .str "initial-implementation"), ("work_type", .str claim.workflow), ("run", .str run),
     ("occurrence", .str place), ("holder", .str holder), ("checkout", .str (← checkout)),
-    ("orientation", oriented s!".specify/workflows/runs/{run}/work.md"), ("owner_surface", .str owner),
+    ("orientation", oriented s!".specify/workflows/runs/{run}/work.json"), ("owner_surface", .str owner),
     ("assigned_paths", toJson paths),
     ("advance", Json.mkObj [("argv", toJson argv), ("expected_result", .str expected), ("result_log", .str log),
       ("bound", focused)]),

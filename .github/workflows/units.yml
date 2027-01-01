@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
       - name: Install the tools and fetch the unit branches
@@ -40,7 +41,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q elan
           scripts/units-setup.sh
-          git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*' \
+          git fetch --quiet origin '+refs/heads/unit/*:refs/remotes/origin/unit/*' \
             '+refs/heads/unit-record*:refs/remotes/origin/unit-record*' || true
       - uses: actions/cache@v4
         with:
@@ -49,7 +50,10 @@ jobs:
             spec-kit/workflows/invariants/.lake
           key: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-${{ github.run_id }}
           restore-keys: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-
-      - name: Test the units, and land the reviewed ones
+      - name: Build the committed workflow client
+        working-directory: spec-kit/workflows/formal
+        run: lake build flow
+      - name: Check the units and land the reviewed changes
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ github.token }}

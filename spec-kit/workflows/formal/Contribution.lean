@@ -110,13 +110,14 @@ private def authority (claim : Stage.Claim) (state : Json) (place : String) (div
 /-- A document in the directory of a run is private. It leaves this host for the reviewer, so it does not carry
 the words of the request. -/
 def ownWords (run name content : String) : IO Unit := do
-  let request := Stage.runs / run / "request.md"
+  let request := Stage.runs / run / "request.jsonl"
   if !(← Stage.isFile request) then return
-  for line in (← IO.FS.readFile request).splitOn "\n" do
+  for line in (← Records.requestText request).splitOn "\n" do
     let words := line.trimAscii.toString
-    if words.length ≥ 60 && words.contains ' ' && (content.splitOn words).length > 1 then
-      refused (s!"{name} repeats a line of request.md: \"{(words.take 40).toString}\". The reviewed text leaves "
-        ++ "this host, and request.md can hold private words of the owner. State the goal in your own words.")
+    if words.length ≥ 60 && words.contains ' ' && ((content.splitOn words).length > 1 ||
+        (Json.parse content).toOption.any (fun j => (Planning.statements j).any (within words))) then
+      refused (s!"{name} repeats a line of request.jsonl: \"{(words.take 40).toString}\". The reviewed text leaves "
+        ++ "this host, and request.jsonl can hold private words of the owner. State the goal in your own words.")
 
 /-- The run whose work a decomposition divides, which holds the request and the report of the implementer. -/
 def dividedBy (run : String) : IO String := do
@@ -126,12 +127,19 @@ def dividedBy (run : String) : IO String := do
 def division (run : String) : IO (List (String × String)) := do
   let parent ← dividedBy run
   let tasks := text (get (get (← Stage.stateOf run) "inputs") "task_ids")
-  let report := s!"too-large-{if tasks.isEmpty then "unit" else tasks}.md"
+  let report := s!"too-large-{if tasks.isEmpty then "unit" else tasks}.json"
   let mut found : List (String × String) := []
-  for (name, path) in [("decomposition.md", Stage.runs / run / "decomposition.md"),
-      ("too-large.md", Stage.runs / parent / report)] do
+  for (name, path) in [("decomposition.json", Stage.runs / run / "decomposition.json"),
+      ("too-large.json", Stage.runs / parent / report)] do
     if !(← Stage.isFile path) then refused s!"{path} is missing. The review of a decomposition reads it."
     let content ← IO.FS.readFile path
+    let raw ← IO.ofExcept (Json.parse content)
+    discard <| IO.ofExcept raw.getObj?
+    if name == "decomposition.json" then
+      let proposal ← IO.ofExcept (Tasks.Division.parse raw)
+      let step := get (get (← Stage.stateOf run) "step_results") "plan-decomposition"
+      unless get (get step "output") "choice" == .str proposal.outcome do
+        refused "The planner's choice and proposal disagree"
     ownWords parent name content
     found := found ++ [(name, content)]
   return found
@@ -166,10 +174,12 @@ def definition (run : String) : IO (List (String × String)) := do
   let plan := Json.mkObj (("route", get (get (get (get state "step_results") "plan") "output") "choice")
     :: ["name", "decision", "before", "shortcut", "refused_by", "not_done", "standard"].map
       fun key => (key, get (data "proposal") key))
-  for key in ["shortcut", "standard"] do ownWords run "work.md" (text (get (data "proposal") key))
-  let questions := text (get (data "authority") "questions")
-  if blank questions then refused s!"Run {run} did not record the questions of the laws. They are the standard of the review."
-  return before ++ [("after.yml", ← IO.FS.readFile place), ("standard.md", questions ++ "\n"), ("breaches.tsv", "\n".intercalate listed ++ "\n"), ("design.json", plan.pretty ++ "\n")]
+  for key in ["shortcut", "standard"] do ownWords run "work.json" (text (get (data "proposal") key))
+  let questions := get (data "authority") "questions"
+  let laws := root ++ "/docs/workflow-laws.md"
+  unless get questions "sha256" == .str (← Orchestrator.fileDigest laws) do
+    refused s!"Run {run} needs the current workflow laws before review."
+  return before ++ [("after.yml", ← IO.FS.readFile place), ("standard.json", (questions.setObjVal! "path" (.str "docs/workflow-laws.md")).pretty ++ "\n"), ("breaches.tsv", "\n".intercalate listed ++ "\n"), ("design.json", plan.pretty ++ "\n")]
 
 /-- A run that starts at the analysis writes no specification, plan, checklist and tasks, and no reviewer reads them
 before the analysis. Only the author says that these documents are current, so the reviewer of the analysis gets this
@@ -189,6 +199,7 @@ def filesOf (run phase : String) (feature : Option String) : IO (List (String ×
   let mut found ← if phase == "decomposition" then division run else pure []
   if ← Stage.isFile design then
     let content ← IO.FS.readFile design
+    discard <| IO.ofExcept (Json.parse content >>= Json.getArr?)
     ownWords run "product.json" content
     found := found ++ [("product.json", content)]
   if phase == "analysis" then found := found ++ (← startAtAnalysis run)
@@ -250,7 +261,7 @@ def documentsAsked (run phase : String) : IO Asked := do
     if let some page := Planning.Evidence.atReview (text (Stage.route state)) phase then
       discard <| Planning.Evidence.inspect page run files ["check"]
   let owner ← if phase == "decomposition" then dividedBy run else pure run
-  let request := Stage.runs / owner / "request.md"
+  let request := Stage.runs / owner / "request.jsonl"
   let divided ← if owner == run then pure "" else (locator ·.identity) <$> (Stage.stateOf owner >>= Stage.runContext owner)
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
   let stated ← if shared then pure (toJson ["docs/workflow-laws.md"])
@@ -259,7 +270,7 @@ def documentsAsked (run phase : String) : IO Asked := do
     ("unit", .str claim.identity), ("revision", .null), ("commits", .null),
     ("authority", stated), ("policies", .arr #[]), ("request", digest),
     ("files", Json.mkObj (← files.mapM fun (name, content) => do return (name, Json.str (← Orchestrator.sha256 content)))),
-    ("withheld", toJson (if digest == .null then [] else ["request.md"]))]
+    ("withheld", toJson (if digest == .null then [] else ["request.jsonl"]))]
   return { subject, files }
 
 def subject (run : String) : IO Json := do
@@ -270,7 +281,7 @@ def subject (run : String) : IO Json := do
   let remote := named.getD "origin"
   let repository := Stage.remoteSlug (← Stage.git ["remote", "get-url", "--push", remote])
   let (commits, listCommits) ← commitsOf runs ["HEAD"]
-  let request := Stage.runs / run / "request.md"
+  let request := Stage.runs / run / "request.jsonl"
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
   let tasks := if claim.tasks.isEmpty then "" else ":" ++ ",".intercalate claim.tasks
   let place := (claim.feature.map (· ++ tasks)).getD ""
@@ -280,7 +291,7 @@ def subject (run : String) : IO Json := do
     ("unit", .str claim.identity), ("revision", revision),
     ("commits", if listCommits && !commits.isEmpty then toJson commits else .null),
     ("authority", stated), ("policies", .arr #[]), ("request", digest),
-    ("files", Json.mkObj []), ("withheld", toJson (if digest == .null then [] else ["request.md"]))]
+    ("files", Json.mkObj []), ("withheld", toJson (if digest == .null then [] else ["request.jsonl"]))]
 
 /-- The contribution of a run is its commits. A run without a commit has none that a reviewer can read. -/
 def contribution (run : String) : IO Json := do
@@ -467,12 +478,12 @@ def requireDivision (run : String) : IO Unit := do
   let reviewed := register.reverse.find? fun entry => get entry "form" == .str "request"
     && get (get entry "subject") "phase" == .str "decomposition"
     && (rows (get (get entry "subject") "runs")).contains (.str run) && (Clerk.reviewOf register entry).isSome
-  let present ← Orchestrator.fileDigest (Stage.runs / run / "decomposition.md")
+  let present ← Orchestrator.fileDigest (Stage.runs / run / "decomposition.json")
   let holds := reviewed.any fun entry =>
     ((Clerk.reviewOf register entry).map (get · "outcome")) == some (.str "aligned")
-      && get (get (get entry "subject") "files") "decomposition.md" == .str present
+      && get (get (get entry "subject") "files") "decomposition.json" == .str present
   if !holds then
-    refused ("decomposition.md is not the text that the review accepted. Restore that text, or record with "
+    refused ("decomposition.json is not the text that the review accepted. Restore that text, or record with "
       ++ "speckit-flow block why the division has to change.")
 
 def report (run : String) (entry answer : Json) : Json :=
@@ -503,8 +514,8 @@ def require (run : String) : IO Unit := do
     refused (s!"The review of request {(get entry "number").compress} was adverse. Select tasks_appended and correct "
       ++ "its holding findings, or record why the work stops with speckit-flow block.")
   let changed := (← Stage.quietly ["diff", "--cached", "--quiet"]).exitCode
-  if changed != 0 || (← Stage.isFile (Stage.runs / run / "commit-paths.txt")) then
-    refused ("The index or commit-paths.txt holds a change that the reviewer did not read. Select tasks_appended to "
+  if changed != 0 || (← Stage.isFile (Stage.runs / run / "commit-paths.json")) then
+    refused ("The index or commit-paths.json holds a change that the reviewer did not read. Select tasks_appended to "
       ++ "commit it in execute, or unstage it.")
 
 /-- The publication after an accepting gate asks the register again. The recorded choice of the gate is a

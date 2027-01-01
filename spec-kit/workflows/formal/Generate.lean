@@ -257,7 +257,10 @@ def admitted (repo out : System.FilePath) (documents : List (String × System.Fi
       IO.Process.output { cmd := "git", args := #["show", s!"{base}:{path}"], cwd := some repo }
     let list ← shown ledger
     if list.exitCode != 0 then continue
-    let before := (nonempty list.stdout).filterMap Laws.Row.read
+    let prior := (nonempty list.stdout).filterMap Laws.Row.read
+    let before := prior.map Laws.Row.currentRecord
+    unless before.eraseDups.length == prior.eraseDups.length do
+      throw (IO.userError "The record migration would combine distinct findings")
     let mut changed : List String := []
     let mut readings : List (String × Workflow × Laws.Reading × Laws.Reading) := []
     for (name, file) in documents do

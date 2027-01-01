@@ -286,7 +286,81 @@
                 "uniqueItems": true
               }
             }
+          },
+          "brief": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "title",
+              "statement",
+              "sources",
+              "hints",
+              "templates"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "review",
+                  "repair",
+                  "proof",
+                  "definition"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "statement": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "hints": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "templates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "content",
+                    "gap"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "content": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "gap": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
+        },
+        "dependentRequired": {
+          "brief": [
+            "checks"
+          ]
         }
       }
     },

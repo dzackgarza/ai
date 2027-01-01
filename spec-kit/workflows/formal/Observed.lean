@@ -54,6 +54,6 @@ def Code.shows (code : Code) (gate choice step : String) : Bool :=
 /-- The commands of the steps can hold a file name anywhere, also below a directory. -/
 def commandFiles (command : String) : List String :=
   ((command.splitToList fun c => c.isWhitespace || "/,;:()'\"`=".contains c).filter fun name =>
-    [".md", ".json", ".txt", ".tsv"].any fun e => name.endsWith e && name.length > e.length).eraseDups
+    [".md", ".json", ".jsonl", ".txt", ".tsv"].any fun e => name.endsWith e && name.length > e.length).eraseDups
 
 end OpenMath

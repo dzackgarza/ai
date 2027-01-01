@@ -35,16 +35,23 @@ def connect : IO Unit := do
   if (← hostname.pathExists) && (← IO.FS.readFile hostname).trimAscii.toString == "bahamut" then
     trusted.set laptop
 
+def publicRegister : IO Json := do
+  let folder := standing.register / "entries"
+  let names := (((← folder.readDir).toList.map (·.fileName)).filter (·.endsWith ".json")).mergeSort (· ≤ ·)
+  let mut records := #[]
+  for (name,index) in names.zipIdx do
+    demand (name == entryName (index+1)) s!"Unexpected entry {name}"
+    let entry ← IO.FS.readFile (folder / name)
+    let signature ← IO.FS.readFile (folder / (name ++ ".asc"))
+    records := records.push (toJson [name,entry,signature])
+  return .arr records
+
 /-- Fetch only public entries. Use locally generated filenames and verify the chain with
 the same pinned key as on the host. Never reuse a snapshot after a failed connection. -/
 def withRegister {α : Type} (trust : Trust) (work : Trust → IO α) : IO α := do
   if trust.clerk != laptop.clerk then return ← work trust
   temporary fun directory => do
-    let output ← done "ssh" (rack.tail ++ ["python3", "-"]) "import json, pathlib, sys
-folder = pathlib.Path('/var/lib/clerk/entries')
-entries = sorted(p for p in folder.iterdir() if p.suffix == '.json')
-json.dump([[p.name, p.read_text(), p.with_suffix('.json.asc').read_text()] for p in entries], sys.stdout)
-"
+    let output ← done "ssh" (rack.tail ++ ["exec ~/.local/bin/speckit-flow public-register"])
     let records ← IO.ofExcept (Json.parse output >>= Json.getArr?)
     let folder := directory / "entries"
     IO.FS.createDir folder

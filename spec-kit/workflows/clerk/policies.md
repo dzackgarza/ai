@@ -14,7 +14,7 @@ The current directory holds everything that you need:
 - `facts.json`: what the clerk read from GitHub about the commits.
 - `files/`: the frozen files of the request. `files/request.json` is the
   binding of the work. `files/policies.json` holds the policies that you judge.
-  When present, `files/work.md` is the author's account. Verify it against the evidence.
+  When present, `files/work.json` is the author's account. Verify it against the evidence.
 - `before/` and `after/`: the repository before the first commit and at the
   reviewed revision. `evidence/base` and `evidence/revision` identify the two
   trees. For work without commits both trees show the same published snapshot.
@@ -36,7 +36,7 @@ answer.
 Work in this order. Read the authority and the binding first, with each source
 and repository rule that they name, and write down what the assignment
 requires, with one locator for each requirement. Only then read
-`contribution.patch`, `after/` and any `files/work.md`.
+`contribution.patch`, `after/` and any `files/work.json`.
 
 Then take the policies in the order of `files/policies.json`. For each one read
 its source, and answer its question from what you see, not from what the author
@@ -45,10 +45,8 @@ that starts with `$HOME/ai` means a file of the owner's instructions; when it
 is not in these folders, answer from the policy's own question. A defect that
 no listed policy owns is not a finding.
 
-End your answer with exactly one fenced block of this form, and nothing after
-it:
+Return one JSON object as the whole answer. Use the fields below and omit code fences.
 
-```json
 {
   "policies": [
     {
@@ -60,7 +58,6 @@ it:
   ],
   "publication": {"kind": "git", "ref": "refs/heads/BRANCH"}
 }
-```
 
 `policies` has one object for each policy, in the same order. Give
 `publication` only when every result is `pass` and the phase is `plan`,

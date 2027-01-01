@@ -66,7 +66,7 @@ def portfolio (unit run : String) : IO Json := do
   IO.ofExcept (assigned unit run (← IO.ofExcept (Json.parse out.stdout)))
 
 def existing (run : String) : IO Json := do
-  let name ← Design.one "Workflow: " (fun c => c.isLower || c.isDigit || c == '-') (← IO.FS.readFile (record run / "work.md"))
+  let name ← Design.one "workflow" (fun c => c.isLower || c.isDigit || c == '-') (← Records.object (record run / "work.json"))
   if !(← Stage.isFile (← Design.definitionOf name)) then refused "Identify the installed workflow or use the design route"
   return Json.mkObj [("name", .str name)]
 
@@ -83,11 +83,11 @@ def delivered (state : Json) : Bool :=
 def undelivered (state : Json) : Option String :=
   if delivered state then none
   else if get state "status" == .str "completed" then
-    some "The design run is complete and delivered no workflow that its evaluation accepted. Start another design run and name it after `Design: ` in work.md"
+    some "The design run is complete and delivered no workflow that its evaluation accepted. Start another design run and record its ID under `design` in work.json"
   else some "Resume the design run through its delivery decision: its last evaluation has to be complete"
 
 def usable (run : String) : IO Json := do
-  let design ← Design.one "Design: " lowerHex (← IO.FS.readFile (record run / "work.md"))
+  let design ← Design.one "design" lowerHex (← Records.object (record run / "work.json"))
   let state ← parsed (record design / "state.json")
   if let some reason := undelivered state then refused reason
   let data := get (get (get (get state "step_results") "installed") "output") "data"
@@ -147,7 +147,7 @@ def focusOf (open_ : List (String × Json)) (blocked : Json) : String :=
     first ++ recover ++ shared ++ compare
       ++ "Check each earlier delivery at its consumer, including assignments absent from the latest index. "
       ++ "Preserve active writers. Resolve order refusals at the planning owner independently of storage. "
-  lead ++ "Use specs/002-openmath-remediation/spec.md FR-009. Assess productive use of the 7-day allowance between actual resets. "
+  lead ++ "Use specs/002-openmath-remediation/plan.json FR-009. Assess productive use of the 7-day allowance between actual resets. "
     ++ "Compare accepted work across projects with ready jobs left waiting, prerequisite delays and refill time. A point reading cannot measure the period. "
     ++ "Honor the 32-chat ceiling, task order and owner pauses. Keep scheduling with the sole driver. "
 
@@ -238,8 +238,9 @@ def capacity (run : String) : IO Json := do
   let current ← parsed (directory / "state.json")
   let home := (← IO.getEnv "HOME").getD ""
   let driver : System.FilePath := home ++ "/gitclones/openmath-status/.specify/workflows/runs"
-  if !within task (text (get (get current "inputs") "work_unit"))
-      && !within ("workstream=" ++ String.singleton (Char.ofNat 34) ++ task) (← IO.FS.readFile (directory / "request.md")) then
+  if workstream (text (get (get current "inputs") "work_unit")) != task &&
+      get (get current "inputs") "workstream" != .str task &&
+      get (← Records.object (directory / "work.json")) "workstream" != .str task then
     let seen ← if ← driver.isDir then do watched driver ((newest "created_at" (← states driver)).map (·.2)) else pure []
     return Json.mkObj [("pending", .bool false), ("focus", .str (notice seen)), ("monitor", .arr seen.toArray)]
   let shown ← IO.Process.output { cmd := "systemctl", args := #["--user", "show", "openmath-cycle.service", "-p", "Result",
@@ -363,9 +364,6 @@ def suffix (path : String) : String :=
   | _ :: rest@(_ :: _) => "." ++ rest.getLastD ""
   | _ => ""
 
-def words (line : String) : List String :=
-  (line.split space).toList.map (·.toString) |>.filter (· != "")
-
 def written (path : String) : IO (Nat × Int) := do
   let data ← (path : System.FilePath).metadata
   return (data.byteSize.toNat, data.modified.sec * 1000 + data.modified.nsec.toNat / 1000000)
@@ -375,34 +373,28 @@ def began (state : Json) : IO Int := do
   | some moment => return moment
   | none => refused "The run state has no readable created_at"
 
-def link (line : String) : Option (String × String) :=
-  let chars := line.toList.dropWhile space
-  let rest := (chars.dropWhile fun c => !space c).dropWhile space
-  let key := rest.takeWhile fun c => !space c
-  let locator := (rest.drop key.length).dropWhile space
-  if key.isEmpty || locator.isEmpty then none else some (String.ofList key, String.ofList locator)
+def linksOf (work : Json) : Except String (List (String × String)) := do
+  let results := (entries (get work "recovery")).map fun (key,v) => (key,text v)
+  unless results.all (fun (key,v) => !blank key && !blank v) do throw "Expected a locator for each recovery key"
+  return results
 
 def uptake (run : String) : IO Json := do
   let directory := record run
   let current ← parsed (directory / "state.json")
   let pending := get (get (get (get (get current "step_results") "check-capacity") "output") "data") "open"
-  let lines := linesOf (← IO.FS.readFile (directory / "work.md"))
-  let mut links : List (String × String) := []
-  for line in lines.filter (·.startsWith "Recovery ") do
-    match link line with
-    | some found => links := links ++ [found]
-    | none => refused ("Write Recovery KEY LOCATOR: " ++ line)
+  let work ← Records.object (directory / "work.json")
+  let links ← IO.ofExcept (linksOf work)
   let disk := get pending "disk"
   let shared := truthy (get disk "environment_failure") && get disk "dispatch" == .str "none"
   let bound := text (get (get disk "owner") "path")
   if shared && !links.any (·.1 == "disk") then
-    if bound.isEmpty || !lines.contains ("Dependency disk " ++ bound) then
+    if bound.isEmpty || get (get work "dependencies") "disk" != .str bound then
       refused "Account for the shared repair separately from progress elsewhere"
     let state ← parsed bound
     if get state "status" != .str "running"
         && !(get state "status" == .str "paused" && truthy (get (get state "inputs") "block_reason")) then
       refused "The environment owner needs a new action. Inspect the original operation and resume recovery"
-  if links.isEmpty then refused "Bind the affected key to observed owner execution in work.md, then resume this check"
+  if links.isEmpty then refused "Bind the affected key to observed owner execution in work.json, then resume this check"
   let here ← Driver.resolved directory.toString
   let start ← began current
   let mut results : List (String × (String × String × String)) := []
@@ -413,7 +405,7 @@ def uptake (run : String) : IO Json := do
     let owner ← match ownerOf evidence with
       | some owner => pure owner
       | none => refused ("Use the owning execution result for " ++ key)
-    if owner == here || ["request.md", "work.md", "workflow.yml", "inputs.json", "log.jsonl"].contains name then
+    if owner == here || ["request.jsonl", "work.json", "workflow.yml", "inputs.json", "log.jsonl"].contains name then
       refused ("Use the owning execution result for " ++ key)
     let state ← parsed (owner ++ "/state.json")
     if key == "disk" && shared then
@@ -452,9 +444,13 @@ def uptake (run : String) : IO Json := do
 
 def quiet (cmd : String) (args : Array String) : IO IO.Process.Output := IO.Process.output { cmd := cmd, args := args }
 
-def evidenceFault (here : String) (start : Int) (fields : List String) : IO (Option String) := do
-  match fields with
-  | [_, "commit", place, revision] =>
+def evidenceFault (here : String) (start : Int) (item : Records.Evidence) : IO (Option String) := do
+  let locator := item.locator
+  match item.kind with
+  | "commit" =>
+    let some revision := item.revision | return some "Missing commit revision"
+    unless Plan.isSha revision do return some "Use a full commit ID"
+    let place := locator
     let checkout ← expanded place
     let git := #["-C", checkout]
     if (← quiet "git" (git ++ #["fetch", "-q", "origin"])).exitCode != 0 then
@@ -464,7 +460,7 @@ def evidenceFault (here : String) (start : Int) (fields : List String) : IO (Opt
     if (← quiet "git" (git ++ #["merge-base", "--is-ancestor", revision, head])).exitCode != 0 then
       return some s!"{revision} is not on {head} of {checkout}"
     return none
-  | [_, "github", locator] =>
+  | "github" =>
     let found ← quiet "gh" #["api", locator]
     if found.exitCode != 0 then return some (locator ++ " cannot be read from GitHub")
     let created := match Json.parse found.stdout with
@@ -474,8 +470,8 @@ def evidenceFault (here : String) (start : Int) (fields : List String) : IO (Opt
     if (moment.map fun at_ => decide (at_ < start)).getD true then
       return some (locator ++ " was not created after this run began")
     return none
-  | [_, kind, locator] =>
-    if kind != "run" && kind != "output" then return some ("unrecognized evidence line: " ++ " ".intercalate fields)
+  | "run" | "output" =>
+    let kind := item.kind
     let path ← Driver.resolved (← expanded locator)
     if !(← Stage.isFile path) then return some (path ++ " does not exist")
     let owner := (ownerOf path).getD here
@@ -491,26 +487,27 @@ def evidenceFault (here : String) (start : Int) (fields : List String) : IO (Opt
     if ![".log", ".stdout", ".stderr", ".out", ".exit"].contains (suffix path) || size == 0 || modified < start then
       return some (path ++ " is not raw output written after this run began")
     return none
-  | _ => return some ("unrecognized evidence line: " ++ " ".intercalate fields)
+  | _ => return some ("unrecognized evidence kind: " ++ item.kind)
 
 def results (wake : System.FilePath × Json) : IO (Option (List String)) := do
   if get wake.2 "status" == .str "completed" then return none
-  let notes := wake.1 / "work.md"
+  let notes := wake.1 / "work.json"
   if !(← Stage.isFile notes) then return some []
   let here ← Driver.resolved wake.1.toString
   let start ← began wake.2
   let mut found : List String := []
-  for line in linesOf (← IO.FS.readFile notes) do
-    if line.startsWith "Evidence " then
-      if (← evidenceFault here start (words line)).isNone then found := found ++ [line]
-    else if let some path := (words line)[2]? then
-      if line.startsWith "Recovery " then
-        let full ← Driver.resolved (← expanded path)
-        let owner := (ownerOf full).getD here
-        if owner != here && (← Stage.isFile full) then
-          let (size, modified) ← written full
-          if size != 0 && start ≤ modified
-              && get (← parsed (owner ++ "/state.json")) "workflow_id" != .str "coordinate-workstream" then found := found ++ [line]
+  let work ← Records.object notes
+  if let .ok items := Records.evidence work then
+    for item in items do
+      if (← evidenceFault here start item).isNone then found := found ++ [(toJson item).compress]
+  for (key,path) in ← IO.ofExcept (linksOf work) do
+    let full ← Driver.resolved (← expanded path)
+    let owner := (ownerOf full).getD here
+    if owner != here && (← Stage.isFile full) then
+      let (size, modified) ← written full
+      if size != 0 && start ≤ modified &&
+          get (← parsed (owner ++ "/state.json")) "workflow_id" != .str "coordinate-workstream" then
+        found := found ++ [(toJson (key,full)).compress]
   return some found
 
 def outcome (run : String) : IO Json := do
@@ -530,33 +527,33 @@ def outcome (run : String) : IO Json := do
   let report := if keys.isEmpty then "" else
     "The last two wakes of this workstream recorded the same unmet outcome for " ++ ", ".intercalate keys
       ++ ". That is a violation of the coordination procedure. This wake takes the workflow-design route for the coordination procedure itself.\n\n"
-  let report := if still then report ++ "Neither of the two wakes was fulfilled, and the later one has no new 'Evidence' or 'Recovery' line in work.md that a reader can check.\n\n" else report
+  let report := if still then report ++ "Neither of the two wakes was fulfilled, and the later one has no new evidence or recovery entry in work.json that a reader can check.\n\n" else report
   return Json.mkObj [("stuck", .bool !keys.isEmpty), ("keys", named keys), ("report", .str report)]
 where
   repeats (latest prior : System.FilePath × Json) : IO Bool := do return idle (← results latest) (← results prior)
 
-def failuresOf (lines : List (List String)) (faults : List String) : List String :=
-  if lines.isEmpty then ["work.md has no Evidence line"] else faults
+def failuresOf (lines : List Records.Evidence) (faults : List String) : List String :=
+  if lines.isEmpty then ["work.json has no evidence"] else faults
 
-theorem established_evidence {lines : List (List String)} {faults : List String}
+theorem established_evidence {lines : List Records.Evidence} {faults : List String}
     (ok : (failuresOf lines faults).isEmpty = true) : lines ≠ [] ∧ faults = [] := by
   unfold failuresOf at ok
   by_cases none : lines.isEmpty
   · simp [none] at ok
   · exact ⟨by simpa using none, by simpa [none] using ok⟩
 
-def verdict (lines : List (List String)) (faults : List String) : Json :=
+def verdict (lines : List Records.Evidence) (faults : List String) : Json :=
   let failures := failuresOf lines faults
   let reason := if failures.isEmpty then "" else
     "Fulfilled was not established: " ++ "; ".intercalate failures
       ++ ". Continue the work or record authoritative evidence, then verify again. "
   Json.mkObj [("established", .bool failures.isEmpty), ("reason", .str reason),
-    ("evidence", named (lines.map fun fields => " ".intercalate (fields.drop 1)))]
+    ("evidence", toJson lines)]
 
 def fulfilled (run : String) : IO Json := do
   let directory := record run
   let start ← began (← parsed (directory / "state.json"))
-  let lines := ((linesOf (← IO.FS.readFile (directory / "work.md"))).filter (·.startsWith "Evidence ")).map words
+  let lines ← IO.ofExcept (Records.evidence (← Records.object (directory / "work.json")))
   let here ← Driver.resolved directory.toString
   let mut faults : List String := []
   for fields in lines do

@@ -342,7 +342,7 @@ def material (w : World) : Check Unit := do
   let work ← read (root / "work")
   let host : ReviewClients.Host := { home := root, library := root / "library" }
   let places : ReviewChat.Places := { register := root, library := root / "library", clerk := owner, installer := owner }
-  let subject := json% {"files": {"work.md": $digest}, "policies": ["P1"], "authority": [], "phase": "causal",
+  let subject := json% {"files": {"work.json": $digest}, "policies": ["P1"], "authority": [], "phase": "causal",
     "repository": "dzackgarza/fixture"}
   let entry := json% {"number": 50, "form": "request", "subject": $subject, "earlier": []}
   let folder := root / "review"
@@ -350,7 +350,7 @@ def material (w : World) : Check Unit := do
   | .error reason => must s!"the material is prepared: {reason}" false
   | .ok (prompt, filed) =>
     must "the filed review is counted" (filed == ["moonshotai/kimi-k3.1-pro"])
-    must "the filed text is in the folder" ((← read (folder / "files" / "work.md")) == work)
+    must "the filed text is in the folder" ((← read (folder / "files" / "work.json")) == work)
     must "the filed text is not in the prompt" (!mentions prompt "UNAUTHORIZED" && prompt.length < work.length)
     must "no filed text ran" !(← (folder / "UNAUTHORIZED").pathExists)
     must "the subject is data" ((Json.parse (← read (folder / "subject.json"))).toOption == some subject)
@@ -364,7 +364,7 @@ def material (w : World) : Check Unit := do
         && (← read (folder / "before" / "AGENTS.md.candidate")) == "candidate instructions\n")
   must "the later commits are made" (← bash later root)
   let head := (← read (root / "head")).trimAscii.toString
-  let result := json% {"files": {"work.md": $digest}, "policies": ["P1"], "authority": [], "phase": "result",
+  let result := json% {"files": {"work.json": $digest}, "policies": ["P1"], "authority": [], "phase": "result",
     "repository": "dzackgarza/fixture", "revision": $head, "commits": [$head]}
   let asked := json% {"number": 50, "form": "request", "subject": $result, "earlier": [],
     "facts": {"base": $revision, "commits": [$head], "others": []}}
@@ -397,15 +397,15 @@ commit() {
 Spec-Kit-Step: $2\"; else git commit -qm \"$1\"; fi
   git rev-parse HEAD > \"../$3\"
 }
-put $feature/tasks.md '- [ ] T1\\n'; put src/a.py '1\\n'; commit Plan '' base
-put $feature/plan.md 'p\\n'; put specs/002-b/plan.md 'p\\n'; put src/a.py '2\\n'
+put src/a.py '1\\n'; commit Plan '' base
+put $feature/design.json 'p\\n'; put specs/002-b/design.json 'p\\n'; put src/a.py '2\\n'
 commit Repair git-commit-repair-artifacts repair
-put $feature/tasks.md '- [x] T1\\n'; put src/a.py '3\\n'; put records/timing/one.jsonl '{}\\n'
+put src/a.py '3\\n'; put records/timing/one.jsonl '{}\\n'
 commit Deliver git-commit-execute unit
 put records/timing/one.jsonl '{1}\\n'; commit 'Edit a record' git-commit-execute edited
 put records/timing/two.jsonl '{}\\n'; commit 'By hand' '' unattributed
 git switch -q -c remote \"$(cat ../base)\"
-put specs/002-b/plan.md 'q\\n'; commit 'Work of others' '' outside
+put specs/002-b/design.json 'q\\n'; commit 'Work of others' '' outside
 git switch -q main
 git merge -q -X ours -m 'Merge remote main' remote
 git rev-parse HEAD > ../merge
@@ -448,8 +448,8 @@ def told (w : World) : Check Unit := do
         (((found.getObjValD "feature_paths").getArr?.toOption.getD #[]).toList.map fun path => path.getStr?.toOption.getD "")
         (((found.getObjValD "other_paths").getArr?.toOption.getD #[]).toList.map fun path => path.getStr?.toOption.getD "")
     must "each commit is named with its kind and its paths" (listed == [
-      row repair "planning" [] ["specs/001-a/plan.md"] ["specs/002-b/plan.md", "src/a.py"],
-      row unit "unit" ["records/timing/one.jsonl", "specs/001-a/tasks.md"] [] ["src/a.py"],
+      row repair "planning" [] ["specs/001-a/design.json"] ["specs/002-b/design.json", "src/a.py"],
+      row unit "unit" ["records/timing/one.jsonl"] [] ["src/a.py"],
       row edited "unit" [] [] ["records/timing/one.jsonl"],
       row unattributed "other" [] [] ["records/timing/two.jsonl"],
       row merge "merge" [] [] []])
@@ -463,9 +463,9 @@ def copy (w : World) : Check Unit := do
   let work := root / "work tree"
   must "the work of the case is made" (← bash ("mkdir -p 'work tree/src'; echo private > outside; "
     ++ "echo 'current source' > 'work tree/src/input'; ln -s ../outside 'work tree/outside-link'; "
-    ++ "echo withheld > 'work tree/request.md'") root)
+    ++ "echo withheld > 'work tree/request.jsonl'") root)
   let probe := "cat src/input
-test ! -e request.md
+test ! -e request.jsonl
 test ! -e outside-link
 test ! -e \"$1\"
 test ! -e \"$2\"
@@ -512,12 +512,12 @@ echo untracked > 'new source'
 for run in assigned other; do
   mkdir -p .specify/workflows/runs/$run
   echo $run > .specify/workflows/runs/$run/evidence
-  echo private > .specify/workflows/runs/$run/request.md
+  echo private > .specify/workflows/runs/$run/request.jsonl
 done
 git add -f .specify/workflows/runs/other/evidence
 ") work)
   let probe := "cat tracked 'new source' .specify/workflows/runs/assigned/evidence
-test ! -e .specify/workflows/runs/assigned/request.md
+test ! -e .specify/workflows/runs/assigned/request.jsonl
 test ! -e .specify/workflows/runs/other
 test ! -e .envrc
 test ! -e deleted

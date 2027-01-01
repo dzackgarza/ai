@@ -110,7 +110,7 @@ def Db.bindUnit (db : Db) (root : Root) (repo feature id holder : String) (ttl :
   return row.mergeObj (Json.mkObj [("task_ids",toJson u.task_ids),("paths",toJson u.paths)])
 
 def Db.runs (db : Db) (filter : String) : IO (List Json) :=
-  db.select ["run_id","repo","feature","unit_id","plan_sha","state_json"]
+  db.select ["run_id","repo","feature","unit_id","plan_sha","holder","state_json"]
     s!"SELECT * FROM runs WHERE active AND {filter}{db.lock}"
 
 def Db.snapshot (db : Db) (row : Json) : IO PlanDocument := do
@@ -163,6 +163,11 @@ def Db.complete (db : Db) (root : Root) (run sha : String) (evidence : Json) : I
       returnedPlan (← git root ["show",s!"{sha}:specs/{feature}/plan.json"]) binding
     else db.snapshot row
   let some u := plan.units.find? (·.id == id) | throw (IO.userError "Missing leased unit")
+  let [receipt] ← executions root (sha ++ "^!") | throw (IO.userError s!"Missing execution receipt for {sha}")
+  let holder := field row "holder"
+  let owner := if holder.startsWith "speckit-flow:" then (holder.dropPrefix "speckit-flow:").toString else run
+  unless receipt.matches feature owner u do
+    throw (IO.userError s!"The execution receipt for {sha} belongs to a different run or unit")
   let head ← rev root
   let proofs ← projection root repo head [plan]
   unless verified proofs feature sha u.task_ids do

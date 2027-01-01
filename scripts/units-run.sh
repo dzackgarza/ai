@@ -7,10 +7,11 @@ if [ "$action" = land ]; then
   arguments=(land --gate 'just check-workflow-definitions' "${@:2}")
 fi
 for attempt in 1 2 3 4 5; do
-  git fetch --quiet --depth 1 origin main
+  git fetch --quiet origin main
   git reset --quiet --hard FETCH_HEAD
   base="$(git rev-parse HEAD)"
-  env -u GH_TOKEN -u PUSH_TOKEN python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" > "$results"
+  (cd spec-kit/workflows/formal && env -u GH_TOKEN -u PUSH_TOKEN lake build flow >&2)
+  env -u GH_TOKEN -u PUSH_TOKEN SPECKIT_FLOW_BIN="$PWD/spec-kit/workflows/formal/.lake/build/bin/flow" python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" > "$results"
   if [ "$action" = check ] || [ "$(git rev-parse HEAD)" = "$base" ]; then exit 0; fi
   trusted="$RUNNER_TEMP/trusted-$attempt"
   mkdir "$trusted"

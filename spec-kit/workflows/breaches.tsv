@@ -10,13 +10,13 @@ L10	coordinate-workstream	prepare-workflow	prepared	breach
 L10	coordinate-workstream	act	acted	breach	
 L10	coordinate-workstream	recover-capacity	continue	breach	
 L10	coordinate-workstream	verify	fulfilled	breach	
-L18	coordinate-workstream	ground	request.md	breach	
-L18	coordinate-workstream	ground	work.md	breach	
-L18	coordinate-workstream	prepare-workflow	work.md	breach	
-L18	coordinate-workstream	act	work.md	breach	
-L18	coordinate-workstream	recover-capacity	work.md	breach	
+L18	coordinate-workstream	ground	request.jsonl	breach	
+L18	coordinate-workstream	ground	work.json	breach	
+L18	coordinate-workstream	prepare-workflow	work.json	breach	
+L18	coordinate-workstream	act	work.json	breach	
+L18	coordinate-workstream	recover-capacity	work.json	breach	
 L18	coordinate-workstream	recover-capacity	state.json	unjudged	
-L18	coordinate-workstream	verify	work.md	breach	
+L18	coordinate-workstream	verify	work.json	breach	
 L18	coordinate-workstream	verify	state.json	unjudged	
 L2	decompose	review-decomposition	review	breach	
 L3	decompose	review-decomposition	review	unjudged	confirm-decomposition-review
@@ -28,14 +28,14 @@ L9	decompose	review-decomposition	review	breach
 L10	decompose	plan-decomposition	decomposed	breach	
 L10	decompose	write-tasks	written	unjudged	git-commit-write-tasks
 L11	decompose	review-decomposition	review	unjudged	confirm-decomposition-review
-L18	decompose	plan-decomposition	decomposition.md	breach	
-L18	decompose	write-tasks	commit-message.txt	unjudged	
+L18	decompose	plan-decomposition	decomposition.json	breach	
+L18	decompose	write-tasks	commit-message.json	unjudged	
 L1	disk-repair		nobody else reviews the work	breach	
 L5	disk-repair	attribute	attributed	breach	
 L10	disk-repair	attribute	attributed	breach	
 L10	disk-repair	correct	corrected	unjudged	floor
-L18	disk-repair	attribute	stores.md	breach	
-L18	disk-repair	correct	stores.md	breach	
+L18	disk-repair	attribute	stores.json	breach	
+L18	disk-repair	correct	stores.json	breach	
 L2	drive-agent	settle	review	breach	
 L3	drive-agent	settle	review	breach	
 L5	drive-agent	brief	briefed	breach	
@@ -48,10 +48,10 @@ L10	drive-agent	brief	briefed	breach
 L10	drive-agent	launch	launched	breach	
 L10	drive-agent	await	session_ended	breach	
 L11	drive-agent	settle	review	breach	
-L18	drive-agent	ground	request.md	breach	
-L18	drive-agent	ground	drive.md	breach	
-L18	drive-agent	brief	drive.md	breach	
-L18	drive-agent	launch	drive.md	breach	
+L18	drive-agent	ground	request.jsonl	breach	
+L18	drive-agent	ground	drive.json	breach	
+L18	drive-agent	brief	drive.json	breach	
+L18	drive-agent	launch	drive.json	breach	
 L1	hourly-github-implementation		nobody else reviews the work	breach	
 L5	hourly-github-implementation	recover	ready	breach	
 L5	hourly-github-implementation	prepare	prepared	breach	
@@ -63,14 +63,14 @@ L10	hourly-github-implementation	prepare	prepared	breach
 L10	hourly-github-implementation	execute	submitted	breach	
 L10	hourly-github-implementation	repair-verification	retry	unjudged	
 L10	hourly-github-implementation	cleanup	cleaned	breach	
-L18	hourly-github-implementation	recover	request.md	breach	
-L18	hourly-github-implementation	recover	work.md	breach	
+L18	hourly-github-implementation	recover	request.jsonl	breach	
+L18	hourly-github-implementation	recover	work.json	breach	
 L18	hourly-github-implementation	select	assignment.json	breach	
-L18	hourly-github-implementation	select	work.md	breach	
-L18	hourly-github-implementation	reselect	work.md	breach	
-L18	hourly-github-implementation	prepare	work.md	breach	
+L18	hourly-github-implementation	select	work.json	breach	
+L18	hourly-github-implementation	reselect	work.json	breach	
+L18	hourly-github-implementation	prepare	work.json	breach	
 L18	hourly-github-implementation	execute	delivery.json	breach	
-L18	hourly-github-implementation	cleanup	work.md	breach	
+L18	hourly-github-implementation	cleanup	work.json	breach	
 L2	mathematical-monograph	independent-review	review	breach	
 L3	mathematical-monograph	independent-review	review	unjudged	git-push-independent-review
 L5	mathematical-monograph	read-skills	skills_read	breach	
@@ -175,17 +175,18 @@ L15	owner-sdd	intake	research	breach
 L15	owner-sdd	intake	design-source	breach	
 L15	owner-sdd	intake	source	breach	
 L15	owner-sdd	intake	diagnose	breach	
-L18	owner-sdd	intake	request.md	breach	
+L18	owner-sdd	intake	request.jsonl	breach	
 L18	owner-sdd	intake	intake.json	breach	
-L18	owner-sdd	intake	commit-message.txt	unjudged	
-L18	owner-sdd	intake	commit-paths.txt	unjudged	
-L18	owner-sdd	reproduce	commit-message.txt	unjudged	
-L18	owner-sdd	product-ideation	product-design.md	breach	
-L18	owner-sdd	interaction-design	product-design.md	breach	
-L18	owner-sdd	execute	too-large-TASKS.md	breach	
-L18	owner-sdd	execute	too-large-unit.md	breach	
-L18	owner-sdd	execute	commit-paths.txt	unjudged	
-L18	owner-sdd	execute	commit-message.txt	unjudged	
+L18	owner-sdd	intake	commit-message.json	unjudged	
+L18	owner-sdd	intake	commit-paths.json	unjudged	
+L18	owner-sdd	reproduce	commit-message.json	unjudged	
+L18	owner-sdd	reproduce	focused-preparation.jsonl	unjudged	
+L18	owner-sdd	product-ideation	product.json	breach	
+L18	owner-sdd	interaction-design	product.json	breach	
+L18	owner-sdd	execute	too-large-TASKS.json	breach	
+L18	owner-sdd	execute	too-large-unit.json	breach	
+L18	owner-sdd	execute	commit-paths.json	unjudged	
+L18	owner-sdd	execute	commit-message.json	unjudged	
 L2	research-plan	await-statement-review	review	breach	
 L2	research-plan	await-design-review	review	breach	
 L2	research-plan	await-spec-review	review	breach	
@@ -228,13 +229,13 @@ L15	research-plan	design	retained	breach
 L15	research-plan	specify	retained	breach	
 L18	research-plan	formalize-statement	premises.json	breach	
 L18	research-plan	publish-statement	proof.json	breach	
-L18	research-plan	intake	request.md	breach	
-L18	research-plan	design	commits.txt	breach	
-L18	research-plan	design	work.md	breach	
-L18	research-plan	specify	commits.txt	breach	
-L18	research-plan	specify	work.md	breach	
-L18	research-plan	prepare-tasks	commits.txt	breach	
-L18	research-plan	prepare-tasks	work.md	breach	
+L18	research-plan	intake	request.jsonl	breach	
+L18	research-plan	design	commits.json	breach	
+L18	research-plan	design	work.json	breach	
+L18	research-plan	specify	commits.json	breach	
+L18	research-plan	specify	work.json	breach	
+L18	research-plan	prepare-tasks	commits.json	breach	
+L18	research-plan	prepare-tasks	work.json	breach	
 L2	research-task	await-mathematical-delivery-review	review	breach	
 L2	research-task	await-result-review	review	breach	
 L2	research-task	await-delivery-review	review	breach	
@@ -272,18 +273,20 @@ L10	research-task	await-plan	revised	breach
 L11	research-task	await-mathematical-delivery-review	review	unjudged	review-mathematical-delivery
 L11	research-task	await-result-review	review	unjudged	review-result
 L11	research-task	await-delivery-review	review	unjudged	review-delivery
-L18	research-task	scout	scout.md	breach	
-L18	research-task	falsify	falsification.md	breach	
+L18	research-task	scout	scout.json	breach	
+L18	research-task	scout	literature-links.jsonl	unjudged	
+L18	research-task	falsify	falsification.json	breach	
 L18	research-task	solve-mathematical-task	decomposition.json	breach	
-L18	research-task	diagnose-attempt	attempts.md	breach	
-L18	research-task	deliver-mathematical-obligations	work.md	breach	
-L18	research-task	deliver-mathematical-obligations	commits.txt	breach	
-L18	research-task	complete-mathematical-task	commits.txt	breach	
-L18	research-task	complete-mathematical-task	completion.txt	breach	
-L18	research-task	execute-task	commits.txt	breach	
-L18	research-task	execute-task	work.md	breach	
-L18	research-task	deliver-task	work.md	breach	
-L18	research-task	complete-task	completion.txt	breach	
+L18	research-task	diagnose-attempt	attempts.json	breach	
+L18	research-task	diagnose-attempt	literature-links.jsonl	unjudged	
+L18	research-task	deliver-mathematical-obligations	work.json	breach	
+L18	research-task	deliver-mathematical-obligations	commits.json	breach	
+L18	research-task	complete-mathematical-task	commits.json	breach	
+L18	research-task	complete-mathematical-task	completion.json	breach	
+L18	research-task	execute-task	commits.json	breach	
+L18	research-task	execute-task	work.json	breach	
+L18	research-task	deliver-task	work.json	breach	
+L18	research-task	complete-task	completion.json	breach	
 L2	source-transfer	independent-review	review	breach	
 L3	source-transfer	independent-review	review	unjudged	git-push-independent-review
 L5	source-transfer	read-skills	skills_read	breach	
@@ -320,7 +323,8 @@ L11	systemic-investigation	await-causal-review	review	unjudged	assess-causal
 L15	systemic-investigation	isolate-root-cause	mechanical	breach	
 L15	systemic-investigation	isolate-root-cause	diagnosis-only	breach	
 L18	systemic-investigation	intake	intake.json	breach	
-L18	systemic-investigation	intake	request.md	breach	
+L18	systemic-investigation	intake	request.jsonl	breach	
+L18	systemic-investigation	intake	focused-preparation.jsonl	unjudged	
 L18	systemic-investigation	isolate-root-cause	incident.json	breach	
 L18	systemic-investigation	isolate-root-cause	configuration.json	breach	
 L18	systemic-investigation	isolate-root-cause	claim.json	breach	
@@ -328,6 +332,7 @@ L18	systemic-investigation	isolate-root-cause	owner.json	breach
 L18	systemic-investigation	isolate-root-cause	causal-record.json	breach	
 L18	systemic-investigation	isolate-root-cause	diagnosis.json	breach	
 L18	systemic-investigation	isolate-root-cause	counterevidence.json	breach	
+L18	systemic-investigation	isolate-root-cause	focused-preparation.jsonl	unjudged	
 L18	systemic-investigation	commission-owner	commission-input.json	breach	
 L18	systemic-investigation	verify-enforcement	delivery.json	breach	
 L18	systemic-investigation	verify-enforcement	counterevidence.json	breach	
@@ -348,11 +353,11 @@ L10	workflow-design	plan	reuse	breach
 L10	workflow-design	implement	delivered	breach	
 L10	workflow-design	bind	bound	unjudged	installed
 L11	workflow-design	evaluate	review	unjudged	installed
-L18	workflow-design	frame	request.md	breach	
+L18	workflow-design	frame	request.jsonl	breach	
 L18	workflow-design	observe	state.json	unjudged	
-L18	workflow-design	observe	commit-message.txt	unjudged	
-L18	workflow-design	plan	work.md	breach	
-L18	workflow-design	plan	commit-message.txt	unjudged	
+L18	workflow-design	observe	commit-message.json	unjudged	
+L18	workflow-design	plan	work.json	breach	
+L18	workflow-design	plan	commit-message.json	unjudged	
 L2	writing	independent-review	review	breach	
 L3	writing	independent-review	review	unjudged	git-push-independent-review
 L5	writing	read-skills	skills_read	breach	

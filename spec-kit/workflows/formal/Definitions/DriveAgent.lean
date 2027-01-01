@@ -26,12 +26,12 @@ def workflow : Workflow := {
       first := "grounded",
       conduct := {
         outcomes := [.stated "grounded" Forms.opening],
-        writes := ["request.md", "drive.md"] },
-      brief := .text ("Drive: {{ inputs.work_unit }}. Work from ~/coordinator. Read the coordinator constitution, ~/coordinator/engines.md for the chosen engine and its dispatch policy, the engine's owner document named in its Engines table, and the target repository's AGENTS.md, README, constitution and the plan or issue that owns the assigned work. Record the owner's assignment and every later owner message word for word in .specify/workflows/runs/{{ context.run_id }}/request.md.\n" ++
+        writes := ["request.jsonl", "drive.json"] },
+      brief := .text ("Drive: {{ inputs.work_unit }}. Work from ~/coordinator. Read the coordinator constitution, ~/coordinator/engines.md for the chosen engine and its dispatch policy, the engine's owner document named in its Engines table, and the target repository's AGENTS.md, README, constitution and the plan or issue that owns the assigned work. Record the owner's assignment and every later owner message word for word in .specify/workflows/runs/{{ context.run_id }}/request.jsonl.\n" ++
           "\n" ++
           "Establish the workspace before any worker touches it. Fetch the target repository and compare its branch with its remote; integrate a diverged branch yourself by a forward merge that keeps the newer owner-authored plan and upstream code fixes, then push. List every other active workstream, chat or agent process whose working directory is the same checkout, and every open Spec Kit run there; a second writer on one checkout needs its own worktree. Read the engine's remaining allowance from its own interface (for Freebuff the hours line of its start screen); a pool reading that usage-limits does not report, or reports as 0%, is unknown, not free.\n" ++
           "\n" ++
-          "Record in .specify/workflows/runs/{{ context.run_id }}/drive.md: target checkout and revision, engine and model chosen with the coordinator dispatch policy that selects them, remaining allowance, and the plan entry or issue the worker starts from.\n" ++
+          "Record in .specify/workflows/runs/{{ context.run_id }}/drive.json: target checkout and revision, engine and model chosen with the coordinator dispatch policy that selects them, remaining allowance, and the plan entry or issue the worker starts from.\n" ++
           "\n" ++
           "Return grounded after `speckit-flow file {{ context.run_id }}` has handed the clerk supervision-opening, JSON on its input: repository (owner/name), branch (the one that the worker will push to; push it first), writers (a list of the other writers found, empty when there is none). The clerk enters where the branch stands on GitHub, and every later commit there belongs to this session.")
     },
@@ -40,22 +40,22 @@ def workflow : Workflow := {
       first := "briefed",
       conduct := {
         outcomes := [.claim "briefed"],
-        writes := ["drive.md"] },
+        writes := ["drive.json"] },
       brief := .text ("Drive: {{ inputs.work_unit }}. For Freebuff Sage stub work, use ~/coordinator/goals/sage-stubs-freebuff.md instead of the general brief below. The worker advances its own implementation run and receives automatic feedback.\n" ++
           "\n" ++
           "For other work, write the worker's goal file under ~/coordinator/goals/ and commit it. The goal states the task and its source of truth, not a method: the repository, the plan or queue the worker takes work from, how it proves each unit (the repository's focused recipes), and that it commits and pushes each finished unit. Name every input the owner has fixed and forbid editing it: an owner-authored spec, plan or task list is fixed input; the worker implements it and does not re-run specification, planning, task generation or analysis over it. The goal is resent after every turn, so it must read correctly mid-task: tell the worker to continue a task in progress. Do not tell the worker to stop to ask or to report.\n" ++
           "\n" ++
-          "Return briefed when the committed goal file meets these conditions; record its revision in .specify/workflows/runs/{{ context.run_id }}/drive.md.")
+          "Return briefed when the committed goal file meets these conditions; record its revision in .specify/workflows/runs/{{ context.run_id }}/drive.json.")
     },
     .gate "launch" {
       verdict := "launch_result",
       first := "launched",
       conduct := {
         outcomes := [.claim "launched"],
-        writes := ["drive.md"] },
+        writes := ["drive.json"] },
       brief := .text ("Drive: {{ inputs.work_unit }}. For Freebuff, apply ~/coordinator/engines.md#freebuff-sessions at launch, recovery and the hour boundary. For Sage stub work, start the session with ~/coordinator/stub_worker.py RUN_ID in tmux using the implementation run ID. For other work, start the engine session in the target checkout, following the engine's owner document. You are the driver: you send every message to the worker yourself, written for the chat's current state. No script, loop or timer types into the worker or re-sends a message; engines forbid scripted use and refuse repeated messages. Use tmux through `command tmux`. Stop a process by its PID from ps, never by pkill -f with a pattern that also matches your own shell command.\n" ++
           "\n" ++
-          "Send the goal as the first message and confirm from the worker's own screen and chat log that the first turn started on it: the chat names the task, and the worker reads the plan entry it was given or, for Freebuff Sage stub work, starts on the supplied unit. Start the event watcher: it only reports, and never sends to the worker. It reports each finished turn with the worker's last words, each commit, every edit to fixed inputs, the worker idle for 3 minutes, the chat log quiet for 15 minutes, and a tick at most every 20 minutes. Record pane ids, chat log path and watcher in .specify/workflows/runs/{{ context.run_id }}/drive.md.")
+          "Send the goal as the first message and confirm from the worker's own screen and chat log that the first turn started on it: the chat names the task, and the worker reads the plan entry it was given or, for Freebuff Sage stub work, starts on the supplied unit. Start the event watcher: it only reports, and never sends to the worker. It reports each finished turn with the worker's last words, each commit, every edit to fixed inputs, the worker idle for 3 minutes, the chat log quiet for 15 minutes, and a tick at most every 20 minutes. Record pane ids, chat log path and watcher in .specify/workflows/runs/{{ context.run_id }}/drive.json.")
     },
     .loop "supervise-loop" (condition! "{{ steps.await.output.choice != 'session_ended' }}") 100 [
       .gate "await" {

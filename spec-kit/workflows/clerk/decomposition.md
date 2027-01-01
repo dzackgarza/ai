@@ -1,6 +1,6 @@
 This is the review of a decomposition. A unit of work did not land. Another
-agent planned its division, and no subtask exists yet. `decomposition.md` is the
-plan, `too-large.md` is the report of the agent that did not land the unit, and
+agent planned its division, and no subtask exists yet. `decomposition.json` is the
+plan, `too-large.json` is the report of the agent that did not land the unit, and
 the other files are the documents of the feature. When the feature has no task
 list, the unit is the whole work of a run, and its acceptance comes from the
 published authority.

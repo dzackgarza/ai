@@ -22,9 +22,15 @@ instance : FromJson Hours where
 instance : ToJson Hours := ⟨Hours.json⟩
 instance : ToString Hours := ⟨fun hours => hours.json.compress⟩
 
-#guard ((fromJson? (α := Hours) (.num ⟨5, 1⟩)).toOption.map Hours.json) == some (.num ⟨5, 1⟩)
-#guard (fromJson? (α := Hours) (.num ⟨-5, 1⟩)).toOption.isNone
-#guard (fromJson? (α := Hours) (.num 0)).toOption.isNone
+theorem Hours.positive {n : JsonNumber} {h : Hours} (ok : fromJson? (.num n) = .ok h) :
+    0 < n.mantissa := by
+  apply Int.lt_of_not_ge
+  intro bad
+  have refused : (fromJson? (.num n) : Except String Hours) = .error "budget_hours must be positive" := by
+    change (if n.mantissa ≤ 0 then Except.error "budget_hours must be positive" else Except.ok (Hours.mk n.mantissa.toNat n.exponent)) = _
+    simp [bad]
+  rw [refused] at ok
+  contradiction
 
 end OpenMath.Stage
 
@@ -35,12 +41,12 @@ open Wire
 structure CrossRepoRef where
   issue : String
   task : String
-  deriving BEq, DecidableEq, Repr
+  deriving DecidableEq, Repr
 
 inductive Prereq where
   | localTask (id : String)
   | crossRepo (ref : CrossRepoRef)
-  deriving BEq, DecidableEq, Repr
+  deriving DecidableEq, Repr
 
 instance : FromJson Prereq where
   fromJson? j :=
@@ -122,6 +128,40 @@ structure TaskRef where
   task : String
   deriving BEq, Repr, FromJson, ToJson
 
+/-- A fixed source fragment and its explicit proof gap. The gap is empty for an exact file. -/
+structure Template where
+  path : String
+  content : String
+  gap : String
+  deriving BEq, Repr, FromJson, ToJson
+
+structure Brief where
+  kind : String
+  title : String
+  statement : String
+  sources : List String
+  hints : List String
+  templates : List Template
+  deriving BEq, Repr, FromJson, ToJson
+
+def Brief.validate (b : Brief) (u : UnitDef) : Except String Unit := do
+  unless ["proof","repair","review","definition"].contains b.kind && !blank b.statement &&
+      !blank b.title && !b.title.contains '\n' && !b.title.contains '\r' do
+    throw "Give a brief with a kind, a single-line title and the statement"
+  if u.task_ids.length != 1 || u.paths.isEmpty then throw "A brief belongs to one task with declared paths"
+  if (b.sources ++ b.hints).any blank then throw "Empty source or hint in unit brief"
+  uniquePaths b.templates
+  for t in b.templates do
+    unless u.paths.contains t.path && !blank t.content &&
+        (t.gap.isEmpty || (!blank t.gap && t.content.contains t.gap)) do
+      throw s!"Expected a declared template path and a valid proof gap for {t.path}"
+  if b.kind == "proof" && !b.templates.any (!·.gap.isEmpty) then
+    throw "A proof unit requires a fixed source template with a gap"
+where
+  uniquePaths (templates : List Template) : Except String Unit := do
+    let names := templates.map (·.path)
+    unless names.eraseDups == names do throw "Duplicate template path"
+
 structure TaskDef where
   id : String
   description : String
@@ -132,6 +172,7 @@ structure TaskDef where
   token_budget : Option Nat := none
   checks : Option (List (List Command)) := none
   artifacts : Option ArtifactSet := none
+  brief : Option Brief := none
   deriving BEq, Repr, FromJson, ToJson
 
 structure PlanDocument where
@@ -182,7 +223,7 @@ instance : FromJson PlanDocument where
     let units ← j.getObjValAs? (List UnitDef) "units"
     let tasks ← (← j.getObjValAs? (List Json) "tasks").mapM fun raw => do
       unless exactFields raw ["id","description","prerequisites","requirements","acceptance","expected_evidence"]
-          ["token_budget","checks","artifacts"] do throw "Invalid task fields"
+          ["token_budget","checks","artifacts","brief"] do throw "Invalid task fields"
       if (raw.getObjVal? "checks").isOk then
         let blocks := rows (get raw "checks")
         if blocks.isEmpty || blocks.any (fun block =>
@@ -190,6 +231,11 @@ instance : FromJson PlanDocument where
           throw "Expected explicit commands and output in checks"
       if (raw.getObjVal? "artifacts").isOk && !exactFields (get raw "artifacts") ["workflow","paths"] [] then
         throw "Expected an artifact workflow and paths"
+      if (raw.getObjVal? "brief").isOk then
+        let brief := get raw "brief"
+        unless exactFields brief ["kind","title","statement","sources","hints","templates"] [] &&
+            (rows (get brief "templates")).all (fun f => exactFields f ["path","content","gap"] []) do
+          throw "Invalid unit brief or source template"
       let task ← fromJson? (α := TaskDef) raw
       if (raw.getObjVal? "token_budget").isOk && task.token_budget.getD 0 == 0 then
         throw s!"{task.id} requires a positive integer token_budget"
@@ -286,6 +332,10 @@ def validate (plan : PlanDocument) : Except String Unit := do
     unless taskId t.id do throw s!"Invalid task id: {t.id}"
     if [t.description, t.acceptance, t.expected_evidence].contains "" then
       throw s!"Empty task field for {t.id}"
+    if let some brief := t.brief then
+      let some unit := plan.units.find? (·.task_ids.contains t.id) | throw s!"Missing unit for {t.id}"
+      brief.validate unit
+      unless t.checks.isSome do throw s!"The unit brief of {t.id} needs explicit commands"
     for block in t.checks.getD [] do
       if block.isEmpty || block.any (fun d => d.command.trimAscii.isEmpty || d.command.contains '\x00') then
         throw s!"Acceptance checks for {t.id} require nonempty commands"

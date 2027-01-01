@@ -1,4 +1,4 @@
-This is the review of a product design, `files/product-design.md`. It judges the
+This is the review of a product design, `files/product.json`. It judges the
 product that the design describes: what it is for its user, and whether the user
 gets from it what they need. It does not judge whether the design repeats each
 item of a list. When the owner is the only user, that user is the owner.

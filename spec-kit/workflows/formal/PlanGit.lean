@@ -65,27 +65,7 @@ def inherits (plan : PlanDocument) (t : TaskDef) : Bool :=
 theorem budget_independent (p : PlanDocument) (t : TaskDef) (n : Nat) :
     inherits p {t with token_budget := some n} = inherits p t := rfl
 
-def historyFilter := ["--extended-regexp", "--grep=^Spec-Kit-Tasks:|^This reverts commit "]
-
-private def undo (body : String) : Option String :=
-  (body.splitOn "\n").findSome? fun line => do
-    let tag := "This reverts commit "
-    guard (line.startsWith tag)
-    let sha := ((line.drop tag.length).toString.splitOn ".").headD ""
-    guard (isSha sha && line.startsWith (tag ++ sha ++ "."))
-    return sha
-
-def featureOf (name : String) : Option String :=
-  match name.splitOn "/" with
-  | ["specs", feature, "plan.json"] => some ("specs/" ++ feature)
-  | _ => none
-
-private def ownerOf (root : Root) (sha stated : String) : IO (Option String) := do
-  let owner := ((strip stated).dropSuffix "/").toString
-  if owner != "" then return some owner
-  let files ← git root ["diff-tree","--root","--no-commit-id","-r","-z","--name-only",sha]
-  let [one] := ((files.splitOn "\x00").filterMap featureOf).eraseDups | return none
-  return some one
+def historyFilter := ["--extended-regexp", "--grep=^Spec-Kit-(Tasks|Reverts):"]
 
 def stateMap (receipts : Receipts) (plan : PlanDocument) : Json :=
   Json.mkObj <| plan.tasks.filterMap fun t =>
@@ -99,11 +79,19 @@ structure Execution where
   run : String
   deriving Repr
 
+def Execution.matches (e : Execution) (feature run : String) (u : UnitDef) : Bool :=
+  e.feature == "specs/" ++ feature && e.run == run && e.unit == u.id && e.tasks == u.task_ids
+
+theorem Execution.bound_run {e : Execution} {feature run : String} {u : UnitDef}
+    (h : e.matches feature run u = true) : e.run = run ∧ e.unit = u.id ∧ e.tasks = u.task_ids := by
+  simp [Execution.matches] at h
+  exact ⟨h.1.1.2, h.1.2, h.2⟩
+
 /-- Git decodes the trailer block. Mentions in commit subjects or prose carry no authority. -/
 def history (root : Root) (range : String) : IO (List Execution × List String) := do
-  let keys := ["Feature", "Unit", "Tasks", "Run", "Step"]
+  let keys := ["Feature", "Unit", "Tasks", "Run", "Step", "Reverts"]
   let fmt := "%x00".intercalate (["%H"] ++
-    keys.map (fun k => "%(trailers:key=Spec-Kit-" ++ k ++ ",valueonly)") ++ ["%B"])
+    keys.map (fun k => "%(trailers:key=Spec-Kit-" ++ k ++ ",valueonly)"))
   let log ← git root (["log","--topo-order","-z","--format=" ++ fmt] ++ historyFilter ++ [range])
   let parts := (log.splitOn "\x00").toArray
   let mut reverted := []
@@ -112,14 +100,16 @@ def history (root : Root) (range : String) : IO (List Execution × List String) 
     let k := i * 7
     let sha := parts[k]!
     if reverted.contains sha then continue
-    if let some old := undo parts[k+6]! then
+    let old := strip parts[k+6]!
+    if isSha old then
       reverted := old :: reverted
       continue
     let step := strip parts[k+5]!
     let feature := strip parts[k+1]!
     let unit := strip parts[k+2]!
     let run := strip parts[k+4]!
-    if [step, feature, unit, run].any (·.contains '\n') then continue
+    if [step, feature, unit, run, parts[k+3]!.trimAscii.toString].any
+        (fun x => x.isEmpty || x.contains '\n' || x.contains '\r') then continue
     unless (step.splitOn ":").getLast? == some "git-commit-execute" do continue
     let ids := (parts[k+3]!.splitOn ",").map strip
     unless ids.all taskId && ids.eraseDups == ids do continue
@@ -169,7 +159,8 @@ def receipts (root : Root) (head : String) (plans : List PlanDocument) (selected
   for execution in deliveries do
     let sha := execution.sha
     let ids := execution.tasks
-    let some path ← ownerOf root sha execution.feature | do
+    let path := execution.feature
+    unless path.startsWith "specs/" do
       ambiguous := ambiguous.push sha
       continue
     let some plan := plans.find? (fun p => "specs/" ++ p.feature == path) | continue
@@ -177,6 +168,9 @@ def receipts (root : Root) (head : String) (plans : List PlanDocument) (selected
     if ids.all (fun id => evidence.contains (plan.feature,id)) then continue
     unless ← atRevision root sha (path ++ "/plan.json") do continue
     let prior ← document root sha plan.feature
+    unless prior.units.any (execution.matches plan.feature execution.run) do
+      ambiguous := ambiguous.push sha
+      continue
     for t in prior.tasks do
       let key := (plan.feature,t.id)
       if ids.contains t.id && !evidence.contains key && inherits plan t then
@@ -189,7 +183,10 @@ def completionStates (path : Root) (plan : PlanDocument) : IO Json := do
   let some root := (← IO.FS.realPath path).parent >>= (·.parent) >>= (·.parent)
     | return Json.mkObj []
   unless ← (root / ".git").pathExists do return Json.mkObj []
-  return stateMap (← receipts root (← rev root) [plan]).1 plan
+  let head ← gitOutput root ["rev-parse","--verify","--quiet","HEAD"]
+  if head.exitCode == 1 then return Json.mkObj []
+  unless head.exitCode == 0 do throw (IO.userError (strip head.stderr))
+  return stateMap (← receipts root (strip head.stdout) [plan]).1 plan
 
 def projection (root : Root) (repo sha : String) (plans : List PlanDocument)
     (atHead := true) : IO Receipts := do

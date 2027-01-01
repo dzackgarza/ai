@@ -1,3 +1,4 @@
+import TaskWorker
 import SpeckitAllocate
 import Successor
 
@@ -61,12 +62,12 @@ def workContext (run : String) : IO Json := do
   let directory ← runDirectory run
   let mut missing : List String := []
   for name in ["request", "work"] do
-    let path := directory / (name ++ ".md")
+    let path := directory / (if name == "request" then "request.jsonl" else "work.json")
     let filled ← if ← Stage.isFile path then pure ((← path.metadata).byteSize != 0) else pure false
     if !filled then missing := missing ++ [name]
   return Json.mkObj [("workspace", .str (← checkout)), ("run_directory", .str directory.toString),
     ("definition", .str (directory / "workflow.yml").toString), ("state", .str (directory / "state.json").toString),
-    ("request", .str (directory / "request.md").toString), ("work", .str (directory / "work.md").toString),
+    ("request", .str (directory / "request.jsonl").toString), ("work", .str (directory / "work.json").toString),
     ("missing", toJson missing)]
 
 def requireWorkContext (run current outcome : String) : IO Unit := do
@@ -75,10 +76,9 @@ def requireWorkContext (run current outcome : String) : IO Unit := do
   if !missing.isEmpty then
     refused ("Record the original request and durable work context before advancing: "
       ++ ", ".intercalate (missing.map fun name => text (get context name)))
-  let request ← IO.FS.readFile (text (get context "request"))
-  let work := Stage.lines (← IO.FS.readFile (text (get context "work")))
-  if (Orchestrator.strip request).isEmpty || work.take 2 != [s!"Occurrence: {current}", s!"Outcome: {outcome}"]
-      || (Orchestrator.strip ("\n".intercalate (work.drop 2))).isEmpty then
+  discard <| Records.readRequest (text (get context "request"))
+  let work ← Records.object (text (get context "work"))
+  unless Records.current current outcome work do
     refused (s!"Update {text (get context "work")} with the current occurrence, outcome, " ++
       "actual evidence and concrete next action before advancing.")
 
@@ -157,13 +157,7 @@ def reviewsOf (run workflow step : String) (taken : Bool) : List (String × Json
   ahead ++ here
 
 /-- Only an admitted execution gate may start a worker. Inspection is read-only. -/
-def taskWorker (run action : String) : IO String := do
-  let program := (← definitions) / "clerk" / "task_worker.py"
-  let child ← IO.Process.output {
-    cmd := "/usr/bin/python3",
-    args := #["-I", program.toString, action, run] }
-  if child.exitCode != 0 then refused s!"Worker unavailable for {run}: {child.stderr.trimAscii}"
-  return child.stdout.trimAscii.toString
+def taskWorker (run action : String) : IO String := Worker.session run action
 
 def enterExecution (state : Json) : IO Unit := do
   unless get state "workflow_id" == .str "owner-sdd" && get state "status" == .str "paused" &&
@@ -179,7 +173,6 @@ def enterExecution (state : Json) : IO Unit := do
     let source ← Stage.quietly ["show", "HEAD:" ++ path]
     if source.exitCode != 0 then return
     let raw := source.stdout
-    if !(raw.contains "token_budget" || raw.contains "Token budget") then return
     let some unit := (← IO.ofExcept (Stage.planned raw)).find? (fun u => u.tasks == tasks) | return
     if unit.limits.isEmpty then return
     let child ← IO.Process.output {

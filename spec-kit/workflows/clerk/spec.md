@@ -1,5 +1,5 @@
 This is the review of a specification or of the contract of a repair.
-`files/product-design.md` is the design that it has to keep. A repair has no
+`files/product.json` is the design that it has to keep. A repair has no
 specification of its own: its contract is in the design, or in `authority/` as a
 text that states the cause, the repair and its acceptance. Judge that text too;
 it is not a standard.

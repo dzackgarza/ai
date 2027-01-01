@@ -100,6 +100,35 @@ async function relay(req, res, options, registry, control) {
 
 async function main(options) {
   const {client, address, login, domains} = options
+  const input = createInterface({input: process.stdin})
+  input.on("close", () => process.exit(0))
+  const replies = input[Symbol.asyncIterator]()
+  async function control(event) {
+    console.log(JSON.stringify(event))
+    const {value} = await replies.next()
+    return JSON.parse(value)
+  }
+  let tail = Promise.resolve()
+  if (client === "opencode") {
+    const endpoint = createLocalEndpoint((req, res) => {
+      if (req.method !== "POST" || req.url !== "/v1/chat/completions") return res.writeHead(400).end()
+      tail = tail.then(async () => {
+        const chunks = []
+        let size = 0
+        req.setTimeout(30000, () => req.destroy())
+        for await (const part of req) {
+          size += part.length
+          if (size > 64 << 20) throw Error("Request too large")
+          chunks.push(part)
+        }
+        req.setTimeout(0)
+        const reply = await control({completion: JSON.parse(Buffer.concat(chunks))})
+        res.writeHead(200, {"content-type": reply.type}).end(reply.content)
+      }).catch(() => process.exit(1))
+    })
+    endpoint.listen(address, () => console.log("{}"))
+    return
+  }
   const hosts = routes[client].hosts
   if (!hosts.every(host => domains.includes(host))) throw Error("Unknown provider")
   const store = new MaskedFileStore()
@@ -113,15 +142,6 @@ async function main(options) {
   process.once("SIGTERM", () => process.exit(0))
   const {binds} = buildMaskedFileBinds([login], hosts, registry, store)
   if (binds.length !== 1) throw Error("No masked login")
-  const input = createInterface({input: process.stdin})
-  input.on("close", () => process.exit(0))
-  const replies = input[Symbol.asyncIterator]()
-  async function control(event) {
-    console.log(JSON.stringify(event))
-    const {value} = await replies.next()
-    return JSON.parse(value)
-  }
-  let tail = Promise.resolve()
   const server = createServer({
     SNICallback(name, callback) {
       if (!hosts.includes(name)) return callback(Error("Unknown host"))
