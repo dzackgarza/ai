@@ -108,9 +108,10 @@ environment of the daemon launched by the API client.
 
 Build the existing channel, version and full application with pinned
 dependencies in isolation. Test before atomic installation at the existing
-executable path. Preserve the old executable for rollback and leave all
-active processes, unit files, locks and schedules intact. Reapply and
-verify the launcher change on upgrades.
+executable path. Discard the private build and staging directories on exit.
+Rebuild from the pinned release and the patch in Git if needed. Leave active
+processes, unit files, locks and schedules intact. Reapply and verify the
+launcher change on upgrades.
 
 **Acceptance.** Use a synthetic credential to verify the child environment
 at spawn, including absence, failed authorization and rotation. Verify that

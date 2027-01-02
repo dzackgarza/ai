@@ -9,6 +9,16 @@ target=$HOME/.opencode/bin/opencode
 test "$(uname -sm)" = 'Linux x86_64'
 test -f "$target" && test ! -L "$target" || exit 1
 test "$("$target" --version)" = "opencode v$OPENCODE_VERSION"
+work=
+stage=
+cleanup() {
+    if [[ -n $stage ]]; then rm -rf -- "$stage"; fi
+    if [[ -n $work ]]; then rm -rf -- "$work"; fi
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 if (( $# == 0 )); then
     work=$(mktemp -d)
     (
@@ -37,6 +47,5 @@ export OPENCODE_V2_BIN=$stage/opencode
 test "$("$OPENCODE_V2_BIN" --version)" = "opencode v$OPENCODE_VERSION"
 just test-opencode-service-credentials
 timeout 150s python3 opencode/scripts/tests/test_service_environment.py
-cp -p --reflink=auto "$target" "$stage/previous"
 mv -T "$stage/opencode" "$target"
-printf 'Installed %s. Previous executable at %s/previous\n' "$target" "$stage"
+printf 'Installed %s\n' "$target"
