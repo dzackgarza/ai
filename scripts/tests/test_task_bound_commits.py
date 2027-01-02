@@ -879,7 +879,7 @@ class TaskBoundCommitTest(TaskFixture):
         self.assertNotEqual(result.returncode, 0)
 
     def validate_plan(self, run, feature, candidate):
-        self._work("candidate", feature, body=candidate)
+        self._work("candidate", feature, **json.loads(candidate))
         return subprocess.run(
             [str(HELPER), "stage", "validate-tasks"],
             cwd=self.workspace,
