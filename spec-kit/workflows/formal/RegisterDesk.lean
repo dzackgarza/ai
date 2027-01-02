@@ -35,8 +35,8 @@ def connect : IO Unit := do
   if (← hostname.pathExists) && (← IO.FS.readFile hostname).trimAscii.toString == "bahamut" then
     trusted.set laptop
 
-def publicRegister : IO Json := do
-  let folder := standing.register / "entries"
+def publicEntries (trust : Trust) : IO Json := do
+  let folder := trust.register / "entries"
   let names := (((← folder.readDir).toList.map (·.fileName)).filter (·.endsWith ".json")).mergeSort (· ≤ ·)
   let mut records := #[]
   for (name,index) in names.zipIdx do
@@ -62,6 +62,14 @@ def withRegister {α : Type} (trust : Trust) (work : Trust → IO α) : IO α :=
       IO.FS.writeFile (folder / name) (← IO.ofExcept fields[1]!.getStr?)
       IO.FS.writeFile (folder / (name ++ ".asc")) (← IO.ofExcept fields[2]!.getStr?)
     work { trust with register := directory }
+
+/-- On bahamut export the verified snapshot fetched from rack. On the host,
+    read its public files directly so the client can verify them. -/
+def publicRegister : IO Json := do
+  let trust ← trusted.get
+  withRegister trust fun source => do
+    if trust.clerk == laptop.clerk then discard <| entriesOf source
+    publicEntries source
 
 def readRegister : IO (List Json) := do
   withRegister (← trusted.get) entriesOf
