@@ -24,7 +24,7 @@ clean-agent-temps mode="preview":
 production-python:
     @"{{ repo }}/scripts/production-python"
 
-[doc("Move to the trash the uv tools and .venv directories that the shared Python environment replaces. Run production-python first.")]
+[doc("Remove the uv tools and .venv directories replaced by the verified shared Python environment. Run production-python first.")]
 production-python-retire:
     @"{{ repo }}/scripts/production-python-retire"
 
@@ -68,6 +68,11 @@ _opencode-clear-cache:
     #!/usr/bin/env bash
     set -euo pipefail
     cache_dir="${OPENCODE_PLUGIN_CACHE_DIR:-$HOME/.cache/opencode}"
+    [[ -d "$cache_dir" ]] || exit 0
+    if [[ "$cache_dir" == / || "$cache_dir" == "$HOME" || -L "$cache_dir" || -e "$cache_dir/.git" ]]; then
+        echo "Expected the OpenCode plugin cache" >&2
+        exit 1
+    fi
 
     for path in \
       "$cache_dir/node_modules" \
@@ -75,6 +80,6 @@ _opencode-clear-cache:
       "$cache_dir/bun.lock"
     do
       if [[ -e "$path" ]]; then
-        gio trash "$path"
+        rm -rf -- "$path"
       fi
     done

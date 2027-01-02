@@ -475,7 +475,9 @@ tell me if `trash` is missing.
 
 ### Emptying the trash
 
-Leave the trash intact so the owner can recover deleted files. Only the owner can empty it manually.
+Only the owner empties Trash. During authorized cleanup remove just the
+identified disposable items and their matching records. Leave the owner's
+other Trash intact.
 
 ## Writing and rendering
 
@@ -884,6 +886,15 @@ git -C <repo> worktree list
 ```
 
   When copies accumulate, fix the tool creating them and retire verified disposable copies directly. Keep live checkouts, including the ones in Dropbox.
+
+The hourly [worker cleaner](../scripts/worker-scratch-clean) checks
+current origin heads before retiring a checkout. Leave unpublished work
+in its project for reconciliation. Never synthesize recovery commits.
+The [home cleaner](../scripts/home-clean) uses the rootless Docker socket
+for Sage on both hosts. For just the Bun package cache use
+`python3 ~/ai/scripts/home-clean --bun-cache`. It expires unused downloads
+after 12 hours and keeps installed hardlinks, active files and recent
+packages.
 - Run and verify all math/research computation in my reproducible Sage Docker container; declare required tools/packages in container definitions. The container is an environment that host commands use through its launchers. Nothing works inside it: agents, shells, Git, SSH and the workflow run on the host, and the container holds no keys or credentials. Work that needs only a part of it (a LaTeX and pandoc setup, say) uses a small image with that part: pulling all of Sage for it wastes time and disk on every run. If the container repository has no such image, add one there.
 - **No repository work needs my laptop.** Run it in a cloud container, in CI or on rack, and never report it as waiting for my personal machine. A step that seems to need the laptop shows a setup that isn't declared in the repository: declare it.
 

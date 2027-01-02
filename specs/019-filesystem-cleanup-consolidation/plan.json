@@ -140,7 +140,7 @@
     },
     {
       "id": "T002",
-      "description": "Add the small importable cleanup module for process evidence, Git registration resolution/removal and trash batching/emptying, and migrate worker-scratch-clean and shm-clean to thin policy entry points. Keep worker and shm eligibility predicates, locks, scopes, mount/UID checks, compiler-output handling and reporting policy-local; delete their duplicated process walk, registration decoding and trash command construction.",
+      "description": "Add the small importable cleanup module for process evidence, Git registration resolution/removal and batched removal, and migrate worker-scratch-clean and shm-clean to thin policy entry points. Keep worker and shm eligibility predicates, locks, scopes, mount/UID checks, compiler-output handling and reporting policy-local; delete their duplicated process walk, registration decoding and removal command construction.",
       "prerequisites": [
         "T001"
       ],
@@ -153,12 +153,12 @@
         "SC-002",
         "SC-003"
       ],
-      "acceptance": "The T001 worker/shm fixtures and just test-reclaim ReclaimTest.test_hourly_cleanup_finds_abandoned_linked_work_without_a_final_dispatch and ReclaimTest.test_idle_builds_in_a_paused_worktree_are_reclaimed_without_removing_the_work pass through the shared module; both entry points keep their existing outputs and no duplicated process or trash construction remains in them.",
+      "acceptance": "The T001 worker/shm fixtures and just test-reclaim ReclaimTest.test_hourly_cleanup_finds_abandoned_linked_work_without_a_final_dispatch and ReclaimTest.test_idle_builds_in_a_paused_worktree_are_reclaimed_without_removing_the_work pass through the shared module; both entry points keep their existing outputs and no duplicated process or removal command construction remains in them.",
       "expected_evidence": "focused worker and shm policy checks"
     },
     {
       "id": "T003",
-      "description": "Migrate home-clean to the shared module while preserving its policy-specific age, mount/device, UID, nested checkout, cache signature, review-archive, temporary repository and trash behavior. Mount the shared module read-only in the Sage container invocation and fixture at the same import path, preserve rootless emptying and counts, and delete the remaining duplicated operations from home-clean.",
+      "description": "Migrate home-clean to the shared module while preserving its policy-specific age, mount/device, UID, nested checkout, cache signature, review-archive, temporary repository and direct removal behavior. Mount the shared module read-only in the Sage container invocation and fixture at the same import path, preserve rootless emptying and counts, and delete the remaining duplicated operations from home-clean.",
       "prerequisites": [
         "T002"
       ],
@@ -172,7 +172,7 @@
         "SC-003",
         "SC-004"
       ],
-      "acceptance": "just test-home-clean passes one case at a time for HomeCleanTest.test_home_recipe_preserves_recently_used_project_cache, test_home_recipe_expires_inactive_temporary_checkouts, test_cleanup_policies_retain_and_expire_at_their_own_boundaries and test_sage_cleanup; the Sage container uses the mounted shared module; only one implementation of process evidence, Git registration handling and trash construction remains across the three entry points.",
+      "acceptance": "just test-home-clean passes one case at a time for HomeCleanTest.test_home_recipe_preserves_recently_used_project_cache, test_home_recipe_expires_inactive_temporary_checkouts, test_cleanup_policies_retain_and_expire_at_their_own_boundaries and test_sage_cleanup; the Sage container uses the mounted shared module; only one implementation of process evidence, Git registration handling and removal command construction remains across the three entry points.",
       "expected_evidence": "focused home and Sage cleanup checks"
     }
   ]

@@ -12,9 +12,12 @@ LOOK = "\nadd_trashcli()\nimport trashcli\nprint(trashcli.__file__)\n"
 
 
 def add_trashcli(path):
-    """Run `add_trashcli` alone: the script cleans as soon as it runs, so only its imports and functions are taken."""
+    """Run only the imports and the loader to keep cleanup outside the fixture."""
     tree = ast.parse(SCRIPT.read_text())
-    tree.body = [part for part in tree.body if isinstance(part, (ast.Import, ast.ImportFrom, ast.FunctionDef))]
+    tree.body = [
+        part for part in tree.body if isinstance(part, (ast.Import, ast.ImportFrom))
+        or (isinstance(part, ast.FunctionDef) and part.name == "add_trashcli")
+    ]
     return subprocess.run([sys.executable, "-S", "-c", ast.unparse(tree) + LOOK],
                           env={"PATH": str(path)}, capture_output=True, text=True)
 

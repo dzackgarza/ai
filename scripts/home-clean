@@ -22,7 +22,10 @@ home = Path.home()
 uid = os.getuid()
 account_home = home == Path(pwd.getpwuid(uid).pw_dir)
 before = shutil.disk_usage(home).free
+if sys.argv[1:] not in ([], ["--sage"], ["--bun-cache"]):
+    raise SystemExit("usage: home-clean [--sage|--bun-cache]")
 sage = sys.argv[1:] == ["--sage"]
+bun_only = sys.argv[1:] == ["--bun-cache"]
 failures = []
 
 
@@ -39,7 +42,7 @@ def operation(candidate):
         failed(candidate, error)
 
 
-if not sage:
+if not sage and not bun_only:
     for helper in (["worker-scratch-clean", "shm-clean"] if account_home else ["worker-scratch-clean"]):
         with operation(helper):
             subprocess.run([sys.executable, Path(__file__).with_name(helper)], check=True)
@@ -388,11 +391,47 @@ def worktree_registration(path):
     return registration, registration.stat()
 
 
-for tool in (("trash", "trash-empty", "git") if sage else ("trash", "trash-empty", "git", "lsof")):
+for tool in (("rm", "git") if sage else ("rm", "git", "lsof")):
     if not shutil.which(tool):
         raise SystemExit(f"Required for cleanup: {tool}")
 
-with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
+shared = home / "Dropbox/repos"
+remove = ["rm", "-rf", "--one-file-system", "--"]
+rootless_pid = Path(f"/run/user/{uid}/dockerd-rootless/child_pid")
+if not sage and rootless_pid.is_file():
+    pid = rootless_pid.read_text().strip()
+    remove = ["nsenter", "--target", pid, "--user", "--", *remove]
+
+
+def clean_bun_cache():
+    cache = home / ".bun/install/cache"
+    if sage or cache.resolve() != cache or not cache.is_dir():
+        return
+    idle = time.time() - 12 * 3600
+    packages = {}
+    for pattern in ("*/*@@@1", "@*/*/*@@@1"):
+        for link in cache.glob(pattern):
+            if link.is_symlink() and link.parent.resolve() == link.parent:
+                packages.setdefault(link.resolve(), []).append(link)
+    for package, selectors in packages.items():
+        with operation(package):
+            if not package.is_relative_to(cache) or not package.name.endswith("@@@1"):
+                continue
+            if package in in_service or any(link in in_service for link in selectors):
+                continue
+            if not (package / "package.json").is_file() or not disposable_entry(package, idle, check_access=True):
+                continue
+            if any(p.stat().st_nlink > 1 for p in package.rglob("*") if not p.is_symlink() and p.is_file()):
+                continue
+            if any(not link.is_symlink() or link.resolve() != package for link in selectors):
+                continue
+            subprocess.run([*remove, package], check=True)
+            for link in selectors:
+                if link.is_symlink() and link.resolve() == package:
+                    link.unlink()
+
+
+def clean():
     def discard(path):
         if (path.is_symlink() or path.resolve() != path or path.stat().st_uid != uid
                 or path.stat().st_dev != home.stat().st_dev):
@@ -407,7 +446,7 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 raise OSError(f"Cannot inspect {path}: {os.fsdecode(used.stderr)}")
             if used.returncode == 0 or used.stdout:
                 return
-        subprocess.run(["trash", "--trash-dir", disposable, "--", path], check=True)
+        subprocess.run([*remove, path], check=True)
 
     def discard_worktree(path):
         try:
@@ -476,27 +515,6 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
             path = home / relative
             if not sage and path.is_dir():
                 discard(path)
-
-    cache = home / ".bun/install/cache"
-    if not sage and cache.resolve() == cache and cache.is_dir():
-        idle = time.time() - 12 * 3600
-        for package in cache.glob("@*/*@@@1"):
-            with operation(package):
-                if package.resolve() != package or not (package / "package.json").is_file():
-                    continue
-                name, _, version = package.name.partition("@")
-                selector = package.parent / name / version
-                if (not selector.is_symlink() or selector.parent.is_symlink()
-                        or selector.resolve() != package or protected(selector) or protected(package)):
-                    continue
-                files = [item.stat() for item in package.rglob("*") if not item.is_symlink() and item.is_file()]
-                if (not any(item.st_size >= 32 * 2**20 for item in files)
-                        or any(item.st_nlink != 1 for item in files)
-                        or not disposable_entry(package, idle, check_access=True)):
-                    continue
-                discard(package)
-                if not package.exists() and selector.is_symlink() and selector.resolve() == package:
-                    subprocess.run(["trash", "--trash-dir", disposable, "--", selector], check=True)
 
     gradle = home / ".gradle"
     if not sage and gradle.resolve() == gradle and not protected(gradle):
@@ -649,7 +667,6 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 children.remove(".git")
 
     checkouts = home / "gitclones"
-    shared = home / "Dropbox/repos"
     volumes = home / ".local/share/docker/volumes"
     sage_sources = [volumes / volume / "_data" for volume in ("sage-repos", "sage-tree")]
     repos = {(home / "ai").resolve(), (home / "ai-review-ci").resolve()}
@@ -694,7 +711,7 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                         unchanged = [entry for entry, info in candidates[offset:offset + 100]
                                      if entry.lstat().st_ctime_ns == info.st_ctime_ns and disposable_entry(entry)]
                         if unchanged:
-                            subprocess.run(["trash", "--trash-dir", disposable, "--", *unchanged], check=True)
+                            subprocess.run([*remove, *unchanged], check=True)
         with operation("home Trash"):
             reclaim_home_trash(repos)
     for repo in sorted(repos):
@@ -765,14 +782,14 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                        and p.stat().st_mtime < cutoff and p not in active]
             for start in range(0, len(modules), 128):
                 with operation(tsx):
-                    subprocess.run(["trash", "--trash-dir", disposable, "--", *modules[start:start + 128]], check=True)
-    with operation(disposable):
-        empty = ["trash-empty", "--trash-dir", disposable, "-f"]
-        rootless_pid = Path(f"/run/user/{uid}/dockerd-rootless/child_pid")
-        if not sage and rootless_pid.is_file():
-            pid = rootless_pid.read_text().strip()
-            empty = ["nsenter", "--target", pid, "--user", "--", *empty]
-        subprocess.run(empty, check=True)
+                    subprocess.run([*remove, *modules[start:start + 128]], check=True)
+
+
+clean_bun_cache()
+if bun_only:
+    print(f"Bun cache cleanup changed free space by {shutil.disk_usage(home).free - before} bytes")
+    sys.exit(int(bool(failures)))
+clean()
 
 host_repos = os.environ.get("HOME_CLEAN_SHARED_REPOS")
 if sage and not (host_repos and Path(host_repos).samefile("/repos")):
@@ -804,26 +821,16 @@ with operation("uv"):
             subprocess.run(["uv", "cache", "prune"], check=True)
         except BlockingIOError:
             print(f"Busy uv cache: {uv_cache}", flush=True)
-docker = home / "bin/docker"
+docker = shutil.which("docker") or home / "bin/docker"
 with operation(docker):
-    if not sage and docker.is_file():
+    if not sage and account_home and Path(docker).is_file():
         endpoint = f"unix:///run/user/{uid}/docker.sock"
         if Path(f"/run/user/{uid}/docker.sock").is_socket():
             client = [docker, "--host", endpoint]
             running = subprocess.check_output([*client, "ps", "--filter", "name=^/sage-research$", "-q"]).strip()
             if running:
-                with tempfile.TemporaryDirectory(prefix=".clean-tools-", dir=home) as tools:
-                    library = Path("/usr/lib/python3/dist-packages/trashcli")
-                    shutil.copytree(library, Path(tools) / "trashcli")
-                    for tool in ("trash", "trash-empty"):
-                        entry = Path(tools) / tool
-                        body = Path(shutil.which(tool)).read_bytes().split(b"\n", 1)[1]
-                        entry.write_bytes(b"#!/sage/.venv/bin/python\n" + body)
-                        entry.chmod(0o700)
-                    subprocess.run([*client, "exec", "-e", f"PYTHONPATH={tools}",
-                                    "-e", f"HOME_CLEAN_SHARED_REPOS={shared}",
-                                    "-e", f"PATH={tools}:/sage/.venv/bin:/usr/local/bin:/usr/bin:/bin",
-                                    running, "/sage/.venv/bin/python", Path(__file__).resolve(), "--sage"], check=True)
+                subprocess.run([*client, "exec", "-e", f"HOME_CLEAN_SHARED_REPOS={shared}",
+                                running, "/sage/.venv/bin/python", Path(__file__).resolve(), "--sage"], check=True)
 after = shutil.disk_usage(home).free
 print(f"Free disk space: {after / 2**30:.2f} GiB (change {(after-before) / 2**30:+.2f} GiB)")
 sys.exit(int(bool(failures)))

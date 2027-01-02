@@ -42,15 +42,11 @@ def in_use(path: Path) -> bool:
     return any(item == path or path in item.parents for item in active)
 
 
-trash = shm / f".Trash-{uid}"
-empty = ["trash-empty", "--trash-dir", trash, "-f"]
-if trash.is_dir():
-    subprocess.run(empty, check=True)
 before = sum(1 for _ in shm.iterdir())
 stale = []
 for path in shm.iterdir():
     info = path.lstat()
-    if path == trash or stat.S_ISLNK(info.st_mode) or info.st_uid != uid:
+    if path.name.startswith(".Trash") or stat.S_ISLNK(info.st_mode) or info.st_uid != uid:
         continue
     if path in mounted:
         continue
@@ -62,7 +58,5 @@ for path in shm.iterdir():
     if path.is_dir():
         stale.extend(child for child in path.iterdir() if not in_use(child) and child not in mounted and expired(child))
 for start in range(0, len(stale), 128):
-    subprocess.run(["trash", "--trash-dir", trash, "--", *stale[start:start + 128]], check=True)
-if stale:
-    subprocess.run(empty, check=True)
+    subprocess.run(["rm", "-rf", "--one-file-system", "--", *stale[start:start + 128]], check=True)
 print(f"/dev/shm: discarded {len(stale)} of {before} entries and children unchanged for a day")

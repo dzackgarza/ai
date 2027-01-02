@@ -48,16 +48,6 @@ class WorkerScratchCleanTest(unittest.TestCase):
         done = subprocess.run(["python3", SCRIPT], env=env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
 
-    def saved(self, main: Path, checkout: Path, name: str) -> str:
-        """The ref under which the main repository holds this part of a deleted checkout's work."""
-        refs = subprocess.check_output(["git", "-C", main, "for-each-ref", "--format=%(refname)", "refs/rescue"], text=True)
-        found = [ref for ref in refs.split() if f"-{checkout.name}/" in ref and ref.endswith("/" + name)]
-        self.assertEqual(len(found), 1, (checkout.name, name, refs))
-        return found[0]
-
-    def show(self, main: Path, spec: str) -> str:
-        return subprocess.check_output(["git", "-C", main, "show", spec], text=True)
-
     def test_worker_links_expire_only_run_directories(self) -> None:
         state = self.home / ".local/state"
         shared = self.home / "Dropbox/repos/.local/state/chat-on-steroids"
@@ -140,7 +130,7 @@ class WorkerScratchCleanTest(unittest.TestCase):
         for kept in (ahead, branch, stashed, changed, running):
             self.assertTrue(kept.exists(), kept.name)
 
-    def test_an_abandoned_checkout_goes_once_the_main_repository_holds_its_work(self) -> None:
+    def test_unpublished_work_stays_in_its_checkout(self) -> None:
         main = self.clones / "first"
         (main / "tracked").write_text("published")
         self.git(main, "add", "tracked")
@@ -177,15 +167,13 @@ class WorkerScratchCleanTest(unittest.TestCase):
             for path in (*tree.rglob("*"), tree):
                 os.utime(path, (time.time() - age, time.time() - age), follow_symlinks=False)
         self.run_script()
-        for tree in abandoned:
-            self.assertFalse(tree.exists(), tree.name)
-        self.assertEqual(self.show(main, self.saved(main, ahead, "heads/fix/issue-1") + ":tracked"), "committed and never pushed")
-        self.assertEqual(self.show(main, self.saved(main, changed, "uncommitted") + ":tracked"), "edited and never committed")
-        self.assertEqual(self.show(main, self.saved(main, changed, "uncommitted") + ":draft"), "never added")
-        self.assertEqual(self.show(main, self.saved(main, stashed, "stash") + ":tracked"), "stashed")
-        self.assertEqual(self.show(main, self.saved(main, paused, "uncommitted") + ":.specify/workflows/runs/aaaa/state.json"),
-                         '{"status": "paused"}')
-        self.assertEqual(self.show(main, self.saved(main, linked, "uncommitted") + ":tracked"), "edited in a linked worktree")
+        self.assertEqual((ahead / "tracked").read_text(), "committed and never pushed")
+        self.assertEqual((changed / "tracked").read_text(), "edited and never committed")
+        self.assertEqual((changed / "draft").read_text(), "never added")
+        self.git(stashed, "stash", "apply")
+        self.assertEqual((stashed / "tracked").read_text(), "stashed")
+        self.assertEqual((run / "state.json").read_text(), '{"status": "paused"}')
+        self.assertEqual((linked / "tracked").read_text(), "edited in a linked worktree")
         self.assertEqual((main / "tracked").read_text(), "published")
         self.assertTrue((orphan / ".git").is_dir())
         self.assertEqual((recent / "tracked").read_text(), "edited two hours ago")
@@ -205,7 +193,7 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertTrue((recent / ".git").is_dir())
         self.assertEqual(evidence.read_text(), "retained test output")
 
-    def test_a_checkout_that_git_cannot_read_goes_once_its_files_are_kept(self) -> None:
+    def test_an_unregistered_checkout_keeps_its_unpublished_edits(self) -> None:
         main = self.clones / "first"
         (main / "tracked").write_text("published")
         self.git(main, "add", "tracked")
@@ -223,12 +211,9 @@ class WorkerScratchCleanTest(unittest.TestCase):
                 os.utime(path, (time.time() - 4 * 86400, time.time() - 4 * 86400), follow_symlinks=False)
         self.run_script()
         self.assertFalse(copy.exists())
-        self.assertFalse(edited.exists())
-        self.assertEqual(self.show(main, self.saved(main, edited, "files") + ":tracked"), "edited where Git cannot read")
-        refs = subprocess.check_output(["git", "-C", main, "for-each-ref", "--format=%(refname)", "refs/rescue"], text=True)
-        self.assertNotIn("lost-copy", refs)
+        self.assertEqual((edited / "tracked").read_text(), "edited where Git cannot read")
 
-    def test_a_repository_kept_only_in_dropbox_receives_its_abandoned_checkouts(self) -> None:
+    def test_a_dropbox_project_keeps_an_unpublished_branch_in_place(self) -> None:
         origin = self.home / "second.git"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", origin], check=True)
         main = self.home / "Dropbox/repos/second"
@@ -246,9 +231,8 @@ class WorkerScratchCleanTest(unittest.TestCase):
             for path in (*tree.rglob("*"), tree):
                 os.utime(path, (time.time() - 4 * 86400, time.time() - 4 * 86400), follow_symlinks=False)
         self.run_script()
-        self.assertFalse(ahead.exists())
         self.assertFalse(scratch.exists())
-        self.assertEqual(self.show(main, self.saved(main, ahead, "head") + ":work"), "committed and never pushed")
+        self.assertEqual((ahead / "work").read_text(), "committed and never pushed")
 
     def test_an_abandoned_checkout_under_a_worker_root_goes_whatever_its_name(self) -> None:
         state = self.home / ".local/state"
@@ -268,32 +252,7 @@ class WorkerScratchCleanTest(unittest.TestCase):
         self.assertEqual(record.read_text(), "{}")
         self.assertTrue((recent / ".git").is_dir())
 
-    def test_saved_work_goes_once_the_main_branch_contains_it(self) -> None:
-        main = self.clones / "first"
-        (main / "tracked").write_text("published")
-        self.git(main, "add", "tracked")
-        self.commit(main, "Tracked file")
-        self.git(main, "push", "-q", "origin", "HEAD:main")
-        landed = self.clone("hourly-landed")
-        (landed / "tracked").write_text("landed later")
-        self.git(landed, "commit", "-qam", "Not pushed")
-        lacking = self.clone("hourly-lacking")
-        (lacking / "tracked").write_text("the main branch never gets this")
-        self.git(lacking, "commit", "-qam", "Not pushed")
-        for tree in (landed, lacking):
-            for path in (*tree.rglob("*"), tree):
-                os.utime(path, (time.time() - 4 * 86400, time.time() - 4 * 86400), follow_symlinks=False)
-        self.run_script()
-        self.assertEqual(self.show(main, self.saved(main, landed, "head") + ":tracked"), "landed later")
-        (main / "tracked").write_text("landed later")
-        self.git(main, "commit", "-qam", "The same change as another commit")
-        self.git(main, "push", "-q", "origin", "HEAD:main")
-        self.run_script()
-        refs = subprocess.check_output(["git", "-C", main, "for-each-ref", "--format=%(refname)", "refs/rescue"], text=True)
-        self.assertNotIn("hourly-landed", refs)
-        self.assertEqual(self.show(main, self.saved(main, lacking, "head") + ":tracked"), "the main branch never gets this")
-
-    def test_a_stale_worktree_under_a_worker_root_goes_even_when_its_repository_is_not_on_the_machine(self) -> None:
+    def test_unregistered_worktrees_keep_files_when_the_owner_is_unavailable(self) -> None:
         elsewhere = self.home / "volume/project"
         subprocess.run(["git", "clone", "-q", self.origin, elsewhere], check=True, capture_output=True)
         state = self.home / ".local/state"
@@ -311,8 +270,9 @@ class WorkerScratchCleanTest(unittest.TestCase):
             for path in (*tree.rglob("*"), tree):
                 os.utime(path, (time.time() - age, time.time() - age), follow_symlinks=False)
         self.run_script()
-        for tree in (*stale, registered):
-            self.assertFalse(tree.exists(), tree)
+        self.assertFalse(registered.exists())
+        for tree in stale:
+            self.assertEqual((tree / "notes").read_text(), "left by a worker")
         self.assertEqual((recent / "notes").read_text(), "left by a worker")
 
     def test_a_directory_whose_git_metadata_is_half_synced_is_not_a_repository(self) -> None:

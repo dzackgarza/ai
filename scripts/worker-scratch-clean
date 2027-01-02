@@ -2,7 +2,6 @@ from pathlib import Path
 import fcntl
 import os
 import re
-import socket
 import tempfile
 import subprocess
 import sys
@@ -15,9 +14,9 @@ worker_roots = {
     state / "github-issue-spec-audit": jobs / "issue-audit",
     state / "hourly-implementation-worktrees": state / "worker-scratch/implementation",
 }
-trash = state / "worker-scratch-clean/trash"
-trash.mkdir(mode=0o700, parents=True, exist_ok=True)
-lock = (trash.parent / "cleanup.lock").open("a")
+cleaner = state / "worker-scratch-clean"
+cleaner.mkdir(mode=0o700, parents=True, exist_ok=True)
+lock = (cleaner / "cleanup.lock").open("a")
 fcntl.flock(lock, fcntl.LOCK_EX)
 scopes = {
     (home / "ai").resolve() / ".worktrees": ("*",),
@@ -52,8 +51,8 @@ for proc in Path("/proc").glob("[0-9]*"):
     except (FileNotFoundError, PermissionError, ProcessLookupError):
         continue
 
-def discard(path):
-    subprocess.run(["trash", "--trash-dir", trash, "--", path], check=True)
+def discard(*paths):
+    subprocess.run(["rm", "-rf", "--one-file-system", "--", *paths], check=True)
 
 
 def compiler_output(tree):
@@ -92,11 +91,15 @@ def unfinished(path, linked):
     status = subprocess.check_output(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "--ignored"])
     if status or next(path.glob("**/.specify/workflows/runs/*/state.json"), None):
         return True
-    if linked:
-        return not subprocess.check_output(["git", "-C", path, "branch", "-r", "--contains", "HEAD", "--list", "origin/*"])
-    # A full clone is deleted with all of its branches and its stash, not only with its checked-out commit.
-    return bool(subprocess.check_output(
-        ["git", "-C", path, "rev-list", "-1", "--exclude=refs/tags/*", "--all", "--not", "--remotes"]))
+    git = ["git", "-C", path]
+    heads = subprocess.run([*git, "ls-remote", "--heads", "origin"], capture_output=True, timeout=45)
+    if heads.returncode or not heads.stdout:
+        return True
+    tips = [line.split()[0] for line in heads.stdout.splitlines()]
+    known = subprocess.check_output([*git, "cat-file", "--batch-check=%(objecttype)"], input=b"\n".join(tips) + b"\n")
+    published = [tip for tip, kind in zip(tips, known.splitlines(), strict=True) if kind == b"commit"]
+    revisions = ["HEAD"] if linked else ["HEAD", "--all", "--reflog"]
+    return not published or bool(subprocess.check_output([*git, "rev-list", "-1", *revisions, "--not", *published]))
 
 
 def abandoned(path):
@@ -104,10 +107,6 @@ def abandoned(path):
     repository share them, and Git renews their time whenever any of those clones writes the same content."""
     return not subprocess.check_output(["find", path, "-xdev", "-path", path / ".git/objects", "-prune",
                                         "-o", "-mtime", "-3", "-print", "-quit"])
-
-
-def project(url):
-    return re.sub(r"(?:\.git)?/*$", "", url).rsplit(":", 1)[-1].split("/")[-2:]
 
 
 def repositories():
@@ -118,99 +117,28 @@ def repositories():
     return sorted(main for main in found if (main / ".git/HEAD").is_file())
 
 
-def main_repository(path):
-    """The repository of the same project that the owner works in on this machine."""
-    origin = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"], capture_output=True, text=True)
-    if origin.returncode:
-        return None
-    for main in repositories():
-        if main == path:
-            continue
-        url = subprocess.run(["git", "-C", main, "remote", "get-url", "origin"], capture_output=True, text=True)
-        if url.returncode == 0 and project(url.stdout.strip()) == project(origin.stdout.strip()):
-            return main
-    return None
-
-
-def save(path, registration):
-    """Record an abandoned checkout's work in the main repository, under refs/rescue/<host>/<checkout>/: its
-    branches, its stash, HEAD, and one commit with its edits, its files that Git does not ignore and its run state.
-    True when the main repository holds all of it."""
-    main = registration.parent.parent if registration else main_repository(path)
-    if main is None:
+def published_files(path, repository):
+    """Compare a worktree whose registration disappeared with the published tree."""
+    git = ["git", "--no-optional-locks", f"--git-dir={repository}", f"--work-tree={path}"]
+    head = subprocess.run([*git, "ls-remote", "origin", "HEAD"], capture_output=True, timeout=45)
+    if head.returncode or not head.stdout:
         return False
-
-    def git(tree, *arguments, env=None):
-        return subprocess.check_output(["git", "-c", "gc.auto=0", "-c", "user.name=worker-scratch-clean",
-                                        "-c", "user.email=worker-scratch-clean@localhost", "-C", tree, *arguments],
-                                       env=env, text=True).strip()
-
-    prefix = f"refs/rescue/{socket.gethostname()}/" + re.sub(r"[^A-Za-z0-9_-]+", "-", str(path)).strip("-")
-    head = git(path, "rev-parse", "HEAD")
-    with tempfile.TemporaryDirectory() as temporary:
-        env = {**os.environ, "GIT_INDEX_FILE": f"{temporary}/index"}
-        git(path, "read-tree", "HEAD", env=env)
-        git(path, "add", "-A", env=env)
-        for record in path.glob(".specify/workflows/runs/*/state.json"):
-            if not record.parent.is_symlink():
-                git(path, "add", "-f", "--", record.relative_to(path), env=env)
-        tree = git(path, "write-tree", env=env)
-    state_commit = head
-    if tree != git(path, "rev-parse", "HEAD^{tree}"):
-        state_commit = git(path, "commit-tree", tree, "-p", head, "-m", f"Uncommitted state of {path} on {socket.gethostname()}")
-    if registration:
-        git(main, "update-ref", f"{prefix}/head", head)
-        git(main, "update-ref", f"{prefix}/uncommitted", state_commit)
-        return True
-    git(path, "update-ref", "refs/rescue-out/head", head)
-    git(path, "update-ref", "refs/rescue-out/uncommitted", state_commit)
-    # A shallow clone is refused here and stays: accepting it would mark the main repository as shallow.
-    git(main, "fetch", "--no-tags", "--no-write-fetch-head", "--quiet", path, f"+refs/heads/*:{prefix}/heads/*",
-        f"+refs/rescue-out/*:{prefix}/*", f"+refs/stash*:{prefix}/stash*")
-    mine = git(path, "for-each-ref", "--format=%(objectname)", "refs/heads", "refs/stash", "refs/rescue-out").split()
-    return set(mine) <= set(git(main, "for-each-ref", "--format=%(objectname)", prefix).split())
+    if subprocess.check_output([*git, "ls-files", "--others", "-z"], cwd=path):
+        return False
+    return subprocess.run([*git, "diff", "--quiet", head.stdout.split()[0], "--"], cwd=path).returncode == 0
 
 
-def keep_files(path, repository):
-    """Record the files of a linked worktree whose registration is gone, as one commit without a parent under
-    refs/rescue/<host>/<checkout>/files. Nothing is recorded when the repository already has every file's content."""
-    def git(*arguments, env):
-        return subprocess.check_output(["git", "-c", "gc.auto=0", "-c", "user.name=worker-scratch-clean",
-                                        "-c", "user.email=worker-scratch-clean@localhost", f"--git-dir={repository}",
-                                        f"--work-tree={path}", *arguments], cwd=path, env=env, text=True).strip()
-
-    with tempfile.TemporaryDirectory() as temporary:
-        (Path(temporary) / "objects").mkdir()
-        trial = {**os.environ, "GIT_INDEX_FILE": f"{temporary}/trial", "GIT_OBJECT_DIRECTORY": f"{temporary}/objects",
-                 "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(repository / "objects")}
-        git("add", "-A", env=trial)
-        if not any((Path(temporary) / "objects").glob("??/*")):
-            return
-        env = {**os.environ, "GIT_INDEX_FILE": f"{temporary}/index"}
-        git("add", "-A", env=env)
-        commit = git("commit-tree", git("write-tree", env=env), "-m",
-                     f"Files of {path} on {socket.gethostname()}, whose worktree registration is gone", env=env)
-    prefix = f"refs/rescue/{socket.gethostname()}/" + re.sub(r"[^A-Za-z0-9_-]+", "-", str(path)).strip("-")
-    git("update-ref", f"{prefix}/files", commit, env=os.environ)
+def borrowed_objects():
+    for project in repositories():
+        objects = project / ".git/objects"
+        alternates = objects / "info/alternates"
+        if alternates.is_file():
+            for entry in alternates.read_bytes().splitlines():
+                if entry:
+                    yield (objects / os.fsdecode(entry)).resolve()
 
 
-def drop_landed(repository):
-    """Delete saved work that the repository's main branch already contains: a ref whose merge into that branch
-    changes nothing. The files of an unregistered worktree have no history to merge and stay."""
-    refs = [ref for ref in subprocess.check_output(["git", "-C", repository, "for-each-ref", "--format=%(refname)",
-                                                    "refs/rescue"], text=True).split() if not ref.endswith("/files")]
-    if not refs:
-        return
-    main = "refs/remotes/origin/HEAD"
-    if subprocess.run(["git", "-C", repository, "symbolic-ref", "-q", main], capture_output=True).returncode:
-        subprocess.run(["git", "-C", repository, "remote", "set-head", "origin", "--auto"], check=True, capture_output=True)
-    tree = subprocess.check_output(["git", "-C", repository, "rev-parse", main + "^{tree}"], text=True).strip()
-    for ref in refs:
-        merged = subprocess.run(["git", "-C", repository, "merge-tree", "--write-tree", main, ref], capture_output=True, text=True)
-        if merged.returncode not in (0, 1):
-            raise OSError(f"Cannot compare {ref} with the main branch of {repository}: {merged.stderr}")
-        if merged.returncode == 0 and merged.stdout.strip() == tree:
-            subprocess.run(["git", "-C", repository, "update-ref", "-d", ref], check=True)
+borrowed = set(borrowed_objects())
 
 
 def clean(path, linked_only):
@@ -227,18 +155,16 @@ def clean(path, linked_only):
     if any(m == str(path) or m.startswith(str(path) + "/") for m in mounted):
         return False
     original = path.stat()
-    if original.st_uid != os.getuid() or original.st_dev != trash.stat().st_dev:
+    if original.st_uid != os.getuid() or original.st_dev != cleaner.stat().st_dev:
         return False
     checkout = path.parent == state / "hourly-implementation-local" or path.parent.parent == state / "coordinator"
-    if checkout and (marker.is_symlink() or not marker.is_file()):
+    if (checkout or marker.is_dir()) and (marker.is_symlink() or not marker.is_file()):
         if marker.is_symlink() or not (marker / "HEAD").is_file() or (marker / "worktrees").exists():
             return False
-        if (marker / "objects/info/alternates").exists() or (marker / "index.lock").exists():
+        if marker / "objects" in borrowed or (marker / "objects/info/alternates").exists() or (marker / "index.lock").exists():
             return False
         if subprocess.run(["git", "rev-parse", "--resolve-git-dir", marker],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            return False
-        if unfinished(path, False) and not abandoned(path):
             return False
     recent = subprocess.run(["find", path, "-xdev", "-path", path / ".git/objects", "-prune", "-o", "(", "-mmin", "-60", "-o",
                              "!", "-uid", str(os.getuid()), "-o", "-path", "*/.git/worktrees/*",
@@ -257,8 +183,6 @@ def clean(path, linked_only):
                                  "--git-common-dir", "--git-dir"], capture_output=True)
         named = Path(marker.read_text().removeprefix("gitdir:").strip())
         if result.returncode and not named.exists():
-            # No repository lists this directory, so it is no longer a worktree. Its age decides, as for any other
-            # directory a worker left. A repository that is still on the machine is given its files first.
             if not abandoned(path):
                 return False
             stray = True
@@ -282,16 +206,17 @@ def clean(path, linked_only):
     if not os.path.samestat(path.stat(), original) or path.stat().st_mtime_ns != original.st_mtime_ns:
         return False
     if stray:
-        if unregistered:
-            keep_files(path, unregistered)
-    elif marker.exists() and unfinished(path, registration is not None) and not (abandoned(path) and save(path, registration)):
+        if not unregistered or not published_files(path, unregistered):
+            return False
+    elif marker.exists() and unfinished(path, registration is not None):
         outputs = list(compiler_output(path))
         for start in range(0, len(outputs), 100):
-            subprocess.run(["trash", "--trash-dir", trash, "--", *outputs[start:start + 100]], check=True)
+            discard(*outputs[start:start + 100])
         return False
-    discard(path)
-    if registration and not (registration / "locked").exists():
-        discard(registration)
+    if registration:
+        subprocess.run(["git", "--git-dir", registration.parent.parent, "worktree", "remove", path], check=True)
+    else:
+        discard(path)
     return True
 
 count = 0
@@ -306,7 +231,7 @@ for root, patterns in scopes.items():
             for path in root.glob(pattern):
                 try:
                     count += clean(path, pattern in ("*/*", "freebuff-scope-*") or root.name == ".worktrees")
-                except (OSError, subprocess.CalledProcessError) as error:
+                except (OSError, subprocess.SubprocessError) as error:
                     print(f"{path}: {error}", file=sys.stderr)
                     failed = True
     except OSError as error:
@@ -315,22 +240,14 @@ for root, patterns in scopes.items():
 # Agents name their checkouts freely inside these places. Each is found by its Git metadata, so the other files
 # there, such as retained test output and the coordinator's records, are not checkouts and stay.
 places = [(repository / ".git/ai-review-ci", "*") for repository in repositories()]
-places += [(state / "coordinator", "*"), (state / "coordinator", "*/*"), (state / "cas-dsl", "review-*/*")]
+places += [(home / ".local/share/ai-worktrees", "*"), (state / "coordinator", "*"), (state / "coordinator", "*/*"), (state / "cas-dsl", "review-*/*")]
 for place, pattern in places:
     for marker in sorted(place.glob(pattern + "/.git")):
         path = marker.parent
         try:
             count += abandoned(path) and clean(path, False)
-        except (OSError, subprocess.CalledProcessError) as error:
+        except (OSError, subprocess.SubprocessError) as error:
             print(f"{path}: {error}", file=sys.stderr)
             failed = True
-for repository in repositories():
-    try:
-        drop_landed(repository)
-    except (OSError, subprocess.CalledProcessError) as error:
-        print(f"{repository}: {error}", file=sys.stderr)
-        failed = True
-if subprocess.run(["trash-empty", "--trash-dir", trash, "-f"]).returncode:
-    failed = True
 print(f"Removed {count} expired worker directories.")
 sys.exit(int(failed))

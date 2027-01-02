@@ -4,16 +4,16 @@
 
 ## Owners and changes
 
-- New `scripts/cleanup.py`: the single importable implementation of process-inventory gathering (including command arguments, cwd/exe/fd/maps and permission semantics), Git registration resolution/removal (lock, backlink, identity, trash) and trash batching/emptying. It exposes three policy entry functions.
-- `scripts/worker-scratch-clean`: becomes a thin executable entry point for the worker policy, preserving its state/trash directory, lock, scopes, mount checks, compiler-output reclamation, compatibility checks and reporting.
-- `scripts/shm-clean`: becomes a thin executable entry point for the shared-memory policy, preserving `/dev/shm`, UID, active-path, expired-child and batched trash behavior.
-- `scripts/home-clean`: becomes a thin executable policy entry point and Sage dispatcher, using the shared module; its Sage container command mounts the module read-only into the same path used by the host script. Remove the duplicated process walk, registration resolver/remover and trash command construction.
+- New `scripts/cleanup.py`: the single importable implementation of process-inventory gathering (including command arguments, cwd/exe/fd/maps and permission semantics), Git registration resolution/removal (lock, backlink, identity, removal) and batched removal. It exposes three policy entry functions.
+- `scripts/worker-scratch-clean`: becomes a thin executable entry point for the worker policy, preserving its state directory, lock, scopes, mount checks, compiler-output reclamation, compatibility checks and reporting.
+- `scripts/shm-clean`: becomes a thin executable entry point for the shared-memory policy, preserving `/dev/shm`, UID, active-path, expired-child and batched removal.
+- `scripts/home-clean`: becomes a thin executable policy entry point and Sage dispatcher, using the shared module; its Sage container command mounts the module read-only into the same path used by the host script. Remove the duplicated process walk, registration resolver/remover and removal command construction.
 - `scripts/tests/test_home_clean.py`, `scripts/tests/test_reclaim.py`, `justfile`, `specs/000-feedback-loop/spec.md`: add the fresh-versus-expired ordinary worker/shm cases, live-reference/mount fixtures, bounded focused recipe and feedback-loop inventory update. Keep the existing real host and read-only container cleanup cases.
 
 ## Design decisions
 
 - The shared module owns operations, not cleanup policy. Home remains the dispatcher for its own policy and, on the host, calls the worker and shm policy functions directly only if subprocess failure/isolation semantics stay equivalent; thin subprocess entry points are acceptable where they preserve existing failure behavior.
-- Home's fresh `.scratch` build and fresh matching hourly checkout behavior stays age-independent; worker scratch keeps its one-hour expiry, while the one-day home expiry and `/dev/shm` expiry stay separate (AI-066-AGE-01). Do not replace all policies with one uniform TTL.
+- Home's fresh `.scratch` build and fresh matching hourly checkout behavior stays age-independent; worker scratch keeps its one-hour expiry, managed worktrees expire after three days of inactivity, while the one-day home expiry and `/dev/shm` expiry stay separate (AI-066-AGE-01). Do not replace all policies with one uniform TTL.
 - The Sage fixture mounts `scripts/cleanup.py` at the same Python import path; no copied module is added to the image or fixture.
 
 ## Test boundary

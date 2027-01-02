@@ -85,18 +85,12 @@ class RackHomeCleanTest(unittest.TestCase):
             subprocess.run([*git, "hash-object", "-w", "--stdin"], input=b"second object", stdout=subprocess.DEVNULL, check=True)
             loose = repo / ".git/objects" / oid[:2] / oid[2:]
             self.assertTrue(loose.is_file())
-            for tool in ("trash", "trash-empty"):
-                body = Path(shutil.which(tool)).read_bytes().split(b"\n", 1)[1]
-                entry = root / tool
-                entry.write_bytes(b"#!/sage/.venv/bin/python\n" + body)
-                entry.chmod(0o755)
             command = [
                 *client, "run", "--rm", "--pull=never", "--network=none", "--read-only",
                 "-v", f"{root}:/fixture", "-v", f"{root / 'repos'}:/repos",
                 "-v", f"{script}:/clean:ro",
-                "-v", "/usr/lib/python3/dist-packages/trashcli:/tools/trashcli:ro",
                 "-e", "HOME=/fixture/home", "-e", "ELAN_HOME=/fixture/elan",
-                "-e", "TMPDIR=/fixture/tmp", "-e", "PYTHONPATH=/tools",
+                "-e", "TMPDIR=/fixture/tmp",
                 "-e", "PATH=/fixture:/usr/local/bin:/usr/bin:/bin", "-e", "UV_CACHE_DIR=/fixture/uv",
                 "--entrypoint", "/bin/sh", image, "-c",
                 'exec /sage/.venv/bin/python /clean --sage 3<"$ELAN_HOME/tmp/$1"', "sh", opened.name,
