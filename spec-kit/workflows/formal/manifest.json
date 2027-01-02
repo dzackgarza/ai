@@ -557,7 +557,7 @@
     "SpeckitMain.lean":
       "07a78fd6d05bcac30ab5e1cda43c1b59bd0409852afe8b93bd2092ca38635771",
     "SpeckitOrder.lean":
-      "102a2174d895353fe5324a38ad76d9de2bcbc81588852c5666fc543d15c997ef",
+      "b90686b71a9f791bd5c24e888a6bfd86ffdfffb3a0cddba44790ffd8ed8cf88d",
     "SpeckitStart.lean":
       "8177cf473c1eb2f88e2950d369fb1b29ae8ff913f02fc1620ec494aed9b1bb15",
     "Stage.lean":
@@ -605,7 +605,7 @@
     "TaskWorker.lean":
       "fed6af846c5f673efd8efcc879fbe5dc710d14e37ff1c57b6ebe54866fb762c3",
     "Tasks.lean":
-      "724eb33f38b9248fef3069e6319292beeef72305dcc4e46a96925d18d8eb628b",
+      "4f13bdbeb9dee2304ba30badc89aee55bf365f55f8f852e1c07bbb67f5a08e56",
     "Turn.lean":
       "e2da137dbb2bd817ff49a2494e5a93b44ead50c540b559692c1d70d5dc58f6d7",
     "TurnProof.lean":

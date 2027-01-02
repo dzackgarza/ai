@@ -341,9 +341,8 @@ def rsplit (key : String) : String × String :=
 
 def owningFeature (repository : String) (issue : Json) : Deciding Owned := do
   let url := text (get issue "html_url")
-  let repo ← Tasks.mirror repository
+  let (repo, revision) ← Tasks.mirror repository
   let ref := s!"{repository}#{Driver.said (get issue "number")}".toLower
-  let revision ← Plan.rev repo
   let files ← Plan.git repo ["ls-tree", "-r", "--name-only", revision, "--", "specs"]
   let mut matches_ := #[]
   for path in (Stage.outputLines files).filter Stage.planPath do

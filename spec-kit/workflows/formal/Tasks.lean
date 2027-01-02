@@ -503,24 +503,40 @@ def mirrors : IO String := do
   | none => fallback
 where fallback : IO String := do return s!"{(← IO.getEnv "HOME").getD ""}/.local/share/speckit-allocate"
 
-def mirror (repository : String) : IO String := do
+def featuresAt (path commit : String) : IO (List String) := do
+  let files ← Plan.git path ["ls-tree", "-rz", "--name-only", commit, "--", "specs"]
+  return (files.splitOn "\x00").filterMap fun name => match name.splitOn "/" with
+    | ["specs", feature, "plan.json"] => some feature
+    | _ => none
+
+/-- A receipt reads the task contract at its original commit. Materialize those
+    plan versions while online so reads of the published revision stay local. -/
+def fetchPlans (path head : String) : IO Unit := do
+  let files := (← featuresAt path head).map fun feature => s!"specs/{feature}/plan.json"
+  let objects ← Plan.git path (["--literal-pathspecs", "rev-list", "--objects", "--full-history",
+    "--missing=print", "--no-object-names", head, "--", Plan.baselinePath] ++ files)
+  let missing := ((objects.splitOn "\n").filterMap fun line =>
+    if line.startsWith "?" then some (line.drop 1).toString else none).toArray
+  unless missing.all Plan.isSha do throw (IO.userError "Invalid missing Git object name")
+  for i in [:missing.size:256] do
+    discard <| git path (["-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags",
+      "--no-write-fetch-head", "--filter=blob:none", "origin"] ++ (missing.extract i (i+256)).toList)
+
+def mirror (repository : String) : IO (String × String) := do
   let path := s!"{← mirrors}/{repository}.git"
   if ← System.FilePath.isDir path then
     let branch := (← git path ["symbolic-ref", "HEAD"]).trimAscii.toString
     discard <| git path ["fetch", "-q", "origin", s!"+{branch}:{branch}"]
-    return path
-  match (System.FilePath.mk path).parent with
-  | some parent => IO.FS.createDirAll parent
-  | none => pure ()
-  discard <| git "." ["clone", "-q", "--bare", "--single-branch", "--filter=blob:none",
-    s!"https://github.com/{repository}.git", path]
-  return path
+  else
+    if let some parent := (System.FilePath.mk path).parent then IO.FS.createDirAll parent
+    discard <| git "." ["clone", "-q", "--bare", "--single-branch", "--filter=blob:none",
+      s!"https://github.com/{repository}.git", path]
+  let head ← Plan.rev path
+  fetchPlans path head
+  return (path, head)
 
 def plansAt (path commit : String) : IO (List Plan.PlanDocument × Plan.Receipts) := do
-  let files ← git path ["ls-tree", "-r", "--name-only", commit, "--", "specs"]
-  let features := (files.splitOn "\n").filterMap fun name => match name.splitOn "/" with
-    | ["specs", feature, "plan.json"] => some feature
-    | _ => none
+  let features ← featuresAt path commit
   let plans ← features.mapM (Plan.document path commit)
   let (receipts, _) ← Plan.receipts path commit plans
   return (plans, receipts)
@@ -535,8 +551,7 @@ def pinned : String := "refs/speckit/published"
 def listsOf (repository : String) : IO (List Listing) := do
   let path := s!"{← mirrors}/{repository}.git"
   match ← (mirror repository).toBaseIO with
-  | .ok _ =>
-    let head := (← git path ["rev-parse", "HEAD"]).trimAscii.toString
+  | .ok (path, head) =>
     let lists ← listsAt path head
     discard <| git path ["update-ref", pinned, head]
     let time := (← IO.Process.output { cmd := "date", args := #["-u", "+%Y-%m-%dT%H:%M:%SZ"] }).stdout.trimAscii.toString
