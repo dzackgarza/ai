@@ -6,6 +6,62 @@ import tempfile
 import subprocess
 import sys
 
+
+def origin_heads(git):
+    """Use advertised tips. Refresh missing default history without tags or extra refs."""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1"}
+    result = subprocess.run([*git, "ls-remote", "--symref", "origin", "HEAD", "refs/heads/*"],
+                            capture_output=True, env=env, timeout=45)
+    if result.returncode:
+        return None, set(), set()
+    refs = {}
+    branch = None
+    for row in result.stdout.splitlines():
+        tip, ref = row.split(b"\t", 1)
+        if tip.startswith(b"ref: "):
+            branch = tip[5:]
+        else:
+            refs[ref] = tip
+    heads = {tip for ref, tip in refs.items() if ref.startswith(b"refs/heads/")}
+    default = refs.get(branch)
+    if not heads:
+        return None, set(), set()
+    types = subprocess.check_output([*git, "cat-file", "--batch-check=%(objecttype)"],
+                                    input=b"\n".join(heads) + b"\n", env=env)
+    known = {tip for tip, kind in zip(heads, types.splitlines(), strict=True) if kind == b"commit"}
+    if default in heads - known:
+        result = subprocess.run([*git, "fetch", "--quiet", "--no-tags", "--no-prune", "--no-write-fetch-head",
+                                 "--no-auto-maintenance", "--no-recurse-submodules", "origin", branch],
+                                capture_output=True, env=env, timeout=60)
+        if not result.returncode and not subprocess.run(
+                [*git, "cat-file", "-e", default + b"^{commit}"], env=env, capture_output=True).returncode:
+            known.add(default)
+    return default if default in known else None, known, heads - known
+
+
+def publication_issue(path, linked):
+    git = ["git", "-C", path]
+    _, known, unknown = origin_heads(git)
+    if not known:
+        return f"Cannot verify current origin branches for {path}."
+    revisions = ["HEAD"] if linked else ["HEAD", "--all", "--reflog"]
+    missing = subprocess.check_output([*git, "rev-list", "-1", *revisions, "--not", *known]).strip()
+    if not missing:
+        return None
+    if unknown:
+        return f"Cannot verify {os.fsdecode(missing)} against all current origin branches for {path}."
+    return f"Reconcile unpublished commit {os.fsdecode(missing)} in {path} before retirement."
+
+
+if len(sys.argv) > 1:
+    if len(sys.argv) != 3 or sys.argv[1] != "--check-published":
+        sys.exit("usage: worker-scratch-clean [--check-published CHECKOUT]")
+    checkout = Path(sys.argv[2]).resolve()
+    common, actual = subprocess.check_output(["git", "-C", checkout, "rev-parse", "--path-format=absolute",
+                                              "--git-common-dir", "--git-dir"]).splitlines()
+    sys.exit(publication_issue(checkout, common != actual))
+
+
 home = Path.home()
 state = home / ".local/state"
 jobs = home / "Dropbox/repos/.local/state/chat-on-steroids"
@@ -91,15 +147,7 @@ def unfinished(path, linked):
     status = subprocess.check_output(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "--ignored"])
     if status or next(path.glob("**/.specify/workflows/runs/*/state.json"), None):
         return True
-    git = ["git", "-C", path]
-    heads = subprocess.run([*git, "ls-remote", "--heads", "origin"], capture_output=True, timeout=45)
-    if heads.returncode or not heads.stdout:
-        return True
-    tips = [line.split()[0] for line in heads.stdout.splitlines()]
-    known = subprocess.check_output([*git, "cat-file", "--batch-check=%(objecttype)"], input=b"\n".join(tips) + b"\n")
-    published = [tip for tip, kind in zip(tips, known.splitlines(), strict=True) if kind == b"commit"]
-    revisions = ["HEAD"] if linked else ["HEAD", "--all", "--reflog"]
-    return not published or bool(subprocess.check_output([*git, "rev-list", "-1", *revisions, "--not", *published]))
+    return publication_issue(path, linked) is not None
 
 
 def abandoned(path):
@@ -120,12 +168,12 @@ def repositories():
 def published_files(path, repository):
     """Compare a worktree whose registration disappeared with the published tree."""
     git = ["git", "--no-optional-locks", f"--git-dir={repository}", f"--work-tree={path}"]
-    head = subprocess.run([*git, "ls-remote", "origin", "HEAD"], capture_output=True, timeout=45)
-    if head.returncode or not head.stdout:
+    head, _, _ = origin_heads(git)
+    if not head:
         return False
     if subprocess.check_output([*git, "ls-files", "--others", "-z"], cwd=path):
         return False
-    return subprocess.run([*git, "diff", "--quiet", head.stdout.split()[0], "--"], cwd=path).returncode == 0
+    return subprocess.run([*git, "diff", "--quiet", head, "--"], cwd=path).returncode == 0
 
 
 def borrowed_objects():

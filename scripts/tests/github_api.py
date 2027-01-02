@@ -169,9 +169,10 @@ class GitHubGraphQL:
         self.server.requests = []
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
-        # gh verifies the server with the platform trust store plus this certificate.
-        bundle = directory / "ca-bundle.pem"
-        bundle.write_text(Path(ssl.get_default_verify_paths().cafile).read_text() + cert.read_text())
+        bundle = cert
+        if cafile := ssl.get_default_verify_paths().cafile:
+            bundle = directory / "ca-bundle.pem"
+            bundle.write_text(Path(cafile).read_text() + "\n" + cert.read_text())
         self.env = {
             "GH_HOST": f"localhost:{self.server.server_port}",
             "GH_ENTERPRISE_TOKEN": "fixture",

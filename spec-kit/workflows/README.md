@@ -95,7 +95,13 @@ changes, stops the step with Git's message. When `HEAD` is not already on the
 remote `main`, the step pushes and the push hooks run. The step verifies that remote
 `main` contains the published commit.
 
-In another repository of the owner the workflow makes no commits, so the agent
+For an owned repository using its own Git commands, publish the regression
+commit on `main` before choosing `red_committed`. The witness checks the
+revision against the push destination and records the published commit.
+Use the existing commit to finish an interrupted push. Cleanup goes through
+the direct removal route and verifies the retained operation.
+
+For planning in such a repository the workflow makes no commits, so the agent
 commits and publishes its planning files with the repository's own hooks. The
 planning checkpoints of `owner-sdd` still check it: a commit step refuses while
 a file is staged, a push step refuses while `HEAD` is not on the remote `main`,
@@ -393,10 +399,11 @@ pushes. Otherwise the push step reports the milestone and the units that it
 waits for, and pushes nothing to main. A finished unit must not depend on one
 checkout, because a container can disappear before the milestone ends. So the
 step keeps the commits on the branch `held-units/RUN_ID` of the push remote.
-Until the milestone is published, the output of the run holds
-`unpublished_unit` with that place (`kept_at`), or `only_in_this_checkout` when
-the remote did not take the branch. The step that publishes the milestone
-removes the branch. A planning checkpoint whose history includes another
+The push step confirms the exact commit on that branch before it records
+`unpublished_unit` with the remote location (`kept_at`). On failure the step
+stops. Repair the push and resume the run. Publishing the milestone retires
+the branch only if its current tip reached main and has stayed put.
+A planning checkpoint whose history includes another
 run's held unit keeps its own commit on its own holding branch while that
 milestone has unfinished units. It cannot publish its parent early. The
 release retires each hold only when the published history contains the

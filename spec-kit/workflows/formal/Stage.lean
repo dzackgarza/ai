@@ -2253,10 +2253,10 @@ def followUnit (run step : String) (seen : Pushing) (extra : Array (String × Op
 def performMove (run step : String) (seen : Pushing) (extra : Array (String × Option String)) : Publish.Move → IO Unit
   | .hold => do
     let url := ((extra.toList.lookup "SPECKIT_GIT_REMOTE_URL").getD none).getD ""
-    let place := match ← Owners.store url run seen.head with
-      | .ok _ => ("kept_at", Json.str s!"{Owners.waiting run} on the push remote, commit {seen.head}")
-      | .error reason => ("only_in_this_checkout", Json.str (s!"Commit {seen.head} is on no remote, so removing this "
-          ++ s!"checkout loses finished work: {reason}"))
+    if let .error reason ← Owners.store url run seen.head then
+      throw (IO.userError (s!"Could not publish {seen.head} to {Owners.waiting run}: {reason}. " ++
+        s!"Resolve the push failure and run speckit-flow resume {run}."))
+    let place := ("kept_at", Json.str s!"{Owners.waiting run} on the push remote, commit {seen.head}")
     let held := seen.held.mergeObj (Json.mkObj [("on_main", .bool false), ("kept_commit", .str seen.head), place])
     IO.FS.writeFile (unpublishedRecord run) (dumps held ++ "\n")
     if (step.splitOn ":").contains "git-push-audit-contribution" then
@@ -2422,17 +2422,21 @@ def suffix (step : String) : String :=
   let commit := (after "git-commit-" step).getD step
   (after "git-push-" commit).getD commit
 
-def publishedPlanning (operation run : String) : IO (Option String) := do
-  let [remote] := ownedSlugs (← pushSlugs) | return none
-  let route := s!"The workflow makes no commits in this repository, because speckit.nativeGit is not set here. Commit the planning files with the repository's own hooks, publish them with git push {remote} HEAD:main, then: speckit-flow resume {run}"
+def publishedCheckpoint (operation run : String) (kind := "planning") : IO (Option String) := do
+  let owned := ownedSlugs (← pushSlugs)
+  if owned.isEmpty then return none
+  let [remote] := owned | throw (IO.userError "Select the one owned push remote.")
+  let [url] := outputLines (← git ["remote", "get-url", "--push", "--all", remote])
+    | throw (IO.userError "Use one push destination for this remote.")
+  let route := s!"Commit the {kind} files with the repository's own hooks, publish them with git push {remote} HEAD:main, then run speckit-flow resume {run}."
   let staged := outputLines (← git ["diff", "--cached", "--name-only", "--no-renames"])
   if !staged.isEmpty then
-    throw (IO.userError s!"Planning files of this run are not committed: {", ".intercalate staged}. {route}")
+    throw (IO.userError s!"Uncommitted {kind} files of this run: {", ".intercalate staged}. {route}")
   if operation != "push" then return none
-  discard <| git ["fetch", ← git ["remote", "get-url", "--push", remote], "refs/heads/main"]
   let revision ← git ["rev-parse", "HEAD"]
+  discard <| git ["fetch", "--no-tags", url, "refs/heads/main"]
   if !(← ancestor revision "FETCH_HEAD") then
-    throw (IO.userError s!"The planning commit {revision} of this run is not on {remote} main. {route}")
+    throw (IO.userError s!"The {kind} commit {revision} of this run is not on {remote} main. {route}")
   return some revision
 
 def releasePublishedHolds (url run before revision : String) : IO Unit := do
@@ -2443,7 +2447,7 @@ def releasePublishedHolds (url run before revision : String) : IO Unit := do
     let kept := (record.getObjVal? "kept_commit").toOption.getD (get latest "sha")
     if kept != .str commit then continue
     removeIfPresent (unpublishedRecord owner)
-    Owners.unstore url owner
+    Owners.unstore url owner revision
 
 def execute (operation : String) : IO Unit := do
   let remote ← destination
@@ -2476,7 +2480,7 @@ def execute (operation : String) : IO Unit := do
           IO.println (dumps (← landUnit run step (← stateOf run) true))
           return
       if planningSteps.contains (suffix named) then
-        if let some revision ← publishedPlanning operation (← activeStage operation).1 then
+        if let some revision ← publishedCheckpoint operation (← activeStage operation).1 then
           IO.println (dumps (Json.mkObj [("published", .str revision)]))
           return
       IO.println (dumps (Json.mkObj ([("skipped", Json.str "repository uses its existing delivery path")]
@@ -2560,7 +2564,7 @@ def execute (operation : String) : IO Unit := do
     throw (IO.userError s!"git merge-base --is-ancestor {revision} FETCH_HEAD returned exit status 1")
   IO.FS.removeFile attempt
   removeIfPresent (unpublishedRecord run)
-  Owners.unstore url run
+  Owners.unstore url run revision
   if named == "git-push-execute" then releasePublishedHolds url run fetched revision
   IO.println (dumps (Json.mkObj [("published", .str revision)]))
 

@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "9081417dd08199e836cb7b54763497ca811a5aa34b662b4c2acc9ec3e25cec4b",
     "owner-sdd.yml":
-      "052ce26c34e815fe023e7ba12f8da6714706d737778b151e97687d0ce3137b3d",
+      "20572fae7659e1adf796d815681434fdef7d24206e23f98eb921807b266e07c7",
     "research-plan.yml":
       "f492748d88aa23ca61dae5672b64ee07f6205b1f402df1763c49f726a341ad44",
     "research-task.yml":
@@ -273,7 +273,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "f85ef67cc955defbd2ab3ed05f8916bc36d02bf5476ef4f1c1f093c35af82a3c",
     "Definitions/OwnerSdd.lean":
-      "7b7abc79b26f8265c6b48215076df119dd263880e6e521d1d706b8e6faca77bc",
+      "344b8b75aa7c8399a5a6a82fe6899abba549ad3942d459de5fe656f6c2e33093",
     "Definitions/ResearchPlan.lean":
       "875a64e47428b9322e43a36e571b32c52d9864738e2645b5c8df30a4a9dac450",
     "Definitions/ResearchTask.lean":
@@ -433,7 +433,7 @@
     "Obligations.lean":
       "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
     "Observe.lean":
-      "7ba622f7c064da261e6de6beab773a761c3c8e372e52f61247a88b81c819f508",
+      "29e21e6d8a64309b3e41d6f0ac73d7b4caa164c7664e40ee2f2a20d60ba633d2",
     "Observed.lean":
       "2374a39278e19a280b1b25cf75707a30b67d4f364512d59056dff9fceaaf8a08",
     "Occurrence.lean":
@@ -445,7 +445,7 @@
     "Ordered.lean":
       "ecc3848ff1692f7f1c60a3b641cca45ea370dd0f91fd8442716e51b2f37145c7",
     "Owners.lean":
-      "2c3354f7235219679644a439dd86c939480585957583dc7f287b4583d0f18630",
+      "e2c58f4602e5e98905465f185f31b69fe3de021c0cda4cbb928956db5fc33da6",
     "Ownership.lean":
       "48dd8fbfdee3a2a277bd014dbf53af424e2e08358cb02e9e72e850c709937252",
     "OwnershipProof.lean":
@@ -561,7 +561,7 @@
     "SpeckitStart.lean":
       "eceb02ab607e1774678488866e431ce07265fb9b77977f3d43ce5933b97dfbd4",
     "Stage.lean":
-      "c06bd5e211d934a04739e0f4f8e1283c35ce56017329dbda9172273297cdd3e3",
+      "a2bf5f0f4a3e40951051090857dffb7b5bc0803f068960642f58deda8f74204d",
     "Stop.lean":
       "eff3f098d7fbb12a62e6eac9fa69fecc82b022d2f382480c238f4ed89c08f2b9",
     "StopCases.lean":

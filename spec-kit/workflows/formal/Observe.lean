@@ -411,7 +411,13 @@ def run (arguments : List String) : IO Json := do
   | ["planned"] => planned name
   | ["reproduced"] => reproduced name
   | ["defect"] =>
-    if choiceOf (← stateOf name) "reproduce" == .str "already_fixed" then repaired name else reproduced name
+    match choiceOf (← stateOf name) "reproduce" with
+    | .str "already_fixed" => repaired name
+    | .str "red_committed" => do
+      let revision ← publishedCheckpoint "push" name "regression"
+      let proof ← reproduced name
+      return proof.setObjVal! "published" (toJson revision)
+    | _ => reproduced name
   | ["finished"] => finished name
   | ["repaired"] => repaired name
   | ["decomposed"] => decomposed name

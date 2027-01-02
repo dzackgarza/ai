@@ -103,6 +103,15 @@ class WorkerScratchCleanTest(unittest.TestCase):
         for path in (other, dirty):
             self.assertTrue((path / "draft").exists())
 
+    def test_current_origin_proves_an_older_checkout_published(self) -> None:
+        checkout = self.clone("older")
+        first = self.clones / "first"
+        self.commit(first, "Next delivery on main")
+        self.git(first, "push", "-q", "origin", "HEAD:main")
+        subprocess.run(["python3", SCRIPT, "--check-published", checkout], check=True)
+        remote = subprocess.check_output(["git", "-C", first, "rev-parse", "HEAD"])
+        self.git(checkout, "merge-base", "--is-ancestor", "HEAD", remote.strip().decode())
+
     def test_a_full_clone_goes_only_when_a_remote_has_all_of_it(self) -> None:
         published = self.clone("hourly-published")
         plain = self.clones / "hourly-plain"

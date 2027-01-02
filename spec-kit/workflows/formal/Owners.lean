@@ -151,13 +151,25 @@ remote meanwhile, so that they outlive the checkout that made them. -/
 def waiting (run : String) : String := s!"refs/heads/held-units/{run}"
 
 def store (url run commit : String) : IO (Except String Unit) := do
-  return (← git ["push", "--quiet", "--no-verify", "--force", url, s!"{commit}:{waiting run}"]).map fun _ => ()
+  let ref := waiting run
+  if let .error reason ← git ["push", "--quiet", "--no-verify", url, s!"{commit}:{ref}"] then
+    return .error reason
+  match ← git ["ls-remote", url, ref] with
+  | .error reason => return .error reason
+  | .ok listed =>
+    if listed == s!"{commit}\t{ref}" then return .ok ()
+    return .error s!"Remote did not confirm {commit} at {ref}."
 
 /-- The commits are on main now. -/
-def unstore (url run : String) : IO Unit := do
-  let .ok listed ← git ["ls-remote", url, waiting run] | return
+def unstore (url run published : String) : IO Unit := do
+  let ref := waiting run
+  let .ok listed ← git ["ls-remote", url, ref] | return
   if listed.isEmpty then return
-  if let .error reason ← git ["push", "--quiet", "--no-verify", url, s!":{waiting run}"] then
+  let [tip, _] := listed.splitOn "\t" | return
+  if let .error _ ← git ["merge-base", "--is-ancestor", tip, published] then
+    IO.eprintln s!"Run {run} still has work on {ref} outside the published history. Reconcile {tip}."
+    return
+  if let .error reason ← git ["push", "--quiet", "--no-verify", s!"--force-with-lease={ref}:{tip}", url, s!":{ref}"] then
     IO.eprintln s!"The commits of {run} are on main, and the branch {waiting run} that kept them is no longer needed: {reason}"
 
 def fresh : IO String := do
