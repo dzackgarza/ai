@@ -50,7 +50,9 @@ def publication_issue(path, linked):
         return None
     if unknown:
         return f"Cannot verify {os.fsdecode(missing)} against all current origin branches for {path}."
-    return f"Reconcile unpublished commit {os.fsdecode(missing)} in {path} before retirement."
+    refs = subprocess.check_output([*git, "for-each-ref", "--format=%(refname)", "--points-at", missing])
+    source = ", ".join(os.fsdecode(refs).splitlines()[:3]) or "local history"
+    return f"Check {os.fsdecode(missing)} from {source} in {path}. It is outside current origin branches."
 
 
 if len(sys.argv) > 1:
