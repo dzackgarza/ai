@@ -19,9 +19,11 @@ and verify the next run. Keep unrelated restructuring separate.
 2. Preserve unpublished work through its owner. Verify the required revision
    exists on the remote before removing tracked material. Use the existing
    checkout. Never create a cleanup branch, stash or spare checkout for rollback.
-3. Follow [Backups](../../../docs/operating-constraints.md#backups). All backups
-   belong in remote cold storage excluded from sync. Never stage a local
-   archive, including in Trash. Check scheduled jobs and failure paths.
+3. Apply [Backups](../../../docs/operating-constraints.md#backups) before any
+   transfer. Never archive previous software versions, public downloads,
+   rebuildable output or files recoverable through Git or Dropbox history.
+   Only irreplaceable data qualifies for remote cold storage. Never stage a
+   local archive, including in Trash. Check scheduled jobs and failure paths.
 4. Use the owning cleanup command for disposable output. Follow the applicable
    deletion rules. Check recovered filesystem space and verify affected callers.
    Moving an item to Trash on the same disk releases no space.

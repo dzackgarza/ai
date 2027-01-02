@@ -151,8 +151,9 @@ data, etc.).
    - Ask stakeholders if uncertain
 
 3. VERIFY RECOVERY
-   - Check published Git or Dropbox history for unique material
-   - Keep all backups in remote cold storage excluded from sync
+   - Skip backups for old software, rebuilds, downloads and anything in Git or Dropbox history
+   - Save unpublished edits at their owner and retire redundant copies without uploading
+   - Send only necessary backups of irreplaceable data directly to unsynced remote cold storage
    - Never create a local rollback copy, even temporarily
 
 4. RETIRE
