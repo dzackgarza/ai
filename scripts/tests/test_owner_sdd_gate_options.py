@@ -160,6 +160,53 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
         return run, register, env, advance, refusal
 
+    def test_signed_markdown_design_survives_the_json_migration(self):
+        run, register, env, advance, refusal = self.design_gate()
+        directory = self.workspace / ".specify/workflows/runs" / run
+        request = directory / "request.md"
+        design = directory / "product-design.md"
+        log = directory / "product.json"
+        messages = (directory / "request.jsonl").read_text().splitlines()
+        request.write_text("\n".join(json.loads(row)["text"] for row in messages))
+        for number in range(1, 4):
+            verdict = "aligned" if number == 3 else "tasks_appended"
+            clerk_fixture.prepare(register, self.workspace, run, verdict, f"Design {number}.")
+            requirement = {"requirement": "One reader", "source": "issue", "path": design.name,
+                           "status": "met" if number == 3 else "unmet"}
+            clerk_fixture.answer(register, answer={"verdict": verdict, "findings": [], "requirements": [requirement]})
+            subject = {
+                "phase": "design", "repository": "dzackgarza/fixture", "runs": [run],
+                "unit": "fixture reviewed design", "revision": None, "commits": None,
+                "authority": ["fixture reviewed design", "https://github.com/dzackgarza/fixture/issues/1"],
+                "policies": [], "request": hashlib.sha256(request.read_bytes()).hexdigest(),
+                "withheld": [request.name], "files": {design.name: hashlib.sha256(design.read_bytes()).hexdigest()},
+            }
+            filed = clerk_fixture.file(register, "counter", "request", {
+                "subject": subject, "files": {design.name: design.read_text()},
+            }, env)
+            self.assertEqual(filed.returncode, 0, filed.stderr)
+
+        before = clerk_fixture.entries(register)
+        self.assertEqual([e["outcome"] for e in before if e["form"] == "review"],
+                         ["adverse"] * 4 + ["aligned"] * 2)
+        reviewed = clerk_fixture.flow(register, self.workspace, env, "review", run)
+        self.assertEqual(reviewed.returncode, 0, reviewed.stderr)
+        result = json.loads(reviewed.stdout)
+        self.assertEqual((result["request"], result["outcome"]), (int(filed.stdout), "aligned"))
+        for path in (request, design):
+            original = path.read_text()
+            path.write_text(original + "Changed.\n")
+            self.assertIn("no review of the present documents", refusal("accepted"))
+            path.write_text(original)
+        original, signed = log.read_text(), design.read_text()
+        clerk_fixture.prepare(register, self.workspace, run, text="Changed after review.")
+        design.write_text(signed)
+        self.assertIn("no review of the present documents", refusal("accepted"))
+        log.write_text(original)
+        accepted = advance("accepted")
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertEqual(clerk_fixture.entries(register), before)
+
     def test_third_adverse_design_review_fixes_the_exit(self):
         run, register, env, advance, refusal = self.design_gate()
         for number in range(1, 4):

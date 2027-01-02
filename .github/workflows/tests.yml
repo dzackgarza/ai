@@ -73,6 +73,7 @@ jobs:
               test_task_bound_commits.TaskBoundCommitTest.test_cycles_and_membership_at_analysis
           - claim: a gate reads the record that it names
             targets: >-
+              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_signed_markdown_design_survives_the_json_migration
               test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_the_contribution_gate_reads_only_the_register
               test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_convergence_reaches_audit_gate_without_codex_cli
               test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_landed_task_unit_waits_for_the_next_unit
