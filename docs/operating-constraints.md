@@ -834,12 +834,22 @@ After integration and any hooks that can change the result, check review and acc
 
 ## Backups
 
-Use published Git history for source and Dropbox version history for managed files.
-Never make a manual rollback copy, spare checkout, stash or dated local archive.
-Before a destructive change, verify that the version you would need is recoverable
-from the remote. Preserve unpublished work at its owner.
+Before any upload, identify what would be lost without it. If nothing unique
+would be lost, make no backup anywhere. Apply the same test to existing archives
+before moving or renewing them.
 
-For data that requires a backup, the writer must stream it directly to approved
+- Never archive old software versions, including my own source and binaries.
+  Use the published revision or release. Reinstall packages and rebuild
+  generated output. Skip anything readily obtainable from the public internet.
+- Use Git and Dropbox version history directly. Verify the required version
+  there before removing the redundant copy. Never mirror it into cold storage.
+- Reconcile unpublished changes in the owning project. If a tree mixes
+  unpublished edits with replaceable material, isolate the edits and save
+  them at their owner. Never upload the whole tree for convenience.
+
+Never make a manual rollback copy, spare checkout, stash or dated local archive.
+
+For unique data that requires a backup, the writer must stream it directly to approved
 remote cold storage. Check that every client excludes the destination from local
 sync. A synced Dropbox path, a local mount, a spool, a temporary dump and Trash
 all consume live disk. The same rule covers migrations, unattended jobs and error
