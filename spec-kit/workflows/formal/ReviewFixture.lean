@@ -98,33 +98,39 @@ def publish (place : FilePath) : IO Unit := do
   discard <| IO.Process.run {
     cmd := "git", args := #["push", "-q", "--no-verify", bare.toString, "+HEAD:refs/heads/main"] }
 
-def design := "# Design\n\nThe fixture has one reader.\n"
+def design := text (get (get Product.Cases.product "product") "paragraph")
+
+def designProduct (run : String) (paragraph : Option String := none) : IO Unit := do
+  unless Product.valid run do throw (IO.userError "Expected a run ID")
+  let dir := Product.folder run
+  let request := dir / "request.jsonl"
+  unless ← request.pathExists do
+    let message := json% {"kind":"message", "text":$(Product.Cases.request)}
+    IO.FS.writeFile request (message.compress ++ "\n")
+  let existsDesign ← (dir / "product.json").pathExists
+  if existsDesign && paragraph.isNone then return
+  let given ← Product.load run
+  let source := if existsDesign then given.entries else Product.Cases.whole
+  let entries := source.map fun entry =>
+    match paragraph, entry.getObjVal? "product" with
+    | some replacement, .ok product =>
+      entry.setObjVal! "product" (product.setObjVal! "paragraph" (.str replacement))
+    | _, _ => entry
+  let record ← IO.ofExcept (Product.replay given.request given.record.repair entries)
+  Product.store run entries record
 
 def prepare (place : FilePath) (run verdict : String) (body : Option String) : IO Unit := do
   unless Product.valid run do throw (IO.userError "Expected a run ID")
   publish place
   let folder := Product.folder run
-  let path := folder / "product-design.md"
-  let divided ← (folder / "decomposition.md").pathExists
+  let divided ← (folder / "decomposition.json").pathExists
   unless divided do
-    if let some replacement := body then IO.FS.writeFile path replacement
-    else if !(← path.pathExists) && (← (place / "attendant").pathExists) then IO.FS.writeFile path design
-  let existsDesign ← path.pathExists
-  let file := if divided then "decomposition.md" else if existsDesign then "product-design.md"
-    else "spec.md"
+    if body.isSome || (← (place / "attendant").pathExists) then designProduct run body
+  let existsDesign ← (folder / "product.json").pathExists
+  let file := if divided then "decomposition.json" else if existsDesign then "product.json" else "spec.json"
   let status := if verdict == "aligned" then "met" else "unmet"
   write (place / "answer.json") (json% {"answer": {"verdict": $verdict, "findings": [],
     "requirements": [{"requirement": "One reader", "source": "issue", "status": $status, "path": $file}]}})
-
-def designProduct (run : String) : IO Unit := do
-  unless Product.valid run do throw (IO.userError "Expected a run ID")
-  let dir := Product.folder run
-  if ← (dir / "product.json").pathExists then return
-  unless ← (dir / "request.md").pathExists do
-    IO.FS.writeFile (dir / "request.md") (Product.Cases.request ++ "\n")
-  write (dir / "product.json") (toJson Product.Cases.whole)
-  let given ← Product.load run
-  Product.store run given.entries given.record
 
 def observation (r : Intake.Route) : Json :=
   let authorization := match r with
@@ -188,10 +194,11 @@ def handle (args : List String) : IO Json := do
     let entries := (files.filter (·.path.extension == some "json")).qsort (·.fileName < ·.fileName)
     return .arr (← entries.mapM fun file => read file.path)
   | ["design"] => return .str design
-  | ["plan"] => return .str Planning.Cases.body
   | ["planning", run] =>
     let flow := (← IO.appPath).toString
-    for entry in Planning.Cases.answers do
+    let requirement := json% {"claim":"Read saved papers","kind":"behaviour","citation":"Show list"}
+    let audit := json% {"audit":$(requirement :: rows (get Planning.Cases.audit "audit"))}
+    for entry in Planning.Cases.answers.dropLast ++ [audit] do
       discard <| Review.piped flow ["speckit", "planning", "answer", run] entry.compress
     discard <| Review.piped flow ["speckit", "planning", "check", run] ""
   | ["establish", dir] => return ← establish dir

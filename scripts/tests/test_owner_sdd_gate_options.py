@@ -159,42 +159,45 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(json.loads(advanced.stdout)["current_step_id"].split(":")[-1], "review-product-design")
 
         directory = self.workspace / ".specify/workflows/runs" / run
-        design = directory / "product-design.md"
-        design.write_text("# Design\n\nFirst.\n")
+        design = directory / "product.json"
         self.assertIn(f"speckit-flow review {run}", advance("accepted").stderr)
         self.assertIn("0 finished reviews", refusal("not_converged"))
 
         private = "The owner wants this for a talk that nobody outside the group knows about yet."
-        (directory / "request.md").write_text(private + "\n")
-        quoted = clerk_fixture.design(register, self.workspace, run, env, text=f"# Design\n\n{private}\n")
-        self.assertIn("repeats a line of request.md", quoted.stderr, quoted.stdout)
+        with (directory / "request.jsonl").open("a") as request:
+            print(json.dumps({"kind": "message", "text": private}), file=request)
+        quoted = clerk_fixture.design(register, self.workspace, run, env, text=private)
+        self.assertIn("repeats a line of request.jsonl", quoted.stderr, quoted.stdout)
         self.assertEqual(clerk_fixture.entries(register), [])
 
         for number in range(1, 4):
             filed = clerk_fixture.design(register, self.workspace, run, env, "aligned" if number == 3 else
-                "tasks_appended", f"# Design\n\nVersion {number}.\n")
+                "tasks_appended", f"Version {number}.")
             self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned" if number == 3 else "adverse", filed.stderr)
             if number == 1:
                 self.assertIn("was adverse", refusal("accepted"))
         subject = clerk_fixture.entries(register)[0]["subject"]
-        self.assertEqual((subject["phase"], list(subject["files"])), ("design", ["product-design.md"]))
-        self.assertEqual(subject["withheld"], ["request.md"])
+        self.assertEqual((subject["phase"], list(subject["files"])), ("design", ["product.json"]))
+        self.assertEqual(subject["withheld"], ["request.jsonl"])
 
         reviewed = design.read_text()
-        design.write_text(reviewed + "Later.\n")
+        clerk_fixture.prepare(register, self.workspace, run, text="Later.")
         self.assertIn("no review of the present documents", refusal("accepted"))
         design.write_text(reviewed)
         accepted = advance("accepted")
         self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
         self.assertNotIn("review-product-design", json.loads(accepted.stdout)["current_step_id"])
 
-        specification = self.workspace / "specs/001-fixture/spec.md"
+        specification = self.workspace / "specs/001-fixture/spec.json"
         specification.parent.mkdir(parents=True)
-        specification.write_text("The fixture has one reader.\n")
-        (specification.parent / "plan.md").write_text(clerk_fixture.fixture("plan"))
+        plan = clerk_fixture.fixture("plan")
+        spec = {key: plan[key] for key in ("feature", "title", "issue", "requirements")}
+        spec["schema_version"] = "speckit.spec.v1"
+        specification.write_text(json.dumps(spec))
+        (specification.parent / "plan.json").write_text(json.dumps(plan))
         for arguments in (("add", "specs"), ("commit", "-q", "--no-verify", "-m", "Specify")):
             subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
-        (directory / "feature").write_text("specs/001-fixture\n")
+        (directory / "feature.json").write_text(json.dumps({"feature_directory": "specs/001-fixture"}))
         retained = advance("retained")
         self.assertEqual(json.loads(retained.stdout)["current_step_id"].split(":")[-1], "review-specification", retained.stderr)
         self.assertIn("no review of the present documents", advance("aligned").stderr)
@@ -204,9 +207,9 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned", filed.stderr)
         self.assertEqual([entry["subject"]["phase"] for entry in clerk_fixture.entries(register) if "subject" in entry],
             ["design"] * 3 + ["spec"])
-        specification.write_text("The fixture has two readers.\n")
+        specification.write_text(json.dumps({**spec, "title": "The fixture has two readers."}))
         self.assertIn("no review of the present documents", refusal("aligned"))
-        specification.write_text("The fixture has one reader.\n")
+        specification.write_text(json.dumps(spec))
         aligned = advance("aligned_replan")
         self.assertEqual(json.loads(aligned.stdout)["current_step_id"].split(":")[-1], "plan", aligned.stdout)
 
@@ -217,7 +220,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         filed = clerk_fixture.design(register, self.workspace, run, env, text=None)
         self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned", filed.stderr)
         subject = [entry["subject"] for entry in clerk_fixture.entries(register) if "subject" in entry][-1]
-        self.assertEqual((subject["phase"], sorted(subject["files"])), ("plan", ["plan.md", "product-design.md", "spec.md"]))
+        self.assertEqual((subject["phase"], sorted(subject["files"])), ("plan", ["plan.json", "product.json", "spec.json"]))
         approved = advance("approve")
         self.assertEqual(json.loads(approved.stdout)["current_step_id"], "git-push-plan", approved.stderr)
 

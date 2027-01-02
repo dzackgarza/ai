@@ -342,6 +342,11 @@ def setup (args : List String) : IO Json := do
   | ["project", parent, place, root] => project parent place root
   | ["commission"] => commission (← input)
   | ["document", feature, issue] => proposed feature issue (← input)
+  | ["plan"] =>
+    let plan := basic "001-fixture" "1"
+    return toJson { plan with
+      title := Planning.Cases.body
+      requirements := [⟨"FR1", "Read saved papers", "open a paper"⟩] }
   | ["ready", feature] => available feature
   | "work" :: rest => work rest
   | rest => handle rest
