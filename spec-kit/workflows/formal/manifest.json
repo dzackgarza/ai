@@ -381,7 +381,7 @@
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
     "FlowCheck.lean":
-      "5f24dff9fc49ab243df468765ee067c64b7d8746036e0ea9fc505664744c6b59",
+      "e9073c5cd8d1d6a3d626503aeeca94eb790aaab2cc17dc2ceee7e0ec79b7dfc7",
     "FlowFixture.lean":
       "33b7a59ebe6589b96b8b9667c39ce53f4351269307ee173e4a8bd6a8c4d55d23",
     "FlowProof.lean":
@@ -631,7 +631,7 @@
     "WorkflowStep.lean":
       "d849de60a2cd5e4a1b49515b9e7960f0815159ab14185874e19490fbbf2eaad3",
     "check.sh":
-      "ee34a1325ecf19172e6d7be2c13f1de58ada33c63044d20e8e71f8005003fa57",
+      "8fd0b5889674ed4080e1f842a16c5346a12a37b90df11f260716bd98a7fb1d39",
     "lakefile.toml":
       "9f243ab235dcfe34f152b9f8822d87f0b5a35cea8f915bb12d157c59bdb2743a",
     "lean-toolchain":

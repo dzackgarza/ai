@@ -226,11 +226,10 @@ publish second
 git -C \"$HOME/Dropbox/repos/ai\" pull -q
 (cd \"$formal\" && lake build flow)
 \"$SYNC\" 2> \"$HOME/second.log\"
-printf '%s %s' \"$(cat \"$formal/.lake/build/bin/flow\")\" \"$(cat \"$HOME/.local/state/production-sync/workflow/flow\")\"
+printf '%s %s' \"$(cat \"$formal/.lake/build/bin/flow\")\" \"$(cat \"$formal/.lake/build/bin/flow-fixture\")\"
 "
 
-/-- production-sync keeps the executable that an install built from newer sources. Its verified copy is
-    of the sources before, and Lake would not build over it again. -/
+/-- After an intervening install, both executables must correspond to the published sources. -/
 def sync (w : World) : Check Unit := do
   let home := w.workspace / "home"
   IO.FS.createDirAll (home / "bin")
@@ -243,7 +242,7 @@ def sync (w : World) : Check Unit := do
       ("SYNC", some (w.root ++ "/scripts/production-sync")), ("GIT_INDEX_FILE", none), ("GIT_DIR", none),
       ("GIT_WORK_TREE", none)] }
   must s!"the install and both synchronisations succeed: {done.stderr}" (done.exitCode == 0)
-  must s!"the checkout and the verified copy hold the build of the present sources, not '{done.stdout}'"
+  must s!"both executables must match the published sources, got '{done.stdout}'"
     (done.stdout == "second second")
 
 def me : IO String := do

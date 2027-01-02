@@ -184,7 +184,7 @@ printf 'rev=%s"\\n' "${source##*@}" > "$HOME/tools/specify-cli/uv-receipt.toml"
             result = self.sync()
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(binary.read_text(), "current")
-        self.assertEqual(self.builds(), 1)
+        self.assertEqual(self.builds(), 3)
 
     def test_a_failed_build_runs_again_and_a_current_one_does_not(self):
         self.publish("first")

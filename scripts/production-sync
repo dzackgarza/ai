@@ -1,40 +1,40 @@
 #!/usr/bin/env bash
 set -u
 status=0
-cache="$HOME/.local/state/production-sync/workflow"
 shared_environment="$HOME/.local/share/production-python"
 
-identity() {
-    stat -c '%d:%i:%s:%z' "$1"
+build_identity() {
+    stat -c '%d:%i:%s:%z' "$1/flow" "$1/flow-fixture"
 }
 
-remember_build() {
-    local directory=$1 revision=$2 name
-    mkdir -p "$cache" || return 1
-    for name in flow flow-fixture; do
-        install -m755 "$directory/$name" "$cache/$name.next" &&
-            mv -fT "$cache/$name.next" "$cache/$name" &&
-            identity "$directory/$name" > "$cache/$name.identity" || return 1
-    done
-    (cd "$cache" && sha256sum flow flow-fixture > checksums.next && mv checksums.next checksums) &&
-        echo "$revision" > "$cache/sources"
-}
-
-repair_build() {
-    local directory=$1 revision=$2 name file
-    [[ -n $revision && $(cat "$cache/sources" 2>/dev/null) == "$revision" ]] || return 1
-    for name in flow flow-fixture; do
-        file="$directory/$name"
-        if [[ -x $file && $(identity "$file") == "$(cat "$cache/$name.identity" 2>/dev/null)" ]]; then
-            continue
+sync_build() {
+    local repo=$1 formal="$1/spec-kit/workflows/formal" sources edits name
+    local build="$formal/.lake/build" identity
+    [[ -f $formal/lakefile.toml ]] || return 0
+    if ! edits=$(git -C "$repo" status --porcelain --untracked-files=all -- spec-kit/workflows/formal) || [[ -n $edits ]]; then
+        echo "production-sync: local workflow sources differ from main in $formal" >&2
+        return 1
+    fi
+    sources=$(git -C "$repo" rev-parse HEAD:spec-kit/workflows/formal) || return 1
+    if [[ $(cat "$build/flow.sources" 2>/dev/null) == "$sources flow flow-fixture" && -s $build/flow.checksums ]]; then
+        if identity=$(build_identity "$build/bin" 2>/dev/null) &&
+            [[ $identity == "$(cat "$build/flow.identity" 2>/dev/null)" ]]; then
+            return 0
         fi
-        (cd "$cache" && sha256sum --check --quiet checksums) || return 1
-        if [[ ! -x $file ]] || ! cmp -s "$cache/$name" "$file"; then
-            install -m755 "$cache/$name" "$file.next" && mv -fT "$file.next" "$file" || return 1
-            echo "production-sync: restored $name from the verified local build" >&2
-        fi
-        identity "$file" > "$cache/$name.identity" || return 1
-    done
+        for name in flow flow-fixture; do
+            [[ -e $build/bin/$name ]] || continue
+            if [[ ! -x $build/bin/$name ]] ||
+                ! (cd "$build/bin" && grep "  $name$" ../flow.checksums | sha256sum --check --quiet); then
+                unlink "$build/bin/$name" || return 1
+            fi
+        done
+    fi
+    (cd "$formal" && lake build flow flow-fixture >&2) &&
+        { [[ ! -f "$formal/manifest.json" ]] || "$build/bin/flow" workflows verify "$repo"; } &&
+        [[ -x $build/bin/flow && -x $build/bin/flow-fixture ]] &&
+        (cd "$build/bin" && sha256sum flow flow-fixture > ../flow.checksums) &&
+        build_identity "$build/bin" > "$build/flow.identity" &&
+        echo "$sources flow flow-fixture" > "$build/flow.sources"
 }
 
 sync_task_runtime() {
@@ -119,20 +119,16 @@ ask_for_the_lock_job_when_the_lock_is_behind() {
 
 for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/repos/openmath-status"; do
     formal="$repo/spec-kit/workflows/formal"
-    stamp="$formal/.lake/build/flow.sources"
-    if [[ -r $stamp && -r $cache/sources && -x $formal/.lake/build/bin/flow ]]; then
-        read -r installed _ < "$stamp" || installed=
-        if [[ -n $installed && $installed == "$(cat "$cache/sources")" &&
-            $installed == "$(git -C "$repo" rev-parse -q --verify HEAD:spec-kit/workflows/formal 2>/dev/null)" ]]; then
-            repair_build "$formal/.lake/build/bin" "$installed" || status=1
-        fi
-    fi
     if [[ $(git -C "$repo" symbolic-ref -q HEAD) != refs/heads/main ]]; then
         echo "production-sync: expected main in $repo" >&2
         status=1; continue
     fi
     if ! git -C "$repo" fetch -q origin main; then
-        echo "production-sync: fetch failed in $repo" >&2; status=1; continue
+        echo "production-sync: fetch failed in $repo" >&2
+        if [[ $(git -C "$repo" rev-parse HEAD) == "$(git -C "$repo" rev-parse --verify origin/main)" ]]; then
+            sync_build "$repo"
+        fi
+        status=1; continue
     fi
     if ! git -C "$repo" merge -q --ff-only origin/main; then
         echo "production-sync: $repo cannot fast-forward to origin/main ($(git -C "$repo" status -sb | head -1))" >&2
@@ -150,20 +146,9 @@ for repo in "${AI_PRODUCTION_CHECKOUT:-$HOME/Dropbox/repos/ai}" "$HOME/Dropbox/r
     if [ -f "$formal/lakefile.toml" ]; then
         sync_engine "$repo" || status=1
         sync_task_runtime "$repo" || status=1
-        if ! edits=$(git -C "$repo" status --porcelain --untracked-files=all -- spec-kit/workflows/formal) || [[ -n $edits ]]; then
-            echo "production-sync: local workflow sources differ from main in $formal" >&2
+        if ! sync_build "$repo"; then
+            echo "production-sync: cannot verify the workflow build in $formal" >&2
             status=1; continue
-        fi
-        sources=$(git -C "$repo" rev-parse HEAD:spec-kit/workflows/formal)
-        if [[ $(cat "$stamp" 2>/dev/null) != "$sources flow flow-fixture" ]] ||
-            ! repair_build "$formal/.lake/build/bin" "$sources"; then
-            if (cd "$formal" && lake build flow flow-fixture >&2) &&
-                { [[ ! -f "$formal/manifest.json" ]] || "$formal/.lake/build/bin/flow" workflows verify "$repo"; } &&
-                remember_build "$formal/.lake/build/bin" "$sources"; then
-                echo "$sources flow flow-fixture" > "$stamp" || status=1
-            else
-                echo "production-sync: lake build flow failed in $formal" >&2; status=1; continue
-            fi
         fi
         link_speckit "$repo" || status=1
     fi
