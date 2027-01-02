@@ -19,66 +19,31 @@ First decide, by reading the tree, which path patterns are *machinery* (validato
 gate/contract/planning tests, governance registries) and which are *product* (application and
 library source). That classification is your judgment and you must state it in the report.
 
-The arithmetic is not your judgment. If this skill is installed with its directory, run:
+Run the read-only helper from the project with disjoint POSIX extended regular
+expressions for support and product paths. Include historical names that matter to
+the classification. Use `speckit measure` with the same arguments when only this
+file is installed.
 
-```bash
-scripts/measure.sh '<machinery-path-regex>' '<product-path-regex>'
+```sh
+scripts/measure.sh '<support-path-regex>' '<product-path-regex>'
 ```
 
-It computes the ceremony ratio, loop-commit count and share, self-refusal mentions, the churn
-top-20, and the worst loop day — fresh from HEAD, nothing cached, read-only. Use its output
-verbatim; do not re-derive numbers it already printed.
+The JSON report names the commit and the path expressions. Its `support_lines`
+and `product_lines` are Git line counts at that revision. Git excludes binary data
+from line counts. A worktree edit cannot change the result.
 
-If only this file was installed, fall back to the same measurements by hand:
+Use `history` for all reachable commits and `first_parent_24h` for recent work.
+A support-only commit changes at least one path and every changed path matches the
+support expression. `support_only_percent_tenths` is the share in tenths of a
+percent and is null for an empty period. `support_only_days` groups commits by
+author date. `recorded_repairs` counts explicit plan and artifact repair steps
+from Spec Kit commit trailers. `churn` ranks the twenty most frequently changed
+paths. Git counts a rename under both path names.
 
-**Ceremony ratio.** Lines of process machinery against lines of product.
-
-```bash
-# process machinery: validators, resolvers, gate/contract/planning tests, governance docs
-# product: application and library source
-```
-
-Classify by what a file is *for*, not where it sits. A test that asserts the software behaves
-is product. A test that asserts a document is well-formed, a count matches, or a gate was
-observed is machinery. A ratio approaching or exceeding 1:1 is the headline finding.
-
-**Loop commits.** Commits that only re-sync the checking system with itself:
-
-```bash
-git log --format='%ad %s' --date=short | grep -Ei \
-  're-measure|reconcile|re-pin|census|realign|re-derive|restate|re-record|after rebase'
-```
-
-These are candidate loop commits, not proof that nothing shipped. Confirm with diffs before
-classifying them. Report the candidate count, share, and worst single day with that limitation.
-
-**Churn concentration.** The files the project actually spends its life on:
-
-```bash
-git log --format='' --name-only | grep -v '^$' | sort | uniq -c | sort -rn | head -20
-```
-
-If the top entries are validators, gate registries, and contract tests rather than product
-source, the project's real output is its own governance. Say so with the numbers.
-
-**Self-refusal.** Evidence that the process blocked the work:
-
-```bash
-git log --format='%ad %s' --date=short | grep -Ei 'refuse|blocked|unblock|deadlock|cannot proceed'
-```
-
-Also read AGENTS.md, CLAUDE.md, and any governance doc for rules that gate work on artifacts
-the repository itself produces. Circular authority — a rule whose precondition only the rule's
-own machinery can satisfy — is the most expensive finding there is.
-
-**Expiring process.** Process deliberately kept carries its own removal trigger:
-
-```bash
-grep -rnE '(#|//|<!--) ?(frontier-simplify|sol-simplify):' .
-```
-
-Each hit is a row: what it is, why it exists, the condition that retires it. Any marker with no
-removal condition gets a `no-trigger` tag — those are the ones that become permanent.
+Check the diffs on the returned revisions before calling any work redundant.
+Review explicit decisions and their evidence for any claim that a process blocked
+delivery. A path classification alone cannot establish that claim. Use policy
+documents as reading material. Do not extract workflow state from prose.
 
 ## Report
 
@@ -94,21 +59,9 @@ Tags:
 - `circular:` a rule that gates work on something only its own machinery can produce. Replacement: delete the rule.
 - `metatest:` a test that asserts process compliance rather than behavior. Replacement: nothing.
 
-Close with the two numbers that matter:
-
-```
-ceremony ratio: <machinery LOC> : <product LOC>
-loop commits:   <N> of <total> (<pct>%) — shipped nothing
-```
-
-Nothing to cut: `No manufactured process here. Ship.`
-
-## Honesty boundary
-
-Report only what you counted. Never state how much the project "would have saved" — the lean
-version was never written, so there is no baseline to subtract from. The ceremony ratio, the
-loop-commit count, and the churn table are real measurements; anything else is a guess. Say
-which findings you are confident about and which need the maintainer to confirm intent.
+Close with the line counts, the support-only share and the period. State the
+classification assumptions and identify uncertain findings. Never infer time
+saved or work refused from counts. If no finding warrants a change, say so.
 
 ## Boundaries
 

@@ -328,8 +328,8 @@ _accept-000-t011:
     run_case checkpoint-writes-no-record just test-native-timing-publication NativeTimingPublicationTest.test_checkpoint_writes_no_record_into_the_checkout
     run_case fresh-checkout-reads-archived-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_archived_records
     run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
-    run_case published-head-skips-the-push just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_published_head_skips_the_push
-    run_case outgoing-commit-pushes-through-the-hook just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_outgoing_commit_pushes_through_the_hook
+    run_case published-head-skips-the-push just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest::test_published_head_skips_the_push
+    run_case outgoing-commit-pushes-through-the-hook just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest::test_outgoing_commit_pushes_through_the_hook
 
 [private]
 _accept-shared-host-repair:
@@ -549,8 +549,8 @@ _accept-049-t007:
     run_case refused-recorded just test-openmath-allocate AllocateTest.test_a_refused_start_is_recorded_in_the_lane_index
     run_case refused-not-allocated just test-openmath-allocate AllocateTest.test_a_refused_start_is_not_allocated_again
     run_case full-orchestrator just test-openmath-orchestrator
-    run_case stuck-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_stuck_lane_gets_recovery_instead_of_crashing_selection
-    run_case holderless-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_holderless_stuck_lane_recovers_through_the_selected_idle_chat
+    run_case stuck-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest::test_a_stuck_lane_gets_recovery_instead_of_crashing_selection
+    run_case holderless-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest::test_a_holderless_stuck_lane_recovers_through_the_selected_idle_chat
     run_case orchestrator-model just check-orchestrator-model
 
 [private]
@@ -994,16 +994,11 @@ check-workflow-definitions:
     bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" definitions
 
 [doc("Check the definitions, then that one gate no longer breaks the named laws: `just check-breaches owner-sdd deliver L5 L10`.")]
+[positional-arguments]
 check-breaches workflow gate +laws: check-workflow-definitions
     #!/usr/bin/env bash
     set -euo pipefail
-    cd "{{ justfile_directory() }}/spec-kit/workflows"
-    if ! grep -qE '^ *- id: {{ gate }}$' "{{ workflow }}.yml"; then
-        echo "{{ workflow }}.yml has no gate {{ gate }}" >&2; exit 1
-    fi
-    awk -F'\t' -v workflow='{{ workflow }}' -v gate='{{ gate }}' -v laws=' {{ laws }} ' '
-        $2 == workflow && $3 == gate && $5 == "breach" && index(laws, " " $1 " ") { print; left++ }
-        END { if (left) { print left " breaches left" > "/dev/stderr"; exit 1 } }' breaches.tsv
+    exec "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows breaches "$@"
 
 [doc("Check that every invariant marked proved, or the named ones, has a proof about the running program.")]
 check-invariants *ids:

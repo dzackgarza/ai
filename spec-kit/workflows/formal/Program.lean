@@ -16,6 +16,7 @@ import Stage
 import NativeAcceptance
 import Plan
 import Structured
+import Frontier
 import SpeckitMain
 import Observe
 import Design
@@ -227,6 +228,8 @@ def run : List String → IO UInt32
   | ["record", run, file] => OpenMath.Records.check run file
   | ["open-check", key] => OpenMath.Observe.reported (OpenMath.Observe.openUnit key)
   | ["worker", run, key] => OpenMath.Worker.serveRun run key
+  | ["structured","measure",support,product] => Orchestrator.guarded do
+    IO.println (← OpenMath.Frontier.measure support product).compress
   | "structured" :: "workflow" :: args => do
     try
       IO.println (← OpenMath.Native.inspect args).compress

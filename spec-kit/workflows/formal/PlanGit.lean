@@ -21,6 +21,18 @@ def git (root : Root) (args : List String) : IO String := do
 def rev (root : Root) (name := "HEAD") : IO String := do
   return strip (← git root ["rev-parse", name])
 
+/-- An unborn checkout has a symbolic branch but no commit to index. Missing
+    objects, detached invalid revisions and Git failures are still errors. -/
+def checkedHead (root : Root) : IO (Option String) := do
+  let head ← gitOutput root ["rev-parse","--verify","--quiet","HEAD^{commit}"]
+  if head.exitCode == 0 then return some (strip head.stdout)
+  if head.exitCode == 1 then
+    let branch ← gitOutput root ["symbolic-ref","--quiet","HEAD"]
+    if branch.exitCode == 0 && (strip branch.stdout).startsWith "refs/heads/" then
+      let ref ← gitOutput root ["show-ref","--verify","--quiet",strip branch.stdout]
+      if ref.exitCode == 1 then return none
+  throw (IO.userError s!"Cannot resolve the checkout revision. {strip head.stderr}")
+
 def origin (root : Root := ".") : IO String := do
   let url := (((strip (← gitOutput root ["remote","get-url","origin"]).stdout).dropSuffix
     "/").dropSuffix ".git").toString
@@ -183,10 +195,8 @@ def completionStates (path : Root) (plan : PlanDocument) : IO Json := do
   let some root := (← IO.FS.realPath path).parent >>= (·.parent) >>= (·.parent)
     | return Json.mkObj []
   unless ← (root / ".git").pathExists do return Json.mkObj []
-  let head ← gitOutput root ["rev-parse","--verify","--quiet","HEAD"]
-  if head.exitCode == 1 then return Json.mkObj []
-  unless head.exitCode == 0 do throw (IO.userError (strip head.stderr))
-  return stateMap (← receipts root (strip head.stdout) [plan]).1 plan
+  let some head ← checkedHead root | return Json.mkObj []
+  return stateMap (← receipts root head [plan]).1 plan
 
 def projection (root : Root) (repo sha : String) (plans : List PlanDocument)
     (atHead := true) : IO Receipts := do

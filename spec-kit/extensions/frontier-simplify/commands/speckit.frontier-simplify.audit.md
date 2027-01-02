@@ -18,15 +18,15 @@ A defective product abstraction (such as reconstructing selections from
 `Expr.mdata`) is not a delivered result. Judge the public execution path and
 actual test behavior, not a commit message or a promised future use.
 
-Run the upstream read-only helper with disjoint path expressions for this tree:
+Use the shared Lean reader with disjoint path expressions for this tree.
 
 ```sh
 sh ~/ai/spec-kit/extensions/frontier-simplify/skills/frontier-simplify-audit/scripts/measure.sh '<support-path-regex>' '<product-path-regex>'
-git log --first-parent --numstat --since='24 hours ago'
 ```
 
-Compare the standing machinery-to-product LOC ratio and its trend, recent
-support-only commit density, and actual delivered behavior. Approximate significant
+Use the JSON line counts, the history and the last 24 hours on the first-parent
+chain to compare support-only commit density with delivery. Inspect changes at
+the reported revisions before drawing conclusions. Approximate significant
 mixed files; distinguish imported tooling and inherited acceptance specimens.
 Do not credit an unsubstantiated classification as product. To review the
 implementation, use the installed frontier-simplify-review skill.

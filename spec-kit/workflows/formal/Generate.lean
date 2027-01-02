@@ -194,6 +194,21 @@ def certify (repo out : System.FilePath) : IO Unit := do
 
 def breaches : List Laws.Row := catalog.flatMap (Laws.found ·.2)
 
+/-- Query the same authored gates and laws used to produce the published ledger. -/
+def checkBreaches (workflow gate : String) (laws : List String) : IO Unit := do
+  let some (_, w) := catalog.find? (·.2.id == workflow)
+    | throw (IO.userError s!"Unknown workflow {workflow}")
+  unless (Laws.gates w).any (·.1 == gate) do
+    throw (IO.userError s!"{workflow} has no gate {gate}")
+  if laws.isEmpty then throw (IO.userError "Name at least one law")
+  let known := Laws.Law.all.map fun law => s!"L{law.number}"
+  for law in laws do
+    unless known.contains law do throw (IO.userError s!"Unknown law {law}")
+  let left := Laws.brokenAt w gate laws
+  IO.println (Json.mkObj [("workflow",.str workflow),("gate",.str gate),("laws",toJson laws),
+    ("breaches",toJson left)]).compress
+  unless left.isEmpty do throw (IO.userError s!"{left.length} breaches left")
+
 def ledger : String := "spec-kit/workflows/breaches.tsv"
 
 def judgedList : String := "spec-kit/workflows/judged.tsv"
@@ -367,6 +382,7 @@ def build (repo : System.FilePath) (write : Bool) : IO Unit := do
   | none => IO.FS.withTempDir run
 
 def main : List String → IO UInt32
+  | "breaches" :: workflow :: gate :: laws => Orchestrator.guarded (checkBreaches workflow gate laws)
   | ["generate", repo] => Orchestrator.guarded (build repo true)
   | ["check", repo] => Orchestrator.guarded (build repo false)
   | ["staged"] => Orchestrator.guarded (staged false)
@@ -383,7 +399,7 @@ def main : List String → IO UInt32
     let steps ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
     IO.FS.withTempDir fun out => programs out "input" (rows steps)
   | _ => do
-    IO.eprintln "usage: flow workflows generate|check|verify|replay REPO | staged [--prepare] | diagrams [DIRECTORY] | documents | syntax"
+    IO.eprintln "usage: flow workflows generate|check|verify|replay REPO | staged [--prepare] | diagrams [DIRECTORY] | documents | syntax | breaches WORKFLOW GATE LAW..."
     return 2
 
 end OpenMath.Generate

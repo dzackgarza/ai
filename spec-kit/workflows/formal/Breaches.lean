@@ -22,7 +22,7 @@ structure Row where
   broken : Bool
   /-- The step that is said to keep the law, where one is named. -/
   step : String := ""
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToJson
 
 def Row.text (r : Row) : String :=
   "\t".intercalate [r.law, r.workflow, r.gate, r.detail, if r.broken then "breach" else "unjudged", r.step]
@@ -84,6 +84,14 @@ def found (w : Workflow) : List Row :=
       (conduct.breaches law).map (⟨name, w.id, id, ·, true, ""⟩)
       ++ (conduct.unjudged law).map (fun (detail, step) => ⟨name, w.id, id, detail, false, step⟩)
       ++ if law = .onlyClerkWrites then (unwritten w conduct).map (⟨name, w.id, id, ·, false, ""⟩) else []
+
+def brokenAt (w : Workflow) (gate : String) (laws : List String) : List Row :=
+  (found w).filter fun row => row.gate == gate && row.broken && laws.contains row.law
+
+theorem mem_brokenAt {w : Workflow} {gate : String} {laws : List String} {r : Row} :
+    r ∈ brokenAt w gate laws ↔
+      r ∈ found w ∧ r.gate = gate ∧ r.broken = true ∧ r.law ∈ laws := by
+  simp [brokenAt, and_assoc]
 
 def header : String := "law\tworkflow\tgate\tdetail\tstate\tstep"
 

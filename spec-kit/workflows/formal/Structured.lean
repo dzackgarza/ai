@@ -19,6 +19,7 @@ def usage := "Usage: speckit [--db sqlite:///PATH|postgresql://…] COMMAND
   next [specs/FEATURE]
   cut PROPOSAL.json [--limit N] [--write]
   open-units [--root DIRECTORY] [--sha COMMIT]
+  measure SUPPORT_PATH_ERE PRODUCT_PATH_ERE
   open-order  (read a JSON array of task and prerequisites records from stdin)
   load PLAN|- --repo OWNER/REPO --sha HEAD
   ready [--repo OWNER/REPO] [--feature NAME] [--holder NAME]

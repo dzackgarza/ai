@@ -461,6 +461,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             env = {
                 **os.environ,
                 "SPECIFY_INIT_DIR": str(workspace),
+                "SPECKIT_DB": f"sqlite:///{directory}/association.db",
                 "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
                 "GIT_AUTHOR_NAME": "fixture",
                 "GIT_AUTHOR_EMAIL": "fixture@example.invalid",

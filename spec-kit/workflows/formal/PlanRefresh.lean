@@ -63,7 +63,9 @@ inductive Change where
 def Db.refresh (db : Db) (root : Root) (repo feature : String) (reading : Bool)
     (recoverOnly := false) : IO Unit := do
   if repo == "" || (← origin root) != repo then return
-  let head ← rev root
+  let some head ← checkedHead root | do
+    if reading then return
+    throw (IO.userError "Commit the initial revision before changing a plan")
   let mut changes : Std.HashMap String Change := {}
   let mut fetched : Option (List String × String) := none
   let discover := !recoverOnly && !db.backend.pg
