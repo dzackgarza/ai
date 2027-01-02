@@ -6,7 +6,6 @@ ai/scripts
 ai/spec-kit/workflows
 ai/opencode/scripts/skill
 ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues
-ai/spec-kit/extensions/mathematical-research
 ai-review-ci after dzackgarza/ai#234
 automated-reviews after dzackgarza/ai#234
 github-summary after dzackgarza/ai#234

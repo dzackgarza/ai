@@ -8,7 +8,7 @@
 
 The projects of this account that run on the host and import no Sage get one environment, HOST_ENV, at `~/.local/share/production-python/venv` on bahamut and on rack. `production-python/` in this repository defines it: a generated `pyproject.toml` that names each member checkout as a path source (editable for a member that is a package, `package = false` for a virtual member), and one `uv.lock` at the newest versions. A short launcher is the first `uv` on PATH. In the checkout of a selected member it makes `uv` use HOST_ENV and refuses `uv sync` and `uv venv`; everywhere else it starts the real uv unchanged. One job on rack upgrades the lock, validates it and publishes it. Each host installs the published lock. A pin needs its reason at the pin, and a check prints the pins that have none.
 
-This plan is version 1 of the specification. Every member is installed into HOST_ENV. Six members inside this repository are selected, which means that the launcher serves their checkouts and the retirement recipe removes their superseded `.venv`. The other members are selected in version 2 (dzackgarza/ai#234), because recipes, hooks and services of their repositories still need the project's own `.venv` ([research.md](research.md), R14). So no caller breaks when the launcher arrives.
+This plan is version 1 of the specification. Every member is installed into HOST_ENV. Four members inside this repository are selected, which means that the launcher serves their checkouts and the retirement recipe removes their superseded `.venv`. The other members are selected in version 2 (dzackgarza/ai#234), because recipes, hooks and services of their repositories still need the project's own `.venv` ([research.md](research.md), R14). So no caller breaks when the launcher arrives.
 
 Decisions and measurements: [research.md](research.md). Files and states: [data-model.md](data-model.md). Interfaces: [contracts/](contracts/). Steps a person runs to see the result: [quickstart.md](quickstart.md).
 
@@ -30,7 +30,7 @@ Decisions and measurements: [research.md](research.md). Files and states: [data-
 
 **Constraints**: Not stated by the request
 
-**Scale/Scope**: 24 members installed (26 until coordinator and zotero-library/lib/book_finder left the list; [research.md](research.md), R18 and R24), 6 selected, two hosts
+**Scale/Scope**: 22 members installed and 4 selected on two hosts. The Lean port removed the Python packages for structured planning and the mathematical research extension.
 
 ## Constitution Check
 
@@ -52,7 +52,7 @@ Checked again after the design: no change.
 | 1 | dzackgarza/ai#232, this plan | User Stories 1 to 5; FR-001 to FR-020, FR-022, FR-027; the success criteria for the selected members and for this repository |
 | 2 | dzackgarza/ai#234 | User Story 6; FR-021, FR-023 to FR-025; the success criteria for every member and every repository. It selects `ai/opencode` and the seventeen member checkouts of other repositories (nineteen until coordinator and zotero-library/lib/book_finder left the list), adds agent-memory and zotero-local-write-api, and holds the list of the work units in the other repositories |
 
-Version 2 is planned in its own run of dzackgarza/ai#234, after version 1 has proved the launcher, the provisioning, the retirement and the lock job on the six selected members. A consumer of the core changes only when the core's contracts are proved (constitution defaults, Complete planning). FR-026 keeps the report of dzackgarza/ai#232 from claiming version 2.
+Version 2 is planned in its own run of dzackgarza/ai#234, after version 1 has proved the launcher, the provisioning, the retirement and the lock job on the four selected members. A consumer of the core changes only when the core's contracts are proved (constitution defaults, Complete planning). FR-026 keeps the report of dzackgarza/ai#232 from claiming version 2.
 
 ## Project Structure
 
