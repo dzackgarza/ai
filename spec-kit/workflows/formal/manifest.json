@@ -1,7 +1,7 @@
 {
   "generated": {
     "spec-kit/workflows/formal/Assurance.md":
-      "751589dfb8dc3abe723bf08a069767bdae034faac0e026b619b244639d10211d",
+      "ac090b01e99d74fbd6c7a467beff317a1dcb7327b8e288d647c217b65765f39e",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla":
       "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
@@ -189,7 +189,7 @@
     "decompose.yml":
       "6dc56c17c2cdaf201791503cfdb00f77f0e5e3e2f5f7e051e49589d91e0a7878",
     "disk-repair.yml":
-      "01039e721b59e234e847cf8876e70d0af032ec5a9d8db9291226139ede592fbf",
+      "be9cdad8a8aedb40460db54f7b99663ed9a89e2e8e55385a9967345ebb4791cc",
     "drive-agent.yml":
       "986431504c3cda4d2feae35d01f6cb7f068b660b8e2c94504f8afde671f3106c",
     "hourly-github-implementation.yml":
@@ -225,7 +225,7 @@
   },
   "sources": {
     "Assurance.lean":
-      "44644ebcf84f933c36b7d9eb7e089d6a43b375254f32cda4f5857e8ae15cbf4f",
+      "2bbc639f6019159d99ad2828dad59cc85f96960fc6d5e439da4122da4cf960c6",
     "Author.lean":
       "df818a23403200e8f0f76f237420c8d8e0fdc8d79b96207c84e573bfd41eb365",
     "Breaches.lean":
@@ -235,7 +235,7 @@
     "ClerkMain.lean":
       "1fbc8822fe5f6f294dc35ac52da455c3cbc953ce4c714eca6ee55893181fff52",
     "Collect.lean":
-      "f6a08a4128c5fbe495fb6aa45d61681ed548230a125c2c133ae2b5e2e272f540",
+      "9067859ebafd6650cbd4eb5093b1fbbad2147727072ec65bf813135b61ed10b1",
     "Completion.lean":
       "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Concluded.lean":
@@ -263,7 +263,7 @@
     "Definitions/Decompose.lean":
       "13f01b228b903a4a333057cff8c4c6953011c6bbe5d916ee788b8685cd3f475e",
     "Definitions/DiskRepair.lean":
-      "b893a83b68513f502a7aa59b41247f276b7967001367e60b95fea36e149e4dce",
+      "fd9c8a137ddba7bbc6208bf9d8d0ae0bd262025542412bfed893bff4bb2741b9",
     "Definitions/DriveAgent.lean":
       "35963b3ca5541275972248b0d00d8ae24211d5f4200e6561be18bc36ee297b23",
     "Definitions/HourlyGithubImplementation.lean":
@@ -295,7 +295,7 @@
     "Discharge.lean":
       "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
     "Disk.lean":
-      "7ca4f7fb9842101d8d2627dc1d1807ed83b80f48ef6664ddc00bb22ef74d8e33",
+      "585e84bdd0453686c6e5b754cc1ca5345af924549eeb74ec84a67e9f984aea5a",
     "Dispatch.lean":
       "e8c8b11a65a514872e592a3b229412627a31457f42fd03e736225746bd749179",
     "Driver.lean":

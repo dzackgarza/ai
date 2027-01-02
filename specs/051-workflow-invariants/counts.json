@@ -1,7 +1,7 @@
 {"total":
- {"total": 1093,
-  "proved": 153,
-  "program": 1015,
+ {"total": 1090,
+  "proved": 152,
+  "program": 1012,
   "law": 38,
   "general": 40,
   "false": 138},
@@ -9,9 +9,9 @@
  {"part proved":
   {"total": 27, "proved": 0, "program": 27, "law": 0, "general": 0, "false": 0},
   "not-stated":
-  {"total": 656,
+  {"total": 655,
    "proved": 0,
-   "program": 608,
+   "program": 607,
    "law": 8,
    "general": 40,
    "false": 0},
@@ -25,17 +25,17 @@
    "general": 0,
    "false": 138},
   "assumption":
-  {"total": 79,
+  {"total": 78,
    "proved": 0,
-   "program": 75,
+   "program": 74,
    "law": 4,
    "general": 0,
    "false": 0}},
  "laws":
  {"program":
-  {"total": 769,
-   "proved": 125,
-   "program": 744,
+  {"total": 767,
+   "proved": 124,
+   "program": 742,
    "law": 0,
    "general": 25,
    "false": 84},
@@ -72,9 +72,9 @@
   "L11":
   {"total": 63, "proved": 1, "program": 60, "law": 2, "general": 1, "false": 8},
   "L10":
-  {"total": 95,
+  {"total": 94,
    "proved": 8,
-   "program": 86,
+   "program": 85,
    "law": 3,
    "general": 6,
    "false": 16},

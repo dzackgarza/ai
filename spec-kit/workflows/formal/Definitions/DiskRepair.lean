@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.DiskRepair
 def workflow : Workflow := {
   id := "disk-repair",
   name := "Disk repair of a worker",
-  version := "4.4.0",
+  version := "4.5.0",
   description := "Measure the shared VM once. Reclaim only owned disposable data and preserve the working research environment.",
   inputs := [
     .required "work_unit",
@@ -46,7 +46,7 @@ def workflow : Workflow := {
         conduct := {
           outcomes := [.shown "corrected" "floor"],
           writes := ["stores.json"] },
-        brief := .text ("Act only on this uid's inactive, proven disposable scratch from completed or superseded work. Use speckit-flow reclaim for linked worktrees. Move disposable files with trash --trash-dir \"$HOME/.local/share/disk-repair-trash/{{ context.run_id }}\". The home trash is on the same filesystem and frees no space. compiler-after checks the compilers while those files can still be restored, and empty-trash then empties that directory. Preserve active and locked paths, repositories, authored sources, swarm records and data. The floor counts trashed bytes only after empty-trash, so stop reclaiming scratch once the free space plus the size of that directory would meet 70% used. Never retire a research image, launcher, toolchain or package tree in this pass. The environment owner alone can consolidate it after verifying the exact image digest, locked revisions and actual consumer commands from every affected project against the replacement with the candidate unavailable. This includes a successful Lean elaboration importing the pinned Mathlib in the assigned project. A stamp or listing is insufficient. Send an unresolved dependency to the existing environment owner by recording the affected uid, failing consumer and path in stores.json once. Record any removal and retained copy there. corrected means the owned disposable work is complete. The next step checks the actual floor.")
+        brief := .text ("Act only on this uid's inactive, proven disposable scratch from completed or superseded work. Use speckit-flow reclaim for linked worktrees. Remove verified disposable files directly with their owning tool. Check actual usage on the affected filesystem after each removal. Stop when usage falls to 70% or below. Preserve active and locked paths, repositories, authored sources, swarm records and data. Never retire a research image, launcher, toolchain or package tree in this pass. The environment owner alone can consolidate it after verifying the exact image digest, locked revisions and actual consumer commands from every affected project against the replacement with the candidate unavailable. This includes a successful Lean elaboration importing the pinned Mathlib in the assigned project. A stamp or listing is insufficient. Send an unresolved dependency to the existing environment owner by recording the affected uid, failing consumer and path in stores.json once. Record any removal and retained copy there. corrected means the owned disposable work is complete. The next steps verify the compilers and measure the filesystem again.")
       },
       .shell "compiler-after" {
         json := true,
@@ -56,13 +56,6 @@ def workflow : Workflow := {
           ("RUN_ID", "{{ context.run_id }}")
         ],
         run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" disk compilers \"$PHASE\" \"$RUN_ID\""
-      },
-      .shell "empty-trash" {
-        json := true,
-        env := [
-          ("RUN_ID", "{{ context.run_id }}")
-        ],
-        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" disk empty \"$HOME/.local/share/disk-repair-trash/$RUN_ID\""
       },
       .shell "floor" {
         strict := false,

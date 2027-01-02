@@ -505,7 +505,7 @@ def due (fleet : Json) : IO (List Json) := do
     let (checkout, supersede) := match latest (repairs.filter fun (_, entry) => Monitor.held.contains (text (get entry "state"))) with
       | some (place, entry) => (place, s!" --supersede {text (get entry "run_id")}")
       | none => (first, "")
-    let line := s!"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
+    let line := s!"git -C ~/ai pull -q --ff-only && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
     let target := s!"{((project.splitOn "/").drop 1).headD ""}/{chat}"
     if line.contains '\'' || target.startsWith "/" then
       IO.eprintln s!"The disk-repair line for {project} is not safe to quote: {line}"

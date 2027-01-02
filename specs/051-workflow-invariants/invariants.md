@@ -117,7 +117,7 @@ invariant of each class is the entry with the same identifier in the list.
 | C01 | no permitted next step | open | W1-034, W1-036, W2-139, W4-046, W6-002 |
 | C02 | a prescribed action voids an acceptance that later steps need | open | W3-010, W3-011, W4-024, W4-025 |
 | C03 | the order check counts the run's own unit | open | W1-022, W2-147 |
-| C04 | completion recorded without the effect | open | W1-051, W1-062, W1-076, W6-056, W6-123 |
+| C04 | completion recorded without the effect | open | W1-051, W1-062, W1-076, W6-056 |
 | C05 | a failed or stale observation decides | open | W5-043, W5-087, W4-021 |
 | C06 | a wait that nothing ends | open | W5-041, W5-042, W5-048, W5-083, W6-009 |
 | C07 | a holder without a bound | open | W5-073, W6-076, W1-095 |
@@ -147,7 +147,7 @@ invariant of each class is the entry with the same identifier in the list.
 | C31 | a dependency in another repository that the records cannot state | open | W1-087, W2-141 |
 | C32 | installation refuses a valid delivery | open | W7-049, W7-060 |
 | C33 | the closure gate reopens a delivered fix | open | W2-084, W6-112 |
-| C34 | cleanup frees nothing | open | W6-056, W6-123 |
+| C34 | cleanup frees nothing | open | W6-056 |
 | C35 | cleanup destroys work or data in use | open | W6-131, W6-139, W6-151, W2-084 |
 | C36 | the check suite cannot pass on main | open | W7-036, W7-035 |
 | C37 | a regression test that misses the failing case | open | W6-068 |
@@ -213,7 +213,6 @@ definitions, which runs when definitions are generated and not when a workflow r
 - W6-111 (flow hourly verify): verified = true only if the checkout exists, its HEAD is the receipt's commit, no tracked change is left, and every listed native run is completed and of an owning workflow.
 - W6-113 (flow hourly verify): An accepted URL is exactly the canonical rendering of its repository and number, number non-zero.
 - W6-119 (flow disk floor / measure): met u p = not (due u p 0), and any non-zero copy count makes due true.
-- W6-120 (flow disk empty): empty acts only on a path whose parent is the trash root and only if neither path nor root is a symlink.
 - W6-121 (flow disk compilers): If kept returns none, every project that had a working pinned compiler before has the identical record after.
 - W6-155 (Contract.admitted): An admitted commission does not name `review` as its repair workflow.
 - W7-037 (flow workflows generate|check|verify): `permitted false changed = none` implies `changed = []`; `drifts found wanted = false` implies `found = some wanted`.

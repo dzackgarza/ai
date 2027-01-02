@@ -1,7 +1,4 @@
 import json
-import os
-import shlex
-import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 import subprocess
@@ -116,8 +113,8 @@ class OpenMathDiskDueTest(unittest.TestCase):
         self.assertEqual(
             printed,
             [
-                f"uv run openmath-status say never/c-never 'git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/. && speckit-flow start --workflow disk-repair --holder c-never vm-disk:{stamp}'",
-                f"uv run openmath-status say stopped/c-stopped 'git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/wt2 && speckit-flow start --workflow disk-repair --holder c-stopped --supersede r3 vm-disk:{stamp}'",
+                f"uv run openmath-status say never/c-never 'git -C ~/ai pull -q --ff-only && cd ~/repo/. && speckit-flow start --workflow disk-repair --holder c-never vm-disk:{stamp}'",
+                f"uv run openmath-status say stopped/c-stopped 'git -C ~/ai pull -q --ff-only && cd ~/repo/wt2 && speckit-flow start --workflow disk-repair --holder c-stopped --supersede r3 vm-disk:{stamp}'",
             ],
         )
 
@@ -145,117 +142,6 @@ class OpenMathDiskDueTest(unittest.TestCase):
         self.assertEqual(targets, {"text/c-text", "none/c-none", "good/c-good"})
         self.assertIn("o/text has no readable time", result.stderr)
         self.assertIn("o/quote is not safe to quote", result.stderr)
-
-    def test_dispatched_line_installs_managed_trash_in_a_home_with_uv(self):
-        repo = Path(__file__).resolve().parents[2]
-        uv = shutil.which("uv")
-        self.assertIsNotNone(
-            uv, "uv is required to run this test through just test-file"
-        )
-        with tempfile.TemporaryDirectory(prefix="openmath-disk-due-line-") as directory:
-            home = Path(directory) / "home"
-            home.mkdir()
-            bindir = home / "bin"
-            bindir.mkdir()
-            flow = bindir / "speckit-flow"
-            flow.write_text(
-                '#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$HOME/speckit-flow.log"\n'
-            )
-            flow.chmod(0o755)
-            for checkout in (home / "ai", home / "repo/wt"):
-                checkout.parent.mkdir(parents=True, exist_ok=True)
-                subprocess.run(
-                    ["git", "clone", "-q", "--no-hardlinks", str(repo), str(checkout)],
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                    check=True,
-                )
-            snapshot = {
-                "o/never": {
-                    "chats": [chat("c-never", "idle")],
-                    "lanes": {"wt": []},
-                    "disk": None,
-                }
-            }
-            with tempfile.NamedTemporaryFile(
-                "w", suffix=".json", dir=directory
-            ) as handle:
-                json.dump(snapshot, handle)
-                handle.flush()
-                produced = subprocess.run(
-                    [str(SCRIPT), handle.name],
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                    check=True,
-                ).stdout.splitlines()
-            self.assertEqual(len(produced), 1, produced)
-            line = shlex.split(produced[0])[-1]
-            gitconfig = home / ".gitconfig"
-            gitconfig.write_text(
-                "[user]\n\tname = Disk due fixture\n\temail = fixture@example.invalid\n"
-            )
-            env = {
-                **os.environ,
-                "HOME": str(home),
-                "PATH": f"{bindir}:{Path(uv).parent}:/usr/bin:/bin",
-                "GIT_CONFIG_GLOBAL": str(gitconfig),
-                "GIT_CONFIG_SYSTEM": "/dev/null",
-            }
-            for name in (
-                "GIT_INDEX_FILE",
-                "SPECKIT_GIT_RUN",
-                "SPECKIT_GIT_STEP",
-                "SPECKIT_COMMIT_MESSAGE_FILE",
-            ):
-                env.pop(name, None)
-            result = subprocess.run(
-                ["bash", "-c", line],
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            started = (home / "speckit-flow.log").read_text().strip()
-            self.assertTrue(
-                started.startswith(
-                    "start --workflow disk-repair --holder c-never vm-disk:"
-                ),
-                started,
-            )
-            trash = home / ".local/bin/trash"
-            self.assertTrue(
-                trash.is_file(),
-                f"dispatched line {line!r} left no trash at {trash} in a home with uv",
-            )
-            version = subprocess.run(
-                [str(trash), "--version"], capture_output=True, text=True, timeout=60
-            )
-            self.assertEqual(version.returncode, 0, version.stderr)
-            self.assertEqual(version.stdout.strip(), "0.23.11.10")
-            empty = subprocess.run(
-                [str(home / ".local/bin/trash-empty"), "--version"],
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            self.assertEqual(empty.returncode, 0, empty.stderr)
-            disposable = home / "repo/wt/disposable.txt"
-            disposable.write_text("scratch\n")
-            trash_dir = home / ".local/share/disk-repair-trash/test-run"
-            moved = subprocess.run(
-                [str(trash), "--trash-dir", str(trash_dir), str(disposable)],
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            self.assertEqual(moved.returncode, 0, moved.stdout + moved.stderr)
-            self.assertFalse(disposable.exists())
-            self.assertEqual(
-                (trash_dir / "files/disposable.txt").read_text(), "scratch\n"
-            )
 
 
 if __name__ == "__main__":

@@ -18,9 +18,6 @@ def due (u : Usage) (trigger copies : Nat) : Bool :=
 
 def met (u : Usage) (target : Nat) : Bool := decide (u.percent ≤ 10 * target)
 
-def runTrash (root path : System.FilePath) (pathLink rootLink : Bool) : Bool :=
-  !pathLink && !rootLink && path.parent == some root
-
 theorem met_iff_not_due (u : Usage) (percent : Nat) : met u percent = !due u percent 0 := by
   simp only [met, due, bne_self_eq_false, Bool.or_false]
   by_cases h : u.percent ≤ 10 * percent
@@ -39,12 +36,6 @@ theorem met_after_release {before after : Usage} {target : Nat}
     simp only [Usage.percent, tenths, same]
     exact Nat.div_le_div_right (by omega)
   simpa [met] using Nat.le_trans bound before_ok
-
-theorem run_trash_below {root path : System.FilePath} {pathLink rootLink : Bool}
-    (ok : runTrash root path pathLink rootLink) :
-    path.parent = some root ∧ pathLink = false ∧ rootLink = false := by
-  simp only [runTrash, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at ok
-  exact ⟨ok.2, ok.1.1, ok.1.2⟩
 
 def shared := "openmath-env"
 
@@ -155,44 +146,6 @@ def floor (percent : Nat) : IO Json := do
     ("used_percent", decimal u.percent), ("target_percent", percent), ("free_gib", gib u.free),
     ("met", if met u percent then "yes" else "no")]
 
-def link (path : System.FilePath) : IO Bool := do
-  try
-    return (← path.symlinkMetadata).type == .symlink
-  catch _ =>
-    return false
-
-def installed (tool : String) : IO Bool := do
-  let directories := ((← IO.getEnv "PATH").getD "").splitOn ":"
-  directories.anyM fun directory => (System.FilePath.mk directory / tool).pathExists
-
-/-- What is left in a trash directory after it was emptied. The directories `files` and `info` belong to trash. -/
-def unregistered (root : System.FilePath) : IO (List String) := do
-  if !(← root.pathExists) then return []
-  let mut found := []
-  for entry in ← root.readDir do
-    if ["files", "info"].contains entry.fileName && (← entry.path.isDir) then
-      found := found ++ (← entry.path.readDir).toList.map (·.path.toString)
-    else found := found ++ [entry.path.toString]
-  return found.mergeSort fun a b => Decidable.decide (a ≤ b)
-
-def empty (directory : String) : IO Json := do
-  let root := (← home) / ".local/share/disk-repair-trash"
-  let path : System.FilePath := directory
-  if !runTrash root path (← link path) (← link root) then
-    throw (IO.userError s!"{path} is not a run trash directory directly below {root}.")
-  if !(← path.pathExists) then
-    return Json.mkObj [("path", directory), ("emptied_bytes", (0 : Nat))]
-  if !(← installed "trash-empty") then
-    throw (IO.userError
-      s!"trash-empty is not installed for uid {← uid}; the trashed files remain in {path}.")
-  let before ← size directory
-  discard <| checked "trash-empty" #["--trash-dir", directory, "-f"]
-  let left ← unregistered path
-  if !left.isEmpty then
-    throw (IO.userError <| s!"trash-empty kept {", ".intercalate left}, because trash did not put them there. "
-      ++ s!"Move each one with trash --trash-dir {directory}, and resume.")
-  return Json.mkObj [("path", directory), ("emptied_bytes", before - (← size directory))]
-
 def present (path : System.FilePath) : IO Bool := do
   match ← path.metadata.toBaseIO with
   | .ok data => return data.type == .file
@@ -246,9 +199,8 @@ def command : List String → IO Json
   | ["compilers", phase, run] => compilers phase run
   | ["measure", least, trigger] => do measure (← number least) (← number trigger)
   | ["floor", percent] => do floor (← number percent)
-  | ["empty", directory] => empty directory
   | _ => throw (IO.userError
-      ("usage: flow disk measure BYTES PERCENT | flow disk floor PERCENT | flow disk empty DIRECTORY"
+      ("usage: flow disk measure BYTES PERCENT | flow disk floor PERCENT"
         ++ " | flow disk compilers PHASE RUN"))
 
 def main (arguments : List String) : IO UInt32 := do
