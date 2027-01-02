@@ -254,18 +254,14 @@ class TaskBoundCommitTest(TaskFixture):
         run = runs / run_id
         (run / "holder").write_text("old-holder\n")
         (run / "handed").write_text("3\n")
-        (run / "binding.json").write_text(
-            json.dumps(
-                {
-                    "unit": "1",
-                    "tasks": ["T001"],
-                    "paths": ["first/**"],
-                    "feature": "specs/001-fixture",
-                    "base_sha": self.git("rev-parse", "HEAD"),
-                }
-            )
-            + "\n"
+        self._investigation_ids[issue] = investigation_id
+        self.commission(
+            issue, feature="specs/001-fixture", tasks=("T001",), route={"kind": "next", "run": run_id}
         )
+        leased, binding = self.flow("bind", run_id)
+        self.assertEqual(leased.returncode, 0, leased.stderr)
+        self.assertEqual(binding["tasks"], ["T001"])
+        (runs / investigation_id / "invalidation.json").write_text("{}\n")
 
         def snapshot(directory):
             return {
@@ -882,11 +878,20 @@ class TaskBoundCommitTest(TaskFixture):
         result, _ = self.flow("start", "--feature", feature, "--tasks", "T001,T002", "dzackgarza/fixture#202")
         self.assertNotEqual(result.returncode, 0)
 
+    def validate_plan(self, run, feature, candidate):
+        self._work("candidate", feature, body=candidate)
+        return subprocess.run(
+            [str(HELPER), "stage", "validate-tasks"],
+            cwd=self.workspace,
+            env={**self.env, "SPECKIT_GIT_RUN": run.name},
+            capture_output=True,
+            text=True,
+        )
+
     def test_cycles_and_membership_at_analysis(self):
         feature = "specs/001-fixture"
         self.git("config", "speckit.nativeGit", "false")
         run = self.native_run(feature)
-        path = self.workspace / feature / "plan.json"
         grouped = json.loads(task_document(1, [
             ("T001", "first/**", [], "Write file", "Read file"),
             ("T002", "first/**", ["T003"], "Consume data", "Read data"),
@@ -896,14 +901,7 @@ class TaskBoundCommitTest(TaskFixture):
         del grouped["units"][1]
 
         def validate(candidate):
-            path.write_text(candidate)
-            return subprocess.run(
-                [str(HELPER), "stage", "validate-tasks"],
-                cwd=self.workspace,
-                env={**self.env, "SPECKIT_GIT_RUN": run.name},
-                capture_output=True,
-                text=True,
-            )
+            return self.validate_plan(run, feature, candidate)
 
         control = validate(TASKS)
         self.assertEqual(control.returncode, 0, control.stderr)
@@ -926,17 +924,9 @@ class TaskBoundCommitTest(TaskFixture):
         feature = "specs/001-fixture"
         self.git("config", "speckit.nativeGit", "false")
         run = self.native_run(feature)
-        path = self.workspace / feature / "plan.json"
 
         def validate(candidate):
-            path.write_text(candidate)
-            return subprocess.run(
-                [str(HELPER), "stage", "validate-tasks"],
-                cwd=self.workspace,
-                env={**self.env, "SPECKIT_GIT_RUN": run.name},
-                capture_output=True,
-                text=True,
-            )
+            return self.validate_plan(run, feature, candidate)
 
         plan = json.loads(TASKS)
         split = json.loads(TASKS)

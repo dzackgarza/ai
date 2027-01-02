@@ -1,3 +1,4 @@
+import Tasks
 import Structured
 
 open Lean OpenMath.Wire
@@ -47,6 +48,11 @@ def completeRunInStore (workflowRunId sha : String) : IO Unit := do
   if workflowRunId.isEmpty || sha.isEmpty then throw (IO.userError "A completion requires a lease and revision")
   discard <| Structured.request ⟨"complete", [workflowRunId], [("sha", sha)]⟩
 
+def releaseRunInStore (workflowRunId : String) : IO Unit := do
+  let result ← Structured.request ⟨"release", [workflowRunId], []⟩
+  unless get result "run_id" == .str workflowRunId && get result "released" == .bool true do
+    throw (IO.userError s!"Could not release workflow lease {workflowRunId}")
+
 def queryActiveRuns (repo : String) : IO (List Json) := do
   if repo.isEmpty then return []
   return (← featureStatus repo).flatMap fun feat =>
@@ -57,29 +63,38 @@ def queryActiveRuns (repo : String) : IO (List Json) := do
         ("holder", get r "holder"), ("binding", get r "binding"), ("status", .str "running"),
         ("state", .str "active"), ("source", .str "workflow.runs")]
 
-def planJsonToGraphJson (repo feature path planJson : String) (holder : Option String := none) : IO (Option Json) := do
-  match parseText planJson with
-  | .error _ => return none
-  | .ok plan =>
-    let some offered ← queryReadyUnits repo feature holder
-      | throw (IO.userError s!"Cannot read ready units for {repo}/{feature}")
-    let some unfinished ← openTaskIds repo feature planJson
-      | throw (IO.userError s!"Cannot read tasks for {repo}/{feature}")
-    let mut ready : List Json := []
-    let mut waiting : List String := []
-    for u in plan.units do
-      if offered.contains u.task_ids then
-        ready := ready ++ [u.binding]
-      else if u.task_ids.any unfinished.contains then
-        waiting := waiting ++ [s!"{path} unit {u.id} is leased or has unmet prerequisites"]
-    let byIssue := match plan.issue, ready.head? with
-      | some iss, some first =>
-        Json.mkObj [(iss.toLower, first.mergeObj (Json.mkObj [("feature", .str s!"specs/{plan.feature}")]))]
-      | _, _ => Json.mkObj []
-    return some (Json.mkObj [
-      ("ready", .arr ready.toArray),
-      ("waiting", toJson waiting),
-      ("ready_by_issue", byIssue)
-    ])
+/-- An isolated SQLite index learns foreign receipts from the same publication
+that authorized the candidate. Shared databases already index their own providers. -/
+private def indexProviders (repo : String) (plan : PlanDocument) (units : List Json) : IO Unit := do
+  let tasks := units.flatMap fun u => (rows (get u "tasks")).map text
+  let refs := ((plan.tasks.filter (tasks.contains ·.id)).flatMap fun t =>
+    t.prerequisites.filterMap fun
+      | .localTask _ => none
+      | .crossRepo r => if Tasks.away repo r.issue then some r.issue.toLower else none).eraseDups
+  if refs.isEmpty then return
+  let some (.sqlite file) ← Structured.backend ⟨"ready",[],[]⟩ | return
+  for name in (refs.map Tasks.home).eraseDups do
+    let path := s!"{← Tasks.mirrors}/{name}.git"
+    let sha ← rev path Tasks.pinned
+    let (plans, proofs) ← Tasks.plansAt path sha
+    withDb (.sqlite file) fun db => db.transaction do
+      for p in plans do
+        if p.issue.any (fun issue => Tasks.home issue == name && refs.contains issue.toLower) then
+          db.save path ⟨name,sha,p⟩ proofs
+
+def availableGraph (repo path holder : String) (plan : PlanDocument) (graph : Json) : IO Json := do
+  let candidates := rows (get graph "ready")
+  if candidates.isEmpty then return graph
+  indexProviders repo plan candidates
+  let some offered ← queryReadyUnits repo plan.feature (some holder)
+    | throw (IO.userError s!"Cannot read ready units for {repo}/{plan.feature}")
+  let (ready, held) := candidates.partition fun u => offered.any (toJson · == get u "tasks")
+  let waits := rows (get graph "waiting") ++ held.map fun u =>
+    Json.str s!"{path} unit {field u "unit"} is leased or has unmet prerequisites or reviews"
+  let byIssue := match plan.issue, ready.head? with
+    | some iss, some first =>
+      Json.mkObj [(iss.toLower, first.mergeObj (Json.mkObj [("feature", .str s!"specs/{plan.feature}")]))]
+    | _, _ => Json.mkObj []
+  return Json.mkObj [("ready",toJson ready), ("waiting",toJson waits), ("ready_by_issue",byIssue)]
 
 end OpenMath.Plan

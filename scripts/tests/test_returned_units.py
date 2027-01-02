@@ -5,16 +5,25 @@ from task_fixture import NEXT_UNIT_REFUSAL, TaskFixture, delivery, insert_tasks,
 
 
 class ReturnedUnitTest(TaskFixture):
+    def review_return(self, feature, **scope):
+        run = self.native_run(feature, **scope)
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T000"])
+        self.land(run, feature, "T000", "executed")
+        self.reach_execute_after(run, ["converged", "tasks_appended"])
+        return run
+
     def test_grouped_returned_work(self):
         feature = "specs/004-returned"
-        run = self.native_run(feature)
+        run = self.review_return(feature)
         path = self.workspace / feature / "plan.json"
         path.write_text(insert_tasks(path.read_text(), 3, [
             ("T001", "first/**", ["T000"], "Write file", "Read file"),
             ("T002", "first/**", ["T001"], "Use file", "Verify content"),
         ]))
-        self.commission_for_feature(feature, tasks=("T001", "T002"))
         result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(unit["tasks"], ["T001", "T002"], result.stderr)
         self.land(run, feature, "T002", "executed")
         self.assertIn(
@@ -23,7 +32,7 @@ class ReturnedUnitTest(TaskFixture):
 
     def test_task_scoped_commission_binds_returned_unit(self):
         feature = "specs/004-returned"
-        run = self.native_run(feature, task_ids="T000")
+        run = self.review_return(feature, task_ids="T000")
         path = self.workspace / feature / "plan.json"
         path.write_text(insert_tasks(path.read_text(), 3, [
             ("T001", "first/**", ["T000"], "Write file", "Read file")

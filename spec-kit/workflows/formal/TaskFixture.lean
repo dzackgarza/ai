@@ -69,8 +69,17 @@ def basic (feature := "001-fixture") (issue := "1") : Plan.PlanDocument :=
       "Read the first file", none⟩,
      ⟨second, ["second.txt"], [.localTask first], "Write second.txt", "Read both files", none⟩]
 
+def independent (plan : Plan.PlanDocument) : Plan.PlanDocument :=
+  let units := plan.units.zipIdx.map fun (unit,i) => {unit with milestone_id := s!"v1.{i+1}"}
+  let milestones := units.map fun unit =>
+    let members := ", ".intercalate unit.task_ids
+    let inspect := "git show --stat HEAD"
+    Plan.Milestone.mk unit.milestone_id ("Deliver " ++ members) ("Files for " ++ members) inspect
+      "git diff --check HEAD^ HEAD" ⟨48, 0⟩
+  { plan with units, milestones }
+
 def plans : List Plan.PlanDocument :=
-  [basic "001-fixture", basic "002-suffixed" "2",
+  [independent (basic "001-fixture"), basic "002-suffixed" "2",
    document "003-preparation" "3" [
     ⟨"T001", ["source.c"], [], "Use just test-focused", "Pass within its original 60-second bound",
       some "just _prepare-focused"⟩,
@@ -145,7 +154,7 @@ def project (parent place root : FilePath) : IO Json := do
     IO.FS.writeFile target body
   git #["add", "specs", "justfile", "Makefile", "source.c"]
   git #["commit", "-q", "-m", "Plan the fixture feature"]
-  for (name, unit, task) in [("004-returned", "1", "T000b"), ("004-returned", "2", "T000"),
+  for (name, unit, task) in [("004-returned", "1", "T000b"),
       ("009-service", "1", "T001")] do
     git #["commit", "-q", "--allow-empty", "-m", delivered name unit task]
   git #["push", "-q", "origin", "main"]
@@ -259,7 +268,8 @@ def authorize (request : Json) : IO Json := do
 def proposed (feature issue : String) (data : Json) : IO Json := do
   let tasks ← IO.ofExcept ((rows (get data "rows")).mapM item)
   let budget ← IO.ofExcept (fromJson? (α := Option Stage.Hours) (get data "budget"))
-  return toJson (document feature issue tasks (budget.getD ⟨2, 0⟩))
+  let plan := document feature issue tasks (budget.getD ⟨2, 0⟩)
+  return toJson (if budget.isSome then plan else independent plan)
 
 def planFeature (feature : String) (data : Json) : IO Json := do
   let path := FilePath.mk feature / "plan.json"
@@ -274,7 +284,12 @@ def startWorkflow (definition : String) (inputs : Json) (expected : UInt32) : IO
   let supplied := (entries inputs).map fun (key,value) => (key,value.getStr?.toOption.getD value.compress)
   let state ← Native.start definition (← Native.document definition) supplied
   let code : UInt32 := if ["failed","aborted"].contains (text (get state "status")) then 1 else 0
-  unless code == expected do throw (IO.userError s!"Expected status {expected}: {state.compress}")
+  unless code == expected do
+    let path := Product.folder (text (get state "run_id")) / "state.json"
+    let recorded ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+    let step := get (get recorded "step_results") (text (get state "current_step_id"))
+    let reason := text (get (get step "output") "stderr")
+    throw (IO.userError s!"Expected status {expected}: {state.compress}\n{reason}")
   IO.ofExcept (state.getObjValAs? String "run_id")
 
 def native (definition feature : String) (data : Json) : IO Json := do
@@ -302,11 +317,45 @@ def execute (identity : String) (results : List String) (data : Json) : IO Json 
   let state ← running (← results.foldlM advance initial)
   return info.setObjVal! "state" state
 
+def land (run feature task verdict : String) : IO Json := do
+  let some binding ← Stage.boundRecord run | throw (IO.userError "Bind the fixture unit before landing")
+  unless get binding "feature" == .str feature && (Reap.names (get binding "tasks")).contains task do
+    throw (IO.userError s!"The bound unit does not include {feature}:{task}")
+  let patterns := Reap.names (get binding "paths")
+  let mut paths ← Stage.changedMatching ["--cached"] patterns
+  if paths.isEmpty then
+    let some pattern := patterns.head? | throw (IO.userError "Missing fixture path")
+    let name := if pattern.endsWith "/**" then (pattern.dropSuffix "**").toString ++ task ++ ".json" else pattern
+    if (name.splitOn "/").any (fun part => ["",".","..",".git"].contains part) then
+      throw (IO.userError s!"Invalid fixture path {name}")
+    let path := FilePath.mk name
+    let mut dir : FilePath := "."
+    for part in name.splitOn "/" do
+      dir := dir / part
+      Feature.regular dir
+    IO.FS.createDirAll (path.parent.getD ".")
+    if ← path.pathExists then
+      let handle ← IO.FS.Handle.mk path .append
+      handle.putStr "\n"
+      handle.flush
+    else write path (json% {"task":$task,"run":$run})
+    paths := [name]
+  if Reap.has binding "returned" then paths := Stage.bindingPlan binding :: paths
+  Stage.stageUnit run s!"Land {task} in {feature}" paths
+  advance (← checked ["next", run]) verdict
+
 def work (args : List String) : IO Json := do
   match args with
   | ["authorize"] => authorize (← input)
   | ["specify", feature] => specify feature; return .null
   | ["plan", feature] => planFeature feature (← input)
+  | ["candidate", feature] =>
+    let plan ← input
+    let path := FilePath.mk feature / "design.json"
+    let design ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+    write path (design.setObjVal! "milestones" (get plan "milestones"))
+    write (FilePath.mk feature / "plan.json") plan
+    return .null
   | ["ordered", later, earlier] =>
     let a ← startInvestigation later
     let b ← startInvestigation earlier
@@ -323,11 +372,7 @@ def work (args : List String) : IO Json := do
     let mut state := Json.null
     for verdict in results do state ← advance (← checked ["next", run]) verdict
     running state
-  | ["land", run, feature, task, verdict] =>
-    let dir := Product.folder run
-    write (dir / "commit-message.json") (json% {"message":$(s!"Land {task} in {feature}")})
-    write (dir / "commit-paths.json") (.arr #[])
-    advance (← checked ["next", run]) verdict
+  | ["land", run, feature, task, verdict] => land run feature task verdict
   | ["refused", run] =>
     let out ← runCommand ["bind", run]
     unless out.exitCode == 1 && !(← (Product.folder run / "binding.json").pathExists) do

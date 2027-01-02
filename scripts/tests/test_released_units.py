@@ -2,7 +2,7 @@ import json
 import subprocess
 import unittest
 
-from task_fixture import TaskFixture, delivery, insert_tasks, task_document, write_commit
+from task_fixture import TaskFixture, insert_tasks, task_document, write_commit
 
 
 def update(document, table, index, **fields):
@@ -49,30 +49,24 @@ class ReleasedUnitTest(TaskFixture):
         return revision
 
     def bound_returned_unit(self, feature):
-        path = self.workspace / feature / "plan.json"
-        path.parent.mkdir()
-        path.write_text(
-            task_document(
-                202,
-                [
-                    ("T000", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
-                    ("T009", "later/**", [], "Write later.txt", "Read later.txt"),
-                ],
-                feature=feature,
-            )
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T000", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                ("T009", "later/**", [], "Write later.txt", "Read later.txt"),
+            ],
         )
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(path))
-        self.git("commit", "-qm", f"Plan {feature}")
-        self.git("commit", "--allow-empty", "-qm", delivery(feature, "1", ["T000"]))
-        self.git("push", "-q", "origin", "main")
-        self.env.pop("SPECKIT_TRIVIAL")
         run = self.native_run(
             feature,
             work_unit=f"{feature}:T000",
             feature_directory=feature,
             task_ids="T000",
         )
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T000"])
+        self.land(run, feature, "T000", "executed")
+        self.reach_execute_after(run, ["converged", "tasks_appended"])
         planned = path.read_text()
         path.write_text(self.returned_unit_text(planned))
         self.commission_for_feature(feature, tasks=("T000",))
@@ -125,6 +119,7 @@ class ReleasedUnitTest(TaskFixture):
         feature = "specs/020-replaced-unit"
         authority = "https://github.com/dzackgarza/fixture/issues/202#issuecomment-1"
         run, unit = self.bound_returned_unit(feature)
+        landed = (run / "units.jsonl").read_bytes()
         revision = self.planner_commit(
             f"Replace unit {unit['unit']} of {feature}",
             {
@@ -149,7 +144,7 @@ class ReleasedUnitTest(TaskFixture):
         self.assertIn("timestamp", events[0])
         for name in ("binding.json", "commit-paths.json", "commit-message.json"):
             self.assertFalse((run / name).exists(), name)
-        self.assertFalse((run / "units.jsonl").exists())
+        self.assertEqual((run / "units.jsonl").read_bytes(), landed)
         results = json.loads((run / "state.json").read_text())["step_results"]
         printed = results["git-commit-execute"]["output"]["stdout"].strip().splitlines()[-1]
         self.assertEqual(json.loads(printed), {"commit": None, "plan_revision": revision})

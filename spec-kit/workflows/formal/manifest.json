@@ -457,7 +457,7 @@
     "PlanCheckout.lean":
       "0ebbcd0d9b2423e7b65fff3227dd3ac152037bc04d5f4ce54949bb67edb65019",
     "PlanClient.lean":
-      "47687baac2078112bf96944fa1d201dc8fd52d995583cd27555c78c80f5693c7",
+      "4960d03cb2cd050b0437f929daccba34868138314f7d58acbb2793f3581ea831",
     "PlanDatabase.lean":
       "d1131734b8fa57f8ef3a1a348b7d00026a6d0e3ace01f3bf90ef7aed21ff077d",
     "PlanGit.lean":
@@ -549,7 +549,7 @@
     "SocraticChecks.lean":
       "b5aa48cc6e95d99a709ff7988ca70be6b81d3bdd6fc99926e08d2624259770bd",
     "SpeckitAllocate.lean":
-      "115a3e9852464f115077ffe6ff1e6be03a77f3beddf8322f36201ef556e393f1",
+      "79ecd2c0b04e60f0332147c3d56d14dd2fa1cea95094b57e18339cc43f827ce6",
     "SpeckitBase.lean":
       "c2cc4ab10e1bd713e5a607d6095c197d219c1991adb32a2ada2a68166314b305",
     "SpeckitLanes.lean":
@@ -561,7 +561,7 @@
     "SpeckitStart.lean":
       "8177cf473c1eb2f88e2950d369fb1b29ae8ff913f02fc1620ec494aed9b1bb15",
     "Stage.lean":
-      "a2e5e9f5df17b797de34e1b2de54cb1de4abc7bcfd7f44a052739b56d6dc56c5",
+      "dbb59fc237b555259514cab6b2bb283260833110ce8a292ccb60aa060e34db39",
     "Stop.lean":
       "eff3f098d7fbb12a62e6eac9fa69fecc82b022d2f382480c238f4ed89c08f2b9",
     "StopCases.lean":
@@ -593,7 +593,7 @@
     "TaskEstimation.lean":
       "5c25e845212b8ff165322807b8bde543d37ef2648af47fd3c1a17c1d0a7cc007",
     "TaskFixture.lean":
-      "bf27152528faab54bbc902eeb701733b26de54097677e253aaa1332757d0bd59",
+      "825f87c4904495189d90c4b21f3443e2c4521c124331c941d6080b05ee554ce6",
     "TaskOrder.lean":
       "9373587d0c4a375dbc4fc08349e4d702d30d049a23f7f51dba8493f19cc76b8e",
     "TaskProvider.lean":
@@ -605,7 +605,7 @@
     "TaskWorker.lean":
       "fed6af846c5f673efd8efcc879fbe5dc710d14e37ff1c57b6ebe54866fb762c3",
     "Tasks.lean":
-      "af901a23822c16fb31f0483373d4d4227881e4208bd3b1c766ff1b16fed506b1",
+      "724eb33f38b9248fef3069e6319292beeef72305dcc4e46a96925d18d8eb628b",
     "Turn.lean":
       "e2da137dbb2bd817ff49a2494e5a93b44ead50c540b559692c1d70d5dc58f6d7",
     "TurnProof.lean":

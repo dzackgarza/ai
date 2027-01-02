@@ -512,17 +512,21 @@ def mirror (repository : String) : IO String := do
   match (System.FilePath.mk path).parent with
   | some parent => IO.FS.createDirAll parent
   | none => pure ()
-  discard <| git "." ["clone", "-q", "--bare", "--single-branch",
+  discard <| git "." ["clone", "-q", "--bare", "--single-branch", "--filter=blob:none",
     s!"https://github.com/{repository}.git", path]
   return path
 
-def listsAt (path commit : String) : IO (List Listing) := do
+def plansAt (path commit : String) : IO (List Plan.PlanDocument × Plan.Receipts) := do
   let files ← git path ["ls-tree", "-r", "--name-only", commit, "--", "specs"]
   let features := (files.splitOn "\n").filterMap fun name => match name.splitOn "/" with
     | ["specs", feature, "plan.json"] => some feature
     | _ => none
   let plans ← features.mapM (Plan.document path commit)
   let (receipts, _) ← Plan.receipts path commit plans
+  return (plans, receipts)
+
+def listsAt (path commit : String) : IO (List Listing) := do
+  let (plans, receipts) ← plansAt path commit
   return plans.map fun p =>
     ⟨p.issue.map String.toLower, p.tasks.map fun t => (t.id, receipts.contains (p.feature,t.id))⟩
 

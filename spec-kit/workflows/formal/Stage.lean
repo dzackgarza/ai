@@ -652,14 +652,6 @@ def asked := Tasks.answer
 
 def ownSlug : IO Json := do return ((← originSlug).map Json.str).getD .null
 
-def planJsonAt (revision featureDir : String) : IO (Option String) := do
-  let planFile := featureDir ++ "/plan.json"
-  if revision == "worktree" then
-    if ← isFile planFile then return some (← IO.FS.readFile planFile)
-    return none
-  let shown ← quietly ["show", revision ++ ":" ++ planFile]
-  if shown.exitCode == 0 then return some shown.stdout else return none
-
 def pendingIds (path content : String) : IO (List String) := do
   let slug := (← originSlug).getD ""
   let feature := ((parentOf path).splitOn "/").getLastD ""
@@ -668,15 +660,20 @@ def pendingIds (path content : String) : IO (List String) := do
   return ids
 
 def taskGraph (run path revision : String) (candidate : Option String := none) : IO Json := do
-  if candidate.isNone && revision != "worktree" && (← git ["cat-file", "-t", revision]) != "tree" then
-    let featureDir := parentOf path
-    let featureSlug := (featureDir.splitOn "/").getLastD featureDir
-    let slug := (← originSlug).getD ""
-    if let some raw ← planJsonAt revision featureDir then
-      if let some graph ← OpenMath.Plan.planJsonToGraphJson slug featureSlug path raw (some ("speckit-flow:" ++ run)) then
-        return graph
   asked (Json.mkObj [("target", .str path), ("documents", ← taskDocuments revision (some path) candidate),
     ("output", .str (runs / run / "dependencies.dot").toString), ("repository", ← ownSlug)])
+
+def prerequisiteWait (run : String) (binding : Json) (revision listing : String) : IO (Option String) := do
+  let plan ← IO.ofExcept (Plan.parseText listing)
+  let some unit := plan.units.find? (·.id == text (get binding "unit")) | return none
+  let snapshot : Plan.Snapshot := ⟨"",revision,plan⟩
+  if (Plan.dependencies snapshot unit unit.task_ids).isEmpty then return none
+  let path := bindingPlan binding
+  let graph ← taskGraph run path revision (some listing)
+  if (rows (get graph "ready")).contains unit.binding then return none
+  let reasons := Reap.names (get graph "waiting")
+  return some (if reasons.isEmpty then s!"{path} unit {unit.id} is no longer ready."
+    else "\n".intercalate reasons)
 
 def assignmentGraph (revision : String) : IO Json := do
   let paths := (outputLines (← git ["ls-tree", "-r", "--name-only", revision, "--", "specs"])).filter
@@ -943,7 +940,7 @@ def validatePlan (run revision : String) : IO Json := do
     | "owner-sdd" => taskList run state none
     | "decompose" => pure (normal (text (get (get state "inputs") "feature_directory")) ++ "/plan.json")
     | other => throw (IO.userError s!"'{other}' is not a valid PlanWorkflow")
-  let plan ← IO.ofExcept (Plan.parseText (← revisionText revision path))
+  let plan ← IO.ofExcept ((Plan.parseText (← revisionText revision path)).mapError fun e => s!"{path}: {e}")
   Feature.checkBundle (parentOf path) plan.feature revision (some plan)
   let graph ← taskGraph run path revision
   checkMilestones path revision
@@ -1307,6 +1304,7 @@ def checkUnit (run : String) (binding : Json) (listing : List String) (before : 
   else
     unless afterTasks == head && (← IO.ofExcept (units head)).contains (unbound binding) do
       throw (IO.userError s!"{subject} must preserve the committed plan and bound unit")
+  if let some wait ← prerequisiteWait run binding before afterTasks then return (some wait, [])
   if listing.any fun name => planPath name && name != path then
     throw (IO.userError s!"The unit can change only its own plan {path}.")
   let changed := outputLines (← git (["diff"] ++ change ++ ["--name-only", "--no-renames"]))
@@ -1523,7 +1521,6 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
     | .ledger =>
       let revision := get payload.result "commit"
       let wfRunId := text (get payload.binding "workflow_run_id")
-      OpenMath.Plan.completeRunInStore wfRunId (text revision)
       if !((← landedUnits run).any fun row => get row "sha" == revision) then
         let hours ← landedHours payload.binding revision
         let ledger ← IO.FS.Handle.mk (directory / "units.jsonl") .append
@@ -1533,6 +1530,7 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
           ("sha", revision), ("completed_commits", toJson (← completedCommits run))] ++ scope
           ++ hours)) ++ "\n")
         ledger.flush
+      OpenMath.Plan.completeRunInStore wfRunId (text revision)
     | .event =>
       let stamp ← Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u"]
       let log ← IO.FS.Handle.mk (directory / "log.jsonl") .append
@@ -1899,7 +1897,15 @@ def releaseUnit (run revision authority : String) : IO (UnitLife.Step × Json) :
     ("tasks", (binding.map fun bound => get bound "tasks").getD (.arr #[])),
     ("plan_revision", .str revision), ("authority", .str authority)]))
 
-def recordRelease (run : String) (release : UnitLife.Step × Json) : IO Unit :=
+def recordRelease (run : String) (release : UnitLife.Step × Json) : IO Unit := do
+  if let some binding ← boundRecord run then
+    unless get binding "unit" == get release.2 "unit" && get binding "tasks" == get release.2 "tasks" do
+      throw (IO.userError "The binding changed during planning release")
+    if Reap.has binding "workflow_run_id" then
+      unless ← leaseCurrent run binding do throw (IO.userError "No matching active lease for planning release")
+      Plan.releaseRunInStore (text (get binding "workflow_run_id"))
+  else if get release.2 "unit" != .str "" then
+    throw (IO.userError "The binding disappeared during planning release")
   discard <| performWrites run (return .null) release.1.writes { event := release.2 }
 
 def stageUnit (run message : String) (supplied : List String) : IO Unit := do
@@ -2002,6 +2008,9 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let existing ← IO.ofExcept (units committed)
   let inserted := plan.find? fun unit => !existing.contains unit
   let graph ← taskGraph run path base
+  let graph ← if proposal then pure graph else
+    Plan.availableGraph ((← originSlug).getD "") path ("speckit-flow:" ++ run)
+      (← IO.ofExcept (Plan.parseText committed)) graph
   if !proposal && (rows (get graph "ready")).isEmpty then
     let waiting := "\n".intercalate (Reap.names (get graph "waiting"))
     if waiting.isEmpty then unready .done s!"{path} has no unfinished unit."
@@ -2101,7 +2110,10 @@ def pendingForRun (run : String) (state : Json) (revision : String) : IO (Option
   | some last, some feature =>
     let path ← featurePlan feature
     let content ← git ["show", revision ++ ":" ++ path]
-    IO.ofExcept (pendingMilestone content (← pendingIds path content) last)
+    let plan ← IO.ofExcept (Plan.parseText content)
+    let (receipts, _) ← Plan.receipts "." revision [plan]
+    let pending := (plan.orderedTasks.map (·.id)).filter fun id => !receipts.contains (plan.feature, id)
+    IO.ofExcept (pendingMilestone content pending last)
   | _, _ => return none
 
 def heldMilestone (run : String) (state : Json) (head remote : String) : IO (Option Json) := do

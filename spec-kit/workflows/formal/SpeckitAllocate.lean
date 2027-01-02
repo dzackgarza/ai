@@ -49,6 +49,9 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "")
     unless get binding "unit" == .str unit && get binding "feature" == .str feature &&
         get binding "tasks" == toJson assigned && (← Stage.leaseCurrent (text (get inputs "native_run")) binding) do
       refused s!"{feature}:{scope} has no matching active lease"
+    if (← Stage.landedCommit binding).isNone then
+      if let some wait ← Stage.prerequisiteWait (text (get inputs "native_run")) binding "HEAD" listing then
+        refused wait
     return
   let states ← taskStates listing cwd
   let finishing := assigned.all (fun task => states.lookup task == some true) &&
