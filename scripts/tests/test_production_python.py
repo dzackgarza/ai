@@ -653,12 +653,21 @@ class TestSources(Provisioned):
                          str(clone / "src/alpha/__init__.py"))
         self.assertEqual((self.sources / "bare").readlink(), self.bare)
 
-    def test_the_clone_of_a_project_that_stops_being_a_member_goes_to_the_trash(self):
+    def test_removing_a_former_member_discards_only_its_clean_clone(self):
         origin, = self.publish("alpha")
         self.passed(self.write_sources())
         self.assert_alpha_stops_being_a_member()
-        self.assertTrue((self.home / ".local/share/Trash/files/alpha/pyproject.toml").is_file())
+        self.assertFalse((self.home / ".local/share/Trash").exists())
         self.assertTrue((origin / "pyproject.toml").is_file())
+
+    def test_a_former_member_with_unpublished_work_needs_reconciliation(self):
+        self.publish("alpha")
+        self.passed(self.write_sources())
+        draft = self.sources / "alpha/draft"
+        draft.write_text("unfinished")
+        self.members.write_text("bare\nbeta after owner/repository#1\n")
+        self.assertNotEqual(self.write_sources().returncode, 0)
+        self.assertEqual(draft.read_text(), "unfinished")
 
     def test_a_clone_follows_its_branch_and_loses_a_local_change(self):
         origin, = self.publish("alpha")
@@ -805,15 +814,11 @@ class TestRetirement(Provisioned):
     def retire(self):
         return self.run_in(self.home, SCRIPTS / "production-python-retire", "--definition", self.definition)
 
-    def trashed(self):
-        return sorted(path.name for path in (self.home / ".local/share/Trash/files").iterdir())
-
-    def test_the_tools_and_environments_of_selected_members_go_to_the_trash(self):
+    def test_selected_members_run_from_the_shared_environment_after_retirement(self):
         result = self.retire()
         self.assertEqual(self.passed(result).splitlines(),
                          [f"retired: {self.tools / 'alpha'}", f"retired: {self.alpha / '.venv'}",
                           f"retired: {self.bare / '.venv'}"])
-        self.assertEqual(self.trashed(), [".venv", ".venv_1", "alpha"])
         self.assertEqual(sorted(path.name for path in self.tools.iterdir() if path.is_dir()), ["bare", "beta"])
         self.assertTrue((self.beta / ".venv").is_dir())
         listed = self.passed(self.run_in(self.home, UV, "tool", "list"))

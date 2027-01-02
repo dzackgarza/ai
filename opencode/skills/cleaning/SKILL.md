@@ -27,9 +27,10 @@ restructuring separate.
    rebuildable output or files recoverable through Git or Dropbox history.
    Only irreplaceable data qualifies for remote cold storage. Never stage a
    local archive, including in Trash. Check scheduled jobs and failure paths.
-4. Use the owning cleanup command for disposable output. Follow the applicable
-   deletion rules. Check recovered filesystem space and verify affected callers.
-   Moving an item to Trash on the same disk releases no space.
+4. Remove verified disposable output directly with the owning command. Keep
+   it out of Trash and cold storage. Preserve live checkouts and check for
+   object borrowers before retiring a clone. Verify the affected operation
+   and measure the change with `df -B1`.
 
 * * *
 

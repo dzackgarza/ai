@@ -5,13 +5,13 @@ usage() {
     cat >&2 <<'EOF'
 usage: production-python-retire [--definition DIR]
 
-Moves to the trash the environments that the shared environment of the host
+Removes the environments that the shared environment of the host
 projects replaces: the uv tool installation of each selected member's project
 and the .venv of each selected member's checkout. It acts only when the last
 provisioning passed for the present lock and members.
 
 A systemd user service that runs from such an environment is stopped for the
-move and started again. An environment that another process uses stays, with
+removal and started again. An environment that another process uses stays, with
 the line "in use, retry later: PATH (PID)" and a non-zero status at the end.
 EOF
     exit 2
@@ -46,6 +46,10 @@ in_use=0
 retire() {
     local path=$1 pid service outside_a_service="" services=()
     [[ -e $path ]] || return 0
+    if [[ ! -f $path/pyvenv.cfg || -e $path/.git ]]; then
+        echo "production-python-retire: unexpected environment at $path" >&2
+        return 1
+    fi
     while read -r pid service; do
         if [[ -z $service || $service == "$service_of_this_script" ]]; then
             outside_a_service=${outside_a_service:-$pid}
@@ -59,9 +63,11 @@ retire() {
         return 0
     fi
     if ((${#services[@]})); then systemctl --user stop "${services[@]}"; fi
-    trash "$path"
-    echo "retired: $path"
+    local status=0
+    rm -rf --one-file-system -- "$path" || status=$?
     if ((${#services[@]})); then systemctl --user start "${services[@]}"; fi
+    if ((status)); then return "$status"; fi
+    echo "retired: $path"
 }
 
 members=$(python3 "$repo/scripts/production_python_definition.py" --list "$definition/members")
@@ -86,7 +92,7 @@ PY
     ) || continue
     retire "$tools/$name"
     while read -r link; do
-        if [[ -n $link && -L $link && ! -e $link ]]; then trash "$link"; fi
+        if [[ -n $link && -L $link && ! -e $link ]]; then unlink "$link"; fi
     done <<<"$links"
 done < <(jq -r '.[] | select(.selected) | .name' <<<"$members")
 while read -r checkout; do

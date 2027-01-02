@@ -27,8 +27,8 @@ A repository that cannot be fetched is named, and the status is not zero.
 A linked checkout whose repository DIR/repositories names is brought forward to the
 newest commit of BRANCH with a fast-forward. One that cannot follow stays as it is and
 is named with the cause, and the status stays zero.
-An entry whose DIRECTORY the members file no longer names is removed: a link is
-unlinked, and a clone goes to the trash.
+When a directory leaves the members file, unlink its source or remove its
+clean managed clone. Stop if a directory needs reconciliation.
 
 uv reads and writes the lock in a copy of the definition beside the environment
 (ENVIRONMENT.definition), because the lock holds paths relative to its directory.
@@ -70,12 +70,28 @@ remove_the_entries_of_former_members() {
     local directories=$1 entry
     for entry in "$sources"/*; do
         if grep -qxF -e "${entry##*/}" <<<"$directories"; then continue; fi
-        if [[ -L $entry ]]; then rm "$entry"; elif [[ -e $entry ]]; then trash "$entry"; fi
+        if [[ -L $entry ]]; then
+            rm -- "$entry"
+        elif [[ -e $entry ]]; then
+            remove_managed_clone "$entry"
+        fi
     done
+}
+remove_managed_clone() {
+    local entry=$1 changes refs
+    if [[ ! -d $entry/.git || -d $entry/.git/worktrees ]] ||
+       ! git -C "$entry" diff --quiet FETCH_HEAD -- ||
+       [[ $(git -C "$entry" rev-parse HEAD) != "$(git -C "$entry" rev-parse FETCH_HEAD)" ]] ||
+       ! changes=$(git -C "$entry" status --porcelain) || [[ -n $changes ]] ||
+       ! refs=$(git -C "$entry" for-each-ref --count=1) || [[ -n $refs ]]; then
+        echo "production-python: reconcile $entry before removing the clone" >&2
+        return 1
+    fi
+    rm -rf --one-file-system -- "$entry"
 }
 link_to_the_checkout() {
     local directory=$1 entry="$sources/$1"
-    if [[ -e $entry && ! -L $entry ]]; then trash "$entry"; fi
+    if [[ -e $entry && ! -L $entry ]]; then remove_managed_clone "$entry"; fi
     ln -sfn "$HOME/Dropbox/repos/$directory" "$entry"
 }
 bring_the_clone_to_the_published_commit() {

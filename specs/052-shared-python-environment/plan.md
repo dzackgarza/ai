@@ -8,7 +8,7 @@
 
 The projects of this account that run on the host and import no Sage get one environment, HOST_ENV, at `~/.local/share/production-python/venv` on bahamut and on rack. `production-python/` in this repository defines it: a generated `pyproject.toml` that names each member checkout as a path source (editable for a member that is a package, `package = false` for a virtual member), and one `uv.lock` at the newest versions. A short launcher is the first `uv` on PATH. In the checkout of a selected member it makes `uv` use HOST_ENV and refuses `uv sync` and `uv venv`; everywhere else it starts the real uv unchanged. One job on rack upgrades the lock, validates it and publishes it. Each host installs the published lock. A pin needs its reason at the pin, and a check prints the pins that have none.
 
-This plan is version 1 of the specification. Every member is installed into HOST_ENV. Six members inside this repository are selected, which means that the launcher serves their checkouts and their own `.venv` goes to the trash. The other members are selected in version 2 (dzackgarza/ai#234), because recipes, hooks and services of their repositories still need the project's own `.venv` ([research.md](research.md), R14). So no caller breaks when the launcher arrives.
+This plan is version 1 of the specification. Every member is installed into HOST_ENV. Six members inside this repository are selected, which means that the launcher serves their checkouts and the retirement recipe removes their superseded `.venv`. The other members are selected in version 2 (dzackgarza/ai#234), because recipes, hooks and services of their repositories still need the project's own `.venv` ([research.md](research.md), R14). So no caller breaks when the launcher arrives.
 
 Decisions and measurements: [research.md](research.md). Files and states: [data-model.md](data-model.md). Interfaces: [contracts/](contracts/). Steps a person runs to see the result: [quickstart.md](quickstart.md).
 
@@ -16,7 +16,7 @@ Decisions and measurements: [research.md](research.md). Files and states: [data-
 
 **Language/Version**: POSIX `sh` (launcher), `bash` (provisioning, retirement, lock job, beside `scripts/production-sync`), Python 3.14 with the standard library only (generator, pin check)
 
-**Primary Dependencies**: uv, just, jq, trash-cli, systemd user units, git
+**Primary Dependencies**: uv, just, jq, systemd user units, git
 
 **Storage**: files; see [data-model.md](data-model.md)
 
@@ -132,7 +132,7 @@ Acceptance: `just test-production-python`
 | U02 | `production-python/uv-launcher` and its installation by `just install` (moves the real uv to `~/.local/libexec/uv`, corrects the receipt with jq, links `uvx`, runs `uv self update`); cases: each line and each table row of [contracts/launcher.md](contracts/launcher.md), with `--directory`, `--project` before and after the command and after a value option, a subdirectory, a link to the checkout, no member list; one claim in `.github/workflows/tests.yml` with the two smallest cases (a selected checkout runs from HOST_ENV; `uv sync` is refused there), by the rule of `README.md` line 57 | FR-007 to FR-012, FR-027 | U01 (a definition to install from in the cases) | Budget: 4h |
 | U03 | `scripts/production-python`, the recipe `production-python` in `home-justfile`; cases: the member list holds the selected members only, links, validation failure lines, a selected member that the lock lacks, a virtual member, record and member list only after a pass, absent checkout, lock behind the definition | FR-004, FR-005 | U01 (the generator, the test recipe) | Budget: 4h |
 
-## Milestone v1.2: this repository's production use runs from HOST_ENV, and the environments that it replaces are in the trash on bahamut
+## Milestone v1.2: this repository's production use runs from HOST_ENV, and bahamut removes the replaced environments
 
 Deliverable: `just install`, `scripts/production-sync` and each recipe of this repository start the selected members from HOST_ENV; `uv tool list` names neither skill-cli nor speckit-structured; no selected checkout has a `.venv`.
 Inspect: on bahamut after the push: `just install`, `just -g production-python-retire`, one run of `scripts/production-sync`, then [quickstart.md](quickstart.md) steps 7 and 8, and SC-011 for this repository.
