@@ -23,6 +23,7 @@ Keep the whole assignment. Resubmit it when evidence or scope changes and before
 
 - Never disclose my messages or close paraphrases outside this machine without permission. Keep secrets in `~/.envrc` and reference them by variable.
 - **Always fix the cause of a problem that persists or comes back.** A restart or workaround can restore service while leaving the next failure just as likely. Keep the task open until a permanent fix is in place and you've verified it under the conditions that caused the failure.
+- **Keep all [backups](docs/operating-constraints.md#backups) in remote cold storage.** Never stage or retain one on a live disk, including Trash or a synced folder. Use published Git history or Dropbox version history for rollback. This applies to agents, scripts and scheduled jobs.
 - Verify the result where I use it. Finish known work before stopping. Route `reply` or `report` before responding.
 - Route prior conversations with the `transcript` activity. Read session history only through `memory` against the shared database.
 - Use `skill-cli` for skills. The system `skill` command signals processes.

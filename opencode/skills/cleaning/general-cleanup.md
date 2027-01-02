@@ -42,7 +42,7 @@ data, etc.).
 | Principle | Action |
 | --- | --- |
 | Verify before delete | Confirm content is truly unused |
-| Archive before remove | Move to archive folder first |
+| Verify recovery | Follow [Backups](../../../docs/operating-constraints.md#backups) |
 | Baseline state | Capture current state before changes |
 | Validate after | Check nothing broke post-cleanup |
 
@@ -96,7 +96,7 @@ data, etc.).
 
 3. Keep the one in the more canonical location
 
-4. Archive the other instead of deleting
+4. Verify the survivor and remove only a confirmed duplicate
 
 * * *
 
@@ -150,14 +150,14 @@ data, etc.).
    - Confirm no active processes depend on it
    - Ask stakeholders if uncertain
 
-3. ARCHIVE (don't delete yet)
-   - Move to archive folder with date stamp
-   - Document what was archived and why
-   - Set reminder to review in 30-90 days
+3. VERIFY RECOVERY
+   - Check published Git or Dropbox history for unique material
+   - Keep all backups in remote cold storage excluded from sync
+   - Never create a local rollback copy, even temporarily
 
-4. DELETE (after archive period)
-   - Confirm nothing broke during archive period
-   - Permanently remove archived content
+4. RETIRE
+   - Use the owning cleanup command on verified disposable output
+   - Verify the next run and measure space recovered
    - Update documentation
 ```
 
@@ -183,10 +183,9 @@ data, etc.).
    - Update to point to survivor
    - Test that references work
 
-4. ARCHIVE DUPLICATES
-   - Move duplicates to archive
-   - Document what was deduplicated
-   - Delete after verification period
+4. REMOVE VERIFIED DUPLICATES
+   - Check the surviving file and verify callers
+   - Measure disk space before and after
 ```
 
 ### Workflow 4: Repository/Directory Cleanup
@@ -214,7 +213,7 @@ data, etc.).
 
 4. EXECUTE BY CATEGORY
    - Clean generated files (safe to regenerate)
-   - Archive dead content
+   - Retire verified dead content through its owner
    - Deduplicate files
    - Reorganize structure
 
@@ -225,7 +224,7 @@ data, etc.).
 
 6. DOCUMENT
    - What was cleaned
-   - What was archived (and where)
+   - What recovery points were verified
    - New organization scheme
    - Follow-up items
 ```
@@ -244,7 +243,7 @@ Before removing ANY file:
 
 - [ ] Verified not linked from documentation
 
-- [ ] Archived first (not deleted directly)
+- [ ] Verified recovery from remote history or regeneration
 
 - [ ] Can explain why it’s safe to remove
 
@@ -274,8 +273,8 @@ Use this structure for cleanup reports:
 | Survivor | Removed Duplicates |
 |----------|-------------------|
 
-### Archived
-| File | Archive Location | Reason |
+### Recovery
+| File | Remote revision | Reason |
 |------|------------------|--------|
 
 ### Deleted
@@ -300,7 +299,7 @@ Use this structure for cleanup reports:
 
 - Group by: component, layer, feature
 
-- Archive: old builds, vendor deps, generated docs
+- Review for retirement: old builds, vendor deps, generated docs
 
 - Watch for: dead functions, unused imports, old tests
 
@@ -308,7 +307,7 @@ Use this structure for cleanup reports:
 
 - Group by: topic, date, status, audience
 
-- Archive: drafts, superseded versions, meeting notes
+- Review for retirement: drafts, superseded versions, meeting notes
 
 - Watch for: duplicate copies, outdated info
 
@@ -316,7 +315,7 @@ Use this structure for cleanup reports:
 
 - Group by: date, event, type, project
 
-- Archive: blurry shots, duplicates, raw exports
+- Review for retirement: blurry shots, duplicates, raw exports
 
 - Watch for: different resolutions of same image
 
@@ -324,7 +323,7 @@ Use this structure for cleanup reports:
 
 - Group by: source, date range, type, pipeline stage
 
-- Archive: intermediate results, failed runs
+- Review for retirement: intermediate results, failed runs
 
 - Watch for: regenerated outputs, cached queries
 
@@ -332,7 +331,7 @@ Use this structure for cleanup reports:
 
 - Group by: environment, component, scope
 
-- Archive: deprecated envs, old schemas
+- Review for retirement: deprecated envs, old schemas
 
 - Watch for: hardcoded values, stale credentials
 

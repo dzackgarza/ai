@@ -1547,7 +1547,7 @@ def instruction : Action → String
   | .resumeOriginalThread => "Resume the original assignment with its full scope."
   | .recoverTerminalInput => "Recover the original input before resuming."
   | .leaveFinishedThread => "Leave the completed thread alone."
-  | .cleanOutsideHooks => "Clean only verified disposable data outside hooks."
+  | .cleanOutsideHooks => "Clean only verified disposable data outside hooks. Fix recurring growth at the writer. Keep backups in remote cold storage only. See docs/operating-constraints.md#backups."
   | .trashAndPrune => "Trash the temporary checkout and prune its worktree record."
   | .verifyPush => "Verify the commit at the authorized destination before retiring the checkout."
   | .declareEnvironment => "Declare the required environment in its owning project first."
