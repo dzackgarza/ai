@@ -417,10 +417,30 @@ def documentHistory (register : List Json) (asked : Json) : Nat × Option (Json 
   let last := finished.getLast?.filter fun pair => get pair.2 "outcome" == .str "adverse"
   (finished.length, if rounds ≤ finished.length then last else none)
 
+private def documentDecision (run : String) (register : List Json) (asked : Json)
+    (matching : List Json → Json → Option (Json × Json)) : IO (Nat × Option (Json × Json)) := do
+  let (count, closing) := documentHistory register asked
+  let current := closing <|> matching register asked
+  if current.isSome || get asked "phase" != .str "design" then return (count, current)
+  let some latest := (Clerk.documentRequests register asked).getLast? | return (count, none)
+  let subject := get latest "subject"
+  unless get subject "withheld" == toJson ["request.md"] do return (count, none)
+  let request := Stage.runs / run / "request.md"
+  let design := Stage.runs / run / "product-design.md"
+  unless (← Stage.isFile request) && (← Stage.isFile design) do return (count, none)
+  let markdown := (← Product.load run).record.document
+  unless markdown == (← IO.FS.readFile design) do return (count, none)
+  let legacy := asked.mergeObj (Json.mkObj [
+    ("request", .str (← Orchestrator.fileDigest request)), ("withheld", toJson ["request.md"]),
+    ("files", Json.mkObj [("product-design.md", .str (← Orchestrator.sha256 markdown))])])
+  let accepted := (matching register legacy).filter fun (entry, answer) =>
+    entry == latest && get answer "outcome" == .str "aligned"
+  return (count, accepted)
+
 def reportDocuments (run : String) (kind : Documents) (asked : Json) : IO (Option Json) := do
   let register ← Clerk.readRegister
-  let (count, closing) := documentHistory register asked
-  let some (entry, answer) := closing <|> matchingDocuments register asked
+  let (count, decision) ← documentDecision run register asked matchingDocuments
+  let some (entry, answer) := decision
     | do
       if count ≥ rounds then refused "The last review was aligned. Restore the reviewed text."
       return none
@@ -463,8 +483,8 @@ def requireDocuments (run : String) (kind : Documents) (result : String)
   if !Clerk.directReview kind.phase && result == kind.returns then return
   let asked := (← documentsAsked run kind.phase).subject
   let register ← Clerk.readRegister
-  let (count, closing) := documentHistory register asked
-  if let some (entry, answer) := closing <|> matching register asked then
+  let (count, decision) ← documentDecision run register asked matching
+  if let some (entry, answer) := decision then
     let adverse := get answer "outcome" == .str "adverse"
     let exits := documentExits kind count adverse
     if exits.contains result then return
