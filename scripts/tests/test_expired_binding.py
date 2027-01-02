@@ -1,7 +1,5 @@
 import json
-import os
 import subprocess
-import sys
 from pathlib import Path
 
 from task_fixture import TaskFixture
@@ -13,11 +11,11 @@ class ExpiredBindingTest(TaskFixture):
         feature = "001-fixture"
         directory = f"specs/{feature}"
         self.env["SPECKIT_DB"] = f"sqlite:///{self.workspace.parent}/leases.db"
-        self.env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + self.env["PATH"]
+        command = Path(__file__).resolve().parents[1] / "speckit"
 
         def speckit(*args):
             result = subprocess.run(
-                ["speckit", *args], cwd=self.workspace, env=self.env, capture_output=True, text=True, timeout=30
+                [command, *args], cwd=self.workspace, env=self.env, capture_output=True, text=True, timeout=30
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             return json.loads(result.stdout)
