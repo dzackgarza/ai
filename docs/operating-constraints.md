@@ -832,9 +832,30 @@ After integration and any hooks that can change the result, check review and acc
 
 - Follow the repository's established Spec Kit feature/task order; use itree for issue ownership and issue traversal where the repository's constitution assigns that authority. The owning issue retains intake, requirements and acceptance evidence; its actual feature artifacts own task order and completion. The workflow chooses the appropriate route; it does not require invented feature specs or issues for direct source edits. Spec Kit, itree, and agent-memory are chosen infrastructure, not optional bureaucracy. Preserve their scaffolds; simplify bespoke additions and bloated content.
 
+## Backups
+
+Use published Git history for source and Dropbox version history for managed files.
+Never make a manual rollback copy, spare checkout, stash or dated local archive.
+Before a destructive change, verify that the version you would need is recoverable
+from the remote. Preserve unpublished work at its owner.
+
+For data that requires a backup, the writer must stream it directly to approved
+remote cold storage. Check that every client excludes the destination from local
+sync. A synced Dropbox path, a local mount, a spool, a temporary dump and Trash
+all consume live disk. The same rule covers migrations, unattended jobs and error
+paths. Keep only working state required by the running application, such as
+PostgreSQL's active transaction log.
+
+Verify the remote contents before rotating any previous recovery point. Test
+restoration into an isolated target. On failure, report the error, preserve
+the last good remote version and leave no local backup. For a legacy copy,
+check for unique data and dependent readers, verify recovery remotely, then
+retire the local copy through the owning tool. Fix the producer and run it
+again. Measure released blocks on the filesystem separately from archive size.
+
 ## Environments and disk use
 
-- When shrinking Git history, keep any temporary rollback copy local and discard it after verifying the published refs, a fresh checkout and any migrated data. Retain or upload a history archive only if I request one. Copies consume storage wherever they live, so report the change in clone size separately from measured space reclaimed on each host or service.
+- When shrinking Git history, follow [Backups](#backups). Verify published refs, a fresh checkout and any migrated data. Retain or upload a history archive only if I request one. Report the change in clone size separately from measured space reclaimed on each host or service.
 - **One shared production environment.** Use `uv`-managed environments. Projects share one production environment where their requirements resolve together, with a reproducible definition. A separate environment for a project needs its reason stated in that project's `pyproject.toml`.
 - **Latest versions, no pins.** A project declares lower bounds only. An exact version, an upper bound, a commit `rev` or a release cooldown needs its reason at the pin, with the condition that removes it. A pin without a reason is a defect: remove it. Upgrade each shared lock on a schedule, because a lock that nobody upgrades is a pin.
 - **The shared host environment.** On bahamut and on rack the shared production environment of the host projects is `~/.local/share/production-python/venv`. Its definition is `production-python/` in this repository: the members file, the generated `pyproject.toml` and the lock. It names each member under `~/.local/share/production-python/sources`: on rack the entries there are clones of the published branches that `production-python/repositories` names (`ai` and `openmath-status` are links to `~/Dropbox/repos`), and on bahamut every entry is a link to `~/Dropbox/repos`. A change of a member reaches rack when it is pushed to that branch. On bahamut each pass of `scripts/production-sync` brings those checkouts forward to the same branches with a fast-forward; one that cannot follow stays as it is and is named on standard error with the cause. Commit, push or merge there to let it follow. The lock job on rack, which this repository holds, owns the lock and is its only writer. A project uses the environment when its checkout is a selected member of the members file: there the `uv` launcher starts uv with this environment, and it refuses `uv sync` and `uv venv`. Install a new lock with `just -g production-python`.

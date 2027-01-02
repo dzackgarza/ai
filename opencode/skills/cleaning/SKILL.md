@@ -8,62 +8,23 @@ Safe, reversible, context-aware cleanup for any kind of repository content.
 
 ## Core Principles
 
-**Cleaning ≠ Refactoring.** Cleaning removes what is unambiguously dead, misplaced, or
-debris. When you find something that needs restructuring or improvement, document it in
-`GAPS.md` and move on.
-Never start refactoring as part of a cleaning task.
+Measure the largest allocations first. Trace each growing directory to the
+command, job or application writing it. Fix recurring growth at that writer
+and verify the next run. Keep unrelated restructuring separate.
 
-**Holistic knowledge first.** Never trust file names or locations alone to determine
-purpose. Read content.
-Run `ls`, `tree`, or equivalent to build a full map of the repo before deciding
-anything.
+## Before removing files
 
-**Reversibility always.** Every destructive action must be reversible by git.
-Commit before cleaning, use an `archive/` intermediate, and only delete in a final
-commit after user review.
-
-* * *
-
-## Pre-Cleaning Checklist
-
-Before touching a single file:
-
-1. **Commit all current work** — run `git add -A && git commit` to checkpoint the
-   current state. This is non-negotiable.
-
-2. **Create a worktree** — do all cleaning and reorganization in a new git worktree
-   (`git worktree add ../repo-clean -b chore/clean`). Merge back to main only after user
-   signoff.
-
-3. **Build a repo map** — run `ls`, `tree -L 3`, and skim top-level READMEs.
-   For non-trivial repos, delegate repo exploration to a subagent.
-
-4. **Read before deciding** — for any file whose purpose is ambiguous from its name and
-   location, read its content before classifying it.
-
-5. **Write a planning document** — create `CLEANING_PLAN.md` at the repo root (or in a
-   scratch location). Include: scope, what you’ve seen, your classification decisions,
-   open questions. This document is your continuity mechanism across context compaction
-   breaks.
-
-* * *
-
-## The Cleanup Worktree Workflow
-
-```
-1. git add -A && git commit        # checkpoint current state
-2. git worktree add ../repo-clean -b chore/clean
-3. cd ../repo-clean                # all work happens here
-4. ... clean, organize, archive ...
-5. git add -A && git commit -m "archive: move debris to archive/ for review"
-6. [user reviews archive/]
-7. git rm -r archive/ && git commit -m "clean: remove archived debris"
-8. cd <original> && git merge chore/clean
-9. git worktree remove ../repo-clean
-```
-
-Never delete directly from the main working tree.
-Always merge a reviewed worktree.
+1. Inspect the repository instructions, status, references, active readers and
+   writers. Determine which data is unique and which output can be regenerated.
+2. Preserve unpublished work through its owner. Verify the required revision
+   exists on the remote before removing tracked material. Use the existing
+   checkout. Never create a cleanup branch, stash or spare checkout for rollback.
+3. Follow [Backups](../../../docs/operating-constraints.md#backups). All backups
+   belong in remote cold storage excluded from sync. Never stage a local
+   archive, including in Trash. Check scheduled jobs and failure paths.
+4. Use the owning cleanup command for disposable output. Follow the applicable
+   deletion rules. Check recovered filesystem space and verify affected callers.
+   Moving an item to Trash on the same disk releases no space.
 
 * * *
 
@@ -74,7 +35,7 @@ Before removing anything, classify it:
 | Category | Description | Action |
 | --- | --- | --- |
 | **Debris** | Build artifacts, OS files, generated outputs, temp files, IDE state | Remove immediately |
-| **Dead code/docs** | Confirmed unreferenced, no active purpose, not in-progress | Archive → delete |
+| **Dead code/docs** | Confirmed unreferenced, no active purpose, not in-progress | Remove after verifying remote history |
 | **Stale but referenced** | Dead code that other code *mentions* or hedges about | Semantic refactor (→ GAPS.md) |
 | **Incomplete/in-progress** | Partial experiments, half-written docs, stub implementations | Note in GAPS.md, do NOT delete |
 | **Active** | Referenced, used, currently maintained | Leave alone |
@@ -112,26 +73,9 @@ For each removed item:
 
 * * *
 
-## Archive-Before-Delete Protocol
-
-Never delete in the same commit you move.
-Use two commits:
-
-**Commit 1 (archive):** Move everything to-be-deleted into `archive/YYYY-MM-DD/` at the
-repo root (or appropriate subdirectory).
-Do not delete yet. This commit is what the user reviews.
-
-**Commit 2 (delete):** After user confirms the archive looks right, `git rm -r archive/`
-and commit. This is the only destructive commit.
-
-The archive directory is temporary and should be added to `.gitignore` after deletion to
-prevent future accumulation.
-
-* * *
-
 ## What Counts as Debris
 
-Safely remove without user review (but still via archive protocol):
+Verify the producer, active use and regeneration path for each candidate.
 
 - Build outputs: `dist/`, `build/`, `.next/`, `out/`, `__pycache__/`, `*.pyc`, `*.pyo`
 
@@ -215,7 +159,7 @@ Format:
 
 ### Incomplete Work Needing Follow-up
 
-- `experiments/lattice-search.py` — partially implemented, needs completion or decision to archive
+- `experiments/lattice-search.py` — partially implemented, needs completion or a decision on retention
 - `notebooks/scratch.ipynb` — looks like an active experiment, status unknown
 
 ### Refactoring Needed (Do Not Clean Until Refactored)
@@ -258,18 +202,17 @@ scanning.
 The same principles apply to documentation, prompts, notebooks, configs, downloaded
 files, and experiments:
 
-**Archive before delete** — same two-commit protocol.
+**Verify recovery** — check the published revision before removal.
 **Read before deciding** — a file named `scratch.md` may contain valuable notes; a file
 named `architecture.md` may be completely outdated.
-**Distinguish historical from active** — completed sprint plans, POC summaries, and
-one-off analysis reports belong in `archive/`, not at the root.
+**Distinguish historical from active** — check whether anyone still consults a report.
 Core guides, onboarding docs, and operational references stay active.
-**Preserve entry points** — if you collapse or archive docs, ensure nothing that was
+**Preserve entry points** — if you consolidate or remove docs, ensure nothing that was
 reachable from a README or TOC becomes a dead link.
 
 For documentation specifically:
 
-- Archive: sprint plans, task breakdowns, POC summaries, one-off reports, meeting notes
+- Check the project's evidence requirements before retiring plans or reports
 
 - Keep active: READMEs, architecture docs, guides, onboarding, operational references
 
@@ -320,7 +263,7 @@ Cleaning tasks frequently span multiple sessions.
 
 ## In Progress
 
-[Current phase, what's been moved to archive/, what still needs verification]
+[Current phase, which remote revisions were verified, what still needs verification]
 
 ## Remaining
 
@@ -339,7 +282,7 @@ At the start of any resumed session: read `CLEANING_PLAN.md` first, then `GAPS.m
 
 **NEVER:**
 
-- Delete without archiving first
+- Delete unique or unverified material
 
 - Remove a file based on its name alone (read content)
 
@@ -349,15 +292,13 @@ At the start of any resumed session: read `CLEANING_PLAN.md` first, then `GAPS.m
 
 - Start refactoring as part of cleaning
 
-- Operate directly on the main working tree (use a worktree)
+- Create a backup on live storage
 
 - Treat an incomplete/partial file as broken without understanding its intent
 
 **ALWAYS:**
 
-- Commit before cleaning
-
-- Work in a git worktree
+- Verify published history before retiring tracked content
 
 - Use `git mv` for reorganization of tracked files
 
@@ -367,7 +308,7 @@ At the start of any resumed session: read `CLEANING_PLAN.md` first, then `GAPS.m
 
 - Run build + tests after any structural reorganization
 
-- Get user signoff before the final deletion commit
+- Keep uncertain material until its owner and recovery path are known
 
 * * *
 
@@ -381,17 +322,11 @@ After completing a cleaning pass, produce a summary:
 ## Actions Taken
 
 - Removed N build artifacts (X MB)
-- Archived M files → archive/YYYY-MM-DD/
-- Deleted archived files (after user review)
+- Verified remote revision and measured available bytes before and after
 - Moved K misplaced files
 - Removed J dead imports/references
 
 ## Confirmed Dead (Removed)
-
-| File | Reason |
-| ---- | ------ |
-
-## Archived (Awaiting Review)
 
 | File | Reason |
 | ---- | ------ |
