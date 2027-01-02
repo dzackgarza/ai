@@ -1619,29 +1619,34 @@ class TaskBoundCommitTest(TaskFixture):
         run_id = run.name
         _, state = self.flow("next", run_id)
 
-        def land(task, message, *paths):
+        def land(task, milestone, completed, *paths):
             self.git("add", *paths)
             unit = json.loads((run / "binding.json").read_text())["unit"]
+            self.assertEqual(unit, str(completed + 1))
             _, info = self.flow("next", run_id)
             body = delivery("specs/001-fixture", unit, [task], run_id)
             self.git("commit", "-q", "-m", body, "--trailer", info["budget_trailer"])
-            return self.git("rev-parse", "HEAD")
+            return {
+                "unit": unit, "tasks": [task], "sha": self.git("rev-parse", "HEAD"),
+                "completed_commits": completed, "milestone": milestone,
+                "budget_hours": 2, "used_hours": info["used_hours"],
+            }
 
         result, _ = self.flow("bind", run_id)
         self.assertEqual(result.returncode, 0, result.stderr)
         (self.workspace / "first").mkdir()
         (self.workspace / "first/a.txt").write_text("first\n")
-        first = land("T001", "T001 Write first/a.txt", "first/a.txt")
+        first = land("T001", "v1.1", 0, "first/a.txt")
         write_commit(run, "T001 Write first/a.txt", ["first/a.txt"])
         result, state = self.flow(
             "advance", run_id, state["occurrence_id"], "task_done"
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
-        self.assertEqual(self.git("rev-parse", "HEAD"), first)
+        self.assertEqual(self.git("rev-parse", "HEAD"), first["sha"])
         self.assertEqual(
             json.loads((run / "units.jsonl").read_text()),
-            {"unit": "1", "tasks": ["T001"], "sha": first, "completed_commits": 0},
+            first,
         )
         self.assertFalse((run / "binding.json").exists())
 
@@ -1652,7 +1657,7 @@ class TaskBoundCommitTest(TaskFixture):
             json.loads((run / "binding.json").read_text())["tasks"], ["T002"]
         )
         (self.workspace / "second.txt").write_text("second\n")
-        second = land("T002", "T002 Write second.txt", "second.txt")
+        second = land("T002", "v1.2", 1, "second.txt")
         result, state = self.flow("advance", run_id, state["occurrence_id"], "executed")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
@@ -1661,10 +1666,7 @@ class TaskBoundCommitTest(TaskFixture):
                 json.loads(line)
                 for line in (run / "units.jsonl").read_text().splitlines()
             ],
-            [
-                {"unit": "1", "tasks": ["T001"], "sha": first, "completed_commits": 0},
-                {"unit": "2", "tasks": ["T002"], "sha": second, "completed_commits": 1},
-            ],
+            [first, second],
         )
         self.assertFalse((run / "binding.json").exists())
 

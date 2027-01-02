@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from task_fixture import NEXT_UNIT_REFUSAL, TaskFixture, delivery, insert_tasks, task_document, write_commit
+from task_fixture import NEXT_UNIT_REFUSAL, TaskFixture, insert_tasks, write_commit
 
 
 class ReturnedUnitTest(TaskFixture):
@@ -124,7 +124,7 @@ class ReturnedUnitTest(TaskFixture):
     def test_correction_after_an_exact_assignment_names_the_returned_unit(self):
         run, _ = self.returned_exact_assignment(["tasks_appended"])
         self.assertIn("returned unit", self.refused_bind(run))
-        (self.workspace / "first").mkdir()
+        (self.workspace / "first").mkdir(exist_ok=True)
         (self.workspace / "first/fix.txt").write_text("correction\n")
         self.git("add", "first/fix.txt")
         write_commit(run, "Correct T001", ["first/fix.txt"])
@@ -225,25 +225,14 @@ class ReturnedUnitTest(TaskFixture):
 
     def test_returned_unit_precedes_unfinished_units(self):
         feature = "specs/011-returned-ahead"
-        path = self.workspace / feature / "plan.json"
-        path.parent.mkdir()
-        path.write_text(
-            task_document(
-                11,
-                [
-                    ("T000", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
-                    ("T009", "later/**", [], "Write later.txt", "Read later.txt"),
-                ],
-                feature=feature,
-            )
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T000", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                ("T009", "later/**", [], "Write later.txt", "Read later.txt"),
+            ],
         )
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(path))
-        self.git("commit", "-qm", "Plan the returned-ahead feature")
-        self.git("commit", "--allow-empty", "-qm", delivery(feature, "1", ["T000"]))
-        self.git("push", "-q", "origin", "main")
-        self.env.pop("SPECKIT_TRIVIAL")
-        run = self.native_run(
+        run = self.review_return(
             feature,
             work_unit=f"{feature}:T000",
             feature_directory=feature,

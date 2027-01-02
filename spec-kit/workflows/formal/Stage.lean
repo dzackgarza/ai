@@ -2000,13 +2000,18 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let base ← git ["rev-parse", "HEAD"]
   let committed ← git ["show", base ++ ":" ++ path]
   let proposal := committed != content
-  let atExecute := status == "paused" && (step.splitOn ":").contains "execute"
-  if proposal && (recover || (!atExecute && expired.isNone) || !(← reviewReturned run state)) then
-    throw (IO.userError s!"Commit {path} before binding unless the latest contribution review returned work")
-  let pending ← pendingIds path committed
-  let returned ← returnedUnit committed content
   let existing ← IO.ofExcept (units committed)
   let inserted := plan.find? fun unit => !existing.contains unit
+  let refuseProposal (reason : String) : IO Unit := do
+    if guarded then
+      if let some unit := inserted then
+        discard <| requireCommission false {claim with feature := some feature, tasks := unitScope unit} attempted
+    throw (IO.userError reason)
+  let atExecute := status == "paused" && (step.splitOn ":").contains "execute"
+  if proposal && (recover || (!atExecute && expired.isNone) || !(← reviewReturned run state)) then
+    refuseProposal s!"Commit {path} before binding unless the latest contribution review returned work"
+  let pending ← pendingIds path committed
+  let returned ← returnedUnit committed content
   let graph ← taskGraph run path base
   let graph ← if proposal then pure graph else
     Plan.availableGraph ((← originSlug).getD "") path ("speckit-flow:" ++ run)
@@ -2025,7 +2030,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let back := (!scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") pending)
     || (reviewed && !overlap derived pending)
   if proposal && (!back || inserted.isNone) then
-    throw (IO.userError "Finish the assigned tasks before binding one returned unit")
+    refuseProposal "Finish the assigned tasks before binding one returned unit"
   let within := if scope.isEmpty then derived else scope.splitOn ","
   let ready := if back then first.filter fun unit => some unit == inserted
     else if within.isEmpty then first
