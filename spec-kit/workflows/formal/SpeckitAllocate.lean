@@ -127,6 +127,18 @@ def decompositionUnit (parent : String) : IO (Option (String × String)) := do
     ("structured_binding", bound), ("native_run", .str parent)])
   return some (feature, ids)
 
+/-- The last unit can be a later correction to the original assignment.
+    Check each assignment at its own landing, while still checking today's lane. -/
+def assignmentLanding (tasks : List String) (units : List Json) : Option Json :=
+  units.reverse.find? fun unit => Reap.names (get unit "tasks") == tasks
+
+theorem assignmentLanding_exact {tasks : List String} {units : List Json} {unit : Json}
+    (atTask : assignmentLanding tasks units = some unit) :
+    unit ∈ units ∧ Reap.names (get unit "tasks") = tasks := by
+  unfold assignmentLanding at atTask
+  have fits := List.find?_some atTask
+  exact ⟨List.mem_reverse.mp (List.mem_of_find?_eq_some atTask), eq_of_beq fits⟩
+
 def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := do
   let mut state := initial
   let mut visited : List String := []
@@ -158,9 +170,13 @@ def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := d
         for unit in units do
           landed := landed ++ Reap.names (← needed unit "tasks")
         inputs := inputs.mergeObj (Json.mkObj [("landed", toJson landed)])
-        let push := get (get (← Stage.stateOf run) "step_results") "git-push-execute"
-        if truthy (get (get (get push "output") "data") "held") then
-          heldAt := some (text (← needed last "sha"))
+        let (_, scope) ← unitScope inputs
+        if let some record := assignmentLanding (scope.splitOn ",") units then
+          heldAt := some (text (← needed record "sha"))
+        else
+          let push := get (get (← Stage.stateOf run) "step_results") "git-push-execute"
+          if truthy (get (get (get push "output") "data") "held") then
+            heldAt := some (text (← needed last "sha"))
     if workflow == "decompose" && parts.contains "git-push-write-tasks" then return
     if workflow == "owner-sdd" && parts.contains "git-push-execute" then return
     requireLocalOrder workflow inputs step heldAt
