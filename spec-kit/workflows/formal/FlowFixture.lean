@@ -9,6 +9,7 @@ def attended (place : System.FilePath) (gate : String) : IO Unit := do
   let some kind := OpenMath.Contribution.documents.find? (·.gate == gate) | return
   if !(← attendant.pathExists) then return
   Fixture.prepare place run "aligned" none
+  Fixture.serviceEvidence run kind.phase
   discard <| OpenMath.Contribution.reviewDocuments run kind
 
 /-- A run started with typed results needs the matching product record before observation. -/

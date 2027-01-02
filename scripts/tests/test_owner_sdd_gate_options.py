@@ -1023,7 +1023,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
 
         directory = self.workspace / ".specify/workflows/runs" / decomposition
-        proposed = json.loads(task_document(1, [
+        proposed = json.loads(task_document(2, [
             ("T001", "first.txt", [], "Write first.txt", "Read first.txt"),
             ("T002", "second.txt", ["T001"], "Write second.txt", "Read the corrected source"),
         ], feature="002-split"))

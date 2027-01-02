@@ -132,6 +132,33 @@ def prepare (place : FilePath) (run verdict : String) (body : Option String) : I
   write (place / "answer.json") (json% {"answer": {"verdict": $verdict, "findings": [],
     "requirements": [{"requirement": "One reader", "source": "issue", "status": $status, "path": $file}]}})
 
+def planningAnswers (run : String) (page : List String) (answers : List Json) : IO Unit := do
+  let flow := (← IO.appPath).toString
+  let args := ["speckit", "planning"] ++ page
+  for entry in answers do
+    discard <| Review.piped flow (args ++ ["answer", run]) entry.compress
+  discard <| Review.piped flow (args ++ ["check", run]) ""
+
+def serviceScenario := json% {"requirement":"FR1", "given":$design,
+  "when":"Run the service", "then":"Read the files"}
+
+def serviceEvidence (run phase : String) : IO Unit := do
+  let inputs := get (← Stage.stateOf run) "inputs"
+  unless get inputs "work_unit" == .str "specs/009-service" && get inputs "intake_result" == .str "tasks" do return
+  if phase == "spec" then
+    planningAnswers run ["spec"] [
+      json% {"obligations":[{"source":$design,"requirement":"Write the files"}]},
+      json% {"scenarios":[{"number":1,"start":$design,"action":"Run the service","result":"Read the files"}]}]
+  if phase == "plan" then
+    planningAnswers run [] [
+      json% {"journeys":{"surface":"nonvisual","stories":[{"name":"Write the files",
+        "input":$design,"steps":"Run the service","outcome":"Read the files"}]}},
+      json% {"reuse":[{"source":"service","decision":"Run the service"}]},
+      json% {"model":{"sourceTypes":"File","ownership":"service","skeleton":"Write the files"}},
+      json% {"order":[{"story":1,"feature":"Run the service","need":"normal journey","reason":"Read the files"}]},
+      json% {"audit":[{"claim":"Write the files","kind":"behaviour","citation":"Run the service"},
+        {"claim":"Read the files","kind":"behaviour","citation":"Read it"}]}]
+
 def observation (r : Intake.Route) : Json :=
   let authorization := match r with
     | .designSource => "design"
@@ -195,12 +222,9 @@ def handle (args : List String) : IO Json := do
     return .arr (← entries.mapM fun file => read file.path)
   | ["design"] => return .str design
   | ["planning", run] =>
-    let flow := (← IO.appPath).toString
     let requirement := json% {"claim":"Read saved papers","kind":"behaviour","citation":"Show list"}
     let audit := json% {"audit":$(requirement :: rows (get Planning.Cases.audit "audit"))}
-    for entry in Planning.Cases.answers.dropLast ++ [audit] do
-      discard <| Review.piped flow ["speckit", "planning", "answer", run] entry.compress
-    discard <| Review.piped flow ["speckit", "planning", "check", run] ""
+    planningAnswers run [] (Planning.Cases.answers.dropLast ++ [audit])
   | ["establish", dir] => return ← establish dir
   | ["definitions", dir, source] => definitions dir source
   | ["publish", dir] => publish dir

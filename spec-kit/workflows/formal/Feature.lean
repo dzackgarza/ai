@@ -19,7 +19,8 @@ def Spec.parse (feature : String) (value : Json) : Except String Spec := do
       ["issue","scenarios","clarifications"] &&
       (rows (get value "requirements")).all (fun r => exactFields r ["id","statement","acceptance"] []) do
     throw "Invalid specification fields"
-  let s : Spec ← fromJson? value
+  let defaults := Json.mkObj [("scenarios", .arr #[]), ("clarifications", .arr #[])]
+  let s : Spec ← fromJson? (defaults.mergeObj value)
   unless s.schema_version == "speckit.spec.v1" && s.feature == feature &&
       !blank s.title && s.issue.all issueRef && !s.requirements.isEmpty do
     throw s!"Expected speckit.spec.v1 with a title and requirements for {feature}"

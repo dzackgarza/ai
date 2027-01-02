@@ -171,11 +171,11 @@ def git (args : List String) (trivial := false) : IO String := do
 
 def specify (feature : String) : IO Unit := do
   let plan ← Plan.loadFile (FilePath.mk feature / "plan.json")
-  let spec := json% {"schema_version":"speckit.spec.v1","feature":$(plan.feature),
-    "title":$(plan.title),"issue":$(plan.issue),"requirements":$(plan.requirements)}
+  let spec := Feature.specOf plan
+  let spec := if plan.feature == "009-service" then { spec with scenarios := [serviceScenario] } else spec
   let designRecord := json% {"schema_version":"speckit.design.v1","feature":$(plan.feature),
     "decisions":[{"issue":"Output","choice":"File","evidence":"Read it"}],"milestones":$(plan.milestones)}
-  let paths ← [("spec.json", spec), ("design.json", designRecord)].mapM fun (name, body) => do
+  let paths ← [("spec.json", toJson spec), ("design.json", designRecord)].mapM fun (name, body) => do
     let path := FilePath.mk feature / name
     if ← path.pathExists then return none
     write path body
