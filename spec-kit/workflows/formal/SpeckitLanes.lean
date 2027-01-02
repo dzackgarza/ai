@@ -215,6 +215,16 @@ def idleSince (budget : Json) : IO (List (String × Json)) := do
   let some since := (Stage.Clock.read budget).idleSince | return []
   return [("idle_since", .str (← isoTime (since / 1000)))]
 
+/-- Only these steps consume prepared reviews. A completed review can refer to
+    a checkout that has since been retired. -/
+def reviewSteps (status name : String) (state : Json) : List (String × Json) :=
+  if status == "failed" || name.startsWith "await-" then entries (get state "step_results") else []
+
+theorem review_steps_irrelevant (status name : String) (normal : status ≠ "failed")
+    (other : name.startsWith "await-" = false) (a b : Json) :
+    reviewSteps status name a = reviewSteps status name b := by
+  simp [reviewSteps, normal, other]
+
 def lane (state : Json) (reviews : List (String × String)) : IO Json := do
   let inputs ← needed state "inputs"
   let run := text (← needed state "run_id")
@@ -244,19 +254,21 @@ def lane (state : Json) (reviews : List (String × String)) : IO Json := do
     else pure (text (get inputs "block_reason"))
   if !block.isEmpty then entry := entry ++ [("block", .str block)]
   let mut request : Option (String × (Int × Nat)) := none
-  for (key, result) in entries (get state "step_results") do
+  for (key, result) in reviewSteps status name state do
     let named := stepName key
     if named.startsWith "prepare-" && named.endsWith "-review" && get result "status" == .str "completed" then
       let prepared := text (← needed (← needed (← needed result "output") "data") "directory")
-      let time ← stamped ((prepared : System.FilePath) / "request.json")
+      let time ← (stamped ((prepared : System.FilePath) / "request.json")).toBaseIO
+      let .ok time := time | do
+        let reason := s!"Review request unavailable for {key} in run {run}"
+        return (Json.mkObj entry).mergeObj (Json.mkObj [("state",.str "blocked"),("block",.str reason)])
       if request.all fun best => !later best.2 time then request := some (prepared, time)
-  let waits := status == "failed" || name.startsWith "await-"
   let mut condition := "paused"
   let verdict ← match request with
     | some (path, _) => Stage.isFile ((path : System.FilePath) / "verdict.json")
     | none => pure false
   if let some (path, _) := request then
-    if waits && !verdict then
+    if !verdict then
       entry := (entry.filter (·.1 != "request")) ++ [("request", .str path)]
       condition := "review_" ++ ((reviews.lookup (← Driver.resolved path)).getD "pending")
     else if name.startsWith "await-" && status != "failed" then
