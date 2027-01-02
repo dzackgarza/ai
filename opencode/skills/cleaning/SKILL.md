@@ -10,7 +10,10 @@ Safe, reversible, context-aware cleanup for any kind of repository content.
 
 Measure the largest allocations first. Trace each growing directory to the
 command, job or application writing it. Fix recurring growth at that writer
-and verify the next run. Keep unrelated restructuring separate.
+and verify the next run. Remove an unwanted writer directly. Skip the
+failing-test step and any test whose only purpose is to check for absence.
+Exercise the retained operation with real inputs. Keep unrelated
+restructuring separate.
 
 ## Before removing files
 

@@ -23,6 +23,7 @@ Keep the whole assignment. Resubmit it when evidence or scope changes and before
 
 - Never disclose my messages or close paraphrases outside this machine without permission. Keep secrets in `~/.envrc` and reference them by variable.
 - **Always fix the cause of a problem that persists or comes back.** A restart or workaround can restore service while leaving the next failure just as likely. Keep the task open until a permanent fix is in place and you've verified it under the conditions that caused the failure.
+- **Remove unwanted material and the code that produces it directly.** Route that work as cleanup. Skip the failing-test step for removal. Verify the operation that should still work.
 - **[Back up only irreplaceable data](docs/operating-constraints.md#backups).** Never back up old software versions, including my own, or anything readily available online, reproducible from source, in Git or in Dropbox history. Save unpublished work in its project. Stream necessary backups directly to remote cold storage. Never stage or retain one on live disk, including Trash or synced folders. This applies to agents, scripts and scheduled jobs.
 - Verify the result where I use it. Finish known work before stopping. Route `reply` or `report` before responding.
 - Route prior conversations with the `transcript` activity. Read session history only through `memory` against the shared database.

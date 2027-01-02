@@ -1547,7 +1547,7 @@ def instruction : Action → String
   | .resumeOriginalThread => "Resume the original assignment with its full scope."
   | .recoverTerminalInput => "Recover the original input before resuming."
   | .leaveFinishedThread => "Leave the completed thread alone."
-  | .cleanOutsideHooks => "Clean only verified disposable data outside hooks. Fix recurring growth at the writer. Never back up old software, public downloads, rebuildable output or material in Git or Dropbox history. Only irreplaceable data qualifies for backup, directly to remote cold storage. See docs/operating-constraints.md#backups."
+  | .cleanOutsideHooks => "Remove verified disposable material and the unwanted writer directly, outside hooks. Skip the failing-test step for removal. Verify the retained operation. Never back up old software, public downloads, rebuildable output or material in Git or Dropbox history. Only irreplaceable data qualifies for backup, directly to remote cold storage. See docs/operating-constraints.md#backups."
   | .trashAndPrune => "Trash the temporary checkout and prune its worktree record."
   | .verifyPush => "Verify the commit at the authorized destination before retiring the checkout."
   | .declareEnvironment => "Declare the required environment in its owning project first."
@@ -2111,7 +2111,7 @@ def taskHints (t : Task) : List String :=
   | _, .locate, _ | _, .compare, _ | _, .recommend, _ => ["Check the requested sources and criteria. Route inquiry before reply."]
   | _, _, .evaluateSoundQuality => ["Listen through native audio input and route recording before judging sound quality."]
   | _, _, .produceAnimation => ["Specify the motion and interactions. Inspect rendered frames between poses for slipping contacts. See docs/operating-constraints.md#checking-motion."]
-  | _, _, .cleanUpFilesAndReclaimSpace => ["Check ownership and live use with disk before cleanup. Route delete for each set of authorized paths. Include any requested tool development as a separate task in rest."]
+  | _, _, .cleanUpFilesAndReclaimSpace => ["Check ownership and live use with disk. Remove unwanted output and its writer directly without a failing test. Route delete for authorized paths. Separate changes to retained capabilities into their own tasks."]
   | _, _, .mountAndSyncStorage => ["Verify access to the same data from each requested environment."]
   | _, _, .launchApplicationOrPreview | _, _, .verifyLiveIntegration => ["Use the requested entry point and check the result in the running application."]
   | _, _, .prepareHandoff => ["Route handoff or researchTransfer with the current work record."]
@@ -2219,8 +2219,13 @@ def route (value : Json) : Except String Json := do
   | _ =>
     let input : Input ← (fromJson? value).mapError fun err =>
       err ++ ". Use an empty guide for task families or guide.help for at and activities."
-    let g ← input.withEvidence
-    let current ← g.current
+    let assigned ← input.withEvidence
+    let current ← assigned.current
+    let g := if current.all (·.bucket == .cleanUpFilesAndReclaimSpace) &&
+        assigned.events.contains .codeDefect && !assigned.failure.any (·.diagnosisOnly) then
+      let events := assigned.events.map fun e => if e == .codeDefect then .disk else e
+      { assigned with «at» := some events.eraseDups, failure := none }
+      else assigned
     let (assessment, review) ← g.context.assess
     let reply := g.feedback current assessment (← g.advice)
     return match review with
