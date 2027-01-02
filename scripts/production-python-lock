@@ -40,10 +40,9 @@ git fetch --quiet origin main
 git checkout --quiet --detach origin/main
 
 leave_the_clone_at_the_published_commit() {
+    rm -rf --one-file-system -- "$candidate" "$copy_of_the_definition"
     git checkout --quiet --detach origin/main
     git checkout --quiet origin/main -- "${published[@]}"
-    if [[ -e $candidate ]]; then trash "$candidate"; fi
-    if [[ -e $copy_of_the_definition ]]; then trash "$copy_of_the_definition"; fi
 }
 trap leave_the_clone_at_the_published_commit EXIT
 

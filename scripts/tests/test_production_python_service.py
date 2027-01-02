@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 from test_production_python import SCRIPTS, UV, Provisioned
+from test_production_python import setUpModule as setUpModule
+from test_production_python import tearDownModule as tearDownModule
 
 
 class TestRetirementService(Provisioned):
@@ -43,9 +45,11 @@ class TestRetirementService(Provisioned):
     def test_a_service_is_stopped_for_the_move_and_runs_from_the_shared_environment_afterwards(self):
         before, interpreter = self.process()
         self.assertEqual(interpreter, str(self.alpha / ".venv/bin/python"))
-        result = self.run_in(self.home, SCRIPTS / "production-python-retire", "--definition", self.definition)
+        result = self.run_in(
+            self.home, SCRIPTS / "production-python-retire", "--definition", self.definition,
+            XDG_RUNTIME_DIR=os.environ["XDG_RUNTIME_DIR"],
+        )
         self.assertEqual(self.passed(result), f"retired: {self.alpha / '.venv'}\n")
-        self.assertTrue((self.home / ".local/share/Trash/files/.venv").is_dir())
         self.assertEqual(self.systemctl("is-active", self.unit), "active")
         after, interpreter = self.process()
         self.assertNotEqual(after, before)

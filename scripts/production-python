@@ -66,7 +66,16 @@ on_the_lock_host() {
 }
 link_to_the_checkout() {
     local directory=$1 entry="$sources/$1"
-    if [[ -e $entry && ! -L $entry ]]; then trash "$entry"; fi
+    if [[ -e $entry && ! -L $entry ]]; then
+        if [[ ! -d $entry/.git || -d $entry/.git/worktrees ]] ||
+           ! git -C "$entry" diff --quiet FETCH_HEAD -- ||
+           [[ $(git -C "$entry" rev-parse HEAD) != "$(git -C "$entry" rev-parse FETCH_HEAD)" ]] ||
+           [[ -n $(git -C "$entry" status --porcelain) ]]; then
+            echo "production-python: reconcile $entry before switching to a link" >&2
+            return 1
+        fi
+        rm -rf --one-file-system -- "$entry"
+    fi
     ln -sfn "$HOME/Dropbox/repos/$directory" "$entry"
 }
 bring_the_clone_to_the_published_commit() {

@@ -1133,7 +1133,7 @@ check-allocator-model:
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
     cd "{{ justfile_directory() }}/spec-kit/workflows/allocator"
     meta=$(mktemp -d)
-    trap 'trash "$meta"' EXIT
+    trap 'rm -rf -- "$meta"' EXIT
     status=0
     for row in Allocator:0 Independent:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
@@ -1156,7 +1156,7 @@ check-orchestrator-model:
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
     cd "{{ justfile_directory() }}/spec-kit/workflows/openmath-cycle"
     meta=$(mktemp -d)
-    trap 'trash "$meta"' EXIT
+    trap 'rm -rf -- "$meta"' EXIT
     status=0
     for row in Decision:0 Research:0 OldResearch:12 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0 \
         DeadHold:0:DeadHold SuppressedDisk:13:DeadHold ExhaustionOnly:13:DeadHold; do
@@ -1672,8 +1672,7 @@ push-commits +commits:
     git worktree add -q --detach "$tree" origin/main
     git -C "$tree" cherry-pick {{ commits }}
     git -C "$tree" push origin HEAD:main
-    trash "$tree"
-    git worktree prune
+    git worktree remove "$tree"
 
 [doc("Check which projects openmath-disk-due names for a disk-repair pass, from one lane snapshot.")]
 test-openmath-disk-due case="":

@@ -85,7 +85,7 @@ In the checkout of a member, the owner or an agent types `uv run ...` or `just t
 
 ### User Story 3 - Retire the environments that HOST_ENV replaces (Priority: P2)
 
-After a validated provisioning, the owner runs a second recipe. The `uv tool` installations of the selected members' projects and the `.venv` directories of their checkouts move to the trash, and nothing recreates them.
+After a validated provisioning, the owner runs a second recipe. The `uv tool` installations of the selected members' projects and the `.venv` directories of their checkouts are retired directly after confirming that callers use the shared environment.
 
 **Why this priority**: until they are gone, two environments can serve the same project.
 
@@ -93,7 +93,7 @@ After a validated provisioning, the owner runs a second recipe. The `uv tool` in
 
 **Acceptance Scenarios**:
 
-1. **Given** a provisioning whose validation passed, **When** the owner runs `just -g production-python-retire`, **Then** each `uv tool` installation of a selected member's project and each `.venv` of a selected member's checkout is moved to the trash, and the recipe prints `retired: PATH` for each.
+1. **Given** a provisioning whose validation passed, **When** the owner runs `just -g production-python-retire`, **Then** each `uv tool` installation of a selected member's project and each `.venv` of a selected member's checkout is removed, and the recipe prints `retired: PATH` for each.
 2. **Given** the last provisioning on this machine failed validation or did not run, **When** the owner runs the recipe, **Then** it ends with a non-zero status and removes nothing.
 3. **Given** a systemd user service whose process runs from an environment to retire, **When** the recipe reaches that environment, **Then** it stops the service, moves the environment, starts the service, and the service's new process runs from HOST_ENV.
 4. **Given** any other process that runs from an environment to retire, **When** the recipe reaches that environment, **Then** it leaves it, prints `in use, retry later: PATH (PID)`, continues with the next one, and ends with a non-zero status.
@@ -191,7 +191,7 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 
 **Retirement and call sites in this repository**
 
-- **FR-013**: `just -g production-python-retire` MUST act only after a validation that passed, MUST move to the trash each `uv tool` installation of a selected member's project and each `.venv` of a selected member's checkout, and MUST print `retired: PATH` for each.
+- **FR-013**: `just -g production-python-retire` MUST act only after a validation that passed, MUST remove each `uv tool` installation of a selected member's project and each `.venv` of a selected member's checkout, and MUST print `retired: PATH` for each.
 - **FR-014**: Before it moves an environment, the recipe MUST look for a running process that uses it. For a systemd user service it MUST stop the service, move the environment and start the service. For any other process it MUST leave the environment, print `in use, retry later: PATH (PID)` and end with a non-zero status after the others are done.
 - **FR-015**: On a provisioned machine (one that has a member list), `just install` and `scripts/production-sync` MUST NOT run `uv tool install` for the project of a selected member, and `scripts/production-sync` MUST provision HOST_ENV when the published lock, the member file or a member's `pyproject.toml` changed. On a machine without a member list both MUST install those projects as before this feature. `scripts/production-sync` MUST NOT write the lock.
 - **FR-016**: Each line of production use in this repository that runs `uv sync` for a host project, runs `uv pip` against a project environment, names `.venv/bin` of a host project or runs `uv tool install` for the project of a selected member MUST start the command from HOST_ENV or through `uv run` in the member checkout. A line that sets up CI or another host MUST keep installing and running its project alone from the project's own `pyproject.toml`.
@@ -246,7 +246,7 @@ On bahamut and on rack, with HOST_ENV provisioned from its definition and lock:
 - **SC-010**: One upgrade of the definition's lock moves every member, and a conflict between two members is reported by that operation.
 - **SC-011**: After `just install`, one run of `scripts/production-sync`, and one start of each timer, hook and user service that runs a host project, each of them has worked, SC-003 and SC-004 still hold, and the package list of HOST_ENV is unchanged.
 - **SC-012**: After a member's requirement changed and the lock job ran, both hosts pass a locked install of the same published lock, and the production checkout of this repository is clean on both.
-- **SC-013**: After the retirement with an old environment in use, a user service that ran from a member's `.venv` runs from HOST_ENV, a job that was running during the retirement ends without an import error, and each retired environment is in the trash.
+- **SC-013**: After the retirement with an old environment in use, a user service that ran from a member's `.venv` runs from HOST_ENV, a job that was running during the retirement ends without an import error, and the selected commands resolve to the validated installation.
 
 ## Assumptions
 
@@ -254,6 +254,6 @@ On bahamut and on rack, with HOST_ENV provisioned from its definition and lock:
 - HOST_ENV runs on CPython 3.14, the version on which the members were measured to lock together.
 - A member's tests run in its checkout against HOST_ENV, so the definition includes each dependency group and each extra of each member. A member whose groups cannot join (agent-memory holds `pytest<9` with a stated reason) stays outside until its pin is removed.
 - A project is developed in a clone, where uv's default applies; the member checkout is the production copy. (`docs/operating-constraints.md`, Environments and disk use.)
-- The retirement uses the trash, as `docs/operating-constraints.md` (Recoverable deletion) requires; nobody but the owner empties it.
+- Directly remove validated, reproducible environments once their users have moved. Follow [Recoverable deletion](../../docs/operating-constraints.md#recoverable-deletion) for other files.
 - The work units of the other repositories (FR-023 to FR-025) are filed as issues in the owning repositories; dzackgarza/ai#234 lists them. An archived repository (sage-categories, project-management) takes no change.
 - The spike launcher did not read `--project`; FR-008 requires it. The other launcher behavior of this specification was measured in the spike on 2026-12-31 (evidence/launcher-spike-results.json of run 5046e4c2).

@@ -465,7 +465,13 @@ For a removal, delete the material completely. Keep explanations in Git history 
 
 ### Recoverable deletion
 
-Use `trash <path>` for authorized deletions. Stop the deletion and tell me if `trash` is missing.
+For authorized cleanup, remove verified disposable material directly at
+its owner. This includes expired scratch, superseded installations, generated
+files and reconciled temporary checkouts. Check for live use, dependencies
+and unpublished work first. Do not send these files to Trash or cold storage.
+
+For other authorized deletions use `trash <path>`. Stop those deletions and
+tell me if `trash` is missing.
 
 ### Emptying the trash
 
@@ -870,14 +876,14 @@ again. Measure released blocks on the filesystem separately from archive size.
 - **Latest versions, no pins.** A project declares lower bounds only. An exact version, an upper bound, a commit `rev` or a release cooldown needs its reason at the pin, with the condition that removes it. A pin without a reason is a defect: remove it. Upgrade each shared lock on a schedule, because a lock that nobody upgrades is a pin.
 - **The shared host environment.** On bahamut and on rack the shared production environment of the host projects is `~/.local/share/production-python/venv`. Its definition is `production-python/` in this repository: the members file, the generated `pyproject.toml` and the lock. It names each member under `~/.local/share/production-python/sources`: on rack the entries there are clones of the published branches that `production-python/repositories` names (`ai` and `openmath-status` are links to `~/Dropbox/repos`), and on bahamut every entry is a link to `~/Dropbox/repos`. A change of a member reaches rack when it is pushed to that branch. On bahamut each pass of `scripts/production-sync` brings those checkouts forward to the same branches with a fast-forward; one that cannot follow stays as it is and is named on standard error with the cause. Commit, push or merge there to let it follow. The lock job on rack, which this repository holds, owns the lock and is its only writer. A project uses the environment when its checkout is a selected member of the members file: there the `uv` launcher starts uv with this environment, and it refuses `uv sync` and `uv venv`. Install a new lock with `just -g production-python`.
 - Monitor disk use. The global post-commit hook may run `clean-agent-temps delete` for the calling agent's private scratch. Keep other maintenance outside commit and push hooks. Protect live processes, tmux sockets, active jobs, my work and warm caches about to be reused.
-- Reuse one checkout per repo. Workers remove their own clones/worktrees once committed and verified pushed (`trash` + `git worktree prune`), and prune merged branches locally and remotely. Check clone/worktree leaks:
+- Reuse one checkout per repo. Reconcile temporary checkouts, verify the push and check object borrowers before retiring the checkout. Use `git worktree remove` for a linked worktree. Check registrations afterward.
 
 ```bash
 fd --hidden --no-ignore --one-file-system --prune --case-sensitive --glob .git / | sed -E 's@/\.git/?$@@; s/-[^/]*$//' | sort | uniq -c | sort -rn | head
 git -C <repo> worktree list
 ```
 
-  More than a few copies of one repo is a leak — fix the leaking tool/recipe at its owner, then trash clean pushed copies.
+  When copies accumulate, fix the tool creating them and retire verified disposable copies directly. Keep live checkouts, including the ones in Dropbox.
 - Run and verify all math/research computation in my reproducible Sage Docker container; declare required tools/packages in container definitions. The container is an environment that host commands use through its launchers. Nothing works inside it: agents, shells, Git, SSH and the workflow run on the host, and the container holds no keys or credentials. Work that needs only a part of it (a LaTeX and pandoc setup, say) uses a small image with that part: pulling all of Sage for it wastes time and disk on every run. If the container repository has no such image, add one there.
 - **No repository work needs my laptop.** Run it in a cloud container, in CI or on rack, and never report it as waiting for my personal machine. A step that seems to need the laptop shows a setup that isn't declared in the repository: declare it.
 

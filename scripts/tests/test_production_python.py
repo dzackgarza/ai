@@ -775,15 +775,11 @@ class TestRetirement(Provisioned):
     def retire(self):
         return self.run_in(self.home, SCRIPTS / "production-python-retire", "--definition", self.definition)
 
-    def trashed(self):
-        return sorted(path.name for path in (self.home / ".local/share/Trash/files").iterdir())
-
-    def test_the_tools_and_environments_of_selected_members_go_to_the_trash(self):
+    def test_selected_members_run_from_the_shared_environment_after_retirement(self):
         result = self.retire()
         self.assertEqual(self.passed(result).splitlines(),
                          [f"retired: {self.tools / 'alpha'}", f"retired: {self.alpha / '.venv'}",
                           f"retired: {self.bare / '.venv'}"])
-        self.assertEqual(self.trashed(), [".venv", ".venv_1", "alpha"])
         self.assertEqual(sorted(path.name for path in self.tools.iterdir() if path.is_dir()), ["bare", "beta"])
         self.assertTrue((self.beta / ".venv").is_dir())
         listed = self.passed(self.run_in(self.home, UV, "tool", "list"))

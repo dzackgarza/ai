@@ -809,7 +809,7 @@ inductive Action where
   | measureHostPressure | fullScan | measureRepeatAndReuse
   | recoveryScan | enableSchedule | compareQuietAndScheduled | measureCombinedLoad
   | resumeOriginalThread | recoverTerminalInput | leaveFinishedThread | cleanOutsideHooks
-  | trashAndPrune | verifyPush | declareEnvironment | useSageContainer | useSmallImage
+  | removeDisposable | removeAndPrune | verifyPush | declareEnvironment | useSageContainer | useSmallImage
   | addSmallImage | reuseManagedVenv | createManagedVenv | implementChoice
   | presentAlternatives | useSimplestDesign | reuse | adaptThinly | followReference
   | obtainDesignDecision | searchSources | useNativeSource | modelCheckTla
@@ -840,6 +840,10 @@ inductive Action where
   | specifyCaseAndBound | assignLogsAndBuild | delegateWork
   deriving Lean.ToJson
 
+def inactiveOutput (action : Action) : DecisionTree Fact Action :=
+  .ask .liveOrUserOwned (.leaf .preserve)
+    (.ask .warmCacheNeeded (.leaf .preserve) (.leaf action))
+
 def tree : Rule → DecisionTree Fact Action
   | .scope => .ask .namedByRequest (.leaf .perform)
       (.ask .strictlyRequired (.leaf .perform)
@@ -861,7 +865,8 @@ def tree : Rule → DecisionTree Fact Action
       (.ask .symbolicRefactor (.leaf .useSyntaxTreeOrLsp)
         (.ask .urlScreenshot (.leaf .useShotScraper) (.leaf .editNativeSource)))
   | .deletion => .ask .authorized
-      (.ask .trashInstalled (.leaf .useTrash) (.leaf .reportMissingTrash)) (.leaf .preserve)
+      (.ask .disposableVerified (inactiveOutput .removeDisposable)
+        (.ask .trashInstalled (.leaf .useTrash) (.leaf .reportMissingTrash))) (.leaf .preserve)
   | .history => .ask .destructiveGit
       (.ask .explicitlyRequested (.leaf .perform) (.leaf .preserve))
       (.ask .editBlocksUpdate (.leaf .commitAsIsThenMergeMain)
@@ -891,7 +896,9 @@ def tree : Rule → DecisionTree Fact Action
         (.ask .disposableVerified (.leaf .cleanOutsideHooks) (.leaf .preserve)))
   | .worktree => .ask .ownTemporaryCheckout
       (.ask .committed
-        (.ask .pushVerified (.leaf .trashAndPrune) (.leaf .verifyPush)) (.leaf .preserve)) (.leaf .preserve)
+        (.ask .pushVerified
+          (.ask .disposableVerified (inactiveOutput .removeAndPrune) (.leaf .preserve))
+          (.leaf .verifyPush)) (.leaf .preserve)) (.leaf .preserve)
   | .environment => .ask .undeclaredHostRequirement (.leaf .declareEnvironment)
       (.ask .researchComputation
         (.ask .needsFullSage (.leaf .useSageContainer)
@@ -1199,6 +1206,12 @@ theorem saved_work_decides_scope (seen : Fact → Option Bool)
   cases seen .savesWork with
   | none => simp
   | some b => cases b <;> simp
+
+theorem disposable_cleanup (seen : Fact → Option Bool)
+    (authorized : seen .authorized = some true) (verified : seen .disposableVerified = some true)
+    (inactive : seen .liveOrUserOwned = some false) (cold : seen .warmCacheNeeded = some false) :
+    (tree .deletion).resolve seen = .ok .removeDisposable := by
+  simp [tree, inactiveOutput, DecisionTree.resolve, authorized, verified, inactive, cold]
 
 /-- Saving work does not extend to discarding it. -/
 theorem discard_needs_literal_request (seen : Fact → Option Bool)
@@ -1548,7 +1561,8 @@ def instruction : Action → String
   | .recoverTerminalInput => "Recover the original input before resuming."
   | .leaveFinishedThread => "Leave the completed thread alone."
   | .cleanOutsideHooks => "Remove verified disposable material and the unwanted writer directly, outside hooks. Skip the failing-test step for removal. Verify the retained operation. Never back up old software, public downloads, rebuildable output or material in Git or Dropbox history. Only irreplaceable data qualifies for backup, directly to remote cold storage. See docs/operating-constraints.md#backups."
-  | .trashAndPrune => "Trash the temporary checkout and prune its worktree record."
+  | .removeDisposable => "Remove verified disposable output directly with the owning tool. Do not retain a copy in Trash or cold storage."
+  | .removeAndPrune => "Remove the reconciled temporary checkout directly. Verify object borrowers and worktree registrations."
   | .verifyPush => "Verify the commit at the authorized destination before retiring the checkout."
   | .declareEnvironment => "Declare the required environment in its owning project first."
   | .useSageContainer => "Use the project's Sage container."
