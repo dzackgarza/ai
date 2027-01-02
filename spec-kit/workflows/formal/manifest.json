@@ -1,7 +1,7 @@
 {
   "generated": {
     "spec-kit/workflows/formal/Assurance.md":
-      "8f553253eb1f9a7b105fdd2c056f9e4a918a0a901b31147748a3ac5fb08681b8",
+      "751589dfb8dc3abe723bf08a069767bdae034faac0e026b619b244639d10211d",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla":
       "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
@@ -225,7 +225,7 @@
   },
   "sources": {
     "Assurance.lean":
-      "721ed0b7c29326bf8220dc4bceea71c16e5a261ce70e78abcefd812832c9ae77",
+      "44644ebcf84f933c36b7d9eb7e089d6a43b375254f32cda4f5857e8ae15cbf4f",
     "Author.lean":
       "df818a23403200e8f0f76f237420c8d8e0fdc8d79b96207c84e573bfd41eb365",
     "Breaches.lean":
@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "737820ec9bfac2b1e4f7bd85c325c8b388cb18be9c3faa3923e966caf105a906",
+      "bb9a1e407744bd6519be3a09fb74144983f21399e35faf396ac800a1f012cb0f",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -381,7 +381,7 @@
     "Flow.lean":
       "d1485763d09dc1683385eced94bb7a06cd456859e68aaa209f5b2c370a0905a7",
     "FlowCheck.lean":
-      "5a9e7dc3a7b22157fae79c8b69a76c0aa369f916010dc05d844ea0df043c459e",
+      "5f24dff9fc49ab243df468765ee067c64b7d8746036e0ea9fc505664744c6b59",
     "FlowFixture.lean":
       "33b7a59ebe6589b96b8b9667c39ce53f4351269307ee173e4a8bd6a8c4d55d23",
     "FlowProof.lean":
@@ -453,33 +453,33 @@
     "Paths.lean":
       "85e78f4033a3afc58128baba55c43e785c47b03164a2ba2004420ed3a8cedec6",
     "Plan.lean":
-      "f6cead398a6bbad599a3e1935c390143b27a8896cffe9b8db9f82fccefd39f83",
+      "dc835e6e12a273601fc04daf4e29368396acdfd2baf015a76d6a3f6dd5afb537",
     "PlanCheckout.lean":
       "0ebbcd0d9b2423e7b65fff3227dd3ac152037bc04d5f4ce54949bb67edb65019",
     "PlanClient.lean":
-      "4960d03cb2cd050b0437f929daccba34868138314f7d58acbb2793f3581ea831",
+      "f9b1e13c6f77f26326926e420c61c02f9b1063bef8e0f00799e13b1eac92dc01",
     "PlanDatabase.lean":
-      "d1131734b8fa57f8ef3a1a348b7d00026a6d0e3ace01f3bf90ef7aed21ff077d",
+      "65a609c2eca26e5c54ebf4651ef2f8b29f41e20e616ef8b1064360a9ecdceb71",
     "PlanGit.lean":
       "1d2e0279a9f3993021917b75f8aeab89dc077e71de17f945c9e9b3b56a55ca71",
     "PlanIndex.lean":
-      "7ae142c7e7b78481ffe0b40c5edc62850c0d0695c33daaf09de29693d0f6b280",
+      "b9ac16a318afebab11464e634eeba897f34a7bc7a40cedbe33fb9956c66b7fc1",
     "PlanRefresh.lean":
       "3139021d61f1ca90d547655d1c361a23e39af9a8f1de573114e382aa9b355050",
     "PlanReviews.lean":
-      "0a7bbc094c3714cfe6608fd56141eab02797ba83714fecca357694e2cfa849db",
+      "4b5f99c6003a0a7ef8e3c80b71972e1df68f27e45f398f20ab7abdde00fa9c18",
     "PlanSearch.lean":
       "e8c97b951fdd109e7da223a78d7365052c29949d88d3c9651d5eb1a7aba19497",
     "PlanStore.lean":
-      "ee1cb22d4c5fb675b6cc33bd1acd0040f0debbed0d18ee26e3e647db548e5e0c",
+      "736f2bc2145cde90434a5424e1a378c4441094f2745452ea39ddf281de9ff057",
     "Planning.lean":
       "df2a636ef8687c847f03240fc1ddb2e3a5d5d319dcc53009fa84da6d2a9071d7",
     "PlanningCases.lean":
       "ff29f3a636a522548c6da302d2fb653f7254d75764046321194cd3140fe63b7f",
     "Product.lean":
-      "81062447228bec24c8b050ed09f4b63a256a0a460af9b4990a304ed1deb15843",
+      "acf310e8b2fde04d613a38d2ad4535530c82f5417d850a688f2c1c74637f1810",
     "ProductCases.lean":
-      "6a3451152d1d72c8b057e378f1c508855e43a69de11f18cc51a7b2bee08055aa",
+      "e3dd11ce2b0d322aa3dab1d6b97d94f07b9c1c48ce9894cf3dc5cc8f14682a1e",
     "Program.lean":
       "e5f8e04c34d07f352f4e98d3039fe14c348248795304b05ca8a4c01fa66a4291",
     "Progress.lean":
@@ -501,7 +501,7 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "eca9bfadae5804698711919ade4670882c4c0078d5410b76d3ef68398cd79680",
+      "ce98dae84bd77921c485c226f9354f1cd168083fb29cffe9dc32b1d08b3369ba",
     "RegisterDesk.lean":
       "92f98d26352fe698f5161bff027a33035a5169298054b7bb29502e36dc56255d",
     "RegisterEarlierCases.lean":
@@ -515,7 +515,7 @@
     "Research.lean":
       "328266d690a07d256ff5d13c7f54f50b25d632356cfa52709e7fa643769c8fb5",
     "ResearchReview.lean":
-      "708f37b0df3753cbf40c01102f8416850de8d90575936f53df5298853682e86c",
+      "c5787c9394efef3768b5d54b6d15da63177e218ce8126a650dad68578ac7f516",
     "ResearchSchema.lean":
       "e4b5a3dbed4ffec60efd9c1a7a00a76b3b131811d4b6293f1130a278e63faceb",
     "Returns.lean":
@@ -559,9 +559,9 @@
     "SpeckitOrder.lean":
       "b90686b71a9f791bd5c24e888a6bfd86ffdfffb3a0cddba44790ffd8ed8cf88d",
     "SpeckitStart.lean":
-      "8177cf473c1eb2f88e2950d369fb1b29ae8ff913f02fc1620ec494aed9b1bb15",
+      "eceb02ab607e1774678488866e431ce07265fb9b77977f3d43ce5933b97dfbd4",
     "Stage.lean":
-      "d8ea01c8450e2493b244300a5b4b0ef0e040d113c0039e3f1ae26fb8e297b4e6",
+      "c06bd5e211d934a04739e0f4f8e1283c35ce56017329dbda9172273297cdd3e3",
     "Stop.lean":
       "eff3f098d7fbb12a62e6eac9fa69fecc82b022d2f382480c238f4ed89c08f2b9",
     "StopCases.lean":
@@ -577,7 +577,7 @@
     "StopTurns.lean":
       "f87ae237c5d4a6ecb4ffbe258b53cce10f4b79ccbb722db60a795e0bdf049ab0",
     "Structured.lean":
-      "da447c30a0eab8af6e1be1c5a66512d576ba67162b8e91c034c650e2cca29184",
+      "7880142fa9d492156e3951bfae3dd9c5320e297d32ef833a3e02a9990ca95bd0",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":
@@ -603,7 +603,7 @@
     "TaskTransport.lean":
       "99e37527a45a9a3221e8e8fc4f27240592d47ccd6fc2077c4617d493b2434ec2",
     "TaskWorker.lean":
-      "fed6af846c5f673efd8efcc879fbe5dc710d14e37ff1c57b6ebe54866fb762c3",
+      "04d45fc6f8dab546b821c17f4569cbec5ad1abbbf4ae9ee8106ec8b4860ca78a",
     "Tasks.lean":
       "4f13bdbeb9dee2304ba30badc89aee55bf365f55f8f852e1c07bbb67f5a08e56",
     "Turn.lean":

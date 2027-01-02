@@ -86,9 +86,16 @@ def refusal (entries : List Json) : String :=
 
 /-! A repair is asked for the reported defect and the intended operation only. -/
 #guard ((replay request true []).toOption.map (·.next)) == some (.ask .aim)
-#guard ((replay request true [json% {"aim": {"quote": "mark a paper as read", "entries": []}},
-  json% {"requirements": {"lines": [{"line": "The user can mark a paper as read", "quote": "mark a paper as read"}]}}]).toOption.map
-    (·.next)) == some Step.done
+def repairAnswers := [json% {"aim": {"quote": "mark a paper as read", "entries": []}},
+  json% {"requirements": {"lines": [{"line": "The user can mark a paper as read", "quote": "mark a paper as read"}]}}]
+#guard ((replay request true repairAnswers).toOption.map (·.next)) == some Step.done
+
+/-! A repair can identify an existing operation even when it inherits answers without an inventory. -/
+def repairAim := json% {"aim": {"quote": "mark a paper as read", "entries": [2]}}
+#guard (replay request true (repairAnswers ++ [repairAim])).isOk == false
+#guard ((replay request true (repairAnswers ++ [inventory, repairAim])).toOption.map fun r =>
+  r.next == .done && Wire.within "2. The user can mark a paper as read (list view" r.document &&
+  Wire.within "Entries [2] of the existing product." r.document) == some true
 
 /-! A line that names a control is refused. -/
 #guard Wire.within "no screen and no control" (refusal [inventory, aim, situations,

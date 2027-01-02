@@ -23,7 +23,7 @@ def usage := "Usage: speckit [--db sqlite:///PATH|postgresql://…] COMMAND
   open-order  (read a JSON array of task and prerequisites records from stdin)
   load PLAN|- --repo OWNER/REPO --sha HEAD
   ready [--repo OWNER/REPO] [--feature NAME] [--holder NAME]
-  bind REPO FEATURE UNIT --holder NAME [--ttl SECONDS] [--binding JSON]
+  bind REPO FEATURE UNIT --holder NAME [--binding JSON]
   release RUN
   complete RUN --sha COMMIT [--evidence JSON]
   register-sync
@@ -77,7 +77,7 @@ def parseArgs (raw : List String) : Except String Args := do
     | "ready" => pure (0,[],["repo","feature","holder"])
     | "status" => pure (0,[],["repo","feature"])
     | "task-states" => pure (2,[],[])
-    | "bind" => pure (3,["holder"],["ttl","binding"])
+    | "bind" => pure (3,["holder"],["binding"])
     | "complete" => pure (1,["sha"],["evidence"])
     | "register-sync" => pure (0,[],[])
     | "verdict" => pure (1,["subject-sha","model","outcome"],
@@ -155,8 +155,8 @@ def render (a : Args) (p : PlanDocument) (states : Json) : IO UInt32 := do
 def stored (a : Args) (repo feature : String) (inCheckout : Bool) (db : Db) : IO Json := do
   let cmd := a.command
   let root : Root := "."
-  if ["ready","status","bind","complete","load","render"].contains cmd then
-    db.transaction db.expire
+  if ["ready","status","bind","task-states","load","render"].contains cmd then
+    db.transaction (db.expire repo feature)
   if cmd == "load" then
     let raw ← if a.arg 0 == "-" then (← IO.getStdin).readToEnd else IO.FS.readFile (a.arg 0)
     let p ← IO.ofExcept (parseText raw)
@@ -182,8 +182,7 @@ def stored (a : Args) (repo feature : String) (inCheckout : Bool) (db : Db) : IO
         (s.plan.units.filter (w.eligible s · holder false)).map (offered s))
     | "status" | "render" => db.status (← db.index repo) feature
     | "bind" =>
-      let some ttl := (a.opt "ttl" "3600").toInt? | throw (IO.userError "Expected an integer TTL")
-      db.bindUnit root repo feature (a.arg 2) (a.opt "holder") ttl
+      db.bindUnit root repo feature (a.arg 2) (a.opt "holder")
         (← IO.ofExcept (Json.parse (a.opt "binding" "null")))
     | "complete" =>
       db.complete root (a.arg 0) (a.opt "sha")
@@ -194,6 +193,8 @@ def stored (a : Args) (repo feature : String) (inCheckout : Bool) (db : Db) : IO
       db.record (a.arg 0) (a.opt "subject-sha") (a.opt "model") (a.opt "outcome")
         (a.opt "report-ref") (a.opt "signed-by") (a.opt "native-repo") (a.opt "reviewed-commits")
     | _ => throw (IO.userError "No review register configured")
+  if ["bind","release","complete"].contains cmd && has answer "failed_lease" then
+    throw (IO.userError s!"Task failed at the lease deadline: {field answer "failed_lease"}")
   return answer
 
 /-- Both native workflow actions and the command line reach this store boundary. -/

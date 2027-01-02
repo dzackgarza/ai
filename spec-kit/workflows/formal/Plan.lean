@@ -13,6 +13,8 @@ structure Hours where
 
 def Hours.json (hours : Hours) : Json := .num ⟨Int.ofNat hours.mantissa, hours.exponent⟩
 
+def Hours.millis (h : Hours) : Nat := h.mantissa * 3600000 / 10 ^ h.exponent
+
 instance : FromJson Hours where
   fromJson? json := do
     let number ← json.getNum?
@@ -385,6 +387,10 @@ def PlanDocument.agentFor (p : PlanDocument) (id : String) : Option String :=
 def statusOf (states : Json) (id : String) :=
   (get states id).getObjValAs? String "status" |>.toOption.getD "open"
 
+def failedAttempt (states : Json) (id : String) : String :=
+  let row := get (get states id) "failed_run"
+  if row == .null then "" else s!" {field row "run_id"} at {field row "lease_expires_at"}"
+
 def renderDot (plan : PlanDocument) (states : Json := .null) : String := Id.run do
   let mut lines := [s!"digraph {(toJson plan.feature).compress} \{", "  rankdir=LR;",
     "  node [shape=box, style=filled];"]
@@ -392,9 +398,11 @@ def renderDot (plan : PlanDocument) (states : Json := .null) : String := Id.run 
     let color := match statusOf states t.id with
       | "completed" => "#c8e6c9"
       | "in_progress" => "#fff9c4"
-      | "blocked" => "#ffcdd2"
+      | "blocked" | "failed" => "#ffcdd2"
       | _ => "#eceff1"
-    lines := lines ++ [s!"  \"{t.id}\" [fillcolor=\"{color}\"];"]
+    let label := if statusOf states t.id == "failed" then
+      " label=" ++ (toJson (t.id ++ " failed" ++ failedAttempt states t.id)).compress else ""
+    lines := lines ++ [s!"  \"{t.id}\" [fillcolor=\"{color}\"{label}];"]
   for t in plan.tasks do
     for p in t.prerequisites do
       let src := (toJson (formatPrereq p)).compress
@@ -407,7 +415,7 @@ def renderMermaid (plan : PlanDocument) (states : Json) : String := Id.run do
   let mut lines := ["flowchart TD"]
   for t in plan.tasks do
     let st := statusOf states t.id
-    let mark := if st == "completed" then "done" else st
+    let mark := if st == "completed" then "done" else st ++ failedAttempt states t.id
     lines := lines ++ [s!"  {t.id}[\"{t.id} ({mark})\"]"]
   let mut external : List String := []
   for t in plan.tasks do
@@ -425,7 +433,7 @@ def renderMermaid (plan : PlanDocument) (states : Json) : String := Id.run do
 def taskLines (states : Json) (t : TaskDef) : List String :=
   let status := statusOf states t.id
   let commit := field (get states t.id) "commit"
-  let source := if commit.isEmpty then "" else s!" ({commit})"
+  let source := if commit.isEmpty then failedAttempt states t.id else s!" ({commit})"
   let deps := t.prerequisites.map formatPrereq
   [s!"#### {t.id} · {status}{source}", "", t.description, "", s!"Acceptance: {t.acceptance}",
     s!"Evidence: {t.expected_evidence}", s!"Requirements: {", ".intercalate t.requirements}"] ++
@@ -465,7 +473,10 @@ def renderWorkstreams (status : List Json) : String :=
     let issue := (get r "issue").getStr?.toOption.getD "-"
     let active := (rows (get r "active_runs")).map fun run =>
       s!"{field run "unit_id"} ({field run "holder"})"
-    let progress := s!"{(get r "completed").compress}/{(get r "total").compress}"
+    let failures := (rows (get r "failed_runs")).map fun run =>
+      s!"failed {field run "unit_id"} ({field run "run_id"} at {field run "lease_expires_at"})"
+    let progress := s!"{(get r "completed").compress}/{(get r "total").compress}" ++
+      (if failures.isEmpty then "" else ", " ++ names failures)
     s!"| `{field r "repo"}` | `{field r "feature"}` | {issue} | {progress} | " ++
       s!"{names (texts r "ready_units")} | {names active} |"
   "\n".intercalate (header ++ body) ++ "\n"

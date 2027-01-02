@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 import clerk_fixture
-from task_fixture import REPOSITORY, TASKS, TO_EXECUTE, TaskFixture, task_document
+from task_fixture import REPOSITORY, TASKS, TO_EXECUTE, TaskFixture, task_document, write_commit
 
 
 class ReviewedPlanningTest(TaskFixture):
@@ -109,17 +109,19 @@ class ReviewedPlanningTest(TaskFixture):
     def test_a_specification_corrected_after_its_last_review_is_committed(self):
         run = self.native_run("specs/001-fixture", specification_review_result="")
         advance, reviewed = self.filing(run, self.register, {})
-        text = self.workspace / "specs/001-fixture/spec.md"
+        text = self.workspace / "specs/001-fixture/spec.json"
+        spec = json.loads(text.read_text())
         for number in range(1, 5):
             if number > 1:
                 self.assertEqual(reviewed("tasks_appended"), "adverse")
-            text.write_text(text.read_text() + f"\nCorrection {number}.\n")
+            text.write_text(json.dumps({**spec, "title": f"Correction {number}."}))
+        self.assertIn("not_converged", advance("review-specification", "repair").stderr)
         self.git("add", str(text))
-        (run / "commit-message.txt").write_text("Correct the specification\n")
+        write_commit(run, "Correct the specification", [str(text.relative_to(self.workspace))])
         closed = advance("review-specification", "not_converged")
         self.assertEqual(closed.returncode, 0, closed.stdout + closed.stderr)
         self.assertNotIn("confirm-specification-review", json.loads(closed.stdout)["current_step_id"])
-        self.assertIn("Correction 4.", self.git("show", "HEAD:specs/001-fixture/spec.md"))
+        self.assertEqual(json.loads(self.git("show", "HEAD:specs/001-fixture/spec.json"))["title"], "Correction 4.")
 
     def test_a_run_goes_on_only_with_the_committed_text_that_its_review_read(self):
         run = self.native_run("specs/001-fixture", analyze_result="")

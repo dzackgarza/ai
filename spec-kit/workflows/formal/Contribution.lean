@@ -43,7 +43,7 @@ def kindAt (gate : String) : Option Documents :=
   documents.find? fun kind => kind.gate == gate || kind.closes == some gate || kind.confirms == some gate
 
 /-- The reviews after which the author can close a loop of documents that no review accepted. -/
-def rounds : Nat := 3
+def rounds : Nat := Clerk.documentLimit
 
 /-- The run and the runs that it continues. -/
 partial def runsOf (run : String) (seen : List String := []) : IO (List String) := do
@@ -99,10 +99,19 @@ private def sources (identity place plan issue : String) (divided : String := ""
 #guard sources "owner/project#3" "specs/001" "owner/project#3" "" ==
   ["https://github.com/owner/project/issues/3", "specs/001"]
 
+private def needsCommissionIssue (claim : Stage.Claim) : Bool :=
+  claim.workflow == "owner-sdd" && (Speckit.issueOf claim.identity).isNone
+
+#guard needsCommissionIssue
+  ⟨"owner-sdd", "design:specs/002-task-bound-commits:expired-lease", none, [], none⟩
+#guard needsCommissionIssue ⟨"owner-sdd", "specs/001:T001", some "specs/001", ["T001"], none⟩
+#guard !needsCommissionIssue ⟨"owner-sdd", "owner/project#3", none, [], none⟩
+#guard !needsCommissionIssue ⟨"review", "review:fixture", none, [], none⟩
+
 private def authority (claim : Stage.Claim) (state : Json) (place : String) (divided : String := "") : IO Json := do
   let plan := text (get (get state "inputs") "plan_authority")
-  let issue ← if claim.workflow == "owner-sdd" && !claim.tasks.isEmpty && (Speckit.issueOf claim.identity).isNone then do
-      let found ← Stage.findMatching false claim
+  let issue ← if needsCommissionIssue claim then do
+      let found ← Stage.findMatching true claim
       pure (text (get (get (found.closed.getD .null) "commission") "issue"))
     else pure ""
   return toJson (sources claim.identity place plan issue divided)
@@ -360,11 +369,13 @@ def judgements (directory : System.FilePath) : IO (List Laws.FiledReview) := do
     let read := fun file => text (get (get subject "files") file)
     return { text := read "after.yml", rows := read "breaches.tsv", number := Clerk.natural (get request "number") }
 
+def matchingDocuments (register : List Json) (asked : Json) : Option (Json × Json) := do
+  let entry ← Clerk.requestOf register asked
+  guard (!Clerk.dismissed register entry)
+  return (entry, ← Clerk.reviewOf register entry)
+
 def standingDocuments (asked : Json) : IO (Option (Json × Json)) := do
-  let register ← Clerk.readRegister
-  let some entry := Clerk.requestOf register asked | return none
-  if Clerk.dismissed register entry then return none
-  return (Clerk.reviewOf register entry).map ((entry, ·))
+  return matchingDocuments (← Clerk.readRegister) asked
 
 /-- Copies the accepted review of the definition of this run, as the clerk signed it, to the place where the build
 reads it. -/
@@ -385,18 +396,45 @@ def publishDefinition (run : String) : IO Unit := do
   discard <| judgements directory
   IO.println place
 
-def reportDocuments (run : String) (kind : Documents) (entry answer : Json) : Json :=
-  let words := if get answer "outcome" == .str "aligned" then " or ".intercalate kind.accepts else kind.returns
-  Json.mkObj [("request", get entry "number"), ("reviews", get answer "reviews"), ("outcome", get answer "outcome"),
+/-- A third adverse decision obliges the later review to settle the findings. The author
+    cannot start another round or substitute an earlier approval. -/
+def documentExits (kind : Documents) (finished : Nat) (adverse : Bool) : List String :=
+  if adverse then
+    if Clerk.directReview kind.phase && rounds ≤ finished then ["not_converged"] else [kind.returns]
+  else kind.accepts
+
+theorem adverse_exit_forced (kind : Documents) (direct : Clerk.directReview kind.phase = true)
+    {finished : Nat} (limit : rounds ≤ finished) :
+    documentExits kind finished true = ["not_converged"] := by
+  simp [documentExits, direct, limit]
+
+/-- Use the newest adverse decision at the limit even when the author has since corrected
+    the text. An approval always requires the present text. -/
+def documentHistory (register : List Json) (asked : Json) : Nat × Option (Json × Json) :=
+  if !Clerk.directReview (text (get asked "phase")) then (0, none) else
+  let finished := (Clerk.documentRequests register asked).filterMap fun entry =>
+    (Clerk.reviewOf register entry).map ((entry, ·))
+  let last := finished.getLast?.filter fun pair => get pair.2 "outcome" == .str "adverse"
+  (finished.length, if rounds ≤ finished.length then last else none)
+
+def reportDocuments (run : String) (kind : Documents) (asked : Json) : IO (Option Json) := do
+  let register ← Clerk.readRegister
+  let (count, closing) := documentHistory register asked
+  let some (entry, answer) := closing <|> matchingDocuments register asked
+    | do
+      if count ≥ rounds then refused "The last review was aligned. Restore the reviewed text."
+      return none
+  let words := " or ".intercalate (documentExits kind count (get answer "outcome" == .str "adverse"))
+  return some <| Json.mkObj [("request", get entry "number"), ("reviews", get answer "reviews"), ("outcome", get answer "outcome"),
     ("answer", get answer "answer"), ("unverified", get answer "unverified"), ("next", .str s!"speckit-flow advance {run} OCCURRENCE {words}")]
 
 def reviewDocuments (run : String) (kind : Documents) : IO Json := do
   let asked ← documentsAsked run kind.phase
-  if let some (entry, answer) ← standingDocuments asked.subject then return reportDocuments run kind entry answer
+  if let some report ← reportDocuments run kind asked.subject then return report
   Clerk.obtain (Json.mkObj [("subject", asked.subject),
     ("files", Json.mkObj (asked.files.map fun (name, content) => (name, Json.str content)))]) s!"speckit-flow review {run}"
-  match ← standingDocuments asked.subject with
-  | some (entry, answer) => return reportDocuments run kind entry answer
+  match ← reportDocuments run kind asked.subject with
+  | some report => return report
   | none => refused "The register holds no review of these documents. Run the command again."
 
 /-- The verdicts on documents of this phase in the present run. -/
@@ -408,29 +446,36 @@ def verdictsOn (run phase : String) : IO Nat := do
 
 /-- The newest finished review of the same documents for the same work. The gate for the design comes before the run
 has a feature, and a later request names that feature in its authority, so the authority is left out here. -/
-def standingText (asked : Json) : IO (Option (Json × Json)) := do
-  let register ← Clerk.readRegister
-  return register.reverse.findSome? fun entry =>
+def matchingText (register : List Json) (asked : Json) : Option (Json × Json) :=
+  register.reverse.findSome? fun entry =>
     let subject := get entry "subject"
     if get entry "form" == .str "request" && settled subject == settled asked
-        && get subject "files" == get asked "files" then (Clerk.reviewOf register entry).map ((entry, ·))
+        && get subject "files" == get asked "files" && !Clerk.dismissed register entry then
+      (Clerk.reviewOf register entry).map ((entry, ·))
     else none
 
-/-- What a result of a gate for documents needs. The result that returns them needs nothing. -/
+def standingText (asked : Json) : IO (Option (Json × Json)) := do
+  return matchingText (← Clerk.readRegister) asked
+
+/-- A submitted result is a claim about the register. Check it before writing the gate input. -/
 def requireDocuments (run : String) (kind : Documents) (result : String)
-    (standing : Json → IO (Option (Json × Json)) := standingDocuments) : IO Unit := do
-  if kind.accepts.contains result then
-    let some (entry, answer) ← standing (← documentsAsked run kind.phase).subject
-      | refused (s!"The register has no review of the present documents. Request it with speckit-flow review {run}. "
-          ++ s!"{kind.returns} and block need no review.")
-    if get answer "outcome" != .str "aligned" then
-      refused (s!"The review of request {(get entry "number").compress} was adverse. Select {kind.returns} and correct "
-        ++ "its holding findings.")
+    (matching : List Json → Json → Option (Json × Json) := matchingDocuments) : IO Unit := do
+  if !Clerk.directReview kind.phase && result == kind.returns then return
+  let asked := (← documentsAsked run kind.phase).subject
+  let register ← Clerk.readRegister
+  let (count, closing) := documentHistory register asked
+  if let some (entry, answer) := closing <|> matching register asked then
+    let adverse := get answer "outcome" == .str "adverse"
+    let exits := documentExits kind count adverse
+    if exits.contains result then return
+    if adverse then
+      refused s!"The review of request {(get entry "number").compress} was adverse. The register requires {exits}."
+    refused s!"The review was aligned. The register requires {exits}."
   if result == "not_converged" then
-    let filed ← verdictsOn run kind.phase
-    if filed < rounds then
-      refused (s!"The register has {filed} finished reviews of this kind for the run. not_converged needs {rounds}. "
-        ++ s!"Select {kind.returns}, or request a review with speckit-flow review {run}.")
+    refused s!"The register has {count} finished reviews. not_converged needs {rounds} and a final adverse decision."
+  if count ≥ rounds then refused "The register has no review of the present documents. Restore the aligned text."
+  if result == kind.returns && Clerk.canRequestDocument register asked then return
+  refused s!"The register has no review of the present documents. Run speckit-flow review {run}."
 
 /-- Going on with open findings needs the reviews that show them, or an aligned review after the last correction. -/
 def requireClosed (run : String) (kind : Documents)
@@ -460,7 +505,7 @@ def confirmed (run : String) (kind : Documents) : IO Json := do
   let closed := kind.closes.bind choice
   try
     if chosen == kind.returns && closed.isSome then requireClosed run kind standingText
-    else requireDocuments run kind chosen standingText
+    else requireDocuments run kind chosen matchingText
   catch problem => refused (s!"{problem}\nThe run has passed the gate, so no result can be selected here. Restore the "
     ++ s!"text that the review accepted, or request the review of the present text with speckit-flow review {run}. "
     ++ s!"Then run speckit-flow resume {run}.")

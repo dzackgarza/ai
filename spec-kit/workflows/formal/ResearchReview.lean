@@ -400,17 +400,32 @@ def verdictOf (record : Json) (selected : List Json) (judged : Json) : IO Json :
   validateVerdict verdict phase (text (get (get record "binding") "domain"))
   return verdict
 
-def withheld : List String := ["request.jsonl", "original-request.jsonl"]
+def withheld (names : List String) : Except String (List String) := do
+  let markdown := ["request.md", "original-request.md"]
+  let records := ["request.jsonl", "original-request.jsonl"]
+  if names.any markdown.contains then
+    if names.any records.contains then throw "Mixed private request formats in frozen review"
+    return markdown
+  return records
+
+#guard (withheld ["causal-record.json", "original-request.md"]).toOption ==
+  some ["request.md", "original-request.md"]
+#guard (withheld ["request.jsonl", "work.json"]).toOption ==
+  some ["request.jsonl", "original-request.jsonl"]
+#guard (withheld ["request.md", "original-request.jsonl"]).toOption.isNone
 
 /-- The form that asks for the review of a frozen directory. The program computes each field from the
 frozen record, so a request for less than the record does not serve the record. -/
 def filing (directory : String) (record : Json) : IO Json := do
+  let frozen := entries (get record "files")
+  let privateNames ← IO.ofExcept (withheld (frozen.map Prod.fst))
   let origin := strip (← git ["config", "--get", "remote.origin.url"])
   let some repository := repositoryOf origin | refused "Expected actual GitHub origin"
   let mut files : List (String × String) := [("request.json", ← IO.FS.readFile (directory ++ "/request.json")),
     ("policies.json", encode (.arr (← applicablePolicies record).toArray))]
-  for (name, _) in entries (get record "files") do
-    if !withheld.contains name then files := files ++ [(name, ← IO.FS.readFile (directory ++ "/" ++ name))]
+  for (name, _) in frozen do
+    if !privateNames.contains name then
+      files := files ++ [(name, ← IO.FS.readFile (directory ++ "/" ++ name))]
   let commits := rows (get (get record "candidate") "commits")
   let bound := get record "binding"
   let run := get record "run_id"
@@ -422,7 +437,7 @@ def filing (directory : String) (record : Json) : IO Json := do
     ("policies", .arr ((← applicablePolicies record).map (get · "id")).toArray),
     ("request", .str (← fileDigest (directory ++ "/request.json"))),
     ("files", Json.mkObj (← files.mapM fun found => do return (found.1, Json.str (← sha256 found.2)))),
-    ("withheld", toJson withheld)]))
+    ("withheld", toJson privateNames)]))
   return Json.mkObj [("subject", subject), ("files", Json.mkObj (files.map fun found => (found.1, Json.str found.2)))]
 
 def filedVerdict (directory : String) (record : Json) : IO Json := do

@@ -241,6 +241,9 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
   if ← Stage.isFile (directory / "binding.json") then
     let unit ← loadJson (directory / "binding.json")
     state := state.mergeObj (Json.mkObj [("bound_unit", Stage.workerBinding unit)])
+    if let .str lease := get unit "workflow_run_id" then
+      if let some attempt ← OpenMath.Plan.inspectLease lease ("speckit-flow:" ++ run) then
+        state := state.setObjVal! "lease" attempt
     let budget := get unit "budget"
     if Reap.has budget "token_limits" then
       state := state.setObjVal! "worker" (.str (← taskWorker run "status"))

@@ -298,6 +298,17 @@ remaining work against the same outcome. Apply [the milestone
 test](#milestones-and-budgets) before introducing a separate delivery.
 Bind before implementing. The store checks the insertion and prerequisites against Git and leases the proposal. Stage the changed plan with the correction. The checkpoint runs the acceptance frozen by the lease. Completion requires a receipt for this unit at the leased plan content.
 
+The store fixes the deadline at the lease start plus the unit's initial
+`budget_hours`. A two-hour unit receives 7,200 seconds. Pauses in effort
+accounting leave this deadline unchanged. Releasing an unfinished task leaves
+its clock running. A new holder can bind the same work before expiry and
+receives only the remaining time. A completion must reach the store
+and pass receipt verification before the deadline. At or after the deadline,
+the first observation of an unfinished lease records failure, including on
+a completion or release request. `speckit task-states REPO FEATURE` reports
+`failed` and identifies the attempt in `evidence.failed_lease`. Preserve the
+binding and pending edits. A failed task cannot be bound again.
+
 A run can come back to `execute` when all its assigned tasks have landed. A
 correction then goes into a returned unit, as above. If there is nothing to
 change, advance with `executed`: the commit step makes no commit, and the run
@@ -957,8 +968,9 @@ The private run directory holds the answer log in `product.json`. The gates repl
 The questions up to `product` belong to `product-ideation`, and the others
 to `interaction-design`. `dropped` is asked only where an entry is the
 source of no line. A run on the route `bug` is asked `aim` and
-`requirements` only: the product stays as it is, and the design is the
-intended operation with its source. A run that supersedes another starts with
+`requirements` only. When a repair concerns existing operations, supply an
+optional `inventory` answer and name its entry numbers in `aim`. If the run
+already has an `aim`, submit it again with those numbers. A successor starts with
 the answers of that run, as far as they hold against its own request.
 
 These theorems hold for every record. A question is asked only when each earlier
@@ -1080,8 +1092,13 @@ not do.
   The reviewer takes that text as the owner's standard, so a solution, a purpose
   or a requirement that you add there is never judged.
 - The private log and request stay on the host. The handoff excludes quotation fields and refuses repeated private request lines.
-- `redesign` needs no review. `accepted` needs an aligned review of the present
-  text. `not_converged` needs three finished reviews of this run in the register.
+- The register determines the design result. An aligned review of the current
+  text requires `accepted`. An adverse decision requires `redesign` before the
+  third round and `not_converged` from the third round onward. A linked
+  successor inherits the rounds of the same work unit in this repository.
+  Each finished request counts once, regardless of the number of reviewers.
+  The clerk refuses a fourth request. Before review, the author can return
+  an unreviewed draft for correction while a round remains.
 
 ### Specification review
 
@@ -1093,9 +1110,10 @@ about `request.jsonl` holds here too.
 
 - The rules that the reviewer uses are those of the repository before the first
   commit of this run. A rule that the run changed is shown as a part of the work.
-- `repair` needs no review. `aligned` and `aligned_replan` need an aligned review
-  of the present text. `not_converged` needs three finished reviews of this run
-  in the register.
+- The specification has its own three rounds under the same rule as design.
+  An adverse decision requires `repair` before the third round and
+  `not_converged` thereafter. Only an aligned review of the current text
+  permits `aligned` or `aligned_replan`.
 - The author chooses between `aligned` and `aligned_replan`: the second one makes
   an existing plan again, because the reviewer judges the specification and not
   what was derived from an earlier one.

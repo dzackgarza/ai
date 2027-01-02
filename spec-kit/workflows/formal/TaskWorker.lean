@@ -117,8 +117,7 @@ def task (host : Host) (work ledgerDir : Path) (feature : String) (row : Plan.Ta
 def execute (run report : Path) (binding : Json) : IO Json := do
   let host : Host := { home := ← ReviewClients.home, library := (← Speckit.definitions) / "clerk" }
   let (unit,tasks) ← assignment binding
-  let h := unit.budget_hours
-  let untilMs := (← IO.monoMsNow) + h.mantissa * 3600000 / 10 ^ h.exponent
+  let untilMs := (← IO.monoMsNow) + unit.budget_hours.millis
   let ledgerDir := System.FilePath.mk (Plan.strip (← checked ["git","rev-parse","--git-common-dir"])) / "task-workers"
   IO.FS.createDirAll ledgerDir
   let base := str binding "base_sha"

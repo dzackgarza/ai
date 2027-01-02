@@ -42,7 +42,17 @@ def bindUnitInStore (repo feature unitId holder : String) (binding : Option Json
   if [repo,feature,unitId,holder].contains "" then return none
   let opts := [("holder",holder)] ++ binding.toList.map fun data => ("binding", data.compress)
   let row ← Structured.request ⟨"bind", [repo,feature,unitId], opts⟩
+  IO.eprintln s!"Lease deadline: {field row "lease_expires_at"}"
   return some (← IO.ofExcept (row.getObjValAs? String "run_id"))
+
+def inspectLease (run holder : String) : IO (Option Json) := do
+  let backend := (← Structured.backend ⟨"status", [], []⟩).getD .rack
+  withDb backend fun db => db.transaction do
+    let filter := s!"run_id={q run} AND holder={q holder}"
+    for row in ← db.runs s!"{filter} AND (active OR stage='released')" do
+      discard <| db.transition row .inspect
+    let some row := (← db.leaseRows filter).head? | return none
+    return some (Json.mkObj ((entries row).filter (·.1 != "binding")))
 
 def completeRunInStore (workflowRunId sha : String) : IO Unit := do
   if workflowRunId.isEmpty || sha.isEmpty then throw (IO.userError "A completion requires a lease and revision")

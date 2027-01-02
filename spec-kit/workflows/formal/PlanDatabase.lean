@@ -225,17 +225,47 @@ def Db.providersOutside (db : Db) (repo : String) (plans : List Snapshot) : IO P
     index := indexIds index (recordOwner row) (field row "issue_ref") tasks
   return index
 
+/-- A legacy refresh can reset the task projection to open while preserving
+    evidence. Only the corresponding terminal store run establishes failure. -/
+def Db.taskFailed (db : Db) : String :=
+  let failure := if db.backend.pg then "task_states.evidence_json->>'failed_lease'"
+    else "json_extract(task_states.evidence_json,'$.failed_lease')"
+  let member := if db.backend.pg then
+      "COALESCE(f.state_json->'task_ids',f.state_json->'binding'->'tasks') ? task_states.task_id"
+    else "EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(f.state_json,'$.task_ids'),
+      json_extract(f.state_json,'$.binding.tasks'))) WHERE value=task_states.task_id)"
+  s!"EXISTS (SELECT 1 FROM runs f WHERE f.run_id={failure} AND f.stage='failed'
+    AND f.repo=task_states.repo AND f.feature=task_states.feature AND {member})"
+
+def Db.taskStatus (db : Db) : String :=
+  s!"CASE WHEN {db.taskFailed} THEN 'failed' ELSE status END"
+
+def Db.leaseRows (db : Db) (condition : String) : IO (List Json) := do
+  let data ← db.select ["repo","feature","run_id","unit_id","holder","stage","state_json",
+    "started_at","lease_expires_at"] s!"SELECT *,created_at AS started_at FROM runs WHERE {condition}"
+  data.mapM fun row => do
+    let state ← decode (get row "state_json")
+    return (Json.mkObj ((entries row).filter (·.1 != "state_json"))).mergeObj
+      (Json.mkObj [("binding",get state "binding")])
+
 def Db.taskStates (db : Db) (repo feature : String) : IO Json := do
   let [s] ← db.latest repo feature | return Json.mkObj []
-  let sql := s!"SELECT * FROM task_states WHERE {ownerWhere repo feature}"
+  let sql := s!"SELECT task_id,{db.taskStatus} AS status,completed_sha,evidence_json
+    FROM task_states WHERE {ownerWhere repo feature}"
   let known := Std.HashSet.ofList (s.plan.tasks.map (·.id))
   let mut output := []
-  for row in ← db.select ["task_id","status","completed_sha","evidence_json"] sql do
+  let states ← db.select ["task_id","status","completed_sha","evidence_json"] sql
+  let failures ← if states.any (fun r => field r "status" == "failed") then
+      db.leaseRows s!"{ownerWhere repo feature} AND stage='failed'"
+    else pure []
+  for row in states do
     let id := field row "task_id"
-    if known.contains id then
-      let state := Json.mkObj [("status", get row "status"), ("completed_sha",get row "completed_sha"),
-        ("evidence", ← decode (get row "evidence_json"))]
-      output := (id,state) :: output
+    unless known.contains id do continue
+    let evidence ← decode (get row "evidence_json")
+    let attempt := failures.find? fun r => get r "run_id" == get evidence "failed_lease"
+    let state := Json.mkObj ([("status", get row "status"), ("completed_sha",get row "completed_sha"),
+      ("evidence", evidence)] ++ attempt.toList.map ("failed_run", ·))
+    output := (id,state) :: output
   return Json.mkObj output
 
 def Db.save (db : Db) (root : Root) (s : Snapshot) (proofs : Receipts)
@@ -260,8 +290,14 @@ def Db.save (db : Db) (root : Root) (s : Snapshot) (proofs : Receipts)
     VALUES ({q repo},{q feature},{q s.sha},{sqlOpt s.plan.issue},{jsonText (toJson s.plan)},{db.now})
     ON CONFLICT (repo,feature,git_sha) DO UPDATE SET issue_ref=excluded.issue_ref,
     plan_json=excluded.plan_json, loaded_at=excluded.loaded_at"
+  let released ← db.select ["state_json"] s!"SELECT state_json FROM runs WHERE {cond} AND stage='released'"
+  let mut unfinished : List String := []
+  for row in released do
+    let state ← decode (get row "state_json")
+    let ids := (state.getObjValAs? (List String) "task_ids").toOption.getD []
+    unfinished := ids ++ unfinished
   let values := s.plan.tasks.map fun t =>
-    let receipt := proofs[(feature,t.id)]?.getD .null
+    let receipt := if unfinished.contains t.id then .null else proofs[(feature,t.id)]?.getD .null
     let completed := (get receipt "commit").getStr?.toOption
     let status := if completed.isSome then "completed" else "open"
     let provided := get (get initial t.id) "evidence"
@@ -275,6 +311,6 @@ def Db.save (db : Db) (root : Root) (s : Snapshot) (proofs : Receipts)
       completed_sha=excluded.completed_sha, updated_at=excluded.updated_at,
       evidence_json=CASE WHEN task_states.evidence_json='{}' THEN excluded.evidence_json
         ELSE task_states.evidence_json END
-    WHERE task_states.status<>'in_progress' OR excluded.status='completed'")
+    WHERE task_states.status<>'in_progress' AND NOT " ++ db.taskFailed)
 
 end OpenMath.Plan

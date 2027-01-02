@@ -114,7 +114,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
     def test_convergence_reaches_audit_gate_without_codex_cli(self):
         self.reach_audit_gate()
 
-    def test_the_gates_of_design_specification_and_plan_read_only_the_register(self):
+    def design_gate(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
         self.addCleanup(shutil.rmtree, place)
         register = place / "c"
@@ -158,6 +158,38 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             self.assertEqual(advanced.returncode, 0, advanced.stdout + advanced.stderr)
         self.assertEqual(json.loads(advanced.stdout)["current_step_id"].split(":")[-1], "review-product-design")
 
+        return run, register, env, advance, refusal
+
+    def test_third_adverse_design_review_fixes_the_exit(self):
+        run, register, env, advance, refusal = self.design_gate()
+        for number in range(1, 4):
+            filed = clerk_fixture.design(register, self.workspace, run, env, "tasks_appended", f"Version {number}.")
+            self.assertEqual(filed.returncode, 0, filed.stderr)
+            expected = "redesign" if number < 3 else "not_converged"
+            self.assertTrue(json.loads(filed.stdout)["next"].endswith(" " + expected), filed.stdout)
+            if number < 3:
+                self.assertIn("redesign", refusal("not_converged"))
+        self.assertIn("not_converged", advance("redesign").stderr)
+        self.assertIn("not_converged", refusal("accepted"))
+        before = clerk_fixture.entries(register)
+        last = [entry["subject"] for entry in before if entry["form"] == "request"][-1]
+        changed = {"product.json": hashlib.sha256(b"[]").hexdigest()}
+        for runs in ([run], ["cccc1234", run]):
+            fourth = clerk_fixture.file(register, "worker", "request", {
+                "subject": {**last, "runs": runs, "files": changed}, "files": {"product.json": "[]"}
+            })
+            self.assertNotEqual(fourth.returncode, 0)
+            self.assertIn("already has 3 requests", fourth.stderr)
+        again = clerk_fixture.design(register, self.workspace, run, env, "tasks_appended", "Corrected inventory.")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertTrue(json.loads(again.stdout)["next"].endswith(" not_converged"))
+        self.assertEqual(clerk_fixture.entries(register), before)
+        closed = advance("not_converged")
+        self.assertEqual(closed.returncode, 0, closed.stderr)
+        self.assertNotIn("review-product-design", json.loads(closed.stdout)["current_step_id"])
+
+    def test_the_gates_of_design_specification_and_plan_read_only_the_register(self):
+        run, register, env, advance, refusal = self.design_gate()
         directory = self.workspace / ".specify/workflows/runs" / run
         design = directory / "product.json"
         self.assertIn(f"speckit-flow review {run}", advance("accepted").stderr)
@@ -181,6 +213,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(subject["withheld"], ["request.jsonl"])
 
         reviewed = design.read_text()
+        self.assertIn("aligned", refusal("not_converged"))
+        self.assertIn("aligned", refusal("redesign"))
         clerk_fixture.prepare(register, self.workspace, run, text="Later.")
         self.assertIn("no review of the present documents", refusal("accepted"))
         design.write_text(reviewed)

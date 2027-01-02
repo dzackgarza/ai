@@ -664,10 +664,30 @@ def stands (register : List Json) (subject : Json) : Option Nat := do
   let earlier ← requestOf register subject
   if dismissed register earlier then none else some (natural (get earlier "number"))
 
+/-- These two gates have a direct not_converged exit in the shared design loop. -/
+def directReview (phase : String) : Bool := phase == "design" || phase == "spec"
+
+def documentLimit : Nat := 3
+
+/-- Count each request once, including pending requests for admission. A successor lists
+    itself first, then its predecessors. A sibling is not one of those predecessors. -/
+def documentRequests (register : List Json) (subject : Json) : List Json :=
+  register.filter fun entry =>
+    let prior := get entry "subject"
+    get entry "form" == .str "request" &&
+      ["repository", "unit", "phase"].all (fun k => get prior k == get subject k) &&
+      (rows (get prior "runs")).head?.any (rows (get subject "runs")).contains &&
+      !dismissed register entry
+
+def canRequestDocument (register : List Json) (subject : Json) : Bool :=
+  !directReview (text (get subject "phase")) || (documentRequests register subject).length < documentLimit
+
 def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   let found ← IO.ofExcept (check requestForm form)
   let subject := get found "subject"
   if let some number := stands register subject then return number
+  demand (canRequestDocument register subject)
+    s!"This phase already has {documentLimit} requests. Use the filed decisions for this work."
   let runs := rows (get subject "runs")
   demand (!runs.isEmpty) "Name the run whose work is reviewed."
   let supplied := entries (get found "files")

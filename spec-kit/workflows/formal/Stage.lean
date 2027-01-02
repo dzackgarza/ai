@@ -389,9 +389,15 @@ def landedUnits (run : String) : IO (List Json) := jsonLines (runs / run / "unit
 
 def recordedFeature (directory : System.FilePath) : IO (Option String) := do
   let record := directory / "feature.json"
-  unless ← isFile record do return none
-  let value ← Feature.readObject record
-  let name ← IO.ofExcept (Feature.nameOf "." (text (get value "feature_directory")))
+  let selected ← if ← isFile record then do
+      pure (text (get (← Feature.readObject record) "feature_directory"))
+    else do
+      let binding := directory / "binding.json"
+      unless ← isFile binding do return none
+      let held ← Feature.readObject binding
+      unless truthy (get held "workflow_run_id") do return none
+      pure (text (get held "feature"))
+  let name ← IO.ofExcept (Feature.nameOf "." selected)
   return some ("specs/" ++ name)
 
 def recordFeature (run feature : String) : IO Unit := do
@@ -1980,16 +1986,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let plan ← IO.ofExcept (units content)
   if previous.isSome && supplied.any (fun value => normal value != feature) then
     throw (IO.userError s!"Run {run} is bound to {feature}, not to {supplied.getD ""}.")
-  let expired ← match previous with
-    | some record => do
-      if status != "failed" || gateOf state != .commit || !Reap.has record "returned" ||
-          !Reap.has record "workflow_run_id" || supplied.isSome || suppliedTasks.isSome ||
-          get record "base_sha" != .str (← git ["rev-parse", "HEAD"]) ||
-          get record "returned" != .str (← sha256 content) || (← leaseCurrent run record) then
-        pure none
-      else pure (some record)
-    | none => pure none
-  let seen ← match (if expired.isSome then none else previous) with
+  let seen ← match previous with
     | some record => do
       let held ← observeHeld run state record (← destination).isNone (← observeFree run state).life
       pure { held with reason := s!"A binding is open in {file}. {held.reason}" }
@@ -2008,7 +2005,7 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
         discard <| requireCommission false {claim with feature := some feature, tasks := unitScope unit} attempted
     throw (IO.userError reason)
   let atExecute := status == "paused" && (step.splitOn ":").contains "execute"
-  if proposal && (recover || (!atExecute && expired.isNone) || !(← reviewReturned run state)) then
+  if proposal && (recover || !atExecute || !(← reviewReturned run state)) then
     refuseProposal s!"Commit {path} before binding unless the latest contribution review returned work"
   let pending ← pendingIds path committed
   let returned ← returnedUnit committed content
@@ -2066,14 +2063,6 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let featureSlug := (feature.splitOn "/").getLastD feature
   let slug := (← originSlug).getD ""
   let native := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
-  let native ← match expired with
-    | some record => do
-      let candidate := (native.setObjVal! "budget" (get record "budget")).setObjVal!
-        "workflow_run_id" (get record "workflow_run_id")
-      unless proposal && candidate == record do
-        throw (IO.userError "The returned task no longer matches its expired assignment.")
-      pure record
-    | none => pure native
   let p ← IO.ofExcept (OpenMath.Plan.parseText content)
   let some unitId := OpenMath.Plan.unitIdForTasks p tasks
     | throw (IO.userError s!"No unit matches {tasks} in {feature}")

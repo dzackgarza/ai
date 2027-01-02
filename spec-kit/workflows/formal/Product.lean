@@ -430,9 +430,10 @@ def Question.schema : Question → Schema
   | .assumptions => .record "assumptions" true [need "rows" (table "row" [need "assumption" line, need "question" line])]
   | .decision => .record "decision" true [need "model" number, need "reason" passage, need "accepts" (.list line)]
 
-/-- The question that an answer can be given to now: the one that is due, and each one that has an answer, because a
-    new answer replaces the old one. A question after the due one stays closed, so nothing is answered ahead. -/
-def Record.admits (r : Record) (q : Question) : Bool := r.next == .ask q || r.answered q
+/-- Accept the due answer or a revision. A repair can also supply the inventory that its aim
+    refers to, even though the repair route never requires an inventory. -/
+def Record.admits (r : Record) (q : Question) : Bool :=
+  r.next == .ask q || r.answered q || (r.repair && q == .inventory)
 
 def Record.read (r : Record) (entry : Json) : Except String Answer := do
   let [(key, data)] := Wire.entries entry | throw "Supply one answer: an object with the name of the question as its only key."

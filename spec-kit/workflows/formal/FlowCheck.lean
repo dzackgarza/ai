@@ -2,6 +2,9 @@ import Investigation
 import ReviewQueue
 import ReviewRequest
 import PlanningCases
+import Lean.Elab.Command
+import PlanClient
+import Stage
 
 /-! The workflow program as an agent runs it: a checkout, a commission and a run on disk. Each case
     runs the built program. What the recorded observations select has theorems in `Intake`; these
@@ -10,6 +13,31 @@ import PlanningCases
 open Lean OpenMath
 
 namespace FlowCheck
+
+open OpenMath.Plan in
+run_cmd do
+  for (caller, callee) in [
+      (``Stage.bind, ``bindUnitInStore),
+      (``Stage.recordRelease, ``releaseRunInStore),
+      (``Stage.performWrites, ``completeRunInStore),
+      (``releaseRunInStore, ``OpenMath.Structured.request),
+      (``bindUnitInStore, ``OpenMath.Structured.request),
+      (``completeRunInStore, ``OpenMath.Structured.request),
+      (``OpenMath.Structured.request, ``OpenMath.Structured.stored),
+      (``OpenMath.Structured.stored, ``Db.bindUnit),
+      (``OpenMath.Structured.stored, ``Db.complete),
+      (``OpenMath.Structured.stored, ``Db.release),
+      (``OpenMath.Structured.stored, ``Db.expire),
+      (``Db.bindUnit, ``Lease.bind),
+      (``Db.bindUnit, ``Db.transition),
+      (``Db.bindUnit, ``Index.eligible),
+      (``Db.expire, ``Db.transition),
+      (``Db.complete, ``Db.transition),
+      (``Db.release, ``Db.transition),
+      (``Db.transition, ``Lease.step)] do
+    let decl ← getConstInfo caller
+    unless decl.value?.any (fun body => (body.find? (·.isConstOf callee)).isSome) do
+      throwError "{caller} does not call {callee}"
 
 structure World where
   root : String
@@ -633,8 +661,15 @@ def stageEvidence (w : World) : Check Unit := do
   IO.FS.createDirAll dir
   IO.FS.createDirAll (w.runs run)
   IO.FS.writeFile (w.runs run / "state.json")
-    (json% {"workflow_id":"owner-sdd","inputs":{"feature_directory":$feature}}).compress
-  IO.FS.writeFile (w.runs run / "product.json") (json% [{"outcome":"The reader can reopen a book."}]).compress
+    (json% {"workflow_id":"owner-sdd","inputs":{"feature_directory":$feature},
+      "step_results":{"intake":{"output":{"choice":"bug"}}}}).compress
+  IO.FS.writeFile (w.runs run / "request.jsonl")
+    (json% {"kind":"message","text":"Let me reopen a book."}).compress
+  let product := fun (entry : Json) => do
+    let result ← ReviewClients.call [w.flow, "product", "answer", run] w.workspace [] entry.compress
+    unless result.code == 0 do throw (IO.userError result.err)
+  product (json% {"aim":{"quote":"reopen a book","entries":[]}})
+  product (json% {"requirements":{"lines":[{"line":"The user can reopen a book","quote":"reopen a book"}]}})
   let requirement := json% {"id":"R1","statement":"Resume reading.","acceptance":"Open a saved book. Restore the last page."}
   IO.FS.writeFile (dir / "spec.json") (json% {"schema_version":"speckit.spec.v1","feature":"001-reader",
     "title":"Reader","requirements":[$requirement]}).compress

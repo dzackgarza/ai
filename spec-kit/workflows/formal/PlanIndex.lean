@@ -100,6 +100,16 @@ def Index.eligible (w : Index) (s : Snapshot) (u : UnitDef) (holder : Option Str
     (resolve w.issues s.owner ref).any (w.admit holder returned)) &&
   (s.plan.search.gaps u.paths u.task_ids []).isEmpty
 
+theorem failed_task_not_eligible {w : Index} {s : Snapshot} {u : UnitDef} {id : String}
+    (task : id ∈ u.task_ids) (failed : w.status (s.key id) = "failed")
+    (holder : Option String) (returned : Bool) : w.eligible s u holder returned = false := by
+  have closed : u.task_ids.all (fun t => w.status (s.key t) == "open") = false := by
+    apply Bool.eq_false_iff.mpr
+    intro opened
+    have status := List.all_eq_true.mp opened id task
+    simp [failed] at status
+  simp [Index.eligible, closed]
+
 theorem ready_requires_receipt {w : Index} {s : Snapshot} {u : UnitDef}
     {h : Option String} {r : Bool} (ok : w.eligible s u h r = true)
     {p : Prereq} (needed : p ∈ dependencies s u u.task_ids) :
@@ -134,7 +144,7 @@ def Index.awaited (w : Index) (s : Snapshot) (units : List UnitDef) (h : Option 
 
 def Index.statusRow (w : Index) (s : Snapshot) (runs verdicts : List Json) : Json :=
   let ids := s.plan.tasks.map (·.id)
-  let counts := ["open","in_progress","completed","blocked"].map fun label =>
+  let counts := ["open","in_progress","completed","blocked","failed"].map fun label =>
     (label, toJson (ids.countP (fun id => w.status (s.key id) == label)))
   let milestones := s.plan.milestones.map fun m =>
     let tids := (s.plan.units.filter (·.milestone_id == m.id)).flatMap (·.task_ids)

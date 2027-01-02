@@ -31,7 +31,7 @@ def Db.deliveries (db : Db) (reviewed := true) : IO (List Delivery) := do
 
 def Db.completed (db : Db) : IO (Std.HashMap Node String) := do
   let data ← db.select ["repo","feature","task_id","completed_sha"]
-    "SELECT * FROM task_states WHERE status='completed' AND completed_sha IS NOT NULL"
+    s!"SELECT * FROM task_states WHERE status='completed' AND completed_sha IS NOT NULL AND NOT {db.taskFailed}"
   return Std.HashMap.ofList (data.map fun r => (recordKey r "task_id",field r "completed_sha"))
 
 def Db.reviews (db : Db) : IO (Std.HashMap Node Review) := do
@@ -61,7 +61,8 @@ def Db.index (db : Db) (repo := "") (overlay : List Snapshot := []) (review := t
   let owners := outside.toList.filterMap fun (_,owner) => owner.map Prod.fst
   let scope := if repo == "" then "" else
     " WHERE repo IN (" ++ ",".intercalate ((repo :: owners).eraseDups.map q) ++ ")"
-  let statuses ← db.select ["repo","feature","task_id","status"] ("SELECT * FROM task_states" ++ scope)
+  let statuses ← db.select ["repo","feature","task_id","status"]
+    (s!"SELECT repo,feature,task_id,{db.taskStatus} AS status FROM task_states" ++ scope)
   let active ← db.select ["repo","feature","unit_id"] "SELECT * FROM runs WHERE active"
   let issues := providers plans outside
   let reviews ← if review then db.reviews else pure {}
@@ -143,8 +144,7 @@ def Db.syncRegister (db : Db) : IO Json := do
   return Json.mkObj [("register",.str directory.toString),("indexed",toJson count)]
 
 def Db.status (db : Db) (w : Index) (feature := "") : IO Json := do
-  let active ← db.select ["repo","feature","run_id","unit_id","holder","stage","state_json",
-    "started_at","lease_expires_at"] "SELECT *,created_at AS started_at FROM runs WHERE active"
+  let leases ← db.leaseRows "active OR stage='failed'"
   let verdicts ← db.select ["repo","feature","verdict_id","run_id","subject_sha","reviewer_model",
     "outcome","report_ref","signed_by","created_at"]
     "SELECT r.repo,r.feature,v.* FROM verdicts v JOIN runs r USING(run_id) ORDER BY v.created_at DESC"
@@ -153,11 +153,10 @@ def Db.status (db : Db) (w : Index) (feature := "") : IO Json := do
   let mut result := #[]
   for s in w.plans do
     if feature != "" && s.plan.feature != feature then continue
-    let runs ← (active.filter (recordOwner · == s.owner)).mapM fun row => do
-      let state ← decode (get row "state_json")
-      return (clean row).mergeObj (Json.mkObj [("binding",get state "binding")])
+    let (failed,runs) := ((leases.filter (recordOwner · == s.owner)).map clean).partition
+      (fun row => field row "stage" == "failed")
     let latest := (verdicts.filter (recordOwner · == s.owner)).map clean
-    result := result.push (w.statusRow s runs latest)
+    result := result.push ((w.statusRow s runs latest).setObjVal! "failed_runs" (toJson failed))
   return .arr result
 
 end OpenMath.Plan
