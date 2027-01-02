@@ -152,20 +152,25 @@ printf 'rev=%s"\\n' "${source##*@}" > "$HOME/tools/specify-cli/uv-receipt.toml"
         ])
 
     def test_speckit_tracks_the_verified_native_build(self):
-        entry = self.origin / "scripts/speckit"
-        entry.parent.mkdir()
-        entry.write_bytes((SYNC.parent / "speckit").read_bytes())
-        entry.chmod(0o755)
-        self.publish("#!/bin/sh\nexit 1\n")
-        self.assertNotEqual(self.sync().returncode, 0)
-        link = self.home / ".local/bin/speckit"
-        self.assertFalse(link.exists())
+        scripts = self.origin / "scripts"
+        scripts.mkdir()
+        links = []
+        for name in ("speckit", "speckit-flow"):
+            entry = scripts / name
+            entry.write_bytes((SYNC.parent / name).read_bytes())
+            entry.chmod(0o755)
+            links.append(self.home / ".local/bin" / name)
         self.publish('#!/bin/sh\ntest "$*" = "structured --help"\n')
+        self.assertNotEqual(self.sync().returncode, 0)
+        for link in links:
+            self.assertFalse(link.is_symlink())
+        self.publish('#!/bin/sh\ncase "$*" in "structured --help"|"speckit --help") exit 0;; *) exit 1;; esac\n')
         for _ in range(2):
             result = self.sync()
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue(link.is_symlink())
-            subprocess.run([link, "--help"], env=self.env, check=True)
+            for link in links:
+                self.assertTrue(link.is_symlink())
+                subprocess.run([link, "--help"], env=self.env, check=True)
         self.assertEqual(self.builds(), 2)
 
     def test_replacing_an_executable_does_not_leave_a_stale_install(self):

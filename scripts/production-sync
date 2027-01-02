@@ -64,16 +64,22 @@ sync_engine() {
 }
 
 link_speckit() {
-    local repo=$1 entry="$1/scripts/speckit" link="$HOME/.local/bin/speckit"
-    [[ -x $entry ]] || return 0
-    if [[ -e $link && ! -L $link ]]; then
-        echo "production-sync: $link is not a link" >&2
-        return 1
-    fi
-    git -C "$repo" diff --quiet HEAD -- scripts/speckit &&
-        "$entry" --help >/dev/null &&
-        mkdir -p "$HOME/.local/bin" &&
-        ln -sfn "$entry" "$link"
+    local repo=$1 bin="$HOME/.local/bin" name
+    local -a commands=()
+    for name in speckit speckit-flow; do
+        [[ -x $repo/scripts/$name ]] || continue
+        if [[ -e $bin/$name && ! -L $bin/$name ]]; then
+            echo "production-sync: $bin/$name is not a link" >&2
+            return 1
+        fi
+        git -C "$repo" diff --quiet HEAD -- "scripts/$name" &&
+            "$repo/scripts/$name" --help >/dev/null || return 1
+        commands+=("$name")
+    done
+    mkdir -p "$bin" || return 1
+    for name in "${commands[@]}"; do
+        ln -sfnT "$repo/scripts/$name" "$bin/$name" || return 1
+    done
 }
 
 on_the_lock_host() {
