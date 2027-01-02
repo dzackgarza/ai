@@ -936,7 +936,14 @@ Keep state machines and graphs out of prose and Markdown tables. The checked sou
 
 ## Bugs
 
-Step one for every reported bug or unwanted behaviour is reproduction — my observation is the starting fact, separate from theories. Before editing implementation:
+Use `cleanUpFilesAndReclaimSpace` for removal of unwanted material, including
+the command, job or branch that creates it. Remove it directly once ownership
+and live use are clear. Never recreate the material for a failing test or
+keep an assertion that just checks its absence. Verify what remains useful,
+such as installing the new version or restoring from the published release.
+Handle a separate defect in a retained capability under the steps below.
+
+For a reported bug, start with the observation and distinguish it from theories about the cause.
 
 1. Reproduce the reported workflow and conditions faithfully on existing code.
 2. Turn it into a regression test asserting *intended* behaviour through the real affected path.
