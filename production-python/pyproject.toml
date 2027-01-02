@@ -11,7 +11,6 @@ dependencies = [
     "flowmark",
     "github-summary",
     "itree",
-    "mathematical-research-workflow",
     "mathread",
     "nbdsl-kernel[test]",
     "opencode-workspace",
@@ -22,7 +21,6 @@ dependencies = [
     "sage-inventory",
     "skill-cli",
     "specify-cli[test]",
-    "speckit-structured",
     "speckit-task-graph",
     "usage-limits",
     "user-emulator",
@@ -90,7 +88,6 @@ override-dependencies = [
     "flowmark",
     "github-summary",
     "itree",
-    "mathematical-research-workflow",
     "mathread",
     "nbdsl-kernel[test]",
     "opencode-workspace",
@@ -101,7 +98,6 @@ override-dependencies = [
     "sage-inventory",
     "skill-cli",
     "specify-cli[test]",
-    "speckit-structured",
     "speckit-task-graph",
     "usage-limits",
     "user-emulator",
@@ -117,7 +113,6 @@ extract-unresolved-issues = { path = "/home/dzack/.local/share/production-python
 flowmark = { path = "/home/dzack/.local/share/production-python/sources/flowmark", editable = true }
 github-summary = { path = "/home/dzack/.local/share/production-python/sources/github-summary", editable = true }
 itree = { path = "/home/dzack/.local/share/production-python/sources/itree", editable = true }
-mathematical-research-workflow = { path = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/extensions/mathematical-research", package = false }
 mathread = { path = "/home/dzack/.local/share/production-python/sources/mathread", editable = true }
 nbdsl-kernel = { path = "/home/dzack/.local/share/production-python/sources/lean-jupyter-kernel/nbdsl_kernel", editable = true }
 opencode-workspace = { path = "/home/dzack/.local/share/production-python/sources/ai/opencode", package = false }
@@ -128,7 +123,6 @@ qualc = { path = "/home/dzack/.local/share/production-python/sources/new-qual-si
 sage-inventory = { path = "/home/dzack/.local/share/production-python/sources/lean-sage-port/tools/inventory", editable = true }
 skill-cli = { path = "/home/dzack/.local/share/production-python/sources/ai/opencode/scripts/skill", editable = true }
 specify-cli = { path = "/home/dzack/.local/share/production-python/sources/spec-kit", editable = true }
-speckit-structured = { path = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/structured", editable = true }
 speckit-task-graph = { path = "/home/dzack/.local/share/production-python/sources/ai/spec-kit/workflows", package = false }
 usage-limits = { path = "/home/dzack/.local/share/production-python/sources/usage-limits", editable = true }
 user-emulator = { path = "/home/dzack/.local/share/production-python/sources/user-emulator", editable = true }
