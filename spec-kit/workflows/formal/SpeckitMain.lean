@@ -368,7 +368,7 @@ def checkouts (root : String) : IO (List String) := do
   let mut found : List String := []
   for top in Stage.unique (root :: (← worktrees (some root))) do
     let listed ← IO.Process.output { cmd := "find", args := #[top, "-name", ".git", "-prune", "-o", "-type", "d",
-      "-path", "*/.specify/workflows/runs", "-print"] }
+      "-path", "*/.specify/workflows/runs", "-print", "-prune"] }
     for path in Stage.outputLines listed.stdout do
       found := found ++ [Stage.parentOf (Stage.parentOf (Stage.parentOf path))]
   return sortedNames found

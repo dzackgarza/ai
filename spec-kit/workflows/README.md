@@ -2270,7 +2270,10 @@ package checkout below a project, the file is in the outermost such project.
 Git does not track the file. It maps each checkout, by its path from that
 root, to the open runs of that checkout. A completed or superseded run has no
 entry. `speckit-flow lanes` publishes every checkout below the root and every
-linked worktree, and prints the index. `lanes` and `reclaim` also run in a main
+linked worktree, and prints the index. Discovery stops at each
+`.specify/workflows/runs` directory. A run can contain replay fixtures
+with their own state files. Registered worktrees have their own search
+roots. `lanes` and `reclaim` also run in a main
 checkout that is not a Spec Kit project, because its linked worktrees can hold
 runs.
 
