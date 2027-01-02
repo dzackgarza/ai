@@ -459,7 +459,7 @@
     "PlanClient.lean":
       "47687baac2078112bf96944fa1d201dc8fd52d995583cd27555c78c80f5693c7",
     "PlanDatabase.lean":
-      "2e89465674ee967741b8a4b403146402f65d9cdf4ad5b4812f96b4e804b7416c",
+      "d1131734b8fa57f8ef3a1a348b7d00026a6d0e3ace01f3bf90ef7aed21ff077d",
     "PlanGit.lean":
       "1d2e0279a9f3993021917b75f8aeab89dc077e71de17f945c9e9b3b56a55ca71",
     "PlanIndex.lean":
@@ -577,7 +577,7 @@
     "StopTurns.lean":
       "f87ae237c5d4a6ecb4ffbe258b53cce10f4b79ccbb722db60a795e0bdf049ab0",
     "Structured.lean":
-      "cede5d87a68c1090f01d749d3509d965e43bde23c73efed37eff48f78bbd93a9",
+      "da447c30a0eab8af6e1be1c5a66512d576ba67162b8e91c034c650e2cca29184",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervised.lean":

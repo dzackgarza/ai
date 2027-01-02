@@ -9,6 +9,27 @@ inductive Backend where
   | postgres (conn : String)
   | rack
 
+def memoryPort := "5432"
+
+def memoryConnection (dir : String) : String :=
+  s!"host={dir}/memory-db port={memoryPort} dbname=memory"
+
+def rackArgs : Array String :=
+  #["-T","-C","-o","BatchMode=yes","-o","ClearAllForwardings=yes","rack"]
+
+def rackMemory := memoryConnection "/run/user/1000"
+
+/-- Register files live with the clerk. Explicit synchronization runs there,
+    while status and readiness read the indexed verdicts over the database channel. -/
+def syncOnRack : IO Json := do
+  let remote := "exec \"$HOME/.local/bin/speckit\" --db '" ++ rackMemory ++ "' register-sync"
+  let result ← IO.Process.output {cmd := "ssh", args := rackArgs.push remote}
+  if result.exitCode != 0 then throw (IO.userError (strip result.stderr))
+  let report ← IO.ofExcept (Json.parse result.stdout)
+  discard <| IO.ofExcept (report.getObjValAs? Nat "indexed")
+  discard <| IO.ofExcept (report.getObjValAs? String "register")
+  return report
+
 def Backend.pg : Backend → Bool
   | .sqlite _ => false
   | _ => true
@@ -137,8 +158,8 @@ def withDb (backend : Backend) (action : Db → IO α) : IO α := do
     | .postgres conn =>
       pure #["psql","-X","-qAtw","-v","ON_ERROR_STOP=1","-d",conn]
     | .rack =>
-      pure #["ssh","-T","-C","-o","BatchMode=yes","-o","ClearAllForwardings=yes","rack",
-        "exec stdbuf -oL psql -X -qAtw -v ON_ERROR_STOP=1 -h /run/user/1000/memory-db -d memory"]
+      pure (#["ssh"] ++ rackArgs.push
+        ("exec stdbuf -oL psql -X -qAtw -v ON_ERROR_STOP=1 -d '" ++ rackMemory ++ "'"))
   let child ← IO.Process.spawn {
     cmd := "stdbuf", args := #["-oL"] ++ args, stdin := .piped, stdout := .piped }
   let (input, child) ← child.takeStdin

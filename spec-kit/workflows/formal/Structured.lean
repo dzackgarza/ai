@@ -109,8 +109,8 @@ def backend (args : Args) : IO (Option Backend) := do
   if url != "" then throw (IO.userError "Unsupported --db URL")
   let uid := strip (← IO.Process.run {cmd := "id", args := #["-u"]})
   for dir in [(← IO.getEnv "XDG_RUNTIME_DIR").getD "", "/run/user/" ++ uid] do
-    if dir != "" && (← (System.FilePath.mk dir / "memory-db/.s.PGSQL.5432").pathExists) then
-      return some (.postgres s!"host={dir}/memory-db dbname=memory")
+    if dir != "" && (← (System.FilePath.mk dir / s!"memory-db/.s.PGSQL.{memoryPort}").pathExists) then
+      return some (.postgres (memoryConnection dir))
   return none
 
 def emit (j : Json) : IO UInt32 := do
@@ -198,12 +198,15 @@ def stored (a : Args) (repo feature : String) (inCheckout : Bool) (db : Db) : IO
 
 /-- Both native workflow actions and the command line reach this store boundary. -/
 def request (a : Args) : IO Json := do
+  let target := (← backend a).getD .rack
+  if a.command == "register-sync" then
+    if let .rack := target then return ← syncOnRack
   let positional := ["bind","task-states"].contains a.command
   let here ← origin
   let fallback := if ["ready","status"].contains a.command then here else ""
   let repo := if positional then a.arg 0 else a.opt "repo" fallback
   let feature := if positional then a.arg 1 else a.opt "feature"
-  withDb ((← backend a).getD .rack) (stored a repo feature (repo != "" && repo == here))
+  withDb target (stored a repo feature (repo != "" && repo == here))
 
 def run (args : List String) : IO UInt32 := do
   try
