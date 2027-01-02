@@ -795,33 +795,24 @@ install:
             if [ -d "$skill_dir" ] && [ -f "$skill_dir/SKILL.md" ]; then
                 skill_name=$(basename "$skill_dir")
                 target="{{ skills_dir }}/$skill_name"
-                if [ -d "$target" ]; then
-                    echo "  Skill '$skill_name' already exists in repo (delete ours to adopt theirs)"
+                if [[ -e "$target" || -L "$target" ]]; then
+                    echo "  Keeping local skill '$skill_name' in Qoder"
                 else
                     echo "  Importing Qoder skill '$skill_name' into repo"
-                    cp -r "$skill_dir" "$target"
+                    mv -T -- "${skill_dir%/}" "$target"
+                    ln -sT "$target" "${skill_dir%/}"
                 fi
             fi
         done
     fi
 
+    mkdir -p "{{ gemini_home }}/antigravity-cli"
     for dir in "{{ claude_home }}/skills" "{{ codex_home }}/skills" \
                "{{ agents_home }}/skills" "{{ home }}/.config/agents/skills" \
                "{{ kilocode_home }}/skills" "{{ qoder_home }}/skills" \
                "{{ gemini_home }}/skills" "{{ gemini_home }}/antigravity-cli/skills"; do
-        if [ -d "$dir" ] && [ ! -L "$dir" ]; then
-            mv "$dir" "$dir.bak.$(date +%Y%m%d%H%M%S)"
-        fi
+        just --justfile {{ quote(justfile()) }} _link-managed-directory "{{ skills_dir }}" "$dir"
     done
-    ln -snf "{{ skills_dir }}" "{{ claude_home }}/skills"
-    ln -snf "{{ skills_dir }}" "{{ codex_home }}/skills"
-    ln -snf "{{ skills_dir }}" "{{ agents_home }}/skills"
-    ln -snf "{{ skills_dir }}" "{{ home }}/.config/agents/skills"
-    ln -snf "{{ skills_dir }}" "{{ kilocode_home }}/skills"
-    ln -snf "{{ skills_dir }}" "{{ qoder_home }}/skills"
-    mkdir -p "{{ gemini_home }}/antigravity-cli"
-    ln -snf "{{ skills_dir }}" "{{ gemini_home }}/antigravity-cli/skills"
-    ln -snf "{{ skills_dir }}" "{{ gemini_home }}/skills"
 
     just --justfile {{ repo }}/justfile _update-shell-rc
     just --justfile {{ repo }}/justfile _install-skill-cli
@@ -1256,22 +1247,40 @@ install-plugins: install-rate-limit-fallback
     @bun add --cwd {{ opencode_dir }} opencode-pty@latest @hueyexe/opencode-ensemble@latest context-mode@latest
 
 [private]
+_link-managed-directory source destination:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source={{ quote(source) }}
+    destination={{ quote(destination) }}
+    if [[ -L "$destination" || ! -e "$destination" ]]; then
+        ln -snfT "$source" "$destination"
+    elif [[ -d "$destination" ]]; then
+        shopt -s nullglob
+        for entry in "$source"/*; do
+            name=${entry##*/}
+            case "$name" in ensemble.db|ensemble.db-*|*.log|*.bak|opencode-fallback.json) continue ;; esac
+            if [[ ! -e "$destination/$name" && ! -L "$destination/$name" ]]; then
+                ln -sT "$entry" "$destination/$name"
+            fi
+        done
+    else
+        echo "Cannot install a directory at $destination. A file occupies that path." >&2
+        exit 1
+    fi
+
+[private]
 _link-opencode-home:
     #!/usr/bin/env bash
     set -euo pipefail
     test -d "{{ opencode_dir }}"
     mkdir -p "{{ home }}/.config"
     config="{{ opencode_home }}"
-    state_source="$config"
-    if [[ -e "$config" && ! -L "$config" ]]; then
-        backup=$(mktemp -d "$config.bak.XXXXXXXX")
-        mv -- "$config" "$backup/opencode"
-        printf 'Preserved previous OpenCode configuration at %s\n' "$backup/opencode"
-        state_source="$backup/opencode"
+    just --justfile {{ quote(justfile()) }} _link-managed-directory "{{ opencode_dir }}" "$config"
+    just --justfile {{ quote(justfile()) }} _install-opencode-ensemble-state "$config"
+    fallback="$config/opencode-fallback.json"
+    if [[ -L "$fallback" || ! -e "$fallback" ]]; then
+        ln -snfT "{{ opencode_dir }}/configs/rate-limit-fallback.json" "$fallback"
     fi
-    ln -snfT "{{ opencode_dir }}" "$config"
-    printf 'Ensemble state source: %s\n' "$state_source"
-    just --justfile {{ justfile() }} _install-opencode-ensemble-state "$state_source"
 
 [positional-arguments]
 [private]
@@ -1296,6 +1305,8 @@ _install-opencode-ensemble-state source_home:
     local_state.mkdir(parents=True, exist_ok=True)
 
     if local_db.exists():
+        if source_db.is_file() and not source_db.samefile(local_db):
+            raise ValueError(f"Two active Ensemble databases need reconciliation: {source_db} and {local_db}")
         with closing(sqlite3.connect(local_db)) as current:
             assert current.execute("PRAGMA quick_check").fetchone()[0] == "ok", local_db
     elif source_db.is_file():
@@ -1324,7 +1335,6 @@ _install-opencode-ensemble-state source_home:
 [private]
 install-rate-limit-fallback: _link-opencode-home
     @bun add --cwd {{ opencode_dir }} opencode-runtime-fallback@0.3.1
-    @ln -snfT "{{ opencode_dir }}/configs/rate-limit-fallback.json" "{{ opencode_home }}/opencode-fallback.json"
 
 [doc("Sync MCP server definitions into each configured harness.")]
 [private]

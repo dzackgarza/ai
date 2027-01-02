@@ -7,9 +7,11 @@ Read the justfile!
 
 ## OpenCode Workspace
 
-`~/ai/opencode` is the live OpenCode config directory, symlinked into
-`~/.config/opencode`. Keep runtime-discovered paths stable. Reorganize inside the
-owning subtrees instead of adding new root clutter.
+`~/ai/opencode` owns the shared settings. A new install links
+`~/.config/opencode` to that directory. Installations with a real configuration
+or skills directory keep local entries in place and link missing shared entries
+individually. Run the installer again to pick up new top-level entries.
+The Ensemble database lives in `~/.local/state/opencode`.
 
 ### Source Of Truth
 
