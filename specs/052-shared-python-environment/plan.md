@@ -20,7 +20,7 @@ Decisions and measurements: [research.md](research.md). Files and states: [data-
 
 **Storage**: files; see [data-model.md](data-model.md)
 
-**Testing**: `scripts/tests/test_production_python.py`, started by the recipe `test-production-python`: `ai-test-focus --runner pytest --file scripts/tests/test_production_python.py`, with the test interpreter of the repository root that `_prepare-test` builds. Each case builds throwaway projects with no third-party requirement in a temporary home directory and runs the real uv with `--offline`; the programs that a case must not really run (`systemctl`, `hostname`, the network side of uv) are stubs on PATH that record their arguments, as `scripts/tests/test_production_sync.py` does today. One case needs a real systemd user manager, which the hosted runner lacks: it stands alone in `scripts/tests/test_production_python_service.py`, and `rack_test_modules` in `justfile` names that module, so `just test-rack` runs it and the hosted run leaves it out.
+**Testing**: `scripts/tests/test_production_python.py`, started by the recipe `test-production-python`: `ai-test-focus --runner pytest --file scripts/tests/test_production_python.py`, with the test interpreter of the repository root that `_prepare-test` builds. Each case builds throwaway projects with no third-party requirement in a temporary home directory and runs the real uv with `UV_OFFLINE=1`. No case replaces a program ([research.md](research.md), "No program is replaced"): the repositories are real Git repositories in that home directory, a case writes the name of this host or of another one into `lock-host`, and the request for the lock job is a file that a case reads. The cases that run `scripts/production-sync` reach no systemd user manager. One case needs a real systemd user manager, which the hosted runner lacks: it stands alone in `scripts/tests/test_production_python_service.py`, and `rack_test_modules` in `justfile` names that module, so `just test-rack` runs it and the hosted run leaves it out.
 
 **Target Platform**: bahamut (Arch Linux) and rack (Ubuntu), user `dzack`
 
@@ -30,7 +30,7 @@ Decisions and measurements: [research.md](research.md). Files and states: [data-
 
 **Constraints**: Not stated by the request
 
-**Scale/Scope**: 25 members installed (26 until coordinator left the list; [research.md](research.md), R18), 6 selected, two hosts
+**Scale/Scope**: 24 members installed (26 until coordinator and zotero-library/lib/book_finder left the list; [research.md](research.md), R18 and R24), 6 selected, two hosts
 
 ## Constitution Check
 
@@ -50,7 +50,7 @@ Checked again after the design: no change.
 | Version | Work unit | Content |
 | --- | --- | --- |
 | 1 | dzackgarza/ai#232, this plan | User Stories 1 to 5; FR-001 to FR-020, FR-022, FR-027; the success criteria for the selected members and for this repository |
-| 2 | dzackgarza/ai#234 | User Story 6; FR-021, FR-023 to FR-025; the success criteria for every member and every repository. It selects `ai/opencode` and the eighteen member checkouts of other repositories (nineteen until coordinator left the list), adds agent-memory and zotero-local-write-api, and holds the list of the work units in the other repositories |
+| 2 | dzackgarza/ai#234 | User Story 6; FR-021, FR-023 to FR-025; the success criteria for every member and every repository. It selects `ai/opencode` and the seventeen member checkouts of other repositories (nineteen until coordinator and zotero-library/lib/book_finder left the list), adds agent-memory and zotero-local-write-api, and holds the list of the work units in the other repositories |
 
 Version 2 is planned in its own run of dzackgarza/ai#234, after version 1 has proved the launcher, the provisioning, the retirement and the lock job on the six selected members. A consumer of the core changes only when the core's contracts are proved (constitution defaults, Complete planning). FR-026 keeps the report of dzackgarza/ai#232 from claiming version 2.
 
@@ -77,6 +77,8 @@ specs/052-shared-python-environment/
 ```text
 production-python/
 ├── members                         # one member for each line
+├── repositories                    # the published branch of each member's repository
+├── lock-host                       # the host name of the machine of the lock job
 ├── pyproject.toml                  # generated
 ├── uv.lock                         # written by the lock job
 └── uv-launcher                     # installed as ~/.local/bin/uv
@@ -93,7 +95,8 @@ scripts/
     └── test_production_sync.py     # changed with production-sync
 dotfiles/systemd/
 ├── production-python-lock.service
-└── production-python-lock.timer
+├── production-python-lock.timer
+└── production-python-lock.path     # starts the lock job when production-sync asks for it
 docs/operating-constraints.md       # names the shared host environment
 .github/workflows/tests.yml         # one claim with the two smallest launcher cases
 home-justfile                       # recipes production-python, production-python-retire, production-python-lock, pin-check
@@ -150,7 +153,7 @@ Acceptance: `just test-production-python`
 | Unit | Content | Requirements | Needs | Budget |
 | --- | --- | --- | --- | --- |
 | U07 | `scripts/production-python-lock`, its recipe, `production-python-lock.service` and `.timer`, the start from `scripts/production-sync` on rack; cases against a local bare repository: an upgrade is published, a conflict and a failed validation leave the published lock and end non-zero, no change publishes nothing | FR-017, FR-018 | U03 (validation), U05 (the changed `production-sync`) | Budget: 4h |
-| U08 | on rack the private recipe `_install-production-python-host` of `just install` writes `~/.config/environment.d/10-local-bin.conf`, links the units of the lock job and enables the timer; cases: the file's content and the recorded `systemctl` calls on rack, neither on another host | FR-006, FR-007 (rack) | U07 (the unit files) | Budget: 2h |
+| U08 | on rack the private recipe `_install-production-python-host` of `just install` writes `~/.config/environment.d/10-local-bin.conf`, and the recipe `install` itself links the units of the lock job and enables its timer and its path unit; cases: the file's content on the lock host, and no file on another host | FR-006, FR-007 (rack) | U07 (the unit files) | Budget: 2h |
 
 ## Milestone v1.4: each pin of this repository states its reason
 

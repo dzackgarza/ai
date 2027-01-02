@@ -55,7 +55,7 @@ The owner, or an agent for him, runs one recipe on a machine. HOST_ENV then exis
 
 1. **Given** no HOST_ENV, **When** the owner runs `just -g production-python`, **Then** the recipe installs the published lock without changing it, and prints uv's own summary and then one line: `production-python: HOST_ENV, N members, M commands linked`, with the path and the two counts.
 2. **Given** the recipe ended with status 0, **When** the owner runs `readlink -f ~/.local/bin/skill-cli`, **Then** the result lies inside HOST_ENV, and the same holds for each command that a selected member declares.
-3. **Given** the recipe installed HOST_ENV, **When** it validates, **Then** it starts each command that a selected member declares, from HOST_ENV, with `--help` and imports each top-level module of each member that is a package from HOST_ENV, and it prints one line for each failure and ends with a non-zero status when one fails. It has removed nothing, and it has written no link and no member list.
+3. **Given** the recipe installed HOST_ENV, **When** it validates, **Then** it starts each command that a selected member declares, from HOST_ENV, with `--help` and imports each top-level module of each member that is a package from HOST_ENV, and it prints one line for each failure and ends with a non-zero status when one fails. After a failure it has removed the validation record of this machine, so that the retirement refuses, and no tool and no `.venv`, and it has written no link and no member list.
 4. **Given** the lock in the checkout is behind a member's requirements, **When** the owner runs the recipe, **Then** it ends with a non-zero status and uv's message that the lock is behind, and HOST_ENV is as before.
 5. **Given** HOST_ENV exists and matches the lock, **When** the owner runs the recipe again, **Then** it ends with status 0 and the package list of HOST_ENV is unchanged.
 
@@ -156,7 +156,7 @@ Every place that starts or installs a host project uses HOST_ENV, in every repos
 
 ### Edge Cases
 
-- **A member checkout is absent on a machine.** The provisioning recipe ends with a non-zero status and uv's message that names the missing path. HOST_ENV is as before.
+- **A member checkout is absent on a machine.** The provisioning recipe ends with a non-zero status and the line `PATH: no pyproject.toml`, with the member's PATH of the members file, before it starts uv. HOST_ENV is as before.
 - **A repository of a member cannot be fetched on rack.** The provisioning recipe names it and ends with a non-zero status, after it tried the other repositories. HOST_ENV is as before.
 - **The launcher cannot resolve the directory of the call** (the directory was removed). It starts the real uv with the arguments unchanged.
 - **The member list is absent** (HOST_ENV was never provisioned). The launcher starts the real uv with the arguments unchanged for every directory.

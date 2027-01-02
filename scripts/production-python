@@ -27,6 +27,8 @@ A repository that cannot be fetched is named, and the status is not zero.
 A linked checkout whose repository DIR/repositories names is brought forward to the
 newest commit of BRANCH with a fast-forward. One that cannot follow stays as it is and
 is named with the cause, and the status stays zero.
+An entry whose DIRECTORY the members file no longer names is removed: a link is
+unlinked, and a clone goes to the trash.
 
 uv reads and writes the lock in a copy of the definition beside the environment
 (ENVIRONMENT.definition), because the lock holds paths relative to its directory.
@@ -64,6 +66,13 @@ sources="$state/sources"
 on_the_lock_host() {
     [[ -r $definition/lock-host && $(hostname) == "$(cat "$definition/lock-host")" ]]
 }
+remove_the_entries_of_former_members() {
+    local directories=$1 entry
+    for entry in "$sources"/*; do
+        if grep -qxF -e "${entry##*/}" <<<"$directories"; then continue; fi
+        if [[ -L $entry ]]; then rm "$entry"; elif [[ -e $entry ]]; then trash "$entry"; fi
+    done
+}
 link_to_the_checkout() {
     local directory=$1 entry="$sources/$1"
     if [[ -e $entry && ! -L $entry ]]; then trash "$entry"; fi
@@ -100,6 +109,7 @@ write_the_sources() {
     local directories directory line url branch status=0
     mkdir -p "$sources"
     directories=$(awk '$1 && $1 !~ /^#/ { sub("/.*", "", $1); print $1 }' "$definition/members" | sort -u)
+    remove_the_entries_of_former_members "$directories"
     for directory in $directories; do
         line=""
         if [[ -r $definition/repositories ]]; then

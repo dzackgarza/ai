@@ -11,6 +11,7 @@ absolute paths into a lock and an environment. So the machine that a fixture
 prepares is made once, and each case starts from its own copy of it.
 """
 
+import atexit
 import functools
 import json
 import os
@@ -29,15 +30,14 @@ UV = UV_BEHIND_A_LAUNCHER if UV_BEHIND_A_LAUNCHER.exists() else Path(shutil.whic
 THIS_HOST = subprocess.run(["hostname"], check=True, capture_output=True, text=True).stdout.strip()
 GIT_IDENTITY = "[user]\n\tname = Tester\n\temail = tester@example.invalid\n[core]\n\tfsync = none\n[init]\n\tdefaultBranch = main\n"
 PROGRAM = "import sys\n\n\ndef main():\n    print(__file__)\n    sys.exit(0 if '--help' in sys.argv else 3)\n"
-RUN = {}
 
 
-def setUpModule():
-    RUN["directory"] = Path(tempfile.mkdtemp(prefix="production-python-test-", dir="/dev/shm")).resolve()
-
-
-def tearDownModule():
-    shutil.rmtree(RUN["directory"])
+@functools.cache
+def run_directory():
+    """The directory of this run, which goes when the run ends. A module that imports a class from here has one too."""
+    directory = Path(tempfile.mkdtemp(prefix="production-python-test-", dir="/dev/shm")).resolve()
+    atexit.register(shutil.rmtree, directory)
+    return directory
 
 
 def prepared_once(set_up):
@@ -47,13 +47,13 @@ def prepared_once(set_up):
     @functools.wraps(set_up)
     def start(self):
         if prepared:
-            shutil.copytree(prepared["home"], RUN["directory"] / "home", symlinks=True)
-            self.addCleanup(shutil.rmtree, RUN["directory"] / "home")
+            shutil.copytree(prepared["home"], run_directory() / "home", symlinks=True)
+            self.addCleanup(shutil.rmtree, run_directory() / "home")
             vars(self).update(prepared["attributes"])
             return
         before = set(vars(self))
         set_up(self)
-        home = RUN["directory"] / set_up.__qualname__
+        home = run_directory() / set_up.__qualname__
         shutil.copytree(self.home, home, symlinks=True)
         prepared["attributes"] = {name: value for name, value in vars(self).items() if name not in before}
         prepared["home"] = home
@@ -75,14 +75,10 @@ def toml(value):
 
 
 class Machine(unittest.TestCase):
-    """A home directory with member checkouts under Dropbox/repos and the real uv in .local/bin.
-
-    Its programs do not reach the systemd manager of the person who runs the cases: the variables that lead to
-    its bus are absent, and so is the wrapper of systemctl under /run/user that sets them in an agent's session.
-    """
+    """A home directory with member checkouts under Dropbox/repos and the real uv in .local/bin."""
 
     def setUp(self):
-        self.home = RUN["directory"] / "home"
+        self.home = run_directory() / "home"
         self.home.mkdir()
         self.addCleanup(shutil.rmtree, self.home)
         self.repos = self.home / "Dropbox/repos"
@@ -97,13 +93,11 @@ class Machine(unittest.TestCase):
         (self.bin / "uv").symlink_to(UV)
         (self.bin / "uvx").symlink_to(UV.with_name("uvx"))
         kept = {key: value for key, value in os.environ.items()
-                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "XDG_RUNTIME_", "DBUS_", "GIT_",
-                                       "PYTHONPATH", "PYTHONHOME", "SPECKIT_"))}
-        programs = [directory for directory in os.environ["PATH"].split(":") if not directory.startswith("/run/user/")]
+                if not key.startswith(("UV_", "VIRTUAL_ENV", "XDG_DATA_", "XDG_CONFIG_", "GIT_", "PYTHONPATH", "PYTHONHOME", "SPECKIT_"))}
         self.env = kept | {
-            "HOME": str(self.home), "PATH": ":".join([str(self.bin), *programs]),
+            "HOME": str(self.home), "PATH": f"{self.bin}:{os.environ['PATH']}",
             "UV_OFFLINE": "1", "UV_NO_PROGRESS": "1",
-            "UV_CACHE_DIR": str(RUN["directory"] / "uv-cache"), "UV_PYTHON_INSTALL_DIR": real("python", "dir"),
+            "UV_CACHE_DIR": str(run_directory() / "uv-cache"), "UV_PYTHON_INSTALL_DIR": real("python", "dir"),
         }
 
     def run_in(self, where, *arguments, **changes):
@@ -371,6 +365,16 @@ class TestLauncher(Machine):
         self.passed(self.uv(beta, "sync"))
         self.assertEqual(self.packages(), self.before)
 
+    def test_a_clone_of_a_member_runs_its_own_code_from_its_own_environment(self):
+        clone = self.home / "clones/alpha"
+        shutil.copytree(self.alpha, clone)
+        result = self.uv(clone, "run", "python", "-c", "import sys, alpha; print(sys.prefix, alpha.__file__)")
+        prefix, module = self.passed(result).split()
+        self.assertEqual((prefix, Path(module).resolve()), (str(clone / ".venv"), clone / "src/alpha/__init__.py"))
+        self.passed(self.uv(clone, "sync"))
+        self.assertFalse((self.alpha / ".venv").exists())
+        self.assertEqual(self.packages(), self.before)
+
     def test_without_a_member_list_every_directory_keeps_its_own_environment(self):
         (self.state / "members").unlink()
         self.passed(self.uv(self.other, "sync"))
@@ -390,12 +394,14 @@ class TestLauncher(Machine):
     def test_run_with_a_package_uses_an_overlay(self):
         result = self.uv(self.alpha, "run", "--with-editable", self.other, "python", "-c", "import alpha, other")
         self.passed(result)
+        self.assertFalse((self.alpha / ".venv").exists())
         self.assertEqual(self.packages(), self.before)
 
     def test_run_of_a_script_with_its_own_requirements_leaves_the_shared_environment(self):
         script = self.alpha / "tool.py"
         script.write_text('# /// script\n# requires-python = ">=3.14"\n# dependencies = []\n# ///\n' + PREFIX + "\n")
         self.assertNotEqual(self.passed(self.uv(self.alpha, "run", "--script", "tool.py")).strip(), str(self.host))
+        self.assertFalse((self.alpha / ".venv").exists())
         self.assertEqual(self.packages(), self.before)
 
     def test_add_and_remove_edit_the_project_and_no_environment(self):
@@ -489,6 +495,17 @@ class Provisioned(Machine):
         files, links = state
         self.assertEqual(self.machine_state(), ({name: text for name, text in files.items() if name != "validated"}, links))
 
+    def assert_alpha_stops_being_a_member(self):
+        """alpha leaves the members file: its entry goes at --sources, and the next provisioning has no such project."""
+        self.assertTrue((self.sources / "alpha").exists())
+        self.members.write_text("bare\nbeta after owner/repository#1\n")
+        self.passed(self.write_sources())
+        self.assertEqual(sorted(entry.name for entry in self.sources.iterdir()), ["bare", "beta"])
+        self.define()
+        self.passed(self.provision())
+        self.assertEqual((self.state / "members").read_text(), f"{self.bare}\n")
+        self.assertNotIn("alpha", self.packages())
+
 
 class TestProvisioning(Provisioned):
     def test_a_pass_writes_the_list_the_links_and_the_record(self):
@@ -571,6 +588,12 @@ class TestProvisionedMachine(Provisioned):
         names = [line.split()[0] for line in self.packages().splitlines()[2:]]
         self.assertEqual(names, ["alpha", "beta"])
 
+    def test_the_link_of_a_project_that_stops_being_a_member_goes_and_its_checkout_stays(self):
+        self.assertIn("alpha", self.packages())
+        self.assert_alpha_stops_being_a_member()
+        self.assertTrue((self.alpha / "pyproject.toml").is_file())
+        self.assertFalse((self.home / ".local/share/Trash").exists())
+
     def test_a_second_run_changes_no_package(self):
         before, state = self.packages(), self.machine_state()
         self.assertEqual(self.passed(self.provision()).splitlines()[-1],
@@ -629,6 +652,13 @@ class TestSources(Provisioned):
         self.assertEqual(self.passed(self.run_in(self.home, "alpha-tool", "--help")).strip(),
                          str(clone / "src/alpha/__init__.py"))
         self.assertEqual((self.sources / "bare").readlink(), self.bare)
+
+    def test_the_clone_of_a_project_that_stops_being_a_member_goes_to_the_trash(self):
+        origin, = self.publish("alpha")
+        self.passed(self.write_sources())
+        self.assert_alpha_stops_being_a_member()
+        self.assertTrue((self.home / ".local/share/Trash/files/alpha/pyproject.toml").is_file())
+        self.assertTrue((origin / "pyproject.toml").is_file())
 
     def test_a_clone_follows_its_branch_and_loses_a_local_change(self):
         origin, = self.publish("alpha")
@@ -837,7 +867,17 @@ class TestRetirement(Provisioned):
 
 
 class Published(Provisioned):
-    """A machine whose production checkout of this repository is a clone that production-sync keeps."""
+    """A machine whose production checkout of this repository is a clone that production-sync keeps.
+
+    Its programs do not reach the systemd manager of the person who runs the cases: the variables that lead to
+    its bus are absent, and so is the wrapper of systemctl under /run/user that sets them in an agent's session.
+    """
+
+    def setUp(self):
+        super().setUp()
+        kept = {key: value for key, value in self.env.items() if not key.startswith(("XDG_RUNTIME_", "DBUS_"))}
+        programs = [directory for directory in kept["PATH"].split(":") if not directory.startswith("/run/user/")]
+        self.env = kept | {"PATH": ":".join(programs)}
 
     def published_checkout(self, lock_host=None):
         """A clone of a repository that holds the scripts and the definition, as production-sync keeps it.
